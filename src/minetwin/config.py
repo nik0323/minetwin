@@ -1,0 +1,154 @@
+"""Carga de configuración: `configs/*.yaml` → modelos Pydantic inmutables y validados.
+
+Todo parámetro que no se deriva de datos reales vive en `configs/*.yaml` y se marca
+`[SUPUESTO: justificación]` en un comentario del propio YAML (CLAUDE.md).
+"""
+
+from pathlib import Path
+from typing import Literal, Self
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+LogFormat = Literal["console", "json"]
+DataLayer = Literal["raw", "bronze", "silver", "gold", "models", "quarantine", "public", "reports"]
+
+
+class _FrozenModel(BaseModel):
+    """Base común: inmutable y sin claves desconocidas (un typo en el YAML es un error)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class PathsConfig(_FrozenModel):
+    """Rutas de las capas de datos, relativas a la raíz del repositorio (PLAN §4)."""
+
+    raw: Path
+    bronze: Path
+    silver: Path
+    gold: Path
+    models: Path
+    quarantine: Path
+    public: Path
+    reports: Path
+
+    @field_validator("*")
+    @classmethod
+    def _must_be_relative(cls, value: Path) -> Path:
+        if value.is_absolute() or value.as_posix().startswith("/"):
+            msg = f"la ruta debe ser relativa a la raíz del repo, no absoluta: {value}"
+            raise ValueError(msg)
+        return value
+
+    def resolve(self, layer: DataLayer, root: Path) -> Path:
+        """Ruta absoluta de una capa de datos.
+
+        Args:
+            layer: nombre de la capa (`raw`, `bronze`, `silver`, …).
+            root: raíz del repositorio (ruta absoluta o relativa al directorio actual).
+
+        Returns:
+            `root / <ruta relativa de la capa>`.
+        """
+        relative: Path = getattr(self, layer)
+        return root / relative
+
+
+class LoggingConfig(_FrozenModel):
+    """Parámetros del logging estructurado (PLAN §9.5)."""
+
+    level: LogLevel = "INFO"
+    format: LogFormat = "console"
+
+
+class ProjectConfig(_FrozenModel):
+    """Parámetros globales del proyecto (`configs/project.yaml`).
+
+    Attributes:
+        name: nombre del proyecto.
+        seed: semilla global (entero ≥ 0, adimensional); las demás se derivan de ella
+            con `minetwin.utils.seeds.derive_seed`.
+        crs: código EPSG o descripción del sistema de referencia; `None` mientras no se
+            confirme (las coordenadas se tratan como grilla local en metros).
+        paths: rutas de las capas de datos.
+        logging: configuración del logging.
+    """
+
+    name: str = Field(min_length=1)
+    seed: int = Field(ge=0)
+    crs: str | None
+    paths: PathsConfig
+    logging: LoggingConfig
+
+    @classmethod
+    def from_yaml(cls, path: Path) -> Self:
+        """Lee y valida un YAML.
+
+        Args:
+            path: ruta al archivo YAML.
+
+        Returns:
+            Configuración validada.
+
+        Raises:
+            FileNotFoundError: si el archivo no existe.
+            ValueError: si el YAML no es un mapeo en su nivel superior.
+            pydantic.ValidationError: si el contenido no cumple el esquema.
+        """
+        return cls.model_validate(_read_yaml_mapping(path))
+
+
+def _read_yaml_mapping(path: Path) -> dict[str, object]:
+    """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Diccionario con el contenido.
+
+    Raises:
+        FileNotFoundError: si el archivo no existe.
+        ValueError: si el nivel superior no es un mapeo.
+    """
+    with path.open(encoding="utf-8") as fh:
+        content = yaml.safe_load(fh)
+    if not isinstance(content, dict):
+        found = type(content).__name__
+        msg = f"{path}: el nivel superior del YAML debe ser un mapeo, se obtuvo {found}"
+        raise ValueError(msg)
+    return content
+
+
+def load_project_config(path: Path) -> ProjectConfig:
+    """Carga `configs/project.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Configuración global validada e inmutable.
+    """
+    return ProjectConfig.from_yaml(path)
+
+
+def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
+    """Busca hacia arriba el primer directorio que contiene `marker`.
+
+    Args:
+        start: directorio (o archivo) desde donde empezar a buscar.
+        marker: nombre del archivo que identifica la raíz del repo.
+
+    Returns:
+        Ruta absoluta de la raíz del repositorio.
+
+    Raises:
+        FileNotFoundError: si ningún ancestro contiene `marker`.
+    """
+    current = start.resolve()
+    for candidate in (current, *current.parents):
+        if (candidate / marker).is_file():
+            return candidate
+    msg = f"no se encontró {marker} en {current} ni en sus ancestros"
+    raise FileNotFoundError(msg)
