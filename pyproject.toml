@@ -1,0 +1,88 @@
+[project]
+name = "minetwin"
+version = "0.1.0"
+description = "Plataforma de data science minera para un proyecto aurífero Au-Ag-As (ejercicio académico)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "Nicolás Santana" }]
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+    "mypy>=2.4",
+    "pre-commit>=4.0",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.17.7",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"
+
+# --- ruff -----------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "SIM",      # simplify
+    "RUF",      # reglas propias de ruff
+    "D",        # docstrings
+    "NPY",      # numpy
+    "PT",       # pytest
+]
+# RUF001-003: la documentación es en español (tildes, "ñ", "×"), no son caracteres ambiguos.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D"]
+
+# --- mypy -----------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# Los tests no necesitan anotar cada fixture; src/ sí es estricto completo.
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+# --- pytest ---------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "-ra",
+    "--cov=minetwin",
+    "--cov-report=term-missing",
+]
+markers = [
+    "integration: pruebas de integración (pipeline sobre fixture reducido)",
+    "slow: pruebas lentas",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["minetwin"]
+
+[tool.coverage.report]
+# Objetivo PLAN §9.3: ≥ 85 % en src/minetwin/.
+fail_under = 85
+show_missing = true

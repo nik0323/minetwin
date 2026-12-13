@@ -12,3 +12,16 @@ data/
 
 # Instrucciones locales de Claude Code
 CLAUDE.local.md
+
+# Cachés de Python y herramientas
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+dist/
