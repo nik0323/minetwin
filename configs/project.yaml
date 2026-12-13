@@ -1,0 +1,27 @@
+# Parámetros globales del proyecto (PLAN §3.3, §4, §9.2, §9.5).
+# Esquema: minetwin.config.ProjectConfig (claves desconocidas = error).
+
+name: minetwin
+
+# [SUPUESTO: valor fijo arbitrario; solo importa que sea constante para la reproducibilidad.
+#  Las semillas de cada proceso se derivan con minetwin.utils.seeds.derive_seed.]
+seed: 20261213
+
+# Pendiente con el profesor (docs/estado.md). Mientras sea null, las coordenadas se tratan
+# como grilla local cartesiana en metros (X Este, Y Norte, Z msnm).
+crs: null
+
+# Rutas relativas a la raíz del repositorio.
+paths:
+  raw: data/00_raw
+  bronze: data/01_bronze
+  silver: data/02_silver
+  gold: data/03_gold
+  models: data/04_models
+  quarantine: data/quarantine
+  public: data/public
+  reports: reports
+
+logging:
+  level: INFO
+  format: console   # "json" en contenedores y pipelines

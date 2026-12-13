@@ -1,0 +1,103 @@
+"""Pruebas de la carga de configuración (`configs/*.yaml` → modelos Pydantic)."""
+
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from minetwin.config import ProjectConfig, find_project_root, load_project_config
+
+VALID_YAML = """\
+name: minetwin
+seed: 42
+crs: null
+paths:
+  raw: data/00_raw
+  bronze: data/01_bronze
+  silver: data/02_silver
+  gold: data/03_gold
+  models: data/04_models
+  quarantine: data/quarantine
+  public: data/public
+  reports: reports
+logging:
+  level: INFO
+  format: json
+"""
+
+
+def write(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "project.yaml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_load_valid_config(tmp_path: Path) -> None:
+    cfg = load_project_config(write(tmp_path, VALID_YAML))
+    assert isinstance(cfg, ProjectConfig)
+    assert cfg.name == "minetwin"
+    assert cfg.seed == 42
+    assert cfg.crs is None
+    assert cfg.paths.raw == Path("data/00_raw")
+    assert cfg.logging.level == "INFO"
+    assert cfg.logging.format == "json"
+
+
+def test_config_is_immutable(tmp_path: Path) -> None:
+    cfg = load_project_config(write(tmp_path, VALID_YAML))
+    with pytest.raises(ValidationError):
+        cfg.seed = 1  # type: ignore[misc]
+
+
+def test_unknown_key_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError, match="extra"):
+        load_project_config(write(tmp_path, VALID_YAML + "typo_key: 1\n"))
+
+
+def test_negative_seed_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError):
+        load_project_config(write(tmp_path, VALID_YAML.replace("seed: 42", "seed: -1")))
+
+
+def test_invalid_log_level_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValidationError):
+        load_project_config(write(tmp_path, VALID_YAML.replace("level: INFO", "level: LOUD")))
+
+
+def test_absolute_data_path_is_rejected(tmp_path: Path) -> None:
+    text = VALID_YAML.replace("raw: data/00_raw", "raw: /abs/00_raw")
+    with pytest.raises(ValidationError, match="relativa"):
+        load_project_config(write(tmp_path, text))
+
+
+def test_missing_file_raises(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        load_project_config(tmp_path / "missing.yaml")
+
+
+def test_non_mapping_yaml_raises(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="mapeo"):
+        load_project_config(write(tmp_path, "- a\n- b\n"))
+
+
+def test_resolve_path_joins_project_root(tmp_path: Path) -> None:
+    cfg = load_project_config(write(tmp_path, VALID_YAML))
+    assert cfg.paths.resolve("silver", tmp_path) == tmp_path / "data" / "02_silver"
+
+
+def test_find_project_root_walks_up(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    nested = tmp_path / "a" / "b"
+    nested.mkdir(parents=True)
+    assert find_project_root(nested) == tmp_path
+
+
+def test_find_project_root_fails_without_marker(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        find_project_root(tmp_path, marker="no_such_marker.toml")
+
+
+def test_repository_project_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_project_config(root / "configs" / "project.yaml")
+    assert cfg.name == "minetwin"
