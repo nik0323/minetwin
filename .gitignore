@@ -1,0 +1,14 @@
+# Datos: nunca se versionan en git (ver PLAN §3.4)
+data/
+
+# Secretos y parámetros de anonimización
+.env
+
+# Entorno virtual
+.venv/
+
+# Configuración local de Obsidian
+.obsidian/
+
+# Instrucciones locales de Claude Code
+CLAUDE.local.md
