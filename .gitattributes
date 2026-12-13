@@ -1,0 +1,9 @@
+# Normaliza finales de línea a LF en el repo y en la copia de trabajo
+* text=auto eol=lf
+
+# Binarios
+*.zip binary
+*.parquet binary
+*.png binary
+*.jpg binary
+*.pdf binary
