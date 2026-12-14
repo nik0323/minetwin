@@ -1,0 +1,81 @@
+# Documentación del proyecto (tarea 0.4, ADR-017). Servir: `make docs`; construir: `make docs-build`.
+site_name: minetwin
+site_description: Plataforma de data science minera (ejercicio académico).
+repo_url: https://github.com/nik0323/minetwin
+docs_dir: docs
+site_dir: site
+strict: true
+
+theme:
+  name: material
+  language: es
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - content.code.copy
+    - search.highlight
+  palette:
+    - scheme: default
+      primary: blue grey
+      toggle:
+        icon: material/brightness-7
+        name: Cambiar a modo oscuro
+    - scheme: slate
+      primary: blue grey
+      toggle:
+        icon: material/brightness-4
+        name: Cambiar a modo claro
+
+exclude_docs: |
+  .obsidian/
+  latex/
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+
+plugins:
+  - search:
+      lang: es
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+            members_order: source
+
+nav:
+  - Inicio: index.md
+  - Estado del proyecto: estado.md
+  - Plan maestro: PLAN_MAESTRO.md
+  - Decisiones (ADR):
+      - adr/index.md
+      - Plantilla: adr/plantilla.md
+      - "001 Stack docker local con un PostgreSQL+PostGIS compartido": adr/001-stack-docker-postgres-compartido.md
+      - "002 Python 3.12 con uv, mypy estricto y ruff": adr/002-python-uv-tooling.md
+      - "003 Parquet + DuckDB para las capas bronze, silver y gold": adr/003-parquet-duckdb-medallon.md
+      - "004 dbt-duckdb para las transformaciones tabulares silver → gold": adr/004-dbt-duckdb.md
+      - "005 PostgreSQL 16 + PostGIS como capa de servicio": adr/005-postgis-capa-servicio.md
+      - "006 xarray + Zarr para modelos de bloques y realizaciones": adr/006-xarray-zarr-arreglos-3d.md
+      - "007 Dagster (software-defined assets) para la orquestación": adr/007-dagster-orquestacion.md
+      - "008 pandera para validar DataFrames": adr/008-pandera-validacion.md
+      - "009 DVC para versionar datos y modelos": adr/009-dvc-versionado-datos.md
+      - "010 MLflow para experimentos y Evidently para drift": adr/010-mlflow-evidently.md
+      - "011 Geoestadística implementada en el proyecto y validada contra librerías": adr/011-geoestadistica-propia.md
+      - "012 scikit-learn y LightGBM con validación cruzada espacial": adr/012-ml-spatial-aware.md
+      - "013 Optimización de pit con pseudoflow / max-flow": adr/013-optimizacion-pit.md
+      - "014 FastAPI + Pydantic v2 + SQLAlchemy 2 para la API": adr/014-fastapi.md
+      - "015 Frontend en Streamlit (v1) y Next.js (v2)": adr/015-frontend.md
+      - "016 docker compose y GitHub Actions para entorno y CI": adr/016-docker-ci.md
+      - "017 MkDocs Material + mkdocstrings y un informe técnico en LaTeX": adr/017-mkdocs-latex.md
+      - "018 Despliegue de la demo en servicios gratuitos o de bajo costo": adr/018-despliegue-demo.md
+  - Referencia del código: referencia.md

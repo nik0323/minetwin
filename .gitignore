@@ -25,3 +25,6 @@ __pycache__/
 coverage.xml
 htmlcov/
 dist/
+
+# Sitio generado por MkDocs
+site/
