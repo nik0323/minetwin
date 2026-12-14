@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 LogFormat = Literal["console", "json"]
@@ -138,6 +138,57 @@ class IngestConfig(_FrozenModel):
         return value
 
 
+class CoordinateMapping(_FrozenModel):
+    """Columnas de bronze `collar` que se usan como coordenadas (auditoría Q13).
+
+    Attributes:
+        x: columna para X (Este, m).
+        y: columna para Y (Norte, m).
+        z: columna para Z (elevación, msnm).
+    """
+
+    x: str = Field(min_length=1)
+    y: str = Field(min_length=1)
+    z: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _columns_must_differ(self) -> Self:
+        if len({self.x, self.y, self.z}) != 3:
+            msg = f"x, y, z deben ser columnas distintas: {self.x}, {self.y}, {self.z}"
+            raise ValueError(msg)
+        return self
+
+
+class SuspectCollarConfig(_FrozenModel):
+    """Detección de coordenadas artificiales (auditoría Q12).
+
+    Attributes:
+        min_points: mínimo de collars consecutivos con separación constante (≥ 3).
+        tolerance_m: tolerancia por componente al comparar separaciones (m).
+    """
+
+    min_points: int = Field(ge=3)
+    tolerance_m: float = Field(ge=0)
+
+
+class SilverConfig(_FrozenModel):
+    """Parámetros de bronze → silver (`configs/silver.yaml`, tarea 1.3).
+
+    Attributes:
+        coordinates: columnas de collar para X, Y, Z (Q13).
+        au_detection_limit_ppb: límite de detección de Au (ppb); valores ≤ DL son censurados (Q4).
+        interval_tolerance_m: tolerancia para traslapes y gaps entre intervalos (m).
+        length_tolerance_m: tolerancia entre `Length` y `depth_to − depth_from` (m).
+        suspect_collars: detección de coordenadas artificiales (Q12).
+    """
+
+    coordinates: CoordinateMapping
+    au_detection_limit_ppb: float = Field(gt=0)
+    interval_tolerance_m: float = Field(ge=0)
+    length_tolerance_m: float = Field(ge=0)
+    suspect_collars: SuspectCollarConfig
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -182,6 +233,18 @@ def load_ingest_config(path: Path) -> IngestConfig:
         Configuración de ingesta validada e inmutable.
     """
     return IngestConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_silver_config(path: Path) -> SilverConfig:
+    """Carga `configs/silver.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Configuración de silver validada e inmutable.
+    """
+    return SilverConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
