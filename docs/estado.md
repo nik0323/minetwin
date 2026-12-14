@@ -5,7 +5,7 @@
 
 ## Posición actual
 - **Fase activa:** 1 — Ingesta y capa bronze/silver (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 1.3 — Esquemas pandera silver; reglas Q1–Q15 implementadas como funciones puras testeadas; tabla `quarantine`.
+- **Tarea activa:** 1.4 — `domain_mapping.csv` largo (resolver Q10, Q14).
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -46,15 +46,36 @@
   antes de leer. `configs/ingest.yaml` (tablas y centinelas). `make bronze`. ADR-019. Dependencias: `pyarrow`
   (+ `pyarrow-stubs` en dev). Sobre los datos reales, conteos = auditoría (267 / 1 238 / 34 460 / 9 599 / 21 filas;
   nulos por `-99`: 436 en Ag/As/Cu, 1 917 en Zn); `tests/integration/test_bronze_real_data.py` lo verifica.
+- 2026-12-14: **tarea 1.3 cerrada** (rama `feat/1.3-silver`). `minetwin.silver.rules` (reglas puras: cada una
+  devuelve el motivo por fila), `minetwin.silver.tables` (cadena de reglas; la primera que falla manda la fila a
+  `quarantine`), `minetwin.silver.build` (E/S, `make silver`), `minetwin.schemas.silver` (pandera, validación final),
+  `minetwin.drillholes.intervals` (`find_overlaps`, `find_gaps`). Salida en `data/02_silver/`: `collar`, `survey`,
+  `assay`, `lithology`, `quarantine`, `interval_gaps`, `load_audit`. `configs/silver.yaml` con los `[SUPUESTO]`
+  (Q13 coordenadas, Q4 DL = 5 ppb, tolerancias, Q12). ADR-020. Dependencias: `pandas`, `pandera`
+  (+ `pandas-stubs`). 218 tests, cobertura 100 %. Resultado sobre los datos reales
+  (`tests/integration/test_silver_real_data.py`): collar 264 (Q8: 2, Q9: 1), survey 1 237 (TYPE: 1), assay 33 966
+  (Q5: 1, Q6: 493), lithology 9 597 (Q6: 2); 178 gaps; 11 929 ensayos con Au censurado; 39 sondajes con dip > 0.
+- **Hallazgos nuevos de la 1.3** (no estaban en la auditoría):
+  - Q6: de los 256 pares traslapados en ensayos, **241 son el mismo intervalo con números de muestra consecutivos**
+    → probables **duplicados de campo de QA/QC** (responde en parte la pregunta 4 al profesor). Hoy van a cuarentena
+    los dos de cada par (ADR-020); si el profesor confirma cuál es el original, se pueden recuperar.
+  - Q12: la serie artificial tiene **17 collars, no 11**: 08QD-570…576, 08QDR-564/566, 08QPD-010…017 (paso exacto
+    +8.87 E, +290.35 N, +4.47 Z). 08QD-570 es el punto de partida, junto a 08QD-567/568, y podría ser real.
+  - Survey 07QD-459 a 0 m trae azimut y dip `"NULL"` como texto → cuarentena (TYPE).
+  - 1 litología con Rock_Code 2 y Rock_Domain vacío (además de las 889 de código 13) → considerar en la 1.4.
+  - Gaps: 178 (la auditoría contó 179 incluyendo el intervalo negativo de Q5).
+  - DuckDB: silver queda en Parquet; la carga a DuckDB (DoD de la fase) se hace en la 1.6 con los assets.
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
 - [ ] CRS real de las coordenadas y convención de dip.
 - [ ] Densidades por litología. Mientras tanto se usan valores `[SUPUESTO]` (ver `data/auditoria_dataset.md` §2.4).
 - [ ] Límite de detección de Au por campaña/laboratorio y existencia de datos QA/QC (estándares, blancos, duplicados).
+  Mientras tanto DL = 5 ppb `[SUPUESTO]` (`configs/silver.yaml`). Preguntar además qué muestra de cada par Q6
+  (mismo intervalo, números consecutivos) es la original y cuál el duplicado de campo.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 020); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 021); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - Los targets `pipeline` y `anonymize` del `Makefile` se agregan en las tareas que los implementan (Fase 1).
 - `data/00_raw/` está en solo lectura y se puebla con `make raw` (se niega si ya tiene datos). Si el profesor
