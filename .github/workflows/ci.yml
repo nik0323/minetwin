@@ -20,6 +20,8 @@ jobs:
         run: uv sync --locked
       - name: make check (ruff + mypy + pytest)
         run: make check
+      - name: Documentación (mkdocs build --strict)
+        run: make docs-build
 
   compose:
     runs-on: ubuntu-latest

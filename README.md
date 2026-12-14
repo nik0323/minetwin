@@ -15,6 +15,7 @@ make check     # ruff + mypy + pytest
 make up        # crea .env desde .env.example y levanta PostGIS, MLflow y Dagster
 make smoke     # prueba de humo contra el stack levantado
 make down      # baja el stack (los volúmenes se conservan)
+make docs      # sirve la documentación en http://127.0.0.1:8000
 ```
 
 | Servicio | URL local |
@@ -25,6 +26,7 @@ make down      # baja el stack (los volúmenes se conservan)
 
 ## Documentación
 
+- Sitio de documentación (MkDocs): `make docs`
 - Plan completo: [`docs/PLAN_MAESTRO.md`](docs/PLAN_MAESTRO.md)
 - Estado actual: [`docs/estado.md`](docs/estado.md)
 - Decisiones de arquitectura: [`docs/adr/`](docs/adr/)
