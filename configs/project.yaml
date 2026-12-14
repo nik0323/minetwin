@@ -21,6 +21,7 @@ paths:
   quarantine: data/quarantine
   public: data/public
   reports: reports
+  raw_manifest: data/raw_manifest.json   # SHA-256 de data/00_raw (PLAN §3.4)
 
 logging:
   level: INFO
