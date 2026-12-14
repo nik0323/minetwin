@@ -20,3 +20,25 @@ jobs:
         run: uv sync --locked
       - name: make check (ruff + mypy + pytest)
         run: make check
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validar docker-compose.yml
+        run: cp .env.example .env && docker compose config --quiet
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Instalar dependencias (lockfile congelado)
+        run: uv sync --locked
+      - name: make up (build + espera healthchecks)
+        run: make up
+      - name: make smoke
+        run: make smoke
+      - name: Logs del stack si algo falla
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Bajar el stack
+        if: always()
+        run: docker compose down -v
