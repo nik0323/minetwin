@@ -79,10 +79,14 @@ addopts = [
     "-ra",
     "--cov=minetwin",
     "--cov-report=term-missing",
+    # Las pruebas `docker` necesitan el stack levantado: se corren aparte con `make smoke`.
+    "-m",
+    "not docker",
 ]
 markers = [
     "integration: pruebas de integración (pipeline sobre fixture reducido)",
     "slow: pruebas lentas",
+    "docker: requieren el stack docker levantado (make up)",
 ]
 
 [tool.coverage.run]
