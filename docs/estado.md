@@ -4,8 +4,8 @@
 > Última actualización: 2026-12-13
 
 ## Posición actual
-- **Fase activa:** 0 — Fundaciones (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 0.4 — MkDocs con este plan y plantilla ADR; ADR-001..00N de §3.2.
+- **Fase activa:** 1 — Ingesta y capa bronze/silver (`docs/PLAN_MAESTRO.md` §10)
+- **Tarea activa:** 1.1 — `raw_manifest.json` con SHA-256; test de inmutabilidad.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -24,6 +24,12 @@
   1.13.33 (code location vacía en `orchestration/definitions.py`); healthchecks en todo, puertos solo en 127.0.0.1.
   `make up`/`down`/`smoke`/`env`. Tests: contrato compose↔`.env.example` (unitario, en `make check`) y humo `-m docker`
   (`make smoke`, 5/5 en local). Job `compose` en CI levanta el stack y corre el humo. ADR-001 (Postgres compartido).
+- 2026-12-13: **tarea 0.4 cerrada** (rama `feat/0.4-docs`, apilada sobre `feat/0.3-docker`). `mkdocs.yml` (Material,
+  `strict`, mkdocstrings para `minetwin.config`/`utils`), páginas `index`, `referencia`, `adr/index`, `adr/plantilla`;
+  ADR-002..018 desde la tabla §3.2 (filas afines agrupadas). `make docs`/`docs-build`; build estricto en CI.
+  `tests/unit/test_docs.py` valida formato y numeración de ADRs y el nav. 66 tests, cobertura 100 %.
+- **Fase 0 completa** (DoD: `make up` levanta todo, `make check` verde en CI, README con quickstart). Falta mergear
+  los PR #2, #3 y el de la 0.4 en orden y crear el tag `v0.0` en `master`.
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
@@ -32,6 +38,7 @@
 - [ ] Límite de detección de Au por campaña/laboratorio y existencia de datos QA/QC (estándares, blancos, duplicados).
 
 ## Bloqueos / notas
-- Numeración de ADR: el 001 ya lo usa el stack docker; los ADR de §3.2 (tarea 0.4) parten en 002.
-- Los targets `pipeline`, `docs` y `anonymize` del `Makefile` se agregan en las tareas que los implementan (0.4, Fase 1…).
+- Nuevo ADR → siguiente número libre (hoy 019); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
+- Los targets `pipeline` y `anonymize` del `Makefile` se agregan en las tareas que los implementan (Fase 1).
 - El init SQL de Postgres solo corre con el volumen vacío: si cambia, `docker compose down -v` (borra datos).
