@@ -1,0 +1,25 @@
+# Decisiones de arquitectura (ADR)
+
+Registro de decisiones según la [plantilla](plantilla.md). Las ADR 002–018 formalizan la tabla de
+decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 nació en la tarea 0.3.
+
+| N.º | Decisión | Estado |
+|---|---|---|
+| 001 | [Stack docker local con un PostgreSQL+PostGIS compartido](001-stack-docker-postgres-compartido.md) | aceptado |
+| 002 | [Python 3.12 con uv, mypy estricto y ruff](002-python-uv-tooling.md) | aceptado |
+| 003 | [Parquet + DuckDB para las capas bronze, silver y gold](003-parquet-duckdb-medallon.md) | aceptado |
+| 004 | [dbt-duckdb para las transformaciones tabulares silver → gold](004-dbt-duckdb.md) | aceptado |
+| 005 | [PostgreSQL 16 + PostGIS como capa de servicio](005-postgis-capa-servicio.md) | aceptado |
+| 006 | [xarray + Zarr para modelos de bloques y realizaciones](006-xarray-zarr-arreglos-3d.md) | aceptado |
+| 007 | [Dagster (software-defined assets) para la orquestación](007-dagster-orquestacion.md) | aceptado |
+| 008 | [pandera para validar DataFrames](008-pandera-validacion.md) | aceptado |
+| 009 | [DVC para versionar datos y modelos](009-dvc-versionado-datos.md) | aceptado |
+| 010 | [MLflow para experimentos y Evidently para drift](010-mlflow-evidently.md) | aceptado |
+| 011 | [Geoestadística implementada en el proyecto y validada contra librerías](011-geoestadistica-propia.md) | aceptado |
+| 012 | [scikit-learn y LightGBM con validación cruzada espacial](012-ml-spatial-aware.md) | aceptado |
+| 013 | [Optimización de pit con pseudoflow / max-flow](013-optimizacion-pit.md) | aceptado |
+| 014 | [FastAPI + Pydantic v2 + SQLAlchemy 2 para la API](014-fastapi.md) | aceptado |
+| 015 | [Frontend en Streamlit (v1) y Next.js (v2)](015-frontend.md) | aceptado |
+| 016 | [docker compose y GitHub Actions para entorno y CI](016-docker-ci.md) | aceptado |
+| 017 | [MkDocs Material + mkdocstrings y un informe técnico en LaTeX](017-mkdocs-latex.md) | aceptado |
+| 018 | [Despliegue de la demo en servicios gratuitos o de bajo costo](018-despliegue-demo.md) | aceptado |
