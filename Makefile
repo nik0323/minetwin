@@ -1,7 +1,7 @@
 # Comandos del proyecto (PLAN §4). Requiere uv y GNU Make.
-# Los targets up/down/pipeline/docs/anonymize se agregan en las tareas que los implementan.
+# Los targets pipeline/docs/anonymize se agregan en las tareas que los implementan.
 
-.PHONY: help install lint format typecheck test check clean
+.PHONY: help install lint format typecheck test check clean env up down smoke
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -28,3 +28,15 @@ check: lint typecheck test  ## lint + tipos + tests (debe pasar antes de cerrar 
 
 clean:  ## Borra cachés de herramientas
 	uv run python -c "import shutil; [shutil.rmtree(p, ignore_errors=True) for p in ('.mypy_cache', '.ruff_cache', '.pytest_cache', 'htmlcov')]"
+
+env:  ## Crea .env desde .env.example si no existe
+	uv run python -c "import pathlib, shutil; p = pathlib.Path('.env'); p.exists() or shutil.copyfile('.env.example', p)"
+
+up: env  ## Levanta el stack docker (PostGIS, MLflow, Dagster) y espera a que esté sano
+	docker compose up -d --build --wait
+
+down:  ## Baja el stack docker (conserva los volúmenes)
+	docker compose down
+
+smoke:  ## Prueba de humo contra el stack levantado (requiere make up)
+	uv run pytest -m docker --no-cov

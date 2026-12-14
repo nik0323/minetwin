@@ -7,12 +7,21 @@ geoestadística, simulación, optimización de pit y ML, con prácticas de ingen
 
 ## Quickstart
 
-Requisitos: [uv](https://docs.astral.sh/uv/) y GNU Make.
+Requisitos: [uv](https://docs.astral.sh/uv/), GNU Make y Docker (con Compose v2).
 
 ```bash
 make install   # crea .venv con Python 3.12 e instala hooks de pre-commit
 make check     # ruff + mypy + pytest
+make up        # crea .env desde .env.example y levanta PostGIS, MLflow y Dagster
+make smoke     # prueba de humo contra el stack levantado
+make down      # baja el stack (los volúmenes se conservan)
 ```
+
+| Servicio | URL local |
+|---|---|
+| Dagster | http://127.0.0.1:3000 |
+| MLflow | http://127.0.0.1:5000 |
+| PostgreSQL + PostGIS | `127.0.0.1:5432` (credenciales en `.env`) |
 
 ## Documentación
 
