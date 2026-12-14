@@ -18,3 +18,11 @@ agrega módulos.
 ## Manifiesto de datos crudos
 
 ::: minetwin.io.manifest
+
+## Lectores de CSV crudos
+
+::: minetwin.io.readers
+
+## Capa bronze
+
+::: minetwin.io.bronze
