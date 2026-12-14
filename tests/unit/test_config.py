@@ -5,7 +5,12 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from minetwin.config import ProjectConfig, find_project_root, load_project_config
+from minetwin.config import (
+    ProjectConfig,
+    find_project_root,
+    load_ingest_config,
+    load_project_config,
+)
 
 VALID_YAML = """\
 name: minetwin
@@ -102,6 +107,44 @@ def test_find_project_root_walks_up(tmp_path: Path) -> None:
 def test_find_project_root_fails_without_marker(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         find_project_root(tmp_path, marker="no_such_marker.toml")
+
+
+INGEST_YAML = """\
+missing_sentinels: [-99]
+tables:
+  collar: Collars.csv
+  assay: sub/Assays.csv
+"""
+
+
+def test_load_ingest_config(tmp_path: Path) -> None:
+    path = tmp_path / "ingest.yaml"
+    path.write_text(INGEST_YAML, encoding="utf-8")
+    cfg = load_ingest_config(path)
+    assert cfg.missing_sentinels == (-99.0,)
+    assert cfg.tables == {"collar": "Collars.csv", "assay": "sub/Assays.csv"}
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "missing_sentinels: []\ntables:\n  Collar: a.csv\n",  # nombre no snake_case
+        "missing_sentinels: []\ntables:\n  a: x.csv\n  b: x.csv\n",  # archivo repetido
+        "missing_sentinels: []\ntables:\n  a: ../x.csv\n",  # ruta que sale de 00_raw
+        "missing_sentinels: []\ntables: {}\n",  # sin tablas
+    ],
+)
+def test_invalid_ingest_config_is_rejected(tmp_path: Path, bad: str) -> None:
+    path = tmp_path / "ingest.yaml"
+    path.write_text(bad, encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_ingest_config(path)
+
+
+def test_repository_ingest_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_ingest_config(root / "configs" / "ingest.yaml")
+    assert set(cfg.tables) == {"collar", "survey", "assay", "lithology", "domain_codification"}
 
 
 def test_repository_project_yaml_is_valid() -> None:
