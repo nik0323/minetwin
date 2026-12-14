@@ -12,7 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 LogFormat = Literal["console", "json"]
-DataLayer = Literal["raw", "bronze", "silver", "gold", "models", "quarantine", "public", "reports"]
+DataLayer = Literal[
+    "raw", "bronze", "silver", "gold", "models", "quarantine", "public", "reports", "raw_manifest"
+]
 
 
 class _FrozenModel(BaseModel):
@@ -22,7 +24,10 @@ class _FrozenModel(BaseModel):
 
 
 class PathsConfig(_FrozenModel):
-    """Rutas de las capas de datos, relativas a la raíz del repositorio (PLAN §4)."""
+    """Rutas de las capas de datos, relativas a la raíz del repositorio (PLAN §4).
+
+    `raw_manifest` es el JSON con los SHA-256 de `raw` (PLAN §3.4, `minetwin.io.manifest`).
+    """
 
     raw: Path
     bronze: Path
@@ -32,6 +37,7 @@ class PathsConfig(_FrozenModel):
     quarantine: Path
     public: Path
     reports: Path
+    raw_manifest: Path
 
     @field_validator("*")
     @classmethod
@@ -45,7 +51,7 @@ class PathsConfig(_FrozenModel):
         """Ruta absoluta de una capa de datos.
 
         Args:
-            layer: nombre de la capa (`raw`, `bronze`, `silver`, …).
+            layer: nombre de la capa (`raw`, `bronze`, `silver`, …) o `raw_manifest`.
             root: raíz del repositorio (ruta absoluta o relativa al directorio actual).
 
         Returns:
