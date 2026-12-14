@@ -7,6 +7,8 @@ requires-python = ">=3.12,<3.13"
 authors = [{ name = "Nicolás Santana" }]
 dependencies = [
     "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pandera[pandas]>=0.36.0",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
@@ -17,6 +19,7 @@ dependencies = [
 dev = [
     "hypothesis>=6.100",
     "mypy>=2.4",
+    "pandas-stubs>=3.1.2.261202",
     "pre-commit>=4.0",
     "pyarrow-stubs>=20.0.0.20261214",
     "pytest>=8.3",
