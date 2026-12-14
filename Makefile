@@ -2,7 +2,7 @@
 # Los targets pipeline/anonymize se agregan en las tareas que los implementan.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw
+	raw manifest verify-raw bronze
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -58,3 +58,6 @@ manifest:  ## Regenera data/raw_manifest.json (FORCE=1 para sobrescribir)
 
 verify-raw:  ## Verifica data/00_raw contra data/raw_manifest.json (SHA-256)
 	uv run python -m minetwin.io.manifest verify
+
+bronze:  ## Carga data/00_raw → data/01_bronze (Parquet, tablas de configs/ingest.yaml)
+	uv run python -m minetwin.io.bronze
