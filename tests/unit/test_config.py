@@ -20,6 +20,7 @@ paths:
   quarantine: data/quarantine
   public: data/public
   reports: reports
+  raw_manifest: data/raw_manifest.json
 logging:
   level: INFO
   format: json
@@ -83,6 +84,12 @@ def test_non_mapping_yaml_raises(tmp_path: Path) -> None:
 def test_resolve_path_joins_project_root(tmp_path: Path) -> None:
     cfg = load_project_config(write(tmp_path, VALID_YAML))
     assert cfg.paths.resolve("silver", tmp_path) == tmp_path / "data" / "02_silver"
+
+
+def test_resolve_raw_manifest_path(tmp_path: Path) -> None:
+    cfg = load_project_config(write(tmp_path, VALID_YAML))
+    expected = tmp_path / "data" / "raw_manifest.json"
+    assert cfg.paths.resolve("raw_manifest", tmp_path) == expected
 
 
 def test_find_project_root_walks_up(tmp_path: Path) -> None:
