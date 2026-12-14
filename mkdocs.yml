@@ -78,4 +78,5 @@ nav:
       - "016 docker compose y GitHub Actions para entorno y CI": adr/016-docker-ci.md
       - "017 MkDocs Material + mkdocstrings y un informe técnico en LaTeX": adr/017-mkdocs-latex.md
       - "018 Despliegue de la demo en servicios gratuitos o de bajo costo": adr/018-despliegue-demo.md
+      - "019 Bronze como texto normalizado con load_id determinista": adr/019-bronze-texto-load-id-determinista.md
   - Referencia del código: referencia.md
