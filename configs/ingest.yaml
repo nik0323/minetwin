@@ -1,0 +1,13 @@
+# Ingesta raw → bronze (PLAN §3.1, tarea 1.2). Esquema: minetwin.config.IngestConfig.
+
+# Valores que significan "sin dato" en los CSV crudos. Derivado de los datos, no supuesto:
+# auditoría Q3 (-99 en Ag, As, Cu, Zn). Se comparan por valor numérico.
+missing_sentinels: [-99]
+
+# Tabla bronze → CSV relativo a data/00_raw (inventario en data/auditoria_dataset.md §2.1).
+tables:
+  collar: Collars_v02.csv
+  survey: Survey_v02.csv
+  assay: ASSAYS_V00.csv
+  lithology: Lithologies_v03.csv
+  domain_codification: Lithologies_Domain_Codification___Agrupation.csv

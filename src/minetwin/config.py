@@ -4,7 +4,8 @@ Todo parámetro que no se deriva de datos reales vive en `configs/*.yaml` y se m
 `[SUPUESTO: justificación]` en un comentario del propio YAML (CLAUDE.md).
 """
 
-from pathlib import Path
+import re
+from pathlib import Path, PurePosixPath
 from typing import Literal, Self
 
 import yaml
@@ -12,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 LogFormat = Literal["console", "json"]
+_SNAKE_CASE = re.compile(r"[a-z][a-z0-9_]*")
 DataLayer = Literal[
     "raw", "bronze", "silver", "gold", "models", "quarantine", "public", "reports", "raw_manifest"
 ]
@@ -105,6 +107,37 @@ class ProjectConfig(_FrozenModel):
         return cls.model_validate(_read_yaml_mapping(path))
 
 
+class IngestConfig(_FrozenModel):
+    """Parámetros de la ingesta raw → bronze (`configs/ingest.yaml`, tarea 1.2).
+
+    Attributes:
+        missing_sentinels: valores numéricos que significan "sin dato" en los CSV crudos
+            (adimensionales; se comparan por valor, así `-99`, `-99.0` y `-9.9e1` coinciden).
+        tables: nombre de la tabla bronze (snake_case) → ruta del CSV relativa a `data/00_raw/`.
+    """
+
+    missing_sentinels: tuple[float, ...]
+    tables: dict[str, str] = Field(min_length=1)
+
+    @field_validator("tables")
+    @classmethod
+    def _tables_must_be_valid(cls, value: dict[str, str]) -> dict[str, str]:
+        for name, file in value.items():
+            if not _SNAKE_CASE.fullmatch(name):
+                msg = f"nombre de tabla no snake_case: {name!r}"
+                raise ValueError(msg)
+            parts = PurePosixPath(file).parts
+            if "\\" in file or file.startswith("/") or ":" in file or ".." in parts:
+                msg = f"ruta de archivo inválida (debe ser relativa a 00_raw): {file!r}"
+                raise ValueError(msg)
+        files = list(value.values())
+        duplicated = sorted({f for f in files if files.count(f) > 1})
+        if duplicated:
+            msg = f"archivo asignado a más de una tabla: {', '.join(duplicated)}"
+            raise ValueError(msg)
+        return value
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -137,6 +170,18 @@ def load_project_config(path: Path) -> ProjectConfig:
         Configuración global validada e inmutable.
     """
     return ProjectConfig.from_yaml(path)
+
+
+def load_ingest_config(path: Path) -> IngestConfig:
+    """Carga `configs/ingest.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Configuración de ingesta validada e inmutable.
+    """
+    return IngestConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
