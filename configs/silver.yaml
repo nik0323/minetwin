@@ -1,0 +1,33 @@
+# Bronze → silver (PLAN §5.1, tarea 1.3; reglas Q1–Q15 de data/auditoria_dataset.md §2.3).
+# Esquema: minetwin.config.SilverConfig.
+
+# Q13 — columnas de bronze que se usan como X (Este), Y (Norte), Z (msnm).
+# [SUPUESTO: se respetan las etiquetas del archivo (eastwest → X, northsouth → Y) y las coordenadas
+#  se tratan como grilla local en metros. Probablemente están invertidas o anonimizadas (2.53 M no es
+#  un Este UTM válido); no georreferenciar hasta que el profesor confirme el CRS (docs/estado.md).]
+coordinates:
+  x: eastwest_decimal
+  y: northsouth_decimal
+  z: elevation
+
+# Q4 — límite de detección de Au (ppb). Valores ≤ DL se marcan au_below_dl (dato censurado).
+# [SUPUESTO: DL = 5 ppb para todas las campañas. Es la moda (31 % de las muestras) en 2005–2008;
+#  los 2.0 y 2.5 ppb de 2008 se interpretan como "<DL" o DL/2 ya imputado, y el 0.005 de 2006 como
+#  error de unidad. Pendiente con el profesor: DL por campaña/laboratorio.]
+au_detection_limit_ppb: 5.0
+
+# [SUPUESTO: profundidades registradas al cm; 1 mm absorbe errores de redondeo en punto flotante.]
+interval_tolerance_m: 0.001
+
+# Tolerancia entre la columna Length y depth_to − depth_from (m).
+# [SUPUESTO: Length se registra al cm; hoy no hay ninguna diferencia > 1 cm.]
+length_tolerance_m: 0.01
+
+# Q12 — collars con espaciamiento perfectamente constante en el orden del archivo → coord_quality = suspect.
+suspect_collars:
+  # [SUPUESTO: 5 o más collars consecutivos con el mismo vector de separación (X, Y y Z al cm) no
+  #  ocurren en coordenadas medidas en terreno. En los datos hay una sola serie de 17 collars
+  #  (08QD-570…576, 08QDR-564/566, 08QPD-010…017, paso +8.87 E, +290.35 N, +4.47 Z); la auditoría
+  #  listó 11. 08QD-570 es el punto de partida y podría ser real, pero se marca igual.]
+  min_points: 5
+  tolerance_m: 0.01
