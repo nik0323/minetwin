@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-13
+> Última actualización: 2026-12-14
 
 ## Posición actual
 - **Fase activa:** 1 — Ingesta y capa bronze/silver (`docs/PLAN_MAESTRO.md` §10)
@@ -28,8 +28,9 @@
   `strict`, mkdocstrings para `minetwin.config`/`utils`), páginas `index`, `referencia`, `adr/index`, `adr/plantilla`;
   ADR-002..018 desde la tabla §3.2 (filas afines agrupadas). `make docs`/`docs-build`; build estricto en CI.
   `tests/unit/test_docs.py` valida formato y numeración de ADRs y el nav. 66 tests, cobertura 100 %.
-- **Fase 0 completa** (DoD: `make up` levanta todo, `make check` verde en CI, README con quickstart). Falta mergear
-  los PR #2, #3 y el de la 0.4 en orden y crear el tag `v0.0` en `master`.
+- **Fase 0 completa** (DoD: `make up` levanta todo, `make check` verde en CI, README con quickstart).
+- 2026-12-14: PR #2, #3 y #4 mergeados en `master` (rebase, historial lineal); tag `v0.0` publicado.
+  `make check` y `make smoke` (5/5) verdes en local sobre `master`.
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
