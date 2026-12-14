@@ -1,7 +1,7 @@
 # Comandos del proyecto (PLAN §4). Requiere uv y GNU Make.
-# Los targets pipeline/docs/anonymize se agregan en las tareas que los implementan.
+# Los targets pipeline/anonymize se agregan en las tareas que los implementan.
 
-.PHONY: help install lint format typecheck test check clean env up down smoke
+.PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -40,3 +40,9 @@ down:  ## Baja el stack docker (conserva los volúmenes)
 
 smoke:  ## Prueba de humo contra el stack levantado (requiere make up)
 	uv run pytest -m docker --no-cov
+
+docs:  ## Sirve la documentación MkDocs en http://127.0.0.1:8000
+	uv run mkdocs serve
+
+docs-build:  ## Construye la documentación en modo estricto (falla con advertencias)
+	uv run mkdocs build --strict
