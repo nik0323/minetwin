@@ -24,3 +24,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 017 | [MkDocs Material + mkdocstrings y un informe técnico en LaTeX](017-mkdocs-latex.md) | aceptado |
 | 018 | [Despliegue de la demo en servicios gratuitos o de bajo costo](018-despliegue-demo.md) | aceptado |
 | 019 | [Bronze como texto normalizado con load_id determinista](019-bronze-texto-load-id-determinista.md) | aceptado |
+| 020 | [Silver con reglas puras en cadena y cuarentena contable](020-silver-reglas-cuarentena.md) | aceptado |
