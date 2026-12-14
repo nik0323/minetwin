@@ -26,3 +26,23 @@ agrega módulos.
 ## Capa bronze
 
 ::: minetwin.io.bronze
+
+## Intervalos de sondaje
+
+::: minetwin.drillholes.intervals
+
+## Reglas de calidad (silver)
+
+::: minetwin.silver.rules
+
+## Armado de silver
+
+::: minetwin.silver.tables
+
+## E/S de silver
+
+::: minetwin.silver.build
+
+## Esquemas silver
+
+::: minetwin.schemas.silver
