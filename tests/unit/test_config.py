@@ -10,6 +10,7 @@ from minetwin.config import (
     find_project_root,
     load_ingest_config,
     load_project_config,
+    load_silver_config,
 )
 
 VALID_YAML = """\
@@ -145,6 +146,45 @@ def test_repository_ingest_yaml_is_valid() -> None:
     root = find_project_root(Path(__file__).parent)
     cfg = load_ingest_config(root / "configs" / "ingest.yaml")
     assert set(cfg.tables) == {"collar", "survey", "assay", "lithology", "domain_codification"}
+
+
+SILVER_YAML = """\
+coordinates: {x: eastwest_decimal, y: northsouth_decimal, z: elevation}
+au_detection_limit_ppb: 5.0
+interval_tolerance_m: 0.001
+length_tolerance_m: 0.01
+suspect_collars: {min_points: 5, tolerance_m: 0.01}
+"""
+
+
+def test_load_silver_config(tmp_path: Path) -> None:
+    path = tmp_path / "silver.yaml"
+    path.write_text(SILVER_YAML, encoding="utf-8")
+    cfg = load_silver_config(path)
+    assert cfg.coordinates.x == "eastwest_decimal"
+    assert cfg.au_detection_limit_ppb == 5.0
+    assert cfg.suspect_collars.min_points == 5
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("au_detection_limit_ppb: 5.0", "au_detection_limit_ppb: 0"),
+        ("interval_tolerance_m: 0.001", "interval_tolerance_m: -1"),
+        ("min_points: 5", "min_points: 2"),
+        ("z: elevation}", "z: eastwest_decimal}"),  # columna repetida
+    ],
+)
+def test_invalid_silver_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    path = tmp_path / "silver.yaml"
+    path.write_text(SILVER_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_silver_config(path)
+
+
+def test_repository_silver_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    assert load_silver_config(root / "configs" / "silver.yaml").au_detection_limit_ppb > 0
 
 
 def test_repository_project_yaml_is_valid() -> None:
