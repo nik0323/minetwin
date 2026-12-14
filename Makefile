@@ -1,10 +1,11 @@
 # Comandos del proyecto (PLAN §4). Requiere uv y GNU Make.
 # Los targets pipeline/anonymize se agregan en las tareas que los implementan.
 
-.PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build
+.PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
+	raw manifest verify-raw
 
 help:  ## Lista los comandos disponibles
-	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
+	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
 
 install:  ## Crea .venv, instala dependencias e instala los hooks de pre-commit
 	uv sync
@@ -46,3 +47,14 @@ docs:  ## Sirve la documentación MkDocs en http://127.0.0.1:8000
 
 docs-build:  ## Construye la documentación en modo estricto (falla con advertencias)
 	uv run mkdocs build --strict
+
+ARCHIVE ?= data/GRUPO_4_ASSAYS_V002.zip
+
+raw:  ## Extrae ARCHIVE a data/00_raw (solo lectura) y crea data/raw_manifest.json
+	uv run python -m minetwin.io.manifest extract $(ARCHIVE)
+
+manifest:  ## Regenera data/raw_manifest.json (FORCE=1 para sobrescribir)
+	uv run python -m minetwin.io.manifest build $(if $(FORCE),--force)
+
+verify-raw:  ## Verifica data/00_raw contra data/raw_manifest.json (SHA-256)
+	uv run python -m minetwin.io.manifest verify
