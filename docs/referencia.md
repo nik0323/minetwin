@@ -14,3 +14,7 @@ agrega módulos.
 ## Logging estructurado
 
 ::: minetwin.utils.logging
+
+## Manifiesto de datos crudos
+
+::: minetwin.io.manifest

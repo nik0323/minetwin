@@ -5,7 +5,7 @@
 
 ## Posición actual
 - **Fase activa:** 1 — Ingesta y capa bronze/silver (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 1.1 — `raw_manifest.json` con SHA-256; test de inmutabilidad.
+- **Tarea activa:** 1.2 — Lectores robustos (separador, strip, `-99`→NULL); bronze en Parquet con `load_id`.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -31,6 +31,13 @@
 - **Fase 0 completa** (DoD: `make up` levanta todo, `make check` verde en CI, README con quickstart).
 - 2026-12-14: PR #2, #3 y #4 mergeados en `master` (rebase, historial lineal); tag `v0.0` publicado.
   `make check` y `make smoke` (5/5) verdes en local sobre `master`.
+- 2026-12-14: **tarea 1.1 cerrada** (rama `feat/1.1-raw-manifest`). `minetwin.io.manifest`: `extract_raw_archive`
+  (zip → `data/00_raw/`, rechaza destino no vacío y rutas inseguras, archivos en solo lectura), `build_manifest`,
+  `write_manifest` (no sobrescribe sin `overwrite`), `read_manifest`, `diff_manifest`/`verify_raw` (faltantes,
+  sobrantes, modificados), `assert_raw_unchanged` y CLI. Nueva ruta `paths.raw_manifest` en `configs/project.yaml`.
+  `make raw` / `manifest` / `verify-raw`. Dataset real extraído: 5 CSV, manifiesto con SHA-256 del zip de origen.
+  `tests/integration/test_raw_immutability.py` verifica `data/00_raw` en cada `make check` (se omite sin datos, p. ej.
+  en CI). 90 tests, cobertura 100 %.
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
@@ -42,4 +49,7 @@
 - Nuevo ADR → siguiente número libre (hoy 019); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - Los targets `pipeline` y `anonymize` del `Makefile` se agregan en las tareas que los implementan (Fase 1).
+- `data/00_raw/` está en solo lectura y se puebla con `make raw` (se niega si ya tiene datos). Si el profesor
+  entrega una versión nueva del dataset: vaciar `data/00_raw/`, `make raw ARCHIVE=<zip>` con el zip nuevo, y la
+  regeneración del manifiesto queda registrada en este archivo.
 - El init SQL de Postgres solo corre con el volumen vacío: si cambia, `docker compose down -v` (borra datos).
