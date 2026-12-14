@@ -1,0 +1,73 @@
+"""Contrato estático del stack docker (no requiere Docker; corre en CI).
+
+Verifica que `docker-compose.yml` declare los servicios de la tarea 0.3 y que toda variable
+que interpola esté documentada en `.env.example`.
+"""
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from minetwin.config import find_project_root
+
+ROOT = find_project_root(Path(__file__).parent)
+EXPECTED_SERVICES = {"db", "mlflow", "dagster-webserver", "dagster-daemon"}
+VAR_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)")
+
+
+@pytest.fixture(scope="module")
+def compose() -> dict[str, Any]:
+    data = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def env_example_keys() -> set[str]:
+    keys = set()
+    for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#"):
+            keys.add(stripped.split("=", 1)[0])
+    return keys
+
+
+def test_declares_expected_services(compose: dict[str, Any]) -> None:
+    assert set(compose["services"]) >= EXPECTED_SERVICES
+
+
+def test_every_interpolated_variable_is_documented() -> None:
+    text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    used = set(VAR_PATTERN.findall(text))
+    missing = used - env_example_keys()
+    assert not missing, f"Variables sin documentar en .env.example: {sorted(missing)}"
+
+
+def test_every_service_has_healthcheck(compose: dict[str, Any]) -> None:
+    # `make up` usa `docker compose up --wait`, que depende de los healthchecks.
+    sin_healthcheck = [n for n, s in compose["services"].items() if "healthcheck" not in s]
+    assert not sin_healthcheck
+
+
+def test_published_ports_bind_to_localhost(compose: dict[str, Any]) -> None:
+    for name, service in compose["services"].items():
+        for port in service.get("ports", []):
+            assert str(port).startswith("127.0.0.1:"), f"{name} expone {port} fuera de localhost"
+
+
+def test_images_are_pinned(compose: dict[str, Any]) -> None:
+    for name, service in compose["services"].items():
+        image = service.get("image")
+        if image is not None and "build" not in service:
+            assert ":" in image, f"{name}: imagen sin versión"
+            assert not image.endswith(":latest"), f"{name}: imagen con tag latest"
+
+
+def test_initdb_mount_does_not_shadow_postgis_script(compose: dict[str, Any]) -> None:
+    # Montar un directorio en /docker-entrypoint-initdb.d tapa `10_postgis.sh` de la imagen
+    # y la base de servicio queda sin la extensión postgis.
+    for volume in compose["services"]["db"].get("volumes", []):
+        target = str(volume).split(":")[1].rstrip("/")
+        assert target != "/docker-entrypoint-initdb.d", "montar archivos .sql individuales"
