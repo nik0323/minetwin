@@ -1,0 +1,105 @@
+# Stack local de minetwin (tarea 0.3, PLAN §3.2 y ADR-001).
+# Uso: `make up` / `make down`. Variables en `.env` (plantilla: `.env.example`).
+# Un solo PostgreSQL+PostGIS aloja tres bases: la de servicio (POSTGRES_DB), `mlflow` y `dagster`.
+
+name: minetwin
+
+x-pg-env: &pg-env
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_HOST: db
+
+x-dagster: &dagster
+  build:
+    context: .
+    dockerfile: docker/dagster/Dockerfile
+  image: minetwin/dagster:dev
+  environment:
+    <<: *pg-env
+  volumes:
+    - ./orchestration:/opt/minetwin/orchestration:ro
+    - dagster-storage:/opt/dagster/storage
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgis/postgis:16-3.7
+    environment:
+      <<: *pg-env
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Se monta el archivo (no el directorio) para no tapar `10_postgis.sh` de la imagen.
+      - ./docker/postgres/initdb/20-service-databases.sql:/docker-entrypoint-initdb.d/20-service-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  mlflow:
+    build:
+      context: docker/mlflow
+    image: minetwin/mlflow:dev
+    command:
+      - mlflow
+      - server
+      - --backend-store-uri
+      - postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/mlflow
+      - --artifacts-destination
+      - /mlflow/artifacts
+      - --serve-artifacts
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --allowed-hosts
+      - localhost:*,127.0.0.1:*,mlflow:*
+    ports:
+      - "127.0.0.1:${MLFLOW_PORT}:5000"
+    volumes:
+      - mlflow-artifacts:/mlflow/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  dagster-webserver:
+    <<: *dagster
+    command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/opt/dagster/home/workspace.yaml"]
+    ports:
+      - "127.0.0.1:${DAGSTER_PORT}:3000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/server_info', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  dagster-daemon:
+    <<: *dagster
+    command: ["dagster-daemon", "run", "-w", "/opt/dagster/home/workspace.yaml"]
+    healthcheck:
+      # `liveness-check` falla si el daemon no registra latidos recientes en la instancia.
+      test: ["CMD", "dagster-daemon", "liveness-check"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  pgdata:
+  mlflow-artifacts:
+  dagster-storage:

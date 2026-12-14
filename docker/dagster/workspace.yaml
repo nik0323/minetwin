@@ -1,0 +1,5 @@
+# Code location única: `orchestration/definitions.py` (montado en /opt/minetwin).
+load_from:
+  - python_module:
+      module_name: orchestration.definitions
+      location_name: minetwin
