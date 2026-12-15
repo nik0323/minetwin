@@ -57,3 +57,30 @@ def test_mlflow_health() -> None:
 def test_dagster_webserver_responds() -> None:
     port = os.environ.get("DAGSTER_PORT", "3000")
     assert http_status(f"http://127.0.0.1:{port}/server_info") == 200
+
+
+def test_dagster_code_location_loads_phase1_assets() -> None:
+    port = os.environ.get("DAGSTER_PORT", "3000")
+    query = """
+    { workspaceOrError { ... on Workspace { locationEntries { name locationOrLoadError {
+        __typename
+        ... on RepositoryLocation { repositories { assetNodes { assetKey { path } } } }
+        ... on PythonError { message }
+    } } } } }
+    """
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/graphql",
+        data=json.dumps({"query": query}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        payload = json.loads(response.read())
+    entries = payload["data"]["workspaceOrError"]["locationEntries"]
+    location = next(e for e in entries if e["name"] == "minetwin")["locationOrLoadError"]
+    assert location["__typename"] == "RepositoryLocation", location.get("message")
+    keys = {
+        "/".join(node["assetKey"]["path"])
+        for repo in location["repositories"]
+        for node in repo["assetNodes"]
+    }
+    assert {"raw_files", "silver_assay", "silver_duckdb", "data_quality_report"} <= keys
