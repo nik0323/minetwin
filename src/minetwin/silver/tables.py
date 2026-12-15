@@ -4,6 +4,7 @@ Cada tabla aplica una secuencia de reglas (`minetwin.silver.rules`). La primera 
 manda la fila a cuarentena y la saca de las reglas siguientes, así que **cada fila de bronze
 termina exactamente una vez en silver o en `quarantine`**; `load_audit` lo verifica por tabla.
 
+Litología recibe su dominio desde `configs/domain_mapping.csv` (Q10, Q14; ADR-021).
 Orden: survey, assay y lithology se limpian solos; collar usa los sondajes con survey válido (Q9);
 al final, las filas hijas cuyo sondaje no quedó en collar van a cuarentena (FK).
 """
@@ -15,6 +16,7 @@ import pandas as pd
 
 from minetwin.config import SilverConfig
 from minetwin.drillholes.intervals import GAP_COLUMNS, find_gaps
+from minetwin.geology.domains import DOMAIN_MAPPING, assign_domains, check_domain_assignment
 from minetwin.io.bronze import make_load_id
 from minetwin.schemas import silver as schemas
 from minetwin.silver.rules import (
@@ -79,6 +81,7 @@ class SilverTables:
     quarantine: pd.DataFrame
     interval_gaps: pd.DataFrame
     load_audit: pd.DataFrame
+    domain_mapping: pd.DataFrame
 
     def as_dict(self) -> dict[str, pd.DataFrame]:
         """Tablas por nombre (el nombre del archivo Parquet en `data/02_silver/`)."""
@@ -90,6 +93,7 @@ class SilverTables:
             "quarantine": self.quarantine,
             "interval_gaps": self.interval_gaps,
             "load_audit": self.load_audit,
+            "domain_mapping": self.domain_mapping,
         }
 
 
@@ -268,10 +272,13 @@ def _integer_codes(df: pd.DataFrame) -> "pd.Series[str]":
     return pd.Series(messages, index=df.index, dtype=object)
 
 
-def _build_lithology(bronze: pd.DataFrame, config: SilverConfig) -> _Stage:
+def _build_lithology(
+    bronze: pd.DataFrame, config: SilverConfig, domain_mapping: pd.DataFrame
+) -> _Stage:
     _require_columns(bronze, _LITHO_COLUMNS, "lithology")
     work = _start(bronze, bronze["HOLE_NUMBER"] + "@" + bronze["depth_from"])
     work["hole_id"] = work["HOLE_NUMBER"]
+    work["description"] = work["short_description"]
     work = _numbers(
         work, {"depth_from": "depth_from", "depth_to": "depth_to", "Rock_Code": "rock_code"}
     )
@@ -289,13 +296,15 @@ def _build_lithology(bronze: pd.DataFrame, config: SilverConfig) -> _Stage:
     integrity: list[tuple[str, Check]] = [
         ("PK", lambda df: check_duplicate_key(df, ["hole_id", "depth_from"])),
         ("Q6", lambda df: check_overlaps(df, key="record_key", tol=config.interval_tolerance_m)),
+        ("Q14", lambda df: check_domain_assignment(df, domain_mapping)),
     ]
     stage = _apply_in_two_phases(work, shape, integrity, "lithology")
+    # Q10: el dominio sale de la descripción (domain_mapping.csv), no de Rock_Domain/Rock_Code.
+    domains = assign_domains(stage.kept, domain_mapping)
     kept = stage.kept.assign(
-        rock_type=stage.kept["rock_type"],
-        description=stage.kept["short_description"],
-        rock_domain=stage.kept["Rock_Domain"],  # Q10: se resuelve en la tarea 1.4
         rock_code=stage.kept["rock_code"].astype("int64"),
+        domain=domains["domain"],
+        domain_group=domains["domain_group"],
     )
     return _Stage(kept=kept, quarantine=stage.quarantine, intervals=stage.intervals)
 
@@ -413,7 +422,10 @@ def _select(df: pd.DataFrame, schema_columns: Sequence[str], order: Sequence[str
 
 
 def build_silver(
-    bronze: Mapping[str, pd.DataFrame], source_sha256: Mapping[str, str], config: SilverConfig
+    bronze: Mapping[str, pd.DataFrame],
+    source_sha256: Mapping[str, str],
+    config: SilverConfig,
+    domain_mapping: pd.DataFrame,
 ) -> SilverTables:
     """Construye silver desde las tablas bronze (función pura).
 
@@ -422,6 +434,7 @@ def build_silver(
             columnas como texto más `_load_id`, `_source_file` y `_source_row`.
         source_sha256: SHA-256 del CSV de origen de cada tabla (para `load_audit`).
         config: parámetros de silver (`configs/silver.yaml`).
+        domain_mapping: mapeo litología → dominio (`minetwin.geology.domains.load_domain_mapping`).
 
     Returns:
         Tablas silver, cuarentena, gaps (Q7) y auditoría de carga; cada una validada con su
@@ -437,7 +450,7 @@ def build_silver(
         raise ValueError(msg)
     survey = _build_survey(bronze["survey"])
     assay = _build_assay(bronze["assay"], config)
-    lithology = _build_lithology(bronze["lithology"], config)
+    lithology = _build_lithology(bronze["lithology"], config, domain_mapping)
     collar = _build_collar(bronze["collar"], set(survey.kept["hole_id"]), config)
     survey = _enforce_parent(survey, "survey", collar)
     assay = _enforce_parent(assay, "assay", collar)
@@ -482,6 +495,7 @@ def build_silver(
         quarantine=quarantine,
         interval_gaps=gaps[["table_name", *GAP_COLUMNS]],
         load_audit=audit,
+        domain_mapping=domain_mapping.reset_index(drop=True),
     )
     validate_silver(tables)
     return tables
@@ -503,3 +517,4 @@ def validate_silver(tables: SilverTables) -> None:
     schemas.QUARANTINE.validate(tables.quarantine, lazy=True)
     schemas.INTERVAL_GAPS.validate(tables.interval_gaps, lazy=True)
     schemas.LOAD_AUDIT.validate(tables.load_audit, lazy=True)
+    DOMAIN_MAPPING.validate(tables.domain_mapping, lazy=True)

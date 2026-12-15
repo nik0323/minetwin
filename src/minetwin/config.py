@@ -180,6 +180,8 @@ class SilverConfig(_FrozenModel):
         interval_tolerance_m: tolerancia para traslapes y gaps entre intervalos (m).
         length_tolerance_m: tolerancia entre `Length` y `depth_to − depth_from` (m).
         suspect_collars: detección de coordenadas artificiales (Q12).
+        domain_mapping_csv: ruta, relativa a la raíz del repo, del mapeo litología → dominio
+            (Q10, Q14; `minetwin.geology.domains`).
     """
 
     coordinates: CoordinateMapping
@@ -187,6 +189,26 @@ class SilverConfig(_FrozenModel):
     interval_tolerance_m: float = Field(ge=0)
     length_tolerance_m: float = Field(ge=0)
     suspect_collars: SuspectCollarConfig
+    domain_mapping_csv: Path
+
+    @field_validator("domain_mapping_csv")
+    @classmethod
+    def _mapping_must_be_relative(cls, value: Path) -> Path:
+        if value.is_absolute() or value.as_posix().startswith("/"):
+            msg = f"la ruta debe ser relativa a la raíz del repo, no absoluta: {value}"
+            raise ValueError(msg)
+        return value
+
+    def domain_mapping_path(self, root: Path) -> Path:
+        """Ruta del mapeo litología → dominio.
+
+        Args:
+            root: raíz del repositorio.
+
+        Returns:
+            `root / domain_mapping_csv`.
+        """
+        return root / self.domain_mapping_csv
 
 
 def _read_yaml_mapping(path: Path) -> dict[str, object]:

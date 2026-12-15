@@ -15,6 +15,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from minetwin.config import SilverConfig, find_project_root, load_project_config, load_silver_config
+from minetwin.geology.domains import load_domain_mapping
 from minetwin.io.bronze import bronze_metadata, read_bronze
 from minetwin.silver.tables import TABLES, SilverTables, build_silver
 
@@ -26,6 +27,7 @@ SILVER_TABLES: tuple[str, ...] = (
     "quarantine",
     "interval_gaps",
     "load_audit",
+    "domain_mapping",
 )
 
 
@@ -83,7 +85,7 @@ def read_silver(silver_dir: Path, table: str) -> pd.DataFrame:
 
 
 def build_silver_from_bronze(
-    bronze_dir: Path, silver_dir: Path, config: SilverConfig
+    bronze_dir: Path, silver_dir: Path, config: SilverConfig, domain_mapping: pd.DataFrame
 ) -> SilverTables:
     """Lee bronze, construye y valida silver, y lo escribe.
 
@@ -91,12 +93,13 @@ def build_silver_from_bronze(
         bronze_dir: directorio `data/01_bronze/`.
         silver_dir: directorio `data/02_silver/`.
         config: parámetros de silver.
+        domain_mapping: mapeo litología → dominio (`load_domain_mapping`).
 
     Returns:
         Las tablas escritas.
     """
     frames, hashes = read_bronze_tables(bronze_dir)
-    tables = build_silver(frames, hashes, config)
+    tables = build_silver(frames, hashes, config, domain_mapping)
     write_silver(tables, silver_dir)
     return tables
 
@@ -135,7 +138,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = load_silver_config(root / "configs" / "silver.yaml")
     try:
         tables = build_silver_from_bronze(
-            project.paths.resolve("bronze", root), project.paths.resolve("silver", root), config
+            project.paths.resolve("bronze", root),
+            project.paths.resolve("silver", root),
+            config,
+            load_domain_mapping(config.domain_mapping_path(root)),
         )
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)

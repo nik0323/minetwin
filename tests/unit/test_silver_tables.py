@@ -21,6 +21,7 @@ CONFIG = SilverConfig.model_validate(
         "interval_tolerance_m": 0.001,
         "length_tolerance_m": 0.01,
         "suspect_collars": {"min_points": 5, "tolerance_m": 0.01},
+        "domain_mapping_csv": "configs/domain_mapping.csv",
     }
 )
 
@@ -59,9 +60,25 @@ def bronze(table: str, columns: list[str], rows: Sequence[Sequence[str | None]])
 
 
 def litho_row(
-    hole: str, f: str, t: str, code: str = "4", domain: str | None = "Marble"
+    hole: str,
+    f: str,
+    t: str,
+    code: str = "4",
+    domain: str | None = "Marble",
+    rock: tuple[str, str] = ("MRWH", "Marble White"),
 ) -> list[str | None]:
-    return [hole, f, t, "MRWH", "Marble White", domain, code, *[None] * 6]
+    return [hole, f, t, rock[0], rock[1], domain, code, *[None] * 6]
+
+
+MAPPING = pd.DataFrame(
+    {
+        "description": ["Marble White", "Marble Banded", "Marble Breccia"],
+        "rock_type": ["MRWH", "MRBA", "MRBX"],
+        "domain": ["Marble", "Marble", "Breccia"],
+        "domain_code": pd.array([4, 4, 6], dtype="int64"),
+        "domain_group": ["Host_Rock", "Host_Rock", "Breccia"],
+    }
+).astype({"description": "str", "rock_type": "str", "domain": "str", "domain_group": "str"})
 
 
 def assay_row(
@@ -104,7 +121,9 @@ def base_bronze() -> dict[str, pd.DataFrame]:
             LITHO_COLS,
             [
                 litho_row("05QD-179", "0", "5"),
-                litho_row("05QD-179", "5", "9.5", code="13", domain=None),
+                litho_row(  # Q10: Rock_Code 13 sin Rock_Domain → Breccia por la descripción
+                    "05QD-179", "5", "9.5", code="13", domain=None, rock=("MRBX", "Marble Breccia")
+                ),
             ],
         ),
     }
@@ -114,7 +133,7 @@ SHA = {t: "a" * 64 for t in ("collar", "survey", "assay", "lithology")}
 
 
 def build(tables: dict[str, pd.DataFrame]) -> SilverTables:
-    return build_silver(tables, SHA, CONFIG)
+    return build_silver(tables, SHA, CONFIG, MAPPING)
 
 
 def quarantined(result: SilverTables, table: str) -> pd.DataFrame:
@@ -163,11 +182,17 @@ def test_assay_censoring_and_missing_elements_q3_q4() -> None:
     assert assay["zn_ppm"].isna().all()
 
 
-def test_lithology_drops_unnamed_columns_q15_and_keeps_raw_domain() -> None:
+def test_lithology_drops_unnamed_columns_q15_and_assigns_domains_q10() -> None:
     litho = build(base_bronze()).lithology
     assert not any(c.startswith("unnamed_") for c in litho.columns)
+    assert "rock_domain" not in litho.columns
     assert litho["rock_code"].tolist() == [4, 13]
-    assert pd.isna(litho["rock_domain"].tolist()[1])  # Q10 se resuelve en la tarea 1.4
+    assert litho["domain"].tolist() == ["Marble", "Breccia"]
+    assert litho["domain_group"].tolist() == ["Host_Rock", "Breccia"]
+
+
+def test_domain_mapping_is_a_silver_table() -> None:
+    pd.testing.assert_frame_equal(build(base_bronze()).domain_mapping, MAPPING)
 
 
 def test_interval_gaps_are_recorded_q7() -> None:
@@ -230,6 +255,7 @@ def dirty_bronze() -> dict[str, pd.DataFrame]:
             litho_row("05QD-179", "4", "9"),  # Q6 parcial con la anterior
             [*litho_row("05QD-179", "9", "12")[:7], "x", *[None] * 5],  # Q15
             litho_row("05QD-179", "12", "13", code="X"),  # TYPE
+            litho_row("05QD-179", "13", "14", code="2", rock=("MRBA", "Marble Breccia")),  # Q14
         ],
     )
     return tables
@@ -305,6 +331,7 @@ def test_lithology_rules() -> None:
         "05QD-179@4@3": "Q6",
         "05QD-179@9@4": "Q15",
         "05QD-179@12@5": "TYPE",
+        "05QD-179@13@6": "Q14",
     }
 
 
@@ -312,7 +339,12 @@ def test_gaps_ignore_holes_left_by_q6_and_pk_quarantine() -> None:
     # S3/S4 (4–6 m, Q6) y S1 (10–12 m, PK) se muestrearon: no son gaps. S6 (LENGTH) y S8 (RANGE)
     # no tienen un intervalo confiable, así que 6–10 m y 12+ m sí cuentan como no muestreados.
     gaps = build(dirty_bronze()).interval_gaps
-    assert list(gaps.itertuples(index=False, name=None)) == [("assay", "05QD-179", 6.0, 10.0)]
+    # En litología, 9–13 m solo tenía filas rechazadas por forma (Q15, TYPE); el Q14 (13–14 m)
+    # sí es un intervalo registrado.
+    assert list(gaps.itertuples(index=False, name=None)) == [
+        ("assay", "05QD-179", 6.0, 10.0),
+        ("lithology", "05QD-179", 9.0, 13.0),
+    ]
 
 
 def test_fk_detail_explains_parent_quarantine() -> None:

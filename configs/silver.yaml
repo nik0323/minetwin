@@ -31,3 +31,7 @@ suspect_collars:
   #  listó 11. 08QD-570 es el punto de partida y podría ser real, pero se marca igual.]
   min_points: 5
   tolerance_m: 0.01
+
+# Q10, Q14 — mapeo litología → dominio, escrito a mano desde la tabla de codificación original
+# (formato ancho). Un test de integración verifica que coincide con el original (ADR-021).
+domain_mapping_csv: configs/domain_mapping.csv
