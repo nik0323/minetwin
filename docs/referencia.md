@@ -31,6 +31,10 @@ agrega módulos.
 
 ::: minetwin.drillholes.intervals
 
+## Dominios geológicos
+
+::: minetwin.geology.domains
+
 ## Reglas de calidad (silver)
 
 ::: minetwin.silver.rules
