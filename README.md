@@ -24,12 +24,13 @@ Los datos no se versionan. Con el `.zip` entregado en `data/`:
 
 ```bash
 make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
-make pipeline  # Dagster: verifica crudos → bronze → silver → silver.duckdb → reporte de calidad
+make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → trazas 3D (gold)
 ```
 
-El reporte queda en `reports/data_quality.md` y silver en `data/02_silver/` (Parquet y
-`silver.duckdb`). Cada paso existe también por separado: `make bronze`, `make silver`,
-`make quality`. Con el stack levantado, el job `fase1_ingesta` se lanza desde Dagster.
+El reporte queda en `reports/data_quality.md`, silver en `data/02_silver/` (Parquet y
+`silver.duckdb`) y las trazas desurveyadas en `data/03_gold/drillhole_traces.parquet`. Cada paso
+de la Fase 1 existe también por separado: `make bronze`, `make silver`, `make quality`. Con el
+stack levantado, los jobs `fase1_ingesta` y `pipeline` se lanzan desde Dagster.
 
 | Servicio | URL local |
 |---|---|
