@@ -18,6 +18,19 @@ make down      # baja el stack (los volúmenes se conservan)
 make docs      # sirve la documentación en http://127.0.0.1:8000
 ```
 
+### Pipeline de datos (Fase 1)
+
+Los datos no se versionan. Con el `.zip` entregado en `data/`:
+
+```bash
+make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
+make pipeline  # Dagster: verifica crudos → bronze → silver → silver.duckdb → reporte de calidad
+```
+
+El reporte queda en `reports/data_quality.md` y silver en `data/02_silver/` (Parquet y
+`silver.duckdb`). Cada paso existe también por separado: `make bronze`, `make silver`,
+`make quality`. Con el stack levantado, el job `fase1_ingesta` se lanza desde Dagster.
+
 | Servicio | URL local |
 |---|---|
 | Dagster | http://127.0.0.1:3000 |
