@@ -5,7 +5,7 @@
 
 ## Posición actual
 - **Fase activa:** 1 — Ingesta y capa bronze/silver (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 1.4 — `domain_mapping.csv` largo (resolver Q10, Q14).
+- **Tarea activa:** 1.5 — Reporte automático de calidad `reports/data_quality.md` (reproduce y amplía §2.3 de `data/auditoria_dataset.md`).
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -62,9 +62,18 @@
   - Q12: la serie artificial tiene **17 collars, no 11**: 08QD-570…576, 08QDR-564/566, 08QPD-010…017 (paso exacto
     +8.87 E, +290.35 N, +4.47 Z). 08QD-570 es el punto de partida, junto a 08QD-567/568, y podría ser real.
   - Survey 07QD-459 a 0 m trae azimut y dip `"NULL"` como texto → cuarentena (TYPE).
-  - 1 litología con Rock_Code 2 y Rock_Domain vacío (además de las 889 de código 13) → considerar en la 1.4.
+  - 1 litología con Rock_Code 2 y Rock_Domain vacío (además de las 889 de código 13) → resuelta en la 1.4 (Q14).
   - Gaps: 178 (la auditoría contó 179 incluyendo el intervalo negativo de Q5).
   - DuckDB: silver queda en Parquet; la carga a DuckDB (DoD de la fase) se hace en la 1.6 con los assets.
+- 2026-12-14: **tarea 1.4 cerrada** (rama `feat/1.4-domain-mapping`). `configs/domain_mapping.csv` escrito a mano
+  (26 descripciones → 8 dominios, códigos 1–8 y grupos de la tabla original), clave = descripción (no `rock_type`,
+  que es ambiguo en los datos). `minetwin.geology.domains`: `load_domain_mapping` (esquema pandera: claves únicas,
+  dominio ↔ código 1 a 1, un grupo por dominio), `check_domain_assignment` (regla Q14), `assign_domains` (Q10),
+  `parse_codification_table` + `compare_with_codification` (contraste con el original: **sin diferencias**).
+  Silver: litología con `domain`/`domain_group` (sale `rock_domain`), nueva tabla `domain_mapping`, regla Q14;
+  `silver.yaml: domain_mapping_csv`. ADR-021. 239 tests, cobertura 100 %. Datos reales: 9 596 litologías con
+  dominio (Breccia 1 558 = 671 + 887 de código 13), 1 en cuarentena Q14: 08QD-565 54.44–82.29 m (`MRBA` = Marble
+  Banded, pero descripción "Marble Breccia" y Rock_Code 2).
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
@@ -73,9 +82,10 @@
 - [ ] Límite de detección de Au por campaña/laboratorio y existencia de datos QA/QC (estándares, blancos, duplicados).
   Mientras tanto DL = 5 ppb `[SUPUESTO]` (`configs/silver.yaml`). Preguntar además qué muestra de cada par Q6
   (mismo intervalo, números consecutivos) es la original y cuál el duplicado de campo.
+- [ ] 08QD-565, 54.44–82.29 m: ¿mármol bandeado (`MRBA`) o brecha de mármol (descripción)? Hoy en cuarentena (Q14).
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 021); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 022); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - Los targets `pipeline` y `anonymize` del `Makefile` se agregan en las tareas que los implementan (Fase 1).
 - `data/00_raw/` está en solo lectura y se puebla con `make raw` (se niega si ya tiene datos). Si el profesor
