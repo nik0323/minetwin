@@ -1,0 +1,186 @@
+"""Assets Dagster de la Fase 1: raw → bronze → silver → DuckDB + reporte (PLAN §9.1).
+
+Solo orquesta (CLAUDE.md): cada asset llama a `minetwin.*` y publica metadata (filas, `load_id`,
+hash, rutas). Dagster registra además la duración de cada paso.
+
+- `raw_files`: resume `data/00_raw/`; su check bloqueante `coincide_con_manifiesto` impide que
+  corra nada aguas abajo si un archivo crudo cambió (PLAN §3.4).
+- `bronze_<tabla>`: una tabla por CSV de `configs/ingest.yaml`.
+- `silver_<tabla>`: tablas silver, cuarentena, gaps, auditoría y mapeo de dominios; checks
+  `filas_cuadran` y `esquemas_pandera` sobre `silver_load_audit`.
+- `silver_duckdb`: base DuckDB con todas las tablas silver.
+- `data_quality_report`: `reports/data_quality.md`.
+"""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import dagster as dg
+from pandera.errors import SchemaErrors
+
+from minetwin.config import find_project_root, load_ingest_config
+from minetwin.geology.domains import load_domain_mapping
+from minetwin.io.bronze import ingest_bronze
+from minetwin.io.manifest import read_manifest, verify_raw
+from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze
+from minetwin.silver.duckdb_load import DUCKDB_NAME, load_silver_duckdb
+from minetwin.silver.report import REPORT_NAME, read_silver_tables, write_quality_report
+from minetwin.silver.tables import TABLES, validate_silver
+from orchestration.resources import ProjectPaths
+
+# Las claves de los assets se fijan al cargar las definiciones, con las tablas de
+# `configs/ingest.yaml` del repositorio (montado en el contenedor de Dagster).
+_DEFINITIONS_ROOT = find_project_root(Path(__file__).parent)
+BRONZE_TABLES: tuple[str, ...] = tuple(
+    sorted(load_ingest_config(_DEFINITIONS_ROOT / "configs" / "ingest.yaml").tables)
+)
+BRONZE_KEYS: tuple[dg.AssetKey, ...] = tuple(dg.AssetKey(f"bronze_{t}") for t in BRONZE_TABLES)
+SILVER_KEYS: tuple[dg.AssetKey, ...] = tuple(dg.AssetKey(f"silver_{t}") for t in SILVER_TABLES)
+
+_RAW_CHECK = "coincide_con_manifiesto"
+
+
+@dg.asset(
+    group_name="raw",
+    check_specs=[dg.AssetCheckSpec(_RAW_CHECK, asset="raw_files", blocking=True)],
+    description="Archivos crudos de data/00_raw (solo lectura) y su manifiesto SHA-256.",
+)
+def raw_files(paths: ProjectPaths) -> dg.MaterializeResult:
+    """Verifica `data/00_raw/` contra `data/raw_manifest.json`."""
+    manifest_path = paths.layer("raw_manifest")
+    manifest = read_manifest(manifest_path)
+    diff = verify_raw(paths.layer("raw"), manifest)
+    return dg.MaterializeResult(
+        metadata={
+            "archivos": len(manifest.files),
+            "bytes": sum(e.size_bytes for e in manifest.files),
+            "zip_origen": manifest.source.name if manifest.source else "(ninguno)",
+            "manifiesto": dg.MetadataValue.path(str(manifest_path)),
+        },
+        check_results=[
+            dg.AssetCheckResult(
+                check_name=_RAW_CHECK,
+                passed=diff.ok,
+                severity=dg.AssetCheckSeverity.ERROR,
+                metadata={"diferencias": diff.describe()},
+            )
+        ],
+    )
+
+
+@dg.multi_asset(
+    name="bronze",
+    specs=[
+        dg.AssetSpec(
+            f"bronze_{t}",
+            deps=["raw_files"],
+            group_name="bronze",
+            description=f"Tabla bronze `{t}`: CSV crudo como texto + metadata de carga (ADR-019).",
+        )
+        for t in BRONZE_TABLES
+    ],
+)
+def bronze(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Carga cada CSV de `configs/ingest.yaml` a `data/01_bronze/<tabla>.parquet`."""
+    results = ingest_bronze(
+        paths.layer("raw"), paths.layer("raw_manifest"), paths.layer("bronze"), paths.ingest()
+    )
+    for result in results:
+        yield dg.MaterializeResult(
+            asset_key=f"bronze_{result.table_name}",
+            metadata={
+                "filas": result.rows,
+                "load_id": result.load_id,
+                "ruta": dg.MetadataValue.path(str(result.path)),
+            },
+        )
+
+
+@dg.multi_asset(
+    name="silver",
+    specs=[
+        dg.AssetSpec(
+            f"silver_{t}",
+            deps=[f"bronze_{b}" for b in TABLES],
+            group_name="silver",
+            description=f"Tabla silver `{t}` (reglas Q1–Q15, cuarentena; ADR-020, ADR-021).",
+        )
+        for t in SILVER_TABLES
+    ],
+    check_specs=[
+        dg.AssetCheckSpec("filas_cuadran", asset="silver_load_audit"),
+        dg.AssetCheckSpec("esquemas_pandera", asset="silver_load_audit"),
+    ],
+)
+def silver(paths: ProjectPaths) -> Iterator[dg.MaterializeResult | dg.AssetCheckResult]:
+    """Construye `data/02_silver/` desde bronze y verifica la contabilidad y los esquemas."""
+    config = paths.silver()
+    silver_dir = paths.layer("silver")
+    tables = build_silver_from_bronze(
+        paths.layer("bronze"),
+        silver_dir,
+        config,
+        load_domain_mapping(config.domain_mapping_path(paths.root_path())),
+    )
+    for name, df in tables.as_dict().items():
+        metadata: dict[str, int] = {"filas": len(df)}
+        if name == "quarantine":
+            counts = df.groupby(["table_name", "rule"]).size().reset_index(name="n")
+            for table, rule, n in counts.itertuples(index=False, name=None):
+                metadata[f"{table}.{rule}"] = int(n)
+        yield dg.MaterializeResult(asset_key=f"silver_{name}", metadata=metadata)
+
+    audit = tables.load_audit
+    adds_up = bool((audit["rows_in"] == audit["rows_ok"] + audit["rows_quarantined"]).all())
+    yield dg.AssetCheckResult(
+        asset_key="silver_load_audit",
+        check_name="filas_cuadran",
+        passed=adds_up,
+        metadata={"filas_bronze": int(audit["rows_in"].sum())},
+    )
+    try:
+        validate_silver(read_silver_tables(silver_dir))
+        errors = ""
+    except SchemaErrors as exc:
+        errors = str(exc)
+    yield dg.AssetCheckResult(
+        asset_key="silver_load_audit",
+        check_name="esquemas_pandera",
+        passed=not errors,
+        metadata={"errores": errors or "ninguno"},
+    )
+
+
+@dg.asset(
+    deps=list(SILVER_KEYS),
+    group_name="silver",
+    description="Base DuckDB con las tablas silver (data/02_silver/silver.duckdb).",
+)
+def silver_duckdb(paths: ProjectPaths) -> dg.MaterializeResult:
+    """Carga los Parquet de silver a DuckDB."""
+    db_path = paths.layer("silver") / DUCKDB_NAME
+    counts = load_silver_duckdb(paths.layer("silver"), db_path, SILVER_TABLES)
+    return dg.MaterializeResult(metadata={"ruta": dg.MetadataValue.path(str(db_path)), **counts})
+
+
+@dg.asset(
+    deps=[*SILVER_KEYS, *BRONZE_KEYS],
+    group_name="reports",
+    description="Reporte de calidad de datos Q1–Q15 (reports/data_quality.md).",
+)
+def data_quality_report(paths: ProjectPaths) -> dg.MaterializeResult:
+    """Escribe el reporte de calidad desde silver y bronze."""
+    out = paths.layer("reports") / REPORT_NAME
+    text = write_quality_report(paths.layer("silver"), paths.layer("bronze"), out, paths.silver())
+    return dg.MaterializeResult(
+        metadata={"ruta": dg.MetadataValue.path(str(out)), "reporte": dg.MetadataValue.md(text)}
+    )
+
+
+phase1_assets: list[dg.AssetsDefinition] = [
+    raw_files,
+    bronze,
+    silver,
+    silver_duckdb,
+    data_quality_report,
+]
