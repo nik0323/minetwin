@@ -5,7 +5,7 @@
 
 ## Posición actual
 - **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 2.2 — Merge de intervalos y coordenadas de puntos medios.
+- **Tarea activa:** 2.3 — dbt-duckdb: modelos gold tabulares con tests.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -109,6 +109,17 @@
   es físicamente imposible → muy probablemente en esos sondajes el dip positivo significa "hacia abajo". 4 sondajes
   tienen signos mezclados (05QD-179, 05QD-180, 05QD-202, 07QD-500). Las trazas siguen el dato `[SUPUESTO]` hasta que
   el profesor confirme; cambiarlo sería un parámetro nuevo en config (sin tocar los datos crudos).
+- 2026-12-14: **tarea 2.2 cerrada** (rama `feat/2.2-intervals-merge`). `merge_intervals` (en
+  `minetwin.drillholes.intervals`, puro): por sondaje, segmentos entre todos los bordes de ensayos y litología;
+  cada segmento hereda el ensayo y la litología que lo contienen; los tramos sin ninguno no generan segmento;
+  bordes a ≤ 1 mm se fusionan (`interval_tolerance_m`). Propiedad (hypothesis): **conservación de metal y de
+  largos**. `minetwin.drillholes.merged`: `add_midpoints` (con `locate` de la 2.1), `build_intervals_merged`,
+  `write_intervals_merged` → `data/03_gold/intervals_merged.parquet` (esquema `INTERVALS_MERGED`: sin traslapes,
+  length = to − from). `minetwin.io.parquet.write_parquet_atomic` reemplaza tres escrituras duplicadas. Asset
+  `intervals_merged` (gold). 312 tests, cobertura 100 %. Datos reales: 35 136 segmentos (34 390 con ensayo y
+  dominio); metros y metal Au **idénticos** a silver; 223.8 m ensayados sin litología. Au ponderado por dominio
+  reproduce la auditoría §2.2: Breccia 1 498, Skarn 474, Fine-clastic 324, Marble 254, Carbonates 168, N.R 100,
+  QDP 68, Coarse-clastic 40 ppb.
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
