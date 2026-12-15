@@ -10,6 +10,7 @@ from pathlib import Path
 
 import dagster as dg
 import duckdb
+import pandas as pd
 import pytest
 from orchestration.assets import BRONZE_KEYS, SILVER_KEYS, phase1_assets
 from orchestration.definitions import defs
@@ -53,6 +54,7 @@ ALL_KEYS = {
     *SILVER_KEYS,
     dg.AssetKey("silver_duckdb"),
     dg.AssetKey("data_quality_report"),
+    dg.AssetKey("drillhole_traces"),
 }
 
 
@@ -81,7 +83,10 @@ def test_definitions_load() -> None:
     dg.Definitions.validate_loadable(defs)
     keys = set(defs.resolve_asset_graph().get_all_asset_keys())
     assert keys == ALL_KEYS
-    assert defs.resolve_job_def("fase1_ingesta").name == "fase1_ingesta"
+    phase1 = defs.resolve_job_def("fase1_ingesta").asset_layer.selected_asset_keys
+    assert dg.AssetKey("drillhole_traces") not in phase1
+    assert dg.AssetKey("silver_duckdb") in phase1
+    assert defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys == ALL_KEYS
 
 
 def test_materialize_phase1(tmp_path: Path) -> None:
@@ -110,6 +115,8 @@ def test_materialize_phase1(tmp_path: Path) -> None:
         ]
     report = (root / "reports" / "data_quality.md").read_text(encoding="utf-8")
     assert "Ejercicio académico" in report
+    traces = pd.read_parquet(root / "data" / "03_gold" / "drillhole_traces.parquet")
+    assert sorted(traces["hole_id"].unique()) == ["05QD-179", "08QD-200"]
 
 
 def test_bronze_metadata_has_rows_and_load_id(tmp_path: Path) -> None:

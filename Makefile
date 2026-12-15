@@ -68,5 +68,5 @@ silver:  ## Construye data/02_silver desde bronze (reglas Q1–Q15, cuarentena, 
 quality:  ## Escribe reports/data_quality.md desde silver (reporte de calidad Q1–Q15)
 	uv run python -m minetwin.silver.report
 
-pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte)
-	uv run dagster job execute -m orchestration.definitions -j fase1_ingesta
+pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold)
+	uv run dagster job execute -m orchestration.definitions -j pipeline
