@@ -15,13 +15,19 @@ from minetwin.config import (
     load_project_config,
     load_silver_config,
 )
-from minetwin.io.bronze import ingest_bronze
+from minetwin.geology.domains import (
+    compare_with_codification,
+    load_domain_mapping,
+    parse_codification_table,
+)
+from minetwin.io.bronze import ingest_bronze, read_bronze
 from minetwin.silver.build import build_silver_from_bronze
 from minetwin.silver.tables import SilverTables
 
 ROOT = find_project_root(Path(__file__).parent)
 PROJECT = load_project_config(ROOT / "configs" / "project.yaml")
 MANIFEST = PROJECT.paths.resolve("raw_manifest", ROOT)
+CONFIG = load_silver_config(ROOT / "configs" / "silver.yaml")
 
 pytestmark = pytest.mark.skipif(
     not MANIFEST.is_file(), reason="sin data/raw_manifest.json (datos no versionados)"
@@ -29,18 +35,24 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module")
-def silver(tmp_path_factory: pytest.TempPathFactory) -> SilverTables:
-    bronze_dir = tmp_path_factory.mktemp("bronze")
+def bronze_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    out = tmp_path_factory.mktemp("bronze")
     ingest_bronze(
         PROJECT.paths.resolve("raw", ROOT),
         MANIFEST,
-        bronze_dir,
+        out,
         load_ingest_config(ROOT / "configs" / "ingest.yaml"),
     )
+    return out
+
+
+@pytest.fixture(scope="module")
+def silver(bronze_dir: Path, tmp_path_factory: pytest.TempPathFactory) -> SilverTables:
     return build_silver_from_bronze(
         bronze_dir,
         tmp_path_factory.mktemp("silver"),
-        load_silver_config(ROOT / "configs" / "silver.yaml"),
+        CONFIG,
+        load_domain_mapping(CONFIG.domain_mapping_path(ROOT)),
     )
 
 
@@ -53,6 +65,7 @@ def test_quarantine_by_rule(silver: SilverTables) -> None:
         ("assay", "Q5"): 1,  # 07QD-455, 50.6 → 25.3 m
         ("assay", "Q6"): 493,
         ("lithology", "Q6"): 2,
+        ("lithology", "Q14"): 1,  # 08QD-565: MRBA (Marble) con "Marble Breccia" y Rock_Code 2
     }
 
 
@@ -62,7 +75,7 @@ def test_rows_add_up(silver: SilverTables) -> None:
         "collar": 264,
         "survey": 1237,
         "assay": 33966,
-        "lithology": 9597,
+        "lithology": 9596,
     }
 
 
@@ -83,3 +96,16 @@ def test_gaps_q7(silver: SilverTables) -> None:
 
 def test_censored_gold_q4(silver: SilverTables) -> None:
     assert int(silver.assay["au_below_dl"].sum()) == 11929
+
+
+def test_domains_q10(silver: SilverTables) -> None:
+    litho = silver.lithology
+    assert litho["domain"].notna().all()
+    assert (litho.loc[litho["rock_code"] == 13, "domain"] == "Breccia").all()
+    assert int((litho["rock_code"] == 13).sum()) == 887
+
+
+def test_hand_written_mapping_matches_original_codification_q14(bronze_dir: Path) -> None:
+    wide = read_bronze(bronze_dir / "domain_codification.parquet").to_pandas()
+    mapping = load_domain_mapping(CONFIG.domain_mapping_path(ROOT))
+    assert compare_with_codification(mapping, parse_codification_table(wide)) == []

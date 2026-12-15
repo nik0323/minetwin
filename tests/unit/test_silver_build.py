@@ -5,7 +5,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from minetwin.config import SilverConfig
+from minetwin.config import SilverConfig, find_project_root
+from minetwin.geology.domains import load_domain_mapping
 from minetwin.io.bronze import to_arrow, write_bronze
 from minetwin.io.readers import parse_csv_text
 from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze, main, read_silver
@@ -36,7 +37,11 @@ CONFIG = SilverConfig.model_validate(
         "interval_tolerance_m": 0.001,
         "length_tolerance_m": 0.01,
         "suspect_collars": {"min_points": 5, "tolerance_m": 0.01},
+        "domain_mapping_csv": "configs/domain_mapping.csv",
     }
+)
+MAPPING = load_domain_mapping(
+    find_project_root(Path(__file__).parent) / "configs" / "domain_mapping.csv"
 )
 
 
@@ -49,7 +54,7 @@ def write_bronze_tables(bronze_dir: Path) -> None:
 
 def test_build_writes_every_silver_table(tmp_path: Path) -> None:
     write_bronze_tables(tmp_path / "bronze")
-    tables = build_silver_from_bronze(tmp_path / "bronze", tmp_path / "silver", CONFIG)
+    tables = build_silver_from_bronze(tmp_path / "bronze", tmp_path / "silver", CONFIG, MAPPING)
     for name in SILVER_TABLES:
         assert (tmp_path / "silver" / f"{name}.parquet").is_file(), name
     quarantine = read_silver(tmp_path / "silver", "quarantine")
@@ -62,7 +67,7 @@ def test_build_writes_every_silver_table(tmp_path: Path) -> None:
 
 def test_silver_roundtrip_preserves_values_and_dtypes(tmp_path: Path) -> None:
     write_bronze_tables(tmp_path / "bronze")
-    tables = build_silver_from_bronze(tmp_path / "bronze", tmp_path / "silver", CONFIG)
+    tables = build_silver_from_bronze(tmp_path / "bronze", tmp_path / "silver", CONFIG, MAPPING)
     for name, df in tables.as_dict().items():
         back = read_silver(tmp_path / "silver", name)
         pd.testing.assert_frame_equal(back, df, check_dtype=True, obj=name)
@@ -70,8 +75,8 @@ def test_silver_roundtrip_preserves_values_and_dtypes(tmp_path: Path) -> None:
 
 def test_build_is_reproducible(tmp_path: Path) -> None:
     write_bronze_tables(tmp_path / "bronze")
-    build_silver_from_bronze(tmp_path / "bronze", tmp_path / "s1", CONFIG)
-    build_silver_from_bronze(tmp_path / "bronze", tmp_path / "s2", CONFIG)
+    build_silver_from_bronze(tmp_path / "bronze", tmp_path / "s1", CONFIG, MAPPING)
+    build_silver_from_bronze(tmp_path / "bronze", tmp_path / "s2", CONFIG, MAPPING)
     for name in SILVER_TABLES:
         file = f"{name}.parquet"
         assert (tmp_path / "s1" / file).read_bytes() == (tmp_path / "s2" / file).read_bytes(), name
@@ -81,7 +86,7 @@ def test_missing_bronze_table_is_reported(tmp_path: Path) -> None:
     write_bronze_tables(tmp_path / "bronze")
     (tmp_path / "bronze" / "survey.parquet").unlink()
     with pytest.raises(FileNotFoundError, match="survey"):
-        build_silver_from_bronze(tmp_path / "bronze", tmp_path / "silver", CONFIG)
+        build_silver_from_bronze(tmp_path / "bronze", tmp_path / "silver", CONFIG, MAPPING)
 
 
 def write_project(root: Path) -> None:
@@ -99,7 +104,13 @@ def write_project(root: Path) -> None:
     (configs / "silver.yaml").write_text(
         "coordinates: {x: eastwest_decimal, y: northsouth_decimal, z: elevation}\n"
         "au_detection_limit_ppb: 5.0\ninterval_tolerance_m: 0.001\nlength_tolerance_m: 0.01\n"
-        "suspect_collars: {min_points: 5, tolerance_m: 0.01}\n",
+        "suspect_collars: {min_points: 5, tolerance_m: 0.01}\n"
+        "domain_mapping_csv: configs/domain_mapping.csv\n",
+        encoding="utf-8",
+    )
+    (configs / "domain_mapping.csv").write_text(
+        "description,rock_type,domain,domain_code,domain_group\n"
+        "Marble White,MRWH,Marble,4,Host_Rock\n",
         encoding="utf-8",
     )
 

@@ -154,6 +154,7 @@ au_detection_limit_ppb: 5.0
 interval_tolerance_m: 0.001
 length_tolerance_m: 0.01
 suspect_collars: {min_points: 5, tolerance_m: 0.01}
+domain_mapping_csv: configs/domain_mapping.csv
 """
 
 
@@ -173,6 +174,7 @@ def test_load_silver_config(tmp_path: Path) -> None:
         ("interval_tolerance_m: 0.001", "interval_tolerance_m: -1"),
         ("min_points: 5", "min_points: 2"),
         ("z: elevation}", "z: eastwest_decimal}"),  # columna repetida
+        ("configs/domain_mapping.csv", "/abs/domain_mapping.csv"),  # ruta absoluta
     ],
 )
 def test_invalid_silver_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:

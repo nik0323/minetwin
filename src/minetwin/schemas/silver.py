@@ -13,7 +13,19 @@ import pandera.pandas as pa
 
 from minetwin.drillholes.intervals import find_overlaps
 
-RULE_CODES: tuple[str, ...] = ("TYPE", "RANGE", "PK", "FK", "LENGTH", "Q5", "Q6", "Q8", "Q9", "Q15")
+RULE_CODES: tuple[str, ...] = (
+    "TYPE",
+    "RANGE",
+    "PK",
+    "FK",
+    "LENGTH",
+    "Q5",
+    "Q6",
+    "Q8",
+    "Q9",
+    "Q14",
+    "Q15",
+)
 """Códigos de regla de la cuarentena: Qn = auditoría §2.3; el resto, reglas de esquema."""
 
 
@@ -106,7 +118,8 @@ LITHOLOGY = pa.DataFrameSchema(
         "rock_type": _text(),
         "description": _text(nullable=True),
         "rock_code": pa.Column("int64"),
-        "rock_domain": _text(nullable=True),
+        "domain": _text(),
+        "domain_group": _text(),
         **_LINEAGE,
     },
     checks=_INTERVAL_CHECKS,
