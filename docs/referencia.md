@@ -47,6 +47,10 @@ agrega módulos.
 
 ::: minetwin.silver.build
 
+## Carga a DuckDB
+
+::: minetwin.silver.duckdb_load
+
 ## Reporte de calidad
 
 ::: minetwin.silver.report
