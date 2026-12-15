@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 authors = [{ name = "Nicolás Santana" }]
 dependencies = [
+    "duckdb>=2.0.1",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
     "pandera[pandas]>=0.36.0",
@@ -32,10 +33,13 @@ docs = [
     "mkdocs-material>=9.8.2",
     "mkdocstrings-python>=2.0.11",
 ]
+orchestration = [
+    "dagster==1.13.33",
+]
 
 [tool.uv]
-# `uv sync` instala también el grupo docs (MkDocs), usado por `make docs` y CI.
-default-groups = ["dev", "docs"]
+# `uv sync` instala también docs (MkDocs) y orchestration (Dagster, misma versión que la imagen).
+default-groups = ["dev", "docs", "orchestration"]
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14"]
@@ -74,7 +78,7 @@ convention = "google"
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "orchestration"]
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 
@@ -83,6 +87,12 @@ plugins = ["pydantic.mypy"]
 module = "tests.*"
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
+
+[[tool.mypy.overrides]]
+# Dagster lee en tiempo de ejecución las anotaciones de retorno de los assets y no reconoce
+# genéricos parametrizados (`MaterializeResult[None]` rompe la carga de las definiciones).
+module = "orchestration.*"
+disallow_any_generics = false
 
 # --- pytest ---------------------------------------------------------------
 [tool.pytest.ini_options]
