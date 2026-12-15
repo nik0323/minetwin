@@ -39,6 +39,14 @@ agrega módulos.
 
 ::: minetwin.drillholes.traces
 
+## Intervalos combinados (gold)
+
+::: minetwin.drillholes.merged
+
+## Escritura de Parquet
+
+::: minetwin.io.parquet
+
 ## Esquemas gold
 
 ::: minetwin.schemas.gold
