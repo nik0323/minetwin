@@ -4,7 +4,10 @@ Unidades: profundidades y coordenadas X/Y en m; Z en msnm; azimut 0–360° hora
 dip en grados, negativo hacia abajo.
 """
 
+import pandas as pd
 import pandera.pandas as pa
+
+from minetwin.drillholes.intervals import find_overlaps
 
 DRILLHOLE_TRACES = pa.DataFrameSchema(
     {
@@ -22,3 +25,56 @@ DRILLHOLE_TRACES = pa.DataFrameSchema(
     name="drillhole_traces",
 )
 """Estaciones desurveyadas (curvatura mínima), desde el collar hasta la profundidad final."""
+
+
+def _length_matches(df: pd.DataFrame) -> "pd.Series[bool]":
+    return (df["length"] - (df["depth_to"] - df["depth_from"])).abs() < 1e-9
+
+
+def _positive_length(df: pd.DataFrame) -> "pd.Series[bool]":
+    return df["depth_to"] > df["depth_from"]
+
+
+def _no_overlaps(df: pd.DataFrame) -> bool:
+    return find_overlaps(df, tol=0.0).empty
+
+
+_GRADE = pa.Column(float, pa.Check.ge(0), nullable=True)
+_COORD = pa.Column(float)
+
+INTERVALS_MERGED = pa.DataFrameSchema(
+    {
+        "hole_id": pa.Column(str),
+        "depth_from": pa.Column(float, pa.Check.ge(0)),
+        "depth_to": pa.Column(float),
+        "length": pa.Column(float),
+        "x_mid": _COORD,
+        "y_mid": _COORD,
+        "z_mid": _COORD,
+        "sample_id": pa.Column(str, nullable=True),
+        "au_ppb": _GRADE,
+        "au_below_dl": pa.Column("boolean", nullable=True),
+        "ag_ppm": _GRADE,
+        "as_ppm": _GRADE,
+        "cu_ppm": _GRADE,
+        "zn_ppm": _GRADE,
+        "rock_type": pa.Column(str, nullable=True),
+        "rock_code": pa.Column("Int64", nullable=True),
+        "domain": pa.Column(str, nullable=True),
+        "domain_group": pa.Column(str, nullable=True),
+    },
+    checks=[
+        pa.Check(_positive_length, name="depth_to_mayor_que_depth_from"),
+        pa.Check(_length_matches, name="length_igual_a_to_menos_from"),
+        pa.Check(_no_overlaps, name="sin_traslapes", element_wise=False),
+    ],
+    strict=True,
+    ordered=True,
+    unique=["hole_id", "depth_from"],
+    name="intervals_merged",
+)
+"""Intervalos comunes assay ∪ litología, divididos en cada contacto, con su punto medio 3D.
+
+Leyes nulas = tramo sin ensayo (o ensayo en cuarentena); dominio nulo = tramo sin litología.
+Unidades: Au en ppb; Ag, As, Cu, Zn en ppm.
+"""
