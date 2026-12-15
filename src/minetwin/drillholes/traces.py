@@ -4,14 +4,12 @@ La lógica está en `minetwin.drillholes.desurvey`; aquí solo se lee silver, se
 `data/03_gold/drillhole_traces.parquet` de forma atómica.
 """
 
-import os
 from pathlib import Path
 
 import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
 
 from minetwin.drillholes.desurvey import build_traces
+from minetwin.io.parquet import write_parquet_atomic
 from minetwin.schemas.gold import DRILLHOLE_TRACES
 
 TRACES_TABLE = "drillhole_traces"
@@ -30,11 +28,7 @@ def write_traces(silver_dir: Path, gold_dir: Path) -> pd.DataFrame:
     collar = pd.read_parquet(silver_dir / "collar.parquet")
     survey = pd.read_parquet(silver_dir / "survey.parquet")
     traces: pd.DataFrame = DRILLHOLE_TRACES.validate(build_traces(collar, survey), lazy=True)
-    gold_dir.mkdir(parents=True, exist_ok=True)
-    path = gold_dir / f"{TRACES_TABLE}.parquet"
-    tmp = path.with_name(path.name + ".tmp")
-    pq.write_table(pa.Table.from_pandas(traces, preserve_index=False), tmp)
-    os.replace(tmp, path)
+    write_parquet_atomic(traces, gold_dir / f"{TRACES_TABLE}.parquet")
     return traces
 
 
