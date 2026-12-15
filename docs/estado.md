@@ -5,7 +5,7 @@
 
 ## Posición actual
 - **Fase activa:** 1 — Ingesta y capa bronze/silver (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 1.5 — Reporte automático de calidad `reports/data_quality.md` (reproduce y amplía §2.3 de `data/auditoria_dataset.md`).
+- **Tarea activa:** 1.6 — Assets Dagster de la fase (y carga de silver a DuckDB, pendiente del DoD).
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -74,6 +74,14 @@
   `silver.yaml: domain_mapping_csv`. ADR-021. 239 tests, cobertura 100 %. Datos reales: 9 596 litologías con
   dominio (Breccia 1 558 = 671 + 887 de código 13), 1 en cuarentena Q14: 08QD-565 54.44–82.29 m (`MRBA` = Marble
   Banded, pero descripción "Marble Breccia" y Rock_Code 2).
+- 2026-12-14: **tarea 1.5 cerrada** (rama `feat/1.5-quality-report`). `minetwin.silver.report`:
+  `build_quality_report` (pura y determinista, sin fecha) → `reports/data_quality.md` con 1) cargas (separador,
+  codificación, filas bronze/silver/cuarentena, `load_id`), 2) tabla Q1–Q15 con cantidades **calculadas**, 3) otras
+  reglas, 4) detalle de la cuarentena (10 ejemplos por regla), 5) resumen de silver (metros por dominio, P50/P95/máx.
+  por elemento, Au censurado por campaña). `make quality`. Incluye el aviso "Ejercicio académico…". 257 tests,
+  cobertura 100 %. **`reports/` queda fuera de git** (`.gitignore`, salvo `.gitkeep`): son salidas generadas que
+  derivan de datos sin permiso de publicación (PLAN §3.4). Dato nuevo del reporte: Au censurado por campaña
+  2005 34 %, 2006 41 %, 2007 42 %, 2008 23 % (2008 es la campaña con 2.0 y 2.5 ppb → otro laboratorio o DL).
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).

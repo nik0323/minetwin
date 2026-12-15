@@ -47,6 +47,10 @@ agrega módulos.
 
 ::: minetwin.silver.build
 
+## Reporte de calidad
+
+::: minetwin.silver.report
+
 ## Esquemas silver
 
 ::: minetwin.schemas.silver
