@@ -1,6 +1,10 @@
 # Datos: nunca se versionan en git (ver PLAN §3.4)
 data/
 
+# Reportes generados por el pipeline: derivan de datos sin permiso de publicación (PLAN §3.4)
+reports/*
+!reports/.gitkeep
+
 # Secretos y parámetros de anonimización
 .env
 
