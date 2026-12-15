@@ -5,18 +5,16 @@ expone la línea de comandos: `python -m minetwin.silver.build` (o `make silver`
 """
 
 import argparse
-import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
 
 from minetwin.config import SilverConfig, find_project_root, load_project_config, load_silver_config
 from minetwin.geology.domains import load_domain_mapping
 from minetwin.io.bronze import bronze_metadata, read_bronze
+from minetwin.io.parquet import write_parquet_atomic
 from minetwin.silver.tables import TABLES, SilverTables, build_silver
 
 SILVER_TABLES: tuple[str, ...] = (
@@ -63,12 +61,8 @@ def write_silver(tables: SilverTables, silver_dir: Path) -> None:
         tables: tablas silver validadas.
         silver_dir: directorio de salida (`data/02_silver/`); se crea si falta.
     """
-    silver_dir.mkdir(parents=True, exist_ok=True)
     for name, df in tables.as_dict().items():
-        path = silver_dir / f"{name}.parquet"
-        tmp = path.with_name(path.name + ".tmp")
-        pq.write_table(pa.Table.from_pandas(df, preserve_index=False), tmp)
-        os.replace(tmp, path)
+        write_parquet_atomic(df, silver_dir / f"{name}.parquet")
 
 
 def read_silver(silver_dir: Path, table: str) -> pd.DataFrame:
