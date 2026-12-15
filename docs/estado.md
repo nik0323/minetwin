@@ -5,7 +5,7 @@
 
 ## Posición actual
 - **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 2.1 — Desurvey (curvatura mínima) + tests; `drillhole_traces`.
+- **Tarea activa:** 2.2 — Merge de intervalos y coordenadas de puntos medios.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -93,11 +93,27 @@
   cobertura 100 %. Con los datos reales: `make pipeline` → RUN_SUCCESS en local y dentro del contenedor.
 - **Fase 1 completa** (DoD: silver cargado en DuckDB — `data/02_silver/silver.duckdb`, 8 tablas; 0 filas con
   violaciones fuera de cuarentena — check `esquemas_pandera`; reporte generado por el pipeline —
-  asset `data_quality_report`). Pendiente: mergear el PR de la 1.6 y crear el tag `v0.1` en `master`.
+  asset `data_quality_report`). PR #10 mergeado; tag `v0.1` publicado en `master` (268 tests verdes).
+- 2026-12-14: **tarea 2.1 cerrada** (rama `feat/2.1-desurvey`). `minetwin.drillholes.desurvey` (puro):
+  `direction_vectors`, `ratio_factor` (RF = 2/β·tan(β/2), serie para β pequeño), `minimum_curvature_offsets`,
+  `desurvey_hole` (prolonga la primera orientación hasta 0 m y sigue recto hasta `max_depth`), `locate` (posición y
+  orientación a cualquier profundidad sobre el arco, para la 2.2), `build_traces`. Validado contra un **arco circular
+  analítico** (exacto) y el **ejemplo publicado** de Lyons (*Formulas and Calculations for Drilling, Production and
+  Workover*, 2.ª ed.: N 27.22, E 19.45, TVD 94.01 ft, coincide a 0.01; el RF intermedio impreso en la fuente, 1.00408,
+  es una errata: el correcto es 1.00428). Propiedad (hypothesis): la cuerda nunca supera el largo medido.
+  `minetwin.drillholes.traces` + `minetwin.schemas.gold.DRILLHOLE_TRACES` → `data/03_gold/drillhole_traces.parquet`.
+  Asset `drillhole_traces` (grupo gold); jobs `fase1_ingesta` (solo Fase 1) y `pipeline` (todo; `make pipeline`).
+  295 tests, cobertura 100 %. Datos reales: 264 sondajes, 1 467 estaciones.
+- **Hallazgo de la 2.1 (Q11):** con el dip tal como viene (negativo = abajo), **36 sondajes suben por encima del
+  collar**; 15 más de 50 m y hasta 144 m (07QD-448, 07QD-449, 07QD-481, 08QD-562, 07QD-484). Para collars de superficie
+  es físicamente imposible → muy probablemente en esos sondajes el dip positivo significa "hacia abajo". 4 sondajes
+  tienen signos mezclados (05QD-179, 05QD-180, 05QD-202, 07QD-500). Las trazas siguen el dato `[SUPUESTO]` hasta que
+  el profesor confirme; cambiarlo sería un parámetro nuevo en config (sin tocar los datos crudos).
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
-- [ ] CRS real de las coordenadas y convención de dip.
+- [ ] CRS real de las coordenadas y convención de dip. **Urgente para el visor 3D (2.6):** con el dip como viene,
+  36 sondajes suben sobre el collar (hasta 144 m). ¿Son collars subterráneos o el dip positivo es "hacia abajo"?
 - [ ] Densidades por litología. Mientras tanto se usan valores `[SUPUESTO]` (ver `data/auditoria_dataset.md` §2.4).
 - [ ] Límite de detección de Au por campaña/laboratorio y existencia de datos QA/QC (estándares, blancos, duplicados).
   Mientras tanto DL = 5 ppb `[SUPUESTO]` (`configs/silver.yaml`). Preguntar además qué muestra de cada par Q6

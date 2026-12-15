@@ -31,6 +31,18 @@ agrega módulos.
 
 ::: minetwin.drillholes.intervals
 
+## Desurvey (curvatura mínima)
+
+::: minetwin.drillholes.desurvey
+
+## Trazas de sondaje (gold)
+
+::: minetwin.drillholes.traces
+
+## Esquemas gold
+
+::: minetwin.schemas.gold
+
 ## Dominios geológicos
 
 ::: minetwin.geology.domains
