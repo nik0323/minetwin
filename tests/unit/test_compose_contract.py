@@ -71,3 +71,15 @@ def test_initdb_mount_does_not_shadow_postgis_script(compose: dict[str, Any]) ->
     for volume in compose["services"]["db"].get("volumes", []):
         target = str(volume).split(":")[1].rstrip("/")
         assert target != "/docker-entrypoint-initdb.d", "montar archivos .sql individuales"
+
+
+@pytest.mark.parametrize("service", ["dagster-webserver", "dagster-daemon"])
+def test_dagster_mounts_project_and_data(compose: dict[str, Any], service: str) -> None:
+    volumes = set(compose["services"][service]["volumes"])
+    assert {
+        "./orchestration:/opt/minetwin/orchestration:ro",
+        "./configs:/opt/minetwin/configs:ro",
+        "./pyproject.toml:/opt/minetwin/pyproject.toml:ro",
+        "./data:/opt/minetwin/data",
+        "./reports:/opt/minetwin/reports",
+    } <= volumes

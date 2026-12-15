@@ -18,6 +18,11 @@ x-dagster: &dagster
     <<: *pg-env
   volumes:
     - ./orchestration:/opt/minetwin/orchestration:ro
+    - ./configs:/opt/minetwin/configs:ro
+    - ./pyproject.toml:/opt/minetwin/pyproject.toml:ro
+    # Datos y reportes del pipeline (lectura/escritura; nunca entran a la imagen).
+    - ./data:/opt/minetwin/data
+    - ./reports:/opt/minetwin/reports
     - dagster-storage:/opt/dagster/storage
   depends_on:
     db:
