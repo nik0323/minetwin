@@ -4,8 +4,8 @@
 > Última actualización: 2026-12-14
 
 ## Posición actual
-- **Fase activa:** 1 — Ingesta y capa bronze/silver (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 1.6 — Assets Dagster de la fase (y carga de silver a DuckDB, pendiente del DoD).
+- **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
+- **Tarea activa:** 2.1 — Desurvey (curvatura mínima) + tests; `drillhole_traces`.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -82,6 +82,18 @@
   cobertura 100 %. **`reports/` queda fuera de git** (`.gitignore`, salvo `.gitkeep`): son salidas generadas que
   derivan de datos sin permiso de publicación (PLAN §3.4). Dato nuevo del reporte: Au censurado por campaña
   2005 34 %, 2006 41 %, 2007 42 %, 2008 23 % (2008 es la campaña con 2.0 y 2.5 ppb → otro laboratorio o DL).
+- 2026-12-14: **tarea 1.6 cerrada** (rama `feat/1.6-dagster-assets`). `orchestration/`: `ProjectPaths`
+  (resource), assets `raw_files` (check **bloqueante** `coincide_con_manifiesto`), `bronze_<tabla>` ×5 y
+  `silver_<tabla>` ×8 (multi-assets; checks `filas_cuadran` y `esquemas_pandera`), `silver_duckdb`,
+  `data_quality_report`; job `fase1_ingesta`. `minetwin.silver.duckdb_load` (base armada en temporal y reemplazo
+  atómico). `make pipeline` (= `dagster job execute -j fase1_ingesta`). Dagster 1.13.33 en el grupo `orchestration`
+  (instalado por defecto); `duckdb` como dependencia. Imagen de Dagster instala `minetwin` desde `uv.lock`; compose
+  monta `configs/`, `pyproject.toml`, `data/` y `reports/`. Prueba de humo nueva: la code location carga los
+  assets (6/6). mypy cubre `orchestration/` (override documentado: genéricos sin parámetro). ADR-022. 267 tests,
+  cobertura 100 %. Con los datos reales: `make pipeline` → RUN_SUCCESS en local y dentro del contenedor.
+- **Fase 1 completa** (DoD: silver cargado en DuckDB — `data/02_silver/silver.duckdb`, 8 tablas; 0 filas con
+  violaciones fuera de cuarentena — check `esquemas_pandera`; reporte generado por el pipeline —
+  asset `data_quality_report`). Pendiente: mergear el PR de la 1.6 y crear el tag `v0.1` en `master`.
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
@@ -93,9 +105,11 @@
 - [ ] 08QD-565, 54.44–82.29 m: ¿mármol bandeado (`MRBA`) o brecha de mármol (descripción)? Hoy en cuarentena (Q14).
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 022); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 023); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
-- Los targets `pipeline` y `anonymize` del `Makefile` se agregan en las tareas que los implementan (Fase 1).
+- El target `anonymize` del `Makefile` (PLAN §3.4) aún no existe: se hace cuando haya que publicar la demo
+  (Fase 2.6) o si el profesor niega el permiso. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
+  (ADR-022): el check bloqueante cubre los crudos modificados.
 - `data/00_raw/` está en solo lectura y se puebla con `make raw` (se niega si ya tiene datos). Si el profesor
   entrega una versión nueva del dataset: vaciar `data/00_raw/`, `make raw ARCHIVE=<zip>` con el zip nuevo, y la
   regeneración del manifiesto queda registrada en este archivo.
