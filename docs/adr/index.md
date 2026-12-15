@@ -25,3 +25,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 018 | [Despliegue de la demo en servicios gratuitos o de bajo costo](018-despliegue-demo.md) | aceptado |
 | 019 | [Bronze como texto normalizado con load_id determinista](019-bronze-texto-load-id-determinista.md) | aceptado |
 | 020 | [Silver con reglas puras en cadena y cuarentena contable](020-silver-reglas-cuarentena.md) | aceptado |
+| 021 | [Mapeo litología → dominio por descripción, escrito a mano y verificado](021-mapeo-dominios-por-descripcion.md) | aceptado |
