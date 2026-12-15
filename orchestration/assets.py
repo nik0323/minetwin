@@ -11,6 +11,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `silver_duckdb`: base DuckDB con todas las tablas silver.
 - `data_quality_report`: `reports/data_quality.md`.
 - `drillhole_traces`: trazas desurveyadas por curvatura mínima (gold, tarea 2.1).
+- `intervals_merged`: assay ∪ litología divididos en contactos, con punto medio 3D (gold, 2.2).
 """
 
 from collections.abc import Iterator
@@ -20,6 +21,7 @@ import dagster as dg
 from pandera.errors import SchemaErrors
 
 from minetwin.config import find_project_root, load_ingest_config
+from minetwin.drillholes.merged import MERGED_TABLE, write_intervals_merged
 from minetwin.drillholes.traces import TRACES_TABLE, holes_above_collar, write_traces
 from minetwin.geology.domains import load_domain_mapping
 from minetwin.io.bronze import ingest_bronze
@@ -198,6 +200,30 @@ def drillhole_traces(paths: ProjectPaths) -> dg.MaterializeResult:
     )
 
 
+@dg.asset(
+    deps=["drillhole_traces", "silver_assay", "silver_lithology"],
+    group_name="gold",
+    description="Intervalos assay ∪ litología divididos en contactos, con punto medio 3D.",
+)
+def intervals_merged(paths: ProjectPaths) -> dg.MaterializeResult:
+    """Merge de intervalos y coordenadas de puntos medios (tarea 2.2)."""
+    merged = write_intervals_merged(
+        paths.layer("silver"), paths.layer("gold"), tol=paths.silver().interval_tolerance_m
+    )
+    with_assay = merged["sample_id"].notna()
+    with_domain = merged["domain"].notna()
+    return dg.MaterializeResult(
+        metadata={
+            "segmentos": len(merged),
+            "con_ensayo": int(with_assay.sum()),
+            "con_dominio": int(with_domain.sum()),
+            "con_ambos": int((with_assay & with_domain).sum()),
+            "metros": round(float(merged["length"].sum()), 2),
+            "ruta": dg.MetadataValue.path(str(paths.layer("gold") / f"{MERGED_TABLE}.parquet")),
+        }
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -205,4 +231,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     silver_duckdb,
     data_quality_report,
     drillhole_traces,
+    intervals_merged,
 ]

@@ -55,6 +55,7 @@ ALL_KEYS = {
     dg.AssetKey("silver_duckdb"),
     dg.AssetKey("data_quality_report"),
     dg.AssetKey("drillhole_traces"),
+    dg.AssetKey("intervals_merged"),
 }
 
 
@@ -117,6 +118,9 @@ def test_materialize_phase1(tmp_path: Path) -> None:
     assert "Ejercicio académico" in report
     traces = pd.read_parquet(root / "data" / "03_gold" / "drillhole_traces.parquet")
     assert sorted(traces["hole_id"].unique()) == ["05QD-179", "08QD-200"]
+    merged = pd.read_parquet(root / "data" / "03_gold" / "intervals_merged.parquet")
+    assert merged["sample_id"].notna().sum() == 3
+    assert merged["z_mid"].notna().all()
 
 
 def test_bronze_metadata_has_rows_and_load_id(tmp_path: Path) -> None:
