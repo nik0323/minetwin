@@ -1,0 +1,27 @@
+description,rock_type,domain,domain_code,domain_group
+Conglomerate,CGL,Coarse-clastic,1,Host_Rock
+Sandstone,SND,Coarse-clastic,1,Host_Rock
+Shale,SH,Fine-clastic,2,Host_Rock
+Siltstone,ST,Fine-clastic,2,Host_Rock
+Volcaniclastic,VCL,Fine-clastic,2,Host_Rock
+Dolomite,DOLO,Carbonates,3,Host_Rock
+Limestone,LMT,Carbonates,3,Host_Rock
+Marble Gray,MRGR,Marble,4,Host_Rock
+Marble White,MRWH,Marble,4,Host_Rock
+Marble Banded,MRBA,Marble,4,Host_Rock
+Hornfelds,HRN,Skarn,5,Minz_Host
+Skarn,SKN,Skarn,5,Minz_Host
+Black Sulphide,BS,Skarn,5,Minz_Host
+Intrusive Breccia,INBX,Breccia,6,Breccia
+Limestone Breccia,LSBX,Breccia,6,Breccia
+Marble Breccia,MRBX,Breccia,6,Breccia
+Mixed Breccia,MXBX,Breccia,6,Breccia
+Sandstone Breccia,SSBX,Breccia,6,Breccia
+Sedimentary Breccia,SDBX,Breccia,6,Breccia
+Skarn Breccia,SKBX,Breccia,6,Breccia
+Tectonic Breccia,TBX,Breccia,6,Breccia
+Volcanic Breccia,VBX,Breccia,6,Breccia
+Quartz diorte porphy,QDP,QDP,7,Intrusive
+No Recovery,NR,N.R,8,Others
+Not Logged,NL,N.R,8,Others
+Pad Fill,PFIL,N.R,8,Others
