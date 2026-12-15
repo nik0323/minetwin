@@ -2,7 +2,7 @@
 # Los targets pipeline/anonymize se agregan en las tareas que los implementan.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver
+	raw manifest verify-raw bronze silver quality
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -64,3 +64,6 @@ bronze:  ## Carga data/00_raw → data/01_bronze (Parquet, tablas de configs/ing
 
 silver:  ## Construye data/02_silver desde bronze (reglas Q1–Q15, cuarentena, esquemas pandera)
 	uv run python -m minetwin.silver.build
+
+quality:  ## Escribe reports/data_quality.md desde silver (reporte de calidad Q1–Q15)
+	uv run python -m minetwin.silver.report
