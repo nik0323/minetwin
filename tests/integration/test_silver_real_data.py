@@ -22,6 +22,7 @@ from minetwin.geology.domains import (
 )
 from minetwin.io.bronze import ingest_bronze, read_bronze
 from minetwin.silver.build import build_silver_from_bronze
+from minetwin.silver.report import build_quality_report, read_bronze_summaries
 from minetwin.silver.tables import SilverTables
 
 ROOT = find_project_root(Path(__file__).parent)
@@ -109,3 +110,19 @@ def test_hand_written_mapping_matches_original_codification_q14(bronze_dir: Path
     wide = read_bronze(bronze_dir / "domain_codification.parquet").to_pandas()
     mapping = load_domain_mapping(CONFIG.domain_mapping_path(ROOT))
     assert compare_with_codification(mapping, parse_codification_table(wide)) == []
+
+
+def test_quality_report_on_real_data(silver: SilverTables, bronze_dir: Path) -> None:
+    report = build_quality_report(silver, read_bronze_summaries(bronze_dir), CONFIG)
+    rows = {
+        line.split(" | ")[0][2:]: line for line in report.splitlines() if line.startswith("| Q")
+    }
+    assert "1 archivo con `;` (assay)" in rows["Q2"]
+    assert "11929 de 33966 ensayos" in rows["Q4"]
+    assert "479 repiten el intervalo de otro, 16 con traslape parcial" in rows["Q6"]
+    assert "178 gaps" in rows["Q7"]
+    assert "07QD-463, 07QD-466" in rows["Q8"]
+    assert "887 intervalos con Rock_Code 13 → Breccia" in rows["Q10"]
+    assert "39 sondajes (35 solo con dip ≥ 0, 4 con signos mezclados)" in rows["Q11"]
+    assert "17 collars" in rows["Q12"]
+    assert "6 columnas sin nombre descartadas" in rows["Q15"]
