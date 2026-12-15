@@ -1,4 +1,4 @@
-"""Assets Dagster de la Fase 1: raw → bronze → silver → DuckDB + reporte (PLAN §9.1).
+"""Assets Dagster: raw → bronze → silver → DuckDB + reporte → gold (PLAN §9.1).
 
 Solo orquesta (CLAUDE.md): cada asset llama a `minetwin.*` y publica metadata (filas, `load_id`,
 hash, rutas). Dagster registra además la duración de cada paso.
@@ -10,6 +10,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
   `filas_cuadran` y `esquemas_pandera` sobre `silver_load_audit`.
 - `silver_duckdb`: base DuckDB con todas las tablas silver.
 - `data_quality_report`: `reports/data_quality.md`.
+- `drillhole_traces`: trazas desurveyadas por curvatura mínima (gold, tarea 2.1).
 """
 
 from collections.abc import Iterator
@@ -19,6 +20,7 @@ import dagster as dg
 from pandera.errors import SchemaErrors
 
 from minetwin.config import find_project_root, load_ingest_config
+from minetwin.drillholes.traces import TRACES_TABLE, holes_above_collar, write_traces
 from minetwin.geology.domains import load_domain_mapping
 from minetwin.io.bronze import ingest_bronze
 from minetwin.io.manifest import read_manifest, verify_raw
@@ -177,10 +179,30 @@ def data_quality_report(paths: ProjectPaths) -> dg.MaterializeResult:
     )
 
 
+@dg.asset(
+    deps=["silver_collar", "silver_survey"],
+    group_name="gold",
+    description="Trazas desurveyadas por curvatura mínima (data/03_gold/drillhole_traces.parquet).",
+)
+def drillhole_traces(paths: ProjectPaths) -> dg.MaterializeResult:
+    """Desurvey de todos los sondajes de silver (tarea 2.1)."""
+    traces = write_traces(paths.layer("silver"), paths.layer("gold"))
+    rising = holes_above_collar(traces, tol_m=1.0)
+    return dg.MaterializeResult(
+        metadata={
+            "sondajes": int(traces["hole_id"].nunique()),
+            "estaciones": len(traces),
+            "sobre_el_collar_q11": len(rising),
+            "ruta": dg.MetadataValue.path(str(paths.layer("gold") / f"{TRACES_TABLE}.parquet")),
+        }
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
     silver,
     silver_duckdb,
     data_quality_report,
+    drillhole_traces,
 ]
