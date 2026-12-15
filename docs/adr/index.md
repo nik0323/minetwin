@@ -26,3 +26,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 019 | [Bronze como texto normalizado con load_id determinista](019-bronze-texto-load-id-determinista.md) | aceptado |
 | 020 | [Silver con reglas puras en cadena y cuarentena contable](020-silver-reglas-cuarentena.md) | aceptado |
 | 021 | [Mapeo litología → dominio por descripción, escrito a mano y verificado](021-mapeo-dominios-por-descripcion.md) | aceptado |
+| 022 | [Orquestación de la Fase 1 con multi-assets, checks bloqueantes e imagen desde uv.lock](022-orquestacion-fase1-dagster.md) | aceptado |
