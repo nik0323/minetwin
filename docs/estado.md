@@ -152,20 +152,29 @@
   `grade_caps`, `eda_report`; `fase1_ingesta` selecciona ahora solo `data_quality_report` del grupo
   reports. `make eda`. Notebook `01_eda` (grupo `notebooks`: `uv sync --group notebooks`),
   versionado sin salidas (test que lo exige). `make pipeline` RUN_SUCCESS con datos reales.
-  Resultados (Au ppb, cruda → desagrupada → topada): Breccia 1497 → 1096 → 1430, Skarn 473 → 217
-  → 397, Marble 253 → 214 → 230, Fine-clastic 323 → 182 → 285; Parrish pide tope de Au en los 8
+  Resultados (Au ppb, cruda → desagrupada → topada): Breccia 1498 → 1096 → 1430, Skarn 473 → 217
+  → 397, Marble 253 → 215 → 230, Fine-clastic 324 → 183 → 286; Parrish pide tope de Au en los 8
   dominios con P99 (metal removido 0.4–29 %).
+- **Revisión final de la 2.4** (revisor nuevo, veredicto "con correcciones"; corregidos con tests):
+  censurados imputados como `factor · DL` desde `configs/silver.yaml` (antes se reducía a la mitad
+  el 2.5/2.0 ya imputado); Parrish reparte peso y metal entre deciles/percentiles (con n < 100 los
+  criterios de percentil eran artefactos); estado del desagrupamiento `applied` / `edge` /
+  `not_needed` (si ninguna celda baja la media se usan los largos); pesos desagrupados por elemento
+  sobre sus filas con dato; `grade_caps.cap_effective`.
 - **Hallazgos de la 2.4 para revisar:**
-  - En Carbonates (166 → 179) y QDP (67 → 84) toda celda **sube** la media de Au: no hay
-    sobremuestreo de alta ley; la regla "minimizar la media" no aplica y conviene usar la media
-    cruda o elegir la celda por espaciamiento. En Skarn y Coarse-clastic el óptimo cae en el borde
-    del rango (300 m): ampliar `cell_sizes_m`.
+  - Carbonates y QDP: desagrupamiento **no aplicado** (toda celda sube la media de Au: no hay
+    sobremuestreo de alta ley). Skarn y Coarse-clastic: óptimo en el **borde** (300 m): ampliar
+    `cell_sizes_m` en `configs/eda.yaml`. Breccia 1498 → 1096 ppb desagrupada (−27 %), Skarn −54 %.
   - Tope P99 con metal removido alto en Coarse-clastic (29 %) y QDP (27 %): revisar el percentil
     por dominio con la gráfica de probabilidad del notebook.
-  - Skarn Zn: P99 = 10 000 ppm = máximo (probable límite superior del laboratorio); Parrish marca
-    tope pero no topa ninguna muestra.
+  - Skarn Zn: P99 = 10 000 ppm = máximo, probable límite superior del laboratorio (también As 27,
+    Zn 47, Cu 3 valores ≥ 10 000 ppm, censurados por arriba): queda "sí (sin efecto)".
+  - N.R (sin recuperación / sin logueo) se trata como dominio y recibe topes: decidir si se excluye.
   - Metal en riesgo (Parker) pendiente para la Fase 6 (necesita producción anual).
-
+- **Menores diferidos de la revisión de la 2.4:** el reporte no muestra las tablas de deciles de
+  Parrish ni la curva completa de desagrupamiento (están en el notebook); tablas vacías con columnas
+  sin tipo en Parquet; ningún test ejecuta el notebook; el histograma log del notebook omite valores
+  < 1 ppb; el multi-asset `eda` no admite selección parcial (y vive en `phase1_assets`).
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
 - [ ] CRS real de las coordenadas y convención de dip. **Urgente para el visor 3D (2.6):** con el dip como viene,

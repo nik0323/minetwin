@@ -20,9 +20,13 @@ Peso de cada segmento = su largo. Los compósitos son de la Fase 3: aquí se tra
    Sensibilidad: media y CV con factor 0, 0.5 y 1 por dominio.
 3. **Desagrupamiento por celdas** (Deutsch, DECLUS) sobre los puntos medios 3D, por dominio:
    - celdas con razón de anisotropía Z/XY `[SUPUESTO]` y varios orígenes desplazados (promedio);
-   - peso de un segmento = (largo / largo total de su celda) / nº de celdas ocupadas;
+   - peso de un segmento = largo / nº de muestras de su celda, promediado sobre los orígenes y
+     reescalado a la suma de largos (así, con celdas mínimas o una sola celda, se recupera la
+     ponderación por largo). **[decisión, cambiada en la implementación]**;
    - curva media desagrupada vs tamaño de celda; se elige el tamaño que **minimiza** la media
-     (muestreo preferente en zonas de alta ley, como indica la auditoría). **[decisión]**
+     (muestreo preferente en zonas de alta ley, como indica la auditoría). **[decisión]** Si
+     ninguna celda baja la media ponderada por largo, no se desagrupa (`not_needed`); si el mínimo
+     es la celda más grande, se marca `edge` (revisión final).
    - Rango de tamaños y nº de orígenes en `configs/eda.yaml` `[SUPUESTO]`.
 4. **Topes por dominio y elemento:**
    - análisis de deciles de Parrish (metal por decil y por percentil del decil superior) con sus
