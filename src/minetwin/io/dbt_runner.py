@@ -88,10 +88,12 @@ def run_dbt(
     Returns:
         `True` si dbt terminó sin errores (modelos y tests).
     """
+    # dbt corre con cwd = project_dir: las rutas relativas se resuelven antes, contra el cwd actual.
+    project_dir = project_dir.resolve()
     gold_dir.mkdir(parents=True, exist_ok=True)
     cli_args = [*args, "--project-dir", str(project_dir), "--profiles-dir", str(project_dir)]
     if target_path is not None:
-        cli_args += ["--target-path", str(target_path)]
+        cli_args += ["--target-path", str(target_path.resolve())]
     env = {**os.environ, **dbt_env(silver_dir, gold_dir)}
     result = subprocess.run([*DBT_COMMAND, *cli_args], cwd=project_dir, env=env, check=False)
     return result.returncode == 0

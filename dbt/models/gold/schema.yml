@@ -114,8 +114,8 @@ models:
     description: Una fila por campaña de perforación.
     columns:
       - name: campaign
-        description: Año de la campaña.
-        tests: [unique, not_null]
+        description: Año de la campaña; NULL = sondajes cuyo hole_id no trae campaña.
+        tests: [unique]
       - name: n_holes
         description: Número de sondajes (collars) de la campaña.
         tests:

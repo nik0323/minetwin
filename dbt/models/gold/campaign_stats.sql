@@ -1,4 +1,5 @@
--- Una fila por campaña de perforación.
+-- Una fila por campaña de perforación. Los sondajes sin campaña (hole_id fuera del patrón,
+-- campaign NULL en silver) forman su propia fila con campaign NULL.
 with assayed as (
     select s.*, c.campaign
     from {{ ref('stg_intervals_merged') }} as s
@@ -33,4 +34,4 @@ select
     a.au_ppb_wavg,
     a.au_censored_pct
 from holes as h
-left join assay_stats as a using (campaign)
+left join assay_stats as a on h.campaign is not distinct from a.campaign
