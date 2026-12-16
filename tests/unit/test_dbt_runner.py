@@ -8,7 +8,14 @@ from typing import Any, ClassVar
 
 import pytest
 
-from minetwin.io.dbt_runner import DBT_COMMAND, GOLD_DUCKDB_NAME, dbt_env, main, run_dbt
+from minetwin.io.dbt_runner import (
+    DBT_COMMAND,
+    GOLD_DUCKDB_NAME,
+    dbt_env,
+    main,
+    manifest_is_stale,
+    run_dbt,
+)
 
 ENV_KEYS = ("MINETWIN_SILVER_DIR", "MINETWIN_GOLD_DIR")
 
@@ -125,3 +132,45 @@ def test_main_uses_project_layers(tmp_path: Path, fake_run: type[FakeRun]) -> No
 def test_main_returns_one_on_failure(tmp_path: Path, fake_run: type[FakeRun]) -> None:
     fake_run.returncode = 2
     assert main(["--root", str(_project(tmp_path)), "build"]) == 1
+
+
+def _dbt_project(root: Path) -> Path:
+    (root / "models").mkdir(parents=True)
+    (root / "dbt_project.yml").write_text("name: x\n", encoding="utf-8")
+    (root / "models" / "a.sql").write_text("select 1\n", encoding="utf-8")
+    return root
+
+
+def test_manifest_is_stale_when_missing(tmp_path: Path) -> None:
+    project = _dbt_project(tmp_path)
+    assert manifest_is_stale(project, project / "target" / "manifest.json")
+
+
+def test_manifest_is_fresh_when_newer_than_sources(tmp_path: Path) -> None:
+    project = _dbt_project(tmp_path)
+    manifest = project / "target" / "manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text("{}", encoding="utf-8")
+    os.utime(project / "models" / "a.sql", (1_000, 1_000))
+    os.utime(project / "dbt_project.yml", (1_000, 1_000))
+    assert not manifest_is_stale(project, manifest)
+
+
+def test_manifest_is_stale_when_a_model_changed(tmp_path: Path) -> None:
+    project = _dbt_project(tmp_path)
+    manifest = project / "target" / "manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text("{}", encoding="utf-8")
+    os.utime(manifest, (1_000, 1_000))
+    assert manifest_is_stale(project, manifest)
+
+
+def test_manifest_ignores_files_under_target(tmp_path: Path) -> None:
+    project = _dbt_project(tmp_path)
+    manifest = project / "target" / "manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text("{}", encoding="utf-8")
+    for f in (project / "models" / "a.sql", project / "dbt_project.yml"):
+        os.utime(f, (1_000, 1_000))
+    (project / "target" / "run_results.sql").write_text("x", encoding="utf-8")
+    assert not manifest_is_stale(project, manifest)

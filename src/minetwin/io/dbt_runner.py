@@ -43,6 +43,31 @@ def dbt_env(silver_dir: Path, gold_dir: Path) -> dict[str, str]:
     }
 
 
+# Archivos del proyecto dbt que cambian el manifiesto (el resto, p. ej. `target/`, no).
+_PROJECT_FILE_SUFFIXES: Final = (".sql", ".yml", ".yaml", ".csv", ".md")
+_PROJECT_SUBDIRS: Final = ("models", "tests", "macros", "seeds", "snapshots", "analyses")
+
+
+def manifest_is_stale(project_dir: Path, manifest_path: Path) -> bool:
+    """Indica si hay que regenerar `manifest.json` (`dbt parse`).
+
+    Args:
+        project_dir: carpeta del proyecto dbt.
+        manifest_path: ruta de `manifest.json`.
+
+    Returns:
+        `True` si el manifiesto no existe o si `dbt_project.yml` o algún archivo de modelos,
+        tests, macros, seeds, snapshots o analyses es más nuevo que él.
+    """
+    if not manifest_path.is_file():
+        return True
+    built = manifest_path.stat().st_mtime
+    sources = [project_dir / "dbt_project.yml"]
+    for sub in _PROJECT_SUBDIRS:
+        sources += [p for p in (project_dir / sub).rglob("*") if p.suffix in _PROJECT_FILE_SUFFIXES]
+    return any(p.is_file() and p.stat().st_mtime > built for p in sources)
+
+
 def run_dbt(
     args: Sequence[str],
     *,
