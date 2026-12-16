@@ -57,6 +57,22 @@ está en `dbt/models/gold/schema.yml`.
 
 ::: minetwin.io.dbt_runner
 
+## EDA, desagrupamiento y topes (gold)
+
+`make eda` escribe `data/03_gold/eda_stats.parquet`, `data/03_gold/grade_caps.parquet` y
+`reports/eda.md` desde `intervals_merged`, con los parámetros de `configs/eda.yaml`. El notebook
+`notebooks/01_eda.ipynb` grafica lo mismo (requiere `uv sync --group notebooks`).
+
+::: minetwin.geostats.stats
+
+::: minetwin.geostats.declustering
+
+::: minetwin.geostats.capping
+
+::: minetwin.geostats.eda
+
+::: minetwin.geostats.eda_io
+
 ## Escritura de Parquet
 
 ::: minetwin.io.parquet
