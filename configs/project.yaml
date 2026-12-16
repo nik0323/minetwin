@@ -7,8 +7,8 @@ name: minetwin
 #  Las semillas de cada proceso se derivan con minetwin.utils.seeds.derive_seed.]
 seed: 20261213
 
-# Pendiente con el profesor (docs/estado.md). Mientras sea null, las coordenadas se tratan
-# como grilla local cartesiana en metros (X Este, Y Norte, Z msnm).
+# [DATO del usuario (2026-12-16): los sondajes son sintéticos, no hay CRS real.] Las coordenadas se
+# tratan como grilla local cartesiana en metros (X Este, Y Norte, Z msnm).
 crs: null
 
 # Rutas relativas a la raíz del repositorio.

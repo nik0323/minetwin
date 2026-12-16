@@ -196,28 +196,72 @@ def check_length_matches(df: pd.DataFrame, *, tol: float) -> "pd.Series[str]":
     )
 
 
-def check_overlaps(df: pd.DataFrame, *, key: str, tol: float) -> "pd.Series[str]":
-    """Q6: rechaza todos los intervalos que se traslapan con otro del mismo sondaje.
+def check_overlaps(
+    df: pd.DataFrame, *, key: str, tol: float, keep_seed: int | None = None
+) -> "pd.Series[str]":
+    """Q6: rechaza los intervalos que se traslapan con otro del mismo sondaje.
 
     Distingue el mismo intervalo repetido (típico de un duplicado de campo de QA/QC) de un
     traslape parcial; el detalle nombra las filas con que choca usando la columna `key`.
+
+    Con `keep_seed`, de cada grupo de filas con **exactamente el mismo intervalo** (y sin
+    traslapes parciales) se conserva una elegida al azar con esa semilla; las demás se rechazan.
+    No se sabe cuál es la original y cuál el duplicado (decisión del usuario, 2026-12-16).
 
     Args:
         df: tabla con `hole_id`, `depth_from` y `depth_to` (m).
         key: columna que identifica cada fila en el detalle (p. ej. `sample_id`).
         tol: traslape mínimo para contar (m).
+        keep_seed: semilla para conservar un duplicado por grupo; `None` = rechazar todos.
 
     Returns:
-        Detalle por fila (`None` si no se traslapa).
+        Detalle por fila (`None` si se conserva).
     """
     same: dict[object, list[str]] = {}
     partial: dict[object, list[str]] = {}
+    parent: dict[object, object] = {}
+
+    def root(label: object) -> object:
+        while parent.get(label, label) != label:
+            label = parent[label]
+        return label
+
     for left, right, is_same in find_overlaps(df, tol=tol).itertuples(index=False, name=None):
         target = same if is_same else partial
         target.setdefault(left, []).append(str(df.at[right, key]))
         target.setdefault(right, []).append(str(df.at[left, key]))
+        if is_same:
+            parent[root(right)] = root(left)
+
+    kept_note: dict[object, str] = {}
+    keepers: set[object] = set()
+    if keep_seed is not None:
+        groups: dict[object, list[object]] = {}
+        for label in same:
+            groups.setdefault(root(label), []).append(label)
+        rng = np.random.default_rng(keep_seed)
+        for members in sorted(groups.values(), key=lambda m: sorted(str(df.at[x, key]) for x in m)):
+            if any(m in partial for m in members):
+                continue
+            ordered = sorted(members, key=lambda x: str(df.at[x, key]))
+            chosen = ordered[int(rng.integers(len(ordered)))]
+            keepers.add(chosen)
+            chosen_key = str(df.at[chosen, key])
+            for m in ordered:
+                if m != chosen:
+                    kept_note[m] = (
+                        f"duplicado de campo de {chosen_key} (mismo intervalo); se conservó "
+                        f"{chosen_key}, elegida al azar (semilla {keep_seed})"
+                    )
+
     messages: list[str | None] = []
     for label in df.index:
+        if label in keepers:
+            messages.append(None)
+            continue
+        if label in kept_note:
+            messages.append(kept_note[label])
+            continue
         parts = []
         if label in same:
             parts.append(f"mismo intervalo que {', '.join(same[label])} (¿duplicado de campo?)")

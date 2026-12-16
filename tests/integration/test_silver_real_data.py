@@ -64,9 +64,11 @@ def test_quarantine_by_rule(silver: SilverTables) -> None:
         ("collar", "Q9"): 1,  # 07QD-463 sin survey
         ("survey", "TYPE"): 1,  # 07QD-459 a 0 m con azimut y dip "NULL"
         ("assay", "Q5"): 1,  # 07QD-455, 50.6 → 25.3 m
-        ("assay", "Q6"): 493,
+        # 479 repiten el intervalo de otro: de cada grupo se conserva una al azar (decisión del
+        # usuario, 2026-12-16); 241 a cuarentena + 16 con traslape parcial − 2 en ambos grupos.
+        ("assay", "Q6"): 255,
         ("lithology", "Q6"): 2,
-        ("lithology", "Q14"): 1,  # 08QD-565: MRBA (Marble) con "Marble Breccia" y Rock_Code 2
+        # Q14: 08QD-565 54.44 m queda como brecha de mármol (description_overrides).
     }
 
 
@@ -75,8 +77,8 @@ def test_rows_add_up(silver: SilverTables) -> None:
     assert audit["rows_ok"].to_dict() == {
         "collar": 264,
         "survey": 1237,
-        "assay": 33966,
-        "lithology": 9596,
+        "assay": 34204,
+        "lithology": 9597,
     }
 
 
@@ -96,7 +98,7 @@ def test_gaps_q7(silver: SilverTables) -> None:
 
 
 def test_censored_gold_q4(silver: SilverTables) -> None:
-    assert int(silver.assay["au_below_dl"].sum()) == 11929
+    assert int(silver.assay["au_below_dl"].sum()) == 12047
 
 
 def test_domains_q10(silver: SilverTables) -> None:
@@ -118,11 +120,11 @@ def test_quality_report_on_real_data(silver: SilverTables, bronze_dir: Path) -> 
         line.split(" | ")[0][2:]: line for line in report.splitlines() if line.startswith("| Q")
     }
     assert "1 archivo con `;` (assay)" in rows["Q2"]
-    assert "11929 de 33966 ensayos" in rows["Q4"]
-    assert "479 repiten el intervalo de otro, 16 con traslape parcial" in rows["Q6"]
+    assert "12047 de 34204 ensayos" in rows["Q4"]
+    assert "241 repiten el intervalo de otro, 16 con traslape parcial" in rows["Q6"]
     assert "178 gaps" in rows["Q7"]
     assert "07QD-463, 07QD-466" in rows["Q8"]
     assert "887 intervalos con Rock_Code 13 → Breccia" in rows["Q10"]
-    assert "39 sondajes (35 solo con dip ≥ 0, 4 con signos mezclados)" in rows["Q11"]
+    assert "39 sondajes (34 solo con dip positivo, 5 con signos mezclados)" in rows["Q11"]
     assert "17 collars" in rows["Q12"]
     assert "6 columnas sin nombre descartadas" in rows["Q15"]

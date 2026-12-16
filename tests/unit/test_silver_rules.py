@@ -117,6 +117,56 @@ def test_check_overlaps_names_partners_and_kind() -> None:
     ]
 
 
+def _dup_frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "hole_id": ["A", "A", "A", "A", "A", "A", "A"],
+            "depth_from": [0.0, 1.0, 5.0, 5.0, 8.0, 10.0, 10.0],
+            "depth_to": [2.0, 3.0, 6.0, 6.0, 9.0, 12.0, 12.0],
+            "sample_id": ["s1", "s2", "s3", "s4", "s5", "s6", "s7"],
+        }
+    )
+
+
+def test_check_overlaps_keeps_one_duplicate_at_random() -> None:
+    out = details(check_overlaps(_dup_frame(), key="sample_id", tol=0.001, keep_seed=7))
+    assert out[:2] == ["traslape parcial con s2", "traslape parcial con s1"]  # parcial: ambas
+    assert out[4] is None
+    for pair in ((2, 3), (5, 6)):
+        kept = [i for i in pair if out[i] is None]
+        assert len(kept) == 1
+        (dropped,) = [i for i in pair if i not in kept]
+        assert "elegida al azar" in str(out[dropped])
+        assert f"s{kept[0] + 1}" in str(out[dropped])
+
+
+def test_check_overlaps_random_choice_is_reproducible() -> None:
+    first = details(check_overlaps(_dup_frame(), key="sample_id", tol=0.001, keep_seed=7))
+    again = details(check_overlaps(_dup_frame(), key="sample_id", tol=0.001, keep_seed=7))
+    assert first == again
+    choices = {
+        tuple(
+            x is None
+            for x in details(check_overlaps(_dup_frame(), key="sample_id", tol=0.001, keep_seed=k))
+        )
+        for k in range(20)
+    }
+    assert len(choices) > 1  # la semilla cambia la elección
+
+
+def test_check_overlaps_duplicate_with_partial_overlap_rejects_all() -> None:
+    df = pd.DataFrame(
+        {
+            "hole_id": ["A", "A", "A"],
+            "depth_from": [0.0, 0.0, 1.0],
+            "depth_to": [2.0, 2.0, 3.0],
+            "sample_id": ["s1", "s2", "s3"],
+        }
+    )
+    out = details(check_overlaps(df, key="sample_id", tol=0.001, keep_seed=7))
+    assert all(x is not None for x in out)
+
+
 # --- rangos --------------------------------------------------------------------------------------
 
 

@@ -3,8 +3,8 @@
 
 # Q13 — columnas de bronze que se usan como X (Este), Y (Norte), Z (msnm).
 # [SUPUESTO: se respetan las etiquetas del archivo (eastwest → X, northsouth → Y) y las coordenadas
-#  se tratan como grilla local en metros. Probablemente están invertidas o anonimizadas (2.53 M no es
-#  un Este UTM válido); no georreferenciar hasta que el profesor confirme el CRS (docs/estado.md).]
+#  se tratan como grilla local en metros. DATO del usuario (2026-12-16): los sondajes son
+#  sintéticos y no tienen CRS real; no se georreferencian.]
 coordinates:
   x: eastwest_decimal
   y: northsouth_decimal
@@ -35,3 +35,20 @@ suspect_collars:
 # Q10, Q14 — mapeo litología → dominio, escrito a mano desde la tabla de codificación original
 # (formato ancho). Un test de integración verifica que coincide con el original (ADR-021).
 domain_mapping_csv: configs/domain_mapping.csv
+
+# Q11 — convención del dip. [DATO: el usuario confirmó (2026-12-16) que en los sondajes con dip
+#  positivo el signo significa "hacia abajo". Se guarda dip = −|dip|; la columna `upward` registra
+#  qué estaciones venían positivas. Los crudos no se tocan.]
+positive_dip_is_down: true
+
+# Q6 — pares/grupos de ensayos con exactamente el mismo intervalo (duplicados de campo).
+# [DECISIÓN del usuario (2026-12-16): no se sabe cuál es la original; se conserva una de cada grupo
+#  elegida al azar con esta semilla y las demás van a cuarentena con el detalle "elegida al azar".
+#  Los traslapes parciales siguen yendo todos a cuarentena.]
+duplicate_samples_seed: 20261216
+
+# Q14 — intervalos donde la descripción manda sobre rock_type.
+# [DECISIÓN del usuario (2026-12-16): 08QD-565 54.44–82.29 m es brecha de mármol ("Marble Breccia"
+#  → Breccia), aunque rock_type diga MRBA (Marble Banded).]
+description_overrides:
+  - {hole_id: 08QD-565, depth_from: 54.44}

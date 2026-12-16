@@ -22,6 +22,9 @@ CONFIG = SilverConfig.model_validate(
         "length_tolerance_m": 0.01,
         "suspect_collars": {"min_points": 5, "tolerance_m": 0.01},
         "domain_mapping_csv": "configs/domain_mapping.csv",
+        "positive_dip_is_down": False,
+        "duplicate_samples_seed": None,
+        "description_overrides": [],
     }
 )
 
@@ -132,8 +135,8 @@ def base_bronze() -> dict[str, pd.DataFrame]:
 SHA = {t: "a" * 64 for t in ("collar", "survey", "assay", "lithology")}
 
 
-def build(tables: dict[str, pd.DataFrame]) -> SilverTables:
-    return build_silver(tables, SHA, CONFIG, MAPPING)
+def build(tables: dict[str, pd.DataFrame], config: SilverConfig = CONFIG) -> SilverTables:
+    return build_silver(tables, SHA, config, MAPPING)
 
 
 def quarantined(result: SilverTables, table: str) -> pd.DataFrame:
@@ -323,6 +326,41 @@ def test_assay_rules() -> None:
         "S7@9": "FK",
         "S8@10": "RANGE",
     }
+
+
+def test_positive_dip_is_down_flips_sign_and_keeps_flag() -> None:
+    config = CONFIG.model_copy(update={"positive_dip_is_down": True})
+    survey = build(base_bronze(), config).survey
+    row = survey[survey["hole_id"] == "06QD-300"]
+    assert row["dip"].tolist() == [-12.0]
+    assert row["upward"].tolist() == [True]  # se registra que venía positivo
+    assert (survey["dip"] <= 0).all()
+
+
+def test_duplicate_samples_keep_one_at_random() -> None:
+    config = CONFIG.model_copy(update={"duplicate_samples_seed": 3})
+    tables = build(dirty_bronze(), config)
+    rules = rules_by_key(tables, "assay")
+    dropped = [k for k in ("S3@4", "S4@5") if rules.get(k) == "Q6"]
+    assert len(dropped) == 1
+    kept = {"S3@4": "S4", "S4@5": "S3"}[dropped[0]]
+    assert kept in set(tables.assay["sample_id"])
+    q = quarantined(tables, "assay")
+    detail = q.loc[q["record_key"] == dropped[0].split("@")[0], "detail"]
+    assert "elegida al azar" in detail.iloc[0]
+
+
+def test_description_override_resolves_q14() -> None:
+    config = SilverConfig.model_validate(
+        {
+            **CONFIG.model_dump(),
+            "description_overrides": [{"hole_id": "05QD-179", "depth_from": 13.0}],
+        }
+    )
+    tables = build(dirty_bronze(), config)
+    assert "05QD-179@13@6" not in rules_by_key(tables, "lithology")
+    row = tables.lithology[tables.lithology["depth_from"] == 13.0]
+    assert row["domain"].tolist() == ["Breccia"]
 
 
 def test_lithology_rules() -> None:

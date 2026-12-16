@@ -139,9 +139,10 @@ def _q_rows(
         or "0 gaps"
     )
 
-    dips = survey.groupby("hole_id")["dip"].agg(["min", "max"])
-    upward = dips[dips["max"] > 0]
-    only_up = int((upward["min"] >= 0).sum())
+    # `upward` marca el dip positivo del dato original (aunque se haya invertido, Q11).
+    flags = survey.groupby("hole_id")["upward"].agg(["any", "all"])
+    upward = flags[flags["any"]]
+    only_up = int(upward["all"].sum())
 
     suspect = collar[collar["coord_quality"] == "suspect"]
     coords = config.coordinates
@@ -172,10 +173,22 @@ def _q_rows(
         f"{len(q6_assay)} ensayos ({same} repiten el intervalo de otro, "
         f"{partial} con traslape parcial); {q6_litho} litologías"
     )
+    q6_action = (
+        "se conserva una de cada grupo con el mismo intervalo, elegida al azar (semilla "
+        f"{config.duplicate_samples_seed}); el resto y los traslapes parciales a cuarentena"
+        if config.duplicate_samples_seed is not None
+        else "cuarentena (todas las filas involucradas)"
+    )
+    q11_action = (
+        "dip positivo = hacia abajo (dato del usuario): se guarda −|dip|; "
+        "`upward` marca el original"
+        if config.positive_dip_is_down
+        else "marca `upward`; convención a confirmar"
+    )
     code13 = int((litho["rock_code"] == 13).sum())
     q10 = _plural(code13, "intervalo", "intervalos") + " con Rock_Code 13 → Breccia"
     q11 = (
-        f"{_plural(len(upward), 'sondaje', 'sondajes')} ({only_up} solo con dip ≥ 0, "
+        f"{_plural(len(upward), 'sondaje', 'sondajes')} ({only_up} solo con dip positivo, "
         f"{len(upward) - only_up} con signos mezclados)"
     )
     q12 = _plural(len(suspect), "collar", "collars")
@@ -212,7 +225,7 @@ def _q_rows(
             "`au_below_dl`, `au_dl`; se conserva el valor [SUPUESTO DL]",
         ],
         ["Q5", "Largo ≤ 0", count("assay", "Q5") + count("lithology", "Q5"), "cuarentena"],
-        ["Q6", "Intervalos traslapados", q6, "cuarentena (todas las filas involucradas)"],
+        ["Q6", "Intervalos traslapados", q6, q6_action],
         ["Q7", "Gaps entre intervalos", gap_text, "válidos; tabla `interval_gaps`"],
         [
             "Q8",
@@ -222,7 +235,7 @@ def _q_rows(
         ],
         ["Q9", "Collar sin survey", listed("collar", "Q9"), "cuarentena"],
         ["Q10", "Rock_Code 13 sin dominio", q10, "dominio por descripción (`domain_mapping.csv`)"],
-        ["Q11", "Dip positivo", q11, "marca `upward`; convención a confirmar"],
+        ["Q11", "Dip positivo", q11, q11_action],
         ["Q12", "Coordenadas con espaciamiento constante", q12, "`coord_quality = suspect`"],
         [
             "Q13",
