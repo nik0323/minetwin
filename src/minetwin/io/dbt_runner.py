@@ -1,7 +1,8 @@
 """Ejecuta el proyecto dbt (`dbt/`) con las rutas de silver y gold (tarea 2.3, ADR-023).
 
-dbt corre con el directorio del proyecto dbt como cwd. `dbt/profiles.yml` lee las rutas de dos
-variables de entorno, que arma `dbt_env`:
+dbt corre en un subproceso con el directorio del proyecto dbt como cwd (como en `dagster-dbt`):
+así no queda ninguna conexión DuckDB abierta en el proceso que llama. `dbt/profiles.yml` lee las
+rutas de dos variables de entorno, que arma `dbt_env`:
 
 - `MINETWIN_SILVER_DIR`: carpeta de `silver.duckdb` (se adjunta en solo lectura).
 - `MINETWIN_GOLD_DIR`: carpeta de `gold.duckdb` (base que escribe dbt) y de los Parquet gold
@@ -12,17 +13,18 @@ Uso: `python -m minetwin.io.dbt_runner [--root RAIZ] <comando dbt…>` (`make db
 
 import argparse
 import os
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+import subprocess
+import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
-
-from dbt.cli.main import dbtRunner
 
 from minetwin.config import find_project_root, load_project_config
 
 DBT_PROJECT_DIR_NAME: Final = "dbt"
 GOLD_DUCKDB_NAME: Final = "gold.duckdb"
+# CLI de dbt con el mismo intérprete (y entorno virtual) que el proceso actual.
+DBT_COMMAND: Final = (sys.executable, "-c", "from dbt.cli.main import cli; cli()")
 
 
 def dbt_env(silver_dir: Path, gold_dir: Path) -> dict[str, str]:
@@ -39,21 +41,6 @@ def dbt_env(silver_dir: Path, gold_dir: Path) -> dict[str, str]:
         "MINETWIN_SILVER_DIR": silver_dir.resolve().as_posix(),
         "MINETWIN_GOLD_DIR": gold_dir.resolve().as_posix(),
     }
-
-
-@contextmanager
-def _patched_environ(values: dict[str, str]) -> Iterator[None]:
-    """Fija variables de entorno y restaura las anteriores al salir."""
-    previous = {key: os.environ.get(key) for key in values}
-    os.environ.update(values)
-    try:
-        yield
-    finally:
-        for key, old in previous.items():
-            if old is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = old
 
 
 def run_dbt(
@@ -80,9 +67,9 @@ def run_dbt(
     cli_args = [*args, "--project-dir", str(project_dir), "--profiles-dir", str(project_dir)]
     if target_path is not None:
         cli_args += ["--target-path", str(target_path)]
-    with _patched_environ(dbt_env(silver_dir, gold_dir)):
-        result = dbtRunner().invoke(cli_args)
-    return bool(result.success)
+    env = {**os.environ, **dbt_env(silver_dir, gold_dir)}
+    result = subprocess.run([*DBT_COMMAND, *cli_args], cwd=project_dir, env=env, check=False)
+    return result.returncode == 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
