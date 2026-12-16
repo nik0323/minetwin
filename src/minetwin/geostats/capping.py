@@ -1,8 +1,9 @@
 """Topes de ley: análisis de deciles de Parrish y efecto del tope (tarea 2.4, PLAN §6 M3).
 
 Análisis de deciles (Parrish, 1997): se ordenan las muestras por ley y se reparte el metal
-(Σ ley · peso) en deciles de peso acumulado; el decil superior se abre en percentiles. Cada muestra
-cae entera en el decil/percentil de su punto medio de peso acumulado. Criterios:
+(Σ ley · peso) en deciles de peso acumulado; el decil superior se abre en percentiles. El peso de
+cada muestra se reparte proporcionalmente entre los intervalos que ocupa (una muestra larga, o una
+de las pocas de un dominio chico, puede abarcar varios percentiles). Criterios:
 
 - decil superior con más del 40 % del metal;
 - decil superior con más de 2.3 veces el metal del decil 9;
@@ -54,21 +55,24 @@ def _sorted_clean(values: FloatArray, weights: FloatArray) -> tuple[FloatArray, 
     return v[order], w[order]
 
 
-def _bins(
-    v: FloatArray, w: FloatArray, labels: pd.Index, bin_of: NDArray[np.int64]
+def _allocate(
+    v: FloatArray, lower: FloatArray, upper: FloatArray, edges: FloatArray, total_metal: float
 ) -> pd.DataFrame:
-    metal = v * w
-    frame = pd.DataFrame({"bin": bin_of, "metal": metal, "v": v, "w": w})
-    grouped = frame.groupby("bin").agg(n=("v", "size"), metal=("metal", "sum"), weight=("w", "sum"))
-    grouped = grouped.reindex(labels, fill_value=0)
+    """Reparte peso y metal de cada muestra entre los intervalos de peso acumulado `edges`.
+
+    Cada muestra ocupa `[lower, upper)` en el eje de peso acumulado; aporta a cada intervalo la
+    fracción de su peso que cae en él (una muestra larga puede ocupar varios deciles).
+    """
+    lo = np.maximum(lower[:, None], edges[None, :-1])
+    hi = np.minimum(upper[:, None], edges[None, 1:])
+    overlap = np.clip(hi - lo, 0.0, None)
+    weight = overlap.sum(axis=0)
+    metal = (overlap * v[:, None]).sum(axis=0)
     with np.errstate(invalid="ignore", divide="ignore"):
-        mean = grouped["metal"] / grouped["weight"]
+        mean = metal / weight
+        metal_pct = 100.0 * metal / total_metal
     return pd.DataFrame(
-        {
-            "n": grouped["n"].astype(int).to_numpy(),
-            "mean": mean.to_numpy(),
-            "metal_pct": (100.0 * grouped["metal"] / metal.sum()).to_numpy(),
-        }
+        {"n": (overlap > 1e-12).sum(axis=0).astype(int), "mean": mean, "metal_pct": metal_pct}
     )
 
 
@@ -85,18 +89,13 @@ def parrish_analysis(values: FloatArray, weights: FloatArray) -> ParrishResult:
     v, w = _sorted_clean(values, weights)
     if v.size < MIN_SAMPLES:
         raise ValueError(f"se necesitan al menos {MIN_SAMPLES} muestras, hay {v.size}")
-    cdf = (np.cumsum(w) - w / 2.0) / w.sum()
-    decile_of = np.minimum(np.floor(cdf * 10).astype(np.int64) + 1, 10)
-    percentile_of = np.minimum(np.floor(cdf * 100).astype(np.int64) + 1, 100)
-
-    deciles = _bins(v, w, pd.RangeIndex(1, 11), decile_of)
+    upper = np.cumsum(w)
+    lower = upper - w
+    total_weight, total_metal = float(upper[-1]), float(np.sum(v * w))
+    deciles = _allocate(v, lower, upper, np.linspace(0, total_weight, 11), total_metal)
     deciles.insert(0, "decile", range(1, 11))
-    top = percentile_of > 90
-    top_percentiles = _bins(v[top], w[top], pd.RangeIndex(91, 101), percentile_of[top])
-    total_metal = float(np.sum(v * w))
-    top_percentiles["metal_pct"] = (
-        top_percentiles["metal_pct"] * float(np.sum(v[top] * w[top])) / total_metal
-    )
+    top_edges = total_weight * np.linspace(0.9, 1.0, 11)
+    top_percentiles = _allocate(v, lower, upper, top_edges, total_metal)
     top_percentiles.insert(0, "percentile", range(91, 101))
 
     d = deciles["metal_pct"].to_numpy()

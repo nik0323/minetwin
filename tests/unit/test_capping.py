@@ -53,12 +53,35 @@ def test_parrish_decile_flag_alone_is_not_enough() -> None:
 
 
 def test_parrish_respects_weights() -> None:
-    # La muestra de 1000 pesa 0.1 m frente a 99 de 1 m: metal total 199. En el percentil 100
-    # caen la de 1000 (prob. acumulada 0.9995) y la última de ley 1 (0.9934): 101 de 199.
+    # La muestra de 1000 pesa 0.1 m frente a 99 de 1 m: peso total 99.1, metal 199. El
+    # percentil 100 es el último 0.991 m: la muestra de 1000 entera y 0.891 m de una de ley 1.
     weights = np.r_[np.ones(99), 0.1]
     result = parrish_analysis(SKEWED, weights)
     assert result.deciles["metal_pct"].sum() == pytest.approx(100.0)
-    assert result.top_percentiles["metal_pct"].iloc[-1] == pytest.approx(100 * 101 / 199)
+    assert result.top_percentiles["metal_pct"].iloc[-1] == pytest.approx(100 * 100.891 / 199)
+
+
+def test_parrish_small_sample_with_outlier_needs_cap() -> None:
+    # n = 30: cada percentil es una fracción de muestra; la atípica sigue en el percentil 100.
+    result = parrish_analysis(np.r_[np.ones(29), 1e6], np.ones(30))
+    assert result.criteria["top_percentile_gt_10pct"]
+    assert result.cap_needed
+
+
+def test_parrish_constant_grades_flag_nothing() -> None:
+    result = parrish_analysis(np.ones(60), np.ones(60))
+    assert not any(result.criteria.values())
+    np.testing.assert_allclose(result.top_percentiles["metal_pct"], 1.0)
+
+
+def test_parrish_long_sample_spans_several_deciles() -> None:
+    # La muestra de 8 m (ley 3) ocupa los deciles 3–10: el decil 9 no queda vacío.
+    result = parrish_analysis(
+        np.r_[np.ones(10), 2.0 * np.ones(10), 3.0], np.r_[np.full(20, 0.1), 8.0]
+    )
+    d = result.deciles.set_index("decile")["metal_pct"]
+    assert d[9] == pytest.approx(d[10])
+    assert not result.criteria["top_decile_gt_2_3x_ninth"]
 
 
 def test_cap_effect_values() -> None:
