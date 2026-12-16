@@ -211,6 +211,99 @@ class SilverConfig(_FrozenModel):
         return root / self.domain_mapping_csv
 
 
+_GRADE_COLUMN = re.compile(r"[a-z]{1,2}_(ppb|ppm|pct|gpt)")
+
+
+class CensoredConfig(_FrozenModel):
+    """Tratamiento de leyes bajo el límite de detección (PLAN M3).
+
+    Attributes:
+        factor: fracción del DL que se imputa (0.5 = DL/2).
+        sensitivity_factors: factores para el análisis de sensibilidad; debe incluir `factor`.
+    """
+
+    factor: float = Field(ge=0, le=1)
+    sensitivity_factors: tuple[float, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _factor_in_sensitivity(self) -> Self:
+        if any(not 0 <= f <= 1 for f in self.sensitivity_factors):
+            raise ValueError("los factores de sensibilidad deben estar en [0, 1]")
+        if self.factor not in self.sensitivity_factors:
+            raise ValueError("sensitivity_factors debe incluir factor")
+        return self
+
+
+class DeclusteringConfig(_FrozenModel):
+    """Desagrupamiento por celdas (`minetwin.geostats.declustering`).
+
+    Attributes:
+        cell_sizes_m: lados de celda a probar en X e Y (m).
+        n_offsets: orígenes desplazados por tamaño.
+        anisotropy_z: razón alto/lado de la celda (adimensional).
+    """
+
+    cell_sizes_m: tuple[float, ...] = Field(min_length=1)
+    n_offsets: int = Field(ge=1)
+    anisotropy_z: float = Field(gt=0)
+
+    @field_validator("cell_sizes_m")
+    @classmethod
+    def _positive_sizes(cls, value: tuple[float, ...]) -> tuple[float, ...]:
+        if any(size <= 0 for size in value):
+            raise ValueError("los tamaños de celda deben ser positivos")
+        return value
+
+
+class CappingConfig(_FrozenModel):
+    """Percentil ponderado del tope por dominio (`minetwin.geostats.capping`).
+
+    Attributes:
+        default_percentile: percentil del tope si el dominio no tiene uno propio (%).
+        percentile_by_domain: dominio → percentil (%).
+    """
+
+    default_percentile: float = Field(gt=0, lt=100)
+    percentile_by_domain: dict[str, float] = Field(default_factory=dict)
+
+    @field_validator("percentile_by_domain")
+    @classmethod
+    def _valid_percentiles(cls, value: dict[str, float]) -> dict[str, float]:
+        if any(not 0 < p < 100 for p in value.values()):
+            raise ValueError("los percentiles deben estar en (0, 100)")
+        return value
+
+    def percentile_for(self, domain: str) -> float:
+        """Percentil del tope para un dominio (%)."""
+        return self.percentile_by_domain.get(domain, self.default_percentile)
+
+
+class EdaConfig(_FrozenModel):
+    """Parámetros de la EDA (`configs/eda.yaml`, tarea 2.4).
+
+    Attributes:
+        elements: columnas de ley a analizar (nombre con unidad, p. ej. `au_ppb`).
+        censored: tratamiento de censurados (solo Au tiene marca `au_below_dl`).
+        declustering: desagrupamiento por celdas.
+        capping: percentiles de tope.
+        min_samples: mínimo de muestras para desagrupar y topar un dominio.
+    """
+
+    elements: tuple[str, ...] = Field(min_length=1)
+    censored: CensoredConfig
+    declustering: DeclusteringConfig
+    capping: CappingConfig
+    min_samples: int = Field(ge=20)
+
+    @field_validator("elements")
+    @classmethod
+    def _grade_columns(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        bad = [e for e in value if not _GRADE_COLUMN.fullmatch(e)]
+        if bad:
+            raise ValueError(f"columnas de ley inválidas (se espera p. ej. au_ppb): {bad}")
+        return value
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -267,6 +360,18 @@ def load_silver_config(path: Path) -> SilverConfig:
         Configuración de silver validada e inmutable.
     """
     return SilverConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_eda_config(path: Path) -> EdaConfig:
+    """Carga `configs/eda.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Configuración de la EDA validada e inmutable.
+    """
+    return EdaConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

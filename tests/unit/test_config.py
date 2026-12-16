@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from minetwin.config import (
     ProjectConfig,
     find_project_root,
+    load_eda_config,
     load_ingest_config,
     load_project_config,
     load_silver_config,
@@ -193,3 +194,55 @@ def test_repository_project_yaml_is_valid() -> None:
     root = find_project_root(Path(__file__).parent)
     cfg = load_project_config(root / "configs" / "project.yaml")
     assert cfg.name == "minetwin"
+
+
+EDA_YAML = """\
+elements: [au_ppb, ag_ppm]
+censored:
+  factor: 0.5
+  sensitivity_factors: [0.0, 0.5, 1.0]
+declustering:
+  cell_sizes_m: [10, 50, 100]
+  n_offsets: 5
+  anisotropy_z: 0.5
+capping:
+  default_percentile: 99.0
+  percentile_by_domain: {Breccia: 99.5}
+min_samples: 20
+"""
+
+
+def test_load_eda_config(tmp_path: Path) -> None:
+    path = tmp_path / "eda.yaml"
+    path.write_text(EDA_YAML, encoding="utf-8")
+    cfg = load_eda_config(path)
+    assert cfg.elements == ("au_ppb", "ag_ppm")
+    assert cfg.declustering.cell_sizes_m == (10.0, 50.0, 100.0)
+    assert cfg.capping.percentile_for("Breccia") == 99.5
+    assert cfg.capping.percentile_for("Skarn") == 99.0
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("factor: 0.5", "factor: 1.5"),
+        ("sensitivity_factors: [0.0, 0.5, 1.0]", "sensitivity_factors: [0.0, 1.0]"),  # sin factor
+        ("cell_sizes_m: [10, 50, 100]", "cell_sizes_m: []"),
+        ("cell_sizes_m: [10, 50, 100]", "cell_sizes_m: [0, 50]"),
+        ("default_percentile: 99.0", "default_percentile: 100"),
+        ("{Breccia: 99.5}", "{Breccia: 0}"),
+        ("elements: [au_ppb, ag_ppm]", "elements: [au_ppb, Ag]"),
+        ("min_samples: 20", "min_samples: 5"),
+    ],
+)
+def test_invalid_eda_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    path = tmp_path / "eda.yaml"
+    path.write_text(EDA_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_eda_config(path)
+
+
+def test_repository_eda_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_eda_config(root / "configs" / "eda.yaml")
+    assert "au_ppb" in cfg.elements
