@@ -6,7 +6,8 @@ ensayo y dominio, ponderados por su largo (m). Funciones puras: la E/S está en
 
 - **raw:** estadística ponderada por largo, con Au censurado imputado (`factor · DL`).
 - **declustered:** pesos de desagrupamiento por celdas con el tamaño que minimiza la media de Au
-  del dominio (los mismos pesos para todos los elementos del dominio).
+  del dominio, calculados para cada elemento sobre las filas con dato. Si ninguna celda baja la
+  media de Au (`not_needed`), se usan los largos.
 - **capped:** leyes topadas según `select_cap` (Parrish + percentil configurado), ponderadas por
   largo. Si Parrish no pide tope, coincide con raw.
 
@@ -54,6 +55,7 @@ CAPS_COLUMNS: Final = (
     "domain",
     "element",
     "cap_needed",
+    "cap_effective",
     "percentile",
     "cap_value",
     "n_capped",
@@ -64,7 +66,7 @@ CAPS_COLUMNS: Final = (
     "cv_after",
     *CRITERIA_COLUMNS,
 )
-CURVE_COLUMNS: Final = ("domain", "cell_size_m", "declustered_mean", "optimal")
+CURVE_COLUMNS: Final = ("domain", "cell_size_m", "declustered_mean", "optimal", "status")
 SENSITIVITY_COLUMNS: Final = ("domain", "factor", "mean_au_ppb", "cv_au")
 CORRELATION_COLUMNS: Final = ("domain", "element_a", "element_b", "spearman")
 AU: Final = "au_ppb"
@@ -78,9 +80,11 @@ class EdaResult:
     Attributes:
         stats: `domain, element, basis, n, total_weight_m, mean, std, cv, min, p10…p99, max`
             (leyes en la unidad de `element`).
-        caps: `domain, element, cap_needed, percentile, cap_value, n_capped, metal_removed_pct,
-            mean_before, mean_after, cv_before, cv_after` y los cuatro criterios de Parrish.
-        declustering: `domain, cell_size_m, declustered_mean` (Au, ppb), `optimal`.
+        caps: `domain, element, cap_needed, cap_effective` (el tope topa alguna muestra),
+            `percentile, cap_value, n_capped, metal_removed_pct, mean_before, mean_after,
+            cv_before, cv_after` y los cuatro criterios de Parrish.
+        declustering: `domain, cell_size_m, declustered_mean` (Au, ppb), `optimal`, `status`
+            (`applied`, `edge`, `not_needed`).
         censored_sensitivity: `domain, factor, mean_au_ppb, cv_au`.
         correlations: `domain, element_a, element_b, spearman`.
     """
@@ -149,6 +153,7 @@ def _cap_row(domain: str, element: str, d: CapDecision) -> dict[str, object]:
         "domain": domain,
         "element": element,
         "cap_needed": d.cap_needed,
+        "cap_effective": d.cap_needed and d.effect.n_capped > 0,
         "percentile": d.percentile,
         "cap_value": d.cap_value if d.cap_value is not None else np.nan,
         "n_capped": d.effect.n_capped,
@@ -174,6 +179,49 @@ def _spearman(a: pd.Series, b: pd.Series) -> float:
     if ra.std() == 0 or rb.std() == 0:
         return float("nan")
     return float(np.corrcoef(ra.to_numpy(), rb.to_numpy())[0, 1])
+
+
+def _declustering(
+    domain: str,
+    coords: np.ndarray,
+    lengths: np.ndarray,
+    au: np.ndarray | None,
+    config: EdaConfig,
+    curves: list[pd.DataFrame],
+) -> tuple[str | None, float | None]:
+    """Curva de desagrupamiento de Au del dominio y decisión.
+
+    Estados: `applied` (el mínimo baja la media y no está en el borde del rango), `edge` (el
+    mínimo es la celda más grande probada: conviene ampliar el rango), `not_needed` (ninguna celda
+    baja la media ponderada por largo: no hay sobremuestreo de alta ley y se usan los largos).
+
+    Returns:
+        `(estado, lado de celda en m)`; `(None, None)` si hay menos de `min_samples` valores de Au.
+        Con `not_needed`, el lado es `None`. Agrega la curva a `curves`.
+    """
+    if au is None:
+        return None, None
+    valid = ~np.isnan(au)
+    if np.count_nonzero(valid) < config.min_samples:
+        return None, None
+    d = config.declustering
+    curve = declustering_curve(
+        coords, lengths, au, d.cell_sizes_m, n_offsets=d.n_offsets, anisotropy_z=d.anisotropy_z
+    )
+    naive = float(np.sum(lengths[valid] * au[valid]) / lengths[valid].sum())
+    size = optimal_cell_size(curve)
+    lowest = float(curve.loc[curve["cell_size_m"] == size, "declustered_mean"].iloc[0])
+    if lowest >= naive * (1 - 1e-9):
+        status, best = "not_needed", None
+    elif size == max(d.cell_sizes_m):
+        status, best = "edge", size
+    else:
+        status, best = "applied", size
+    curve.insert(0, "domain", domain)
+    curve["optimal"] = (curve["cell_size_m"] == size) & (status != "not_needed")
+    curve["status"] = status
+    curves.append(curve)
+    return status, best
 
 
 def build_eda(merged: pd.DataFrame, config: EdaConfig, au_dl_ppb: float) -> EdaResult:
@@ -206,35 +254,28 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig, au_dl_ppb: float) -> EdaR
         grades_by = {e: v for e, v in grades_by.items() if not np.all(np.isnan(v))}
         large = len(frame) >= config.min_samples
 
-        declus_weights = None
-        if large and AU in grades_by:
-            curve = declustering_curve(
-                coords,
-                lengths,
-                grades_by[AU],
-                config.declustering.cell_sizes_m,
-                n_offsets=config.declustering.n_offsets,
-                anisotropy_z=config.declustering.anisotropy_z,
-            )
-            best = optimal_cell_size(curve)
-            curve.insert(0, "domain", name)
-            curve["optimal"] = curve["cell_size_m"] == best
-            curves.append(curve)
-            declus_weights = cell_declustering_weights(
-                coords,
-                lengths,
-                cell_size=best,
-                n_offsets=config.declustering.n_offsets,
-                anisotropy_z=config.declustering.anisotropy_z,
-            )
+        status, best = _declustering(name, coords, lengths, grades_by.get(AU), config, curves)
 
         for element, values in grades_by.items():
             stats_rows.append(_stats_row(name, element, "raw", weighted_stats(values, lengths)))
-            if not large or np.count_nonzero(~np.isnan(values)) < config.min_samples:
+            valid = ~np.isnan(values)
+            if not large or np.count_nonzero(valid) < config.min_samples:
                 continue
-            if declus_weights is not None:
+            if status is not None:
+                # Pesos sobre las filas con dato de este elemento (metros reales del elemento).
+                weights = (
+                    lengths[valid]
+                    if best is None
+                    else cell_declustering_weights(
+                        coords[valid],
+                        lengths[valid],
+                        cell_size=best,
+                        n_offsets=config.declustering.n_offsets,
+                        anisotropy_z=config.declustering.anisotropy_z,
+                    )
+                )
                 stats_rows.append(
-                    _stats_row(name, element, "declustered", weighted_stats(values, declus_weights))
+                    _stats_row(name, element, "declustered", weighted_stats(values[valid], weights))
                 )
             decision = select_cap(values, lengths, config.capping.percentile_for(name))
             cap_rows.append(_cap_row(name, element, decision))

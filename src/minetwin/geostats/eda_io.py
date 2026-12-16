@@ -34,6 +34,11 @@ REPORT_NAME: Final = "eda.md"
 MERGED_FILE: Final = "intervals_merged.parquet"
 
 _BASIS_LABEL: Final = {"raw": "cruda", "declustered": "desagrupada", "capped": "topada"}
+_STATUS_LABEL: Final = {
+    "applied": "aplicado",
+    "edge": "aplicado (borde del rango: ampliar)",
+    "not_needed": "no aplicado (toda celda sube la media)",
+}
 
 
 def _num(value: object) -> str:
@@ -91,12 +96,17 @@ def _declustering_section(result: EdaResult, config: EdaConfig) -> str:
     raw_mean = dict(zip(raw["domain"], raw["mean"], strict=True))
     rows = []
     for domain, curve in result.declustering.groupby("domain", sort=True):
-        best = curve[curve["optimal"]].iloc[0]
+        status = str(curve["status"].iloc[0])
         naive = raw_mean[str(domain)]
+        if status == "not_needed":
+            rows.append([domain, _STATUS_LABEL[status], "—", _num(naive), _num(naive), _num(0.0)])
+            continue
+        best = curve[curve["optimal"]].iloc[0]
         change = 100.0 * (best["declustered_mean"] - naive) / naive
         rows.append(
             [
                 domain,
+                _STATUS_LABEL[status],
                 _num(best["cell_size_m"]),
                 _num(naive),
                 _num(best["declustered_mean"]),
@@ -105,12 +115,13 @@ def _declustering_section(result: EdaResult, config: EdaConfig) -> str:
         )
     headers = [
         "Dominio",
+        "Estado",
         "Celda óptima (m)",
         "Au cruda (ppb)",
         "Au desagrupada (ppb)",
         "Cambio (%)",
     ]
-    return "\n".join([*parts, markdown_table(headers, rows, set(headers[1:]))])
+    return "\n".join([*parts, markdown_table(headers, rows, set(headers[2:]))])
 
 
 def _caps_section(result: EdaResult) -> str:
@@ -120,15 +131,16 @@ def _caps_section(result: EdaResult) -> str:
         "Análisis de deciles de Parrish ponderado por largo: hace falta tope si el decil superior "
         "tiene > 40 % del metal o > 2.3 × el decil 9, **y** el percentil superior tiene > 10 % "
         "del metal o > 1.75 × el percentil 99. El tope es el percentil ponderado configurado "
-        "(`configs/eda.yaml`). El análisis de metal en riesgo (Parker) queda para la Fase 6: "
-        "necesita la tasa de producción anual.",
+        '(`configs/eda.yaml`); "sí (sin efecto)" = el percentil es el máximo y no topa ninguna '
+        "muestra (p. ej. valores en el límite superior del laboratorio). El análisis de metal "
+        "en riesgo (Parker) queda para la Fase 6: necesita la tasa de producción anual.",
         "",
     ]
     rows = [
         [
             r.domain,
             r.element,
-            "sí" if r.cap_needed else "no",
+            ("sí" if r.cap_effective else "sí (sin efecto)") if r.cap_needed else "no",
             _num(r.percentile),
             _num(r.cap_value),
             r.n_capped,

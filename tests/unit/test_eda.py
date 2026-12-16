@@ -129,11 +129,97 @@ def test_capped_stats_use_the_cap(result: EdaResult) -> None:
     )
 
 
-def test_declustering_curve_marks_one_optimal_size_per_domain(result: EdaResult) -> None:
+def test_declustering_curve_marks_optimal_size_unless_not_needed(result: EdaResult) -> None:
     curve = result.declustering
     assert set(curve["domain"]) == {"Breccia", "Skarn"}
-    assert curve.groupby("domain")["optimal"].sum().to_dict() == {"Breccia": 1, "Skarn": 1}
     assert len(curve) == 2 * len(CONFIG.declustering.cell_sizes_m)
+    for _, block in curve.groupby("domain"):
+        (status,) = set(block["status"])
+        assert status in {"applied", "edge", "not_needed"}
+        assert block["optimal"].sum() == (0 if status == "not_needed" else 1)
+
+
+def _domain(name: str, xs: np.ndarray, au: np.ndarray) -> pd.DataFrame:
+    n = len(xs)
+    return pd.DataFrame(
+        {
+            "hole_id": "HX",
+            "domain": name,
+            "x_mid": xs,
+            "y_mid": 0.0,
+            "z_mid": 2000.0,
+            "length": 2.0,
+            "sample_id": [f"{name}{i}" for i in range(n)],
+            "au_ppb": au,
+            "au_below_dl": False,
+            "as_ppm": np.nan,
+            "zn_ppm": np.nan,
+        }
+    )
+
+
+def _curve_status(frame: pd.DataFrame) -> str:
+    result = build_eda(frame, CONFIG, DL)
+    return str(result.declustering["status"].iloc[0])
+
+
+def test_declustering_applied_when_high_grades_are_clustered() -> None:
+    xs = np.r_[np.linspace(0, 4, 30), np.linspace(100, 900, 10)]
+    au = np.r_[np.full(30, 100.0), np.full(10, 1.0)]
+    assert _curve_status(_domain("Breccia", xs, au)) == "applied"
+
+
+def test_declustering_not_needed_when_low_grades_are_clustered() -> None:
+    xs = np.r_[np.linspace(0, 4, 30), np.linspace(100, 900, 10)]
+    au = np.r_[np.full(30, 1.0), np.full(10, 100.0)]
+    frame = _domain("Carbonates", xs, au)
+    result = build_eda(frame, CONFIG, DL)
+    assert set(result.declustering["status"]) == {"not_needed"}
+    stats = index(result.stats, "domain", "element", "basis")
+    declustered = stats[("Carbonates", "au_ppb", "declustered")]
+    raw = stats[("Carbonates", "au_ppb", "raw")]
+    assert declustered["mean"] == pytest.approx(raw["mean"])
+
+
+def test_declustering_edge_when_optimum_is_the_largest_size() -> None:
+    config = CONFIG.model_copy(
+        update={
+            "declustering": DeclusteringConfig(
+                cell_sizes_m=(1.0, 2.0), n_offsets=1, anisotropy_z=1.0
+            )
+        }
+    )
+    xs = np.r_[np.linspace(0, 4, 30), np.linspace(100, 900, 10)]
+    au = np.r_[np.full(30, 100.0), np.full(10, 1.0)]
+    result = build_eda(_domain("Breccia", xs, au), config, DL)
+    assert set(result.declustering["status"]) == {"edge"}
+
+
+def test_declustered_weights_use_only_rows_with_the_element(result: EdaResult) -> None:
+    merged = merged_fixture()
+    breccia = merged.index[merged["domain"] == "Breccia"]
+    merged.loc[breccia[::2], "as_ppm"] = np.nan  # As en la mitad de las muestras
+    stats = index(build_eda(merged, CONFIG, DL).stats, "domain", "element", "basis")
+    raw = stats[("Breccia", "as_ppm", "raw")]["total_weight_m"]
+    assert stats[("Breccia", "as_ppm", "declustered")]["total_weight_m"] == pytest.approx(raw)
+
+
+def test_declustering_needs_enough_au_values() -> None:
+    xs = np.linspace(0, 100, 40)
+    au = np.r_[np.full(5, 10.0), np.full(35, np.nan)]
+    frame = _domain("Breccia", xs, au).assign(as_ppm=1.0 + np.arange(40.0))
+    result = build_eda(frame, CONFIG, DL)
+    assert result.declustering.empty
+
+
+def test_cap_without_effect_is_flagged() -> None:
+    xs = np.linspace(0, 1000, 100)
+    au = np.r_[np.ones(98), 1000.0, 1000.0]
+    result = build_eda(_domain("Marble", xs, au), CONFIG, DL)
+    cap = index(result.caps, "domain", "element")[("Marble", "au_ppb")]
+    assert cap["cap_needed"]
+    assert cap["n_capped"] == 0
+    assert not cap["cap_effective"]
 
 
 def test_censored_sensitivity_is_monotonic(result: EdaResult) -> None:
