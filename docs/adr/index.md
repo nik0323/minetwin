@@ -28,3 +28,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 021 | [Mapeo litología → dominio por descripción, escrito a mano y verificado](021-mapeo-dominios-por-descripcion.md) | aceptado |
 | 022 | [Orquestación de la Fase 1 con multi-assets, checks bloqueantes e imagen desde uv.lock](022-orquestacion-fase1-dagster.md) | aceptado |
 | 023 | [Modelos gold tabulares en dbt, con frontera explícita respecto de Python](023-dbt-gold-frontera-python.md) | aceptado |
+| 024 | [Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario](024-decisiones-datos-usuario.md) | aceptado |

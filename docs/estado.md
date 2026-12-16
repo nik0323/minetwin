@@ -161,35 +161,40 @@
   criterios de percentil eran artefactos); estado del desagrupamiento `applied` / `edge` /
   `not_needed` (si ninguna celda baja la media se usan los largos); pesos desagrupados por elemento
   sobre sus filas con dato; `grade_caps.cap_effective`.
-- **Hallazgos de la 2.4 para revisar:**
-  - Carbonates y QDP: desagrupamiento **no aplicado** (toda celda sube la media de Au: no hay
-    sobremuestreo de alta ley). Skarn y Coarse-clastic: óptimo en el **borde** (300 m): ampliar
-    `cell_sizes_m` en `configs/eda.yaml`. Breccia 1498 → 1096 ppb desagrupada (−27 %), Skarn −54 %.
-  - Tope P99 con metal removido alto en Coarse-clastic (29 %) y QDP (27 %): revisar el percentil
-    por dominio con la gráfica de probabilidad del notebook.
-  - Skarn Zn: P99 = 10 000 ppm = máximo, probable límite superior del laboratorio (también As 27,
-    Zn 47, Cu 3 valores ≥ 10 000 ppm, censurados por arriba): queda "sí (sin efecto)".
-  - N.R (sin recuperación / sin logueo) se trata como dominio y recibe topes: decidir si se excluye.
-  - Metal en riesgo (Parker) pendiente para la Fase 6 (necesita producción anual).
+- **Hallazgos de la 2.4** (resueltos con el usuario el 2026-12-16, ver "Decisiones del usuario"):
+  sin desagrupar Carbonates/QDP, óptimo de Skarn/Coarse-clastic en el borde (300 m), P99.5 en
+  Coarse-clastic y QDP, valores de 10 000 ppm capeados por el laboratorio, N.R como dominio.
+  Metal en riesgo (Parker) sigue pendiente para la Fase 6 (necesita producción anual).
 - **Menores diferidos de la revisión de la 2.4:** el reporte no muestra las tablas de deciles de
   Parrish ni la curva completa de desagrupamiento (están en el notebook); tablas vacías con columnas
   sin tipo en Parquet; ningún test ejecuta el notebook; el histograma log del notebook omite valores
   < 1 ppb; el multi-asset `eda` no admite selección parcial (y vive en `phase1_assets`).
-## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
-- [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
-- [ ] CRS real de las coordenadas y convención de dip. **Urgente para el visor 3D (2.6):** con el dip como viene,
-  36 sondajes suben sobre el collar (hasta 144 m). ¿Son collars subterráneos o el dip positivo es "hacia abajo"?
-- [ ] Densidades por litología. Mientras tanto se usan valores `[SUPUESTO]` (ver `data/auditoria_dataset.md` §2.4).
-- [ ] Límite de detección de Au por campaña/laboratorio y existencia de datos QA/QC (estándares, blancos, duplicados).
-  Mientras tanto DL = 5 ppb `[SUPUESTO]` (`configs/silver.yaml`). Preguntar además qué muestra de cada par Q6
-  (mismo intervalo, números consecutivos) es la original y cuál el duplicado de campo.
-- [ ] 08QD-565, 54.44–82.29 m: ¿mármol bandeado (`MRBA`) o brecha de mármol (descripción)? Hoy en cuarentena (Q14).
+
+## Decisiones del usuario (2026-12-16)
+Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
+- EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
+  como están. N.R es un dominio más. Tope P99.5 en Coarse-clastic y QDP (`configs/eda.yaml`).
+- Valores de 10 000 ppm (As, Zn, Cu): vienen capeados por el laboratorio (`upper_limit_ppm`); el
+  reporte de la EDA los cuenta por dominio.
+- Q11: el dip positivo significa hacia abajo → `positive_dip_is_down: true` (silver guarda
+  −|dip|, `upward` marca el original). Con eso **0 sondajes suben sobre el collar** (antes 36).
+- CRS: los sondajes son **sintéticos**; no hay CRS real (`crs: null`, grilla local). El contraste
+  sitio-específico de la 2.5 no aplica.
+- Q6: de cada grupo de ensayos con el mismo intervalo se conserva **una muestra elegida al azar**
+  (`duplicate_samples_seed: 20261216`) y queda anotado en la cuarentena y en el reporte de calidad.
+  Assay: 33 966 → 34 204 filas; Q6 en cuarentena 493 → 255.
+- Q14: 08QD-565 54.44–82.29 m es brecha de mármol (`description_overrides`) → Breccia.
+- Densidades: no hay dato; se usarán valores **referenciales** `[SUPUESTO]` cuando se necesiten
+  (Fase 6, `configs/` de la fase que las use).
+- **Hay permiso para publicar** el dataset y sus derivados: la demo pública puede usar los datos
+  reales (no hace falta `data/public/` anonimizado, PLAN §3.4).
+- Efecto en gold: Au ponderado por dominio (dbt) Breccia 1498 → 1492, Skarn 474 → 473,
+  Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 024); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 025); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
-- El target `anonymize` del `Makefile` (PLAN §3.4) aún no existe: se hace cuando haya que publicar la demo
-  (Fase 2.6) o si el profesor niega el permiso. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
+- El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
 - `data/00_raw/` está en solo lectura y se puebla con `make raw` (se niega si ya tiene datos). Si el profesor
   entrega una versión nueva del dataset: vaciar `data/00_raw/`, `make raw ARCHIVE=<zip>` con el zip nuevo, y la
