@@ -5,7 +5,7 @@
 
 ## Posición actual
 - **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 2.4 — EDA reproducible (módulo + notebook 01); declustering; topes por dominio.
+- **Tarea activa:** 2.5 — Contraste con datos públicos (§2.5 de `data/auditoria_dataset.md`) → `reports/contraste_publico.md`.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -137,6 +137,34 @@
   metros** por campaña: 2005 35.0 %, 2006 40.6 %, 2007 42.2 %, 2008 21.7 % (el reporte de calidad
   de la 1.5 lo cuenta por muestras: 34/41/42/23 %).
   `make smoke` no se corrió en local (Docker apagado): lo verifica el job `compose` de la CI.
+
+- 2026-12-15: **tarea 2.3 mergeada en `master` local** (fast-forward, 337 tests verdes; falta push y el
+  job `compose` de CI).
+- 2026-12-15: **tarea 2.4 cerrada** (rama `feat/2.4-eda`, hecha sin ronda de preguntas por pedido del
+  usuario; diseño en `docs/superpowers/specs/2026-12-15-eda-design.md`, **revisar sus [decisión]**).
+  `minetwin.geostats.stats` (estadística y cuantiles ponderados, `impute_censored`),
+  `declustering` (celdas 3D con anisotropía, orígenes desplazados deterministas, peso
+  largo/n_celda reescalado a metros, curva y tamaño que minimiza la media), `capping` (deciles de
+  Parrish ponderados: tope si decil y percentil lo indican; tope = percentil ponderado de
+  `configs/eda.yaml`; efecto del tope), `eda` (por dominio y elemento: bases raw / declustered /
+  capped, sensibilidad de censurados, Spearman sin scipy), `eda_io` (tablas gold `eda_stats`,
+  `grade_caps`; `reports/eda.md`). `configs/eda.yaml` con sus `[SUPUESTO]`. Assets `eda_stats`,
+  `grade_caps`, `eda_report`; `fase1_ingesta` selecciona ahora solo `data_quality_report` del grupo
+  reports. `make eda`. Notebook `01_eda` (grupo `notebooks`: `uv sync --group notebooks`),
+  versionado sin salidas (test que lo exige). `make pipeline` RUN_SUCCESS con datos reales.
+  Resultados (Au ppb, cruda → desagrupada → topada): Breccia 1497 → 1096 → 1430, Skarn 473 → 217
+  → 397, Marble 253 → 214 → 230, Fine-clastic 323 → 182 → 285; Parrish pide tope de Au en los 8
+  dominios con P99 (metal removido 0.4–29 %).
+- **Hallazgos de la 2.4 para revisar:**
+  - En Carbonates (166 → 179) y QDP (67 → 84) toda celda **sube** la media de Au: no hay
+    sobremuestreo de alta ley; la regla "minimizar la media" no aplica y conviene usar la media
+    cruda o elegir la celda por espaciamiento. En Skarn y Coarse-clastic el óptimo cae en el borde
+    del rango (300 m): ampliar `cell_sizes_m`.
+  - Tope P99 con metal removido alto en Coarse-clastic (29 %) y QDP (27 %): revisar el percentil
+    por dominio con la gráfica de probabilidad del notebook.
+  - Skarn Zn: P99 = 10 000 ppm = máximo (probable límite superior del laboratorio); Parrish marca
+    tope pero no topa ninguna muestra.
+  - Metal en riesgo (Parker) pendiente para la Fase 6 (necesita producción anual).
 
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
