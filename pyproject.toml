@@ -35,6 +35,9 @@ docs = [
 ]
 orchestration = [
     "dagster==1.13.33",
+    "dagster-dbt==0.29.33",
+    "dbt-core>=1.12,<1.13",
+    "dbt-duckdb>=1.12,<1.13",
 ]
 
 [tool.uv]
