@@ -254,7 +254,7 @@ def intervals_merged(paths: ProjectPaths) -> dg.MaterializeResult:
 def eda(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     """EDA, desagrupamiento y topes por dominio (tarea 2.4)."""
     gold, reports = paths.layer("gold"), paths.layer("reports")
-    result = write_eda(gold, reports, paths.eda())
+    result = write_eda(gold, reports, paths.eda(), paths.silver().au_detection_limit_ppb)
     n_caps = int(result.caps["cap_needed"].sum()) if not result.caps.empty else 0
     yield dg.MaterializeResult(
         asset_key="eda_stats",

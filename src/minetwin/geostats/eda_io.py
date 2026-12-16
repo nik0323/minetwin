@@ -17,7 +17,13 @@ from typing import Final
 import numpy as np
 import pandas as pd
 
-from minetwin.config import EdaConfig, find_project_root, load_eda_config, load_project_config
+from minetwin.config import (
+    EdaConfig,
+    find_project_root,
+    load_eda_config,
+    load_project_config,
+    load_silver_config,
+)
 from minetwin.geostats.eda import BASES, EdaResult, build_eda
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.silver.report import DISCLAIMER, markdown_table
@@ -210,13 +216,14 @@ def build_eda_report(result: EdaResult, config: EdaConfig) -> str:
     return "\n\n".join(sections) + "\n"
 
 
-def write_eda(gold_dir: Path, reports_dir: Path, config: EdaConfig) -> EdaResult:
+def write_eda(gold_dir: Path, reports_dir: Path, config: EdaConfig, au_dl_ppb: float) -> EdaResult:
     """Calcula la EDA desde `intervals_merged` y escribe las tablas y el reporte.
 
     Args:
         gold_dir: directorio `data/03_gold/` (lee `intervals_merged.parquet`).
         reports_dir: directorio `reports/`.
         config: parámetros de `configs/eda.yaml`.
+        au_dl_ppb: límite de detección de Au (ppb, `configs/silver.yaml`).
 
     Returns:
         Resultado de la EDA.
@@ -224,7 +231,7 @@ def write_eda(gold_dir: Path, reports_dir: Path, config: EdaConfig) -> EdaResult
     source = gold_dir / MERGED_FILE
     if not source.is_file():
         raise FileNotFoundError(f"falta {source}: corre antes la tarea 2.2 (intervals_merged)")
-    result = build_eda(pd.read_parquet(source), config)
+    result = build_eda(pd.read_parquet(source), config, au_dl_ppb)
     write_parquet_atomic(result.stats, gold_dir / f"{STATS_TABLE}.parquet")
     write_parquet_atomic(result.caps, gold_dir / f"{CAPS_TABLE}.parquet")
     reports_dir.mkdir(parents=True, exist_ok=True)
@@ -252,7 +259,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     paths = load_project_config(root / "configs" / "project.yaml").paths
     config = load_eda_config(root / "configs" / "eda.yaml")
     try:
-        result = write_eda(paths.resolve("gold", root), paths.resolve("reports", root), config)
+        dl = load_silver_config(root / "configs" / "silver.yaml").au_detection_limit_ppb
+        result = write_eda(paths.resolve("gold", root), paths.resolve("reports", root), config, dl)
     except FileNotFoundError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

@@ -106,22 +106,28 @@ def weighted_stats(values: FloatArray, weights: FloatArray) -> UnivariateStats:
     )
 
 
-def impute_censored(values: FloatArray, below_dl: BoolArray, factor: float) -> FloatArray:
+def impute_censored(
+    values: FloatArray, below_dl: BoolArray, factor: float, detection_limit: float
+) -> FloatArray:
     """Reemplaza los valores bajo el límite de detección por `factor · DL`.
 
-    En silver, una ley censurada guarda el propio DL como valor (`au_below_dl = True`).
+    En silver, una ley censurada (`au_below_dl = True`) puede traer el DL o un valor ya imputado
+    por el laboratorio (p. ej. 2.5 o 2.0 con DL = 5 ppb); por eso se imputa desde el DL y no desde
+    el valor.
 
     Args:
-        values: leyes (p. ej. Au en ppb); censuradas = DL.
+        values: leyes (p. ej. Au en ppb).
         below_dl: `True` donde la ley está bajo el límite de detección.
         factor: fracción del DL a imputar, en [0, 1] (0.5 = DL/2, PLAN M3).
+        detection_limit: límite de detección, en las unidades de `values` (> 0).
 
     Returns:
-        Copia de `values` con las censuradas escaladas.
+        Copia de `values` con las censuradas reemplazadas.
     """
     if not 0.0 <= factor <= 1.0:
         raise ValueError(f"factor debe estar en [0, 1], es {factor}")
+    if detection_limit <= 0:
+        raise ValueError(f"detection_limit debe ser positivo, es {detection_limit}")
     out = np.array(values, dtype=np.float64, copy=True)
-    mask = np.asarray(below_dl, dtype=bool)
-    out[mask] = out[mask] * factor
+    out[np.asarray(below_dl, dtype=bool)] = factor * detection_limit
     return out
