@@ -15,7 +15,8 @@ all_assets: list[dg.AssetsDefinition] = [*phase1_assets, minetwin_dbt_assets]
 
 phase1_job = dg.define_asset_job(
     "fase1_ingesta",
-    selection=dg.AssetSelection.groups("raw", "bronze", "silver", "reports"),
+    selection=dg.AssetSelection.groups("raw", "bronze", "silver")
+    | dg.AssetSelection.assets("data_quality_report"),
     description="Fase 1: verificación de crudos, bronze, silver, DuckDB y reporte de calidad.",
 )
 pipeline_job = dg.define_asset_job(

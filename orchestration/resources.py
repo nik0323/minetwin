@@ -9,10 +9,12 @@ import dagster as dg
 
 from minetwin.config import (
     DataLayer,
+    EdaConfig,
     IngestConfig,
     ProjectConfig,
     SilverConfig,
     find_project_root,
+    load_eda_config,
     load_ingest_config,
     load_project_config,
     load_silver_config,
@@ -44,6 +46,10 @@ class ProjectPaths(dg.ConfigurableResource):
     def silver(self) -> SilverConfig:
         """`configs/silver.yaml`."""
         return load_silver_config(self.root_path() / "configs" / "silver.yaml")
+
+    def eda(self) -> EdaConfig:
+        """`configs/eda.yaml`."""
+        return load_eda_config(self.root_path() / "configs" / "eda.yaml")
 
     def layer(self, name: DataLayer) -> Path:
         """Ruta absoluta de una capa de datos (`raw`, `bronze`, `silver`, …)."""
