@@ -32,3 +32,8 @@ dist/
 
 # Sitio generado por MkDocs
 site/
+
+# Artefactos de dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
