@@ -34,3 +34,4 @@ site/
 dbt/target/
 dbt/logs/
 dbt/dbt_packages/
+dbt/.user.yml
