@@ -166,3 +166,25 @@ def test_without_au_there_is_no_declustering_nor_sensitivity() -> None:
     assert set(result.stats["basis"]) == {"raw", "capped"}
     assert result.declustering.empty
     assert result.censored_sensitivity.empty
+
+
+def test_rejects_missing_element_columns() -> None:
+    with pytest.raises(ValueError, match="columnas de ley"):
+        build_eda(merged_fixture().drop(columns=["zn_ppm"]), CONFIG)
+
+
+def test_element_with_few_values_gets_only_raw_stats() -> None:
+    merged = merged_fixture()
+    skarn = merged.index[merged["domain"] == "Skarn"]
+    merged.loc[skarn[5:], "as_ppm"] = np.nan  # solo 5 valores de As en Skarn
+    result = build_eda(merged, CONFIG)
+    skarn_as = result.stats[
+        (result.stats["domain"] == "Skarn") & (result.stats["element"] == "as_ppm")
+    ]
+    assert set(skarn_as["basis"]) == {"raw"}
+    assert ("Skarn", "as_ppm") not in set(
+        zip(result.caps["domain"], result.caps["element"], strict=True)
+    )
+    assert ("Skarn", "au_ppb") in set(
+        zip(result.caps["domain"], result.caps["element"], strict=True)
+    )

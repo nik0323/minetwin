@@ -10,7 +10,8 @@ ensayo y dominio, ponderados por su largo (m). Funciones puras: la E/S está en
 - **capped:** leyes topadas según `select_cap` (Parrish + percentil configurado), ponderadas por
   largo. Si Parrish no pide tope, coincide con raw.
 
-Los dominios con menos de `min_samples` muestras solo tienen `raw`.
+Los dominios con menos de `min_samples` muestras, y los elementos con menos de `min_samples` valores
+no nulos en un dominio, solo tienen `raw`.
 """
 
 from dataclasses import dataclass
@@ -138,6 +139,9 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
     Returns:
         Tablas de estadísticas, topes, curvas de desagrupamiento, sensibilidad y correlaciones.
     """
+    missing = [e for e in config.elements if e not in merged.columns]
+    if missing:
+        raise ValueError(f"faltan columnas de ley en intervals_merged: {missing}")
     segments = assayed_segments(merged)
     factor = config.censored.factor
     stats_rows: list[dict[str, object]] = []
@@ -178,7 +182,7 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
 
         for element, values in grades.items():
             stats_rows.append(_stats_row(name, element, "raw", weighted_stats(values, lengths)))
-            if not large:
+            if not large or np.count_nonzero(~np.isnan(values)) < config.min_samples:
                 continue
             if declus_weights is not None:
                 stats_rows.append(
