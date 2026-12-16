@@ -93,3 +93,12 @@ def test_main_writes_report(tmp_path: Path) -> None:
 
 def test_main_returns_one_without_gold(tmp_path: Path) -> None:
     assert main(["--root", str(_project(tmp_path))]) == 1
+
+
+def test_report_with_only_small_domains(tmp_path: Path) -> None:
+    merged = merged_fixture()
+    small = merged[merged["domain"] == "QDP"]
+    result = build_eda(small, CONFIG)
+    assert result.caps.empty
+    assert {"domain", "element", "cap_needed", "cap_value"} <= set(result.caps.columns)
+    assert "## 3. Topes" in build_eda_report(result, CONFIG)

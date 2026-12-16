@@ -12,6 +12,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `data_quality_report`: `reports/data_quality.md`.
 - `drillhole_traces`: trazas desurveyadas por curvatura mínima (gold, tarea 2.1).
 - `intervals_merged`: assay ∪ litología divididos en contactos, con punto medio 3D (gold, 2.2).
+- `eda_stats`, `grade_caps`, `eda_report`: EDA por dominio, topes y `reports/eda.md` (2.4).
 
 Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
@@ -26,6 +27,8 @@ from minetwin.config import find_project_root, load_ingest_config
 from minetwin.drillholes.merged import MERGED_TABLE, write_intervals_merged
 from minetwin.drillholes.traces import TRACES_TABLE, holes_above_collar, write_traces
 from minetwin.geology.domains import load_domain_mapping
+from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
+from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
 from minetwin.io.bronze import ingest_bronze
 from minetwin.io.manifest import read_manifest, verify_raw
 from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze
@@ -226,6 +229,59 @@ def intervals_merged(paths: ProjectPaths) -> dg.MaterializeResult:
     )
 
 
+@dg.multi_asset(
+    specs=[
+        dg.AssetSpec(
+            "eda_stats",
+            deps=["intervals_merged"],
+            group_name="gold",
+            description="Estadísticas por dominio y elemento: cruda, desagrupada y topada.",
+        ),
+        dg.AssetSpec(
+            "grade_caps",
+            deps=["intervals_merged"],
+            group_name="gold",
+            description="Topes por dominio y elemento (Parrish + percentil configurado).",
+        ),
+        dg.AssetSpec(
+            "eda_report",
+            deps=["intervals_merged"],
+            group_name="reports",
+            description="Reporte de la EDA (reports/eda.md).",
+        ),
+    ]
+)
+def eda(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """EDA, desagrupamiento y topes por dominio (tarea 2.4)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_eda(gold, reports, paths.eda())
+    n_caps = int(result.caps["cap_needed"].sum()) if not result.caps.empty else 0
+    yield dg.MaterializeResult(
+        asset_key="eda_stats",
+        metadata={
+            "filas": len(result.stats),
+            "dominios": int(result.stats["domain"].nunique()),
+            "ruta": dg.MetadataValue.path(str(gold / f"{STATS_TABLE}.parquet")),
+        },
+    )
+    yield dg.MaterializeResult(
+        asset_key="grade_caps",
+        metadata={
+            "filas": len(result.caps),
+            "topes": n_caps,
+            "ruta": dg.MetadataValue.path(str(gold / f"{CAPS_TABLE}.parquet")),
+        },
+    )
+    out = reports / EDA_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="eda_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -234,4 +290,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     data_quality_report,
     drillhole_traces,
     intervals_merged,
+    eda,
 ]

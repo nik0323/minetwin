@@ -70,7 +70,8 @@ DBT_KEYS = {
         "campaign_stats",
     )
 }
-ALL_KEYS = ALL_KEYS | DBT_KEYS
+EDA_KEYS = {dg.AssetKey("eda_stats"), dg.AssetKey("grade_caps"), dg.AssetKey("eda_report")}
+ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS
 
 
 def make_project(root: Path) -> Path:
@@ -106,6 +107,7 @@ def test_definitions_load() -> None:
     assert dg.AssetKey("silver_duckdb") in phase1
     assert defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys == ALL_KEYS
     assert not DBT_KEYS & phase1
+    assert not EDA_KEYS & phase1
     graph = defs.resolve_asset_graph()
     assert dg.AssetKey("silver_collar") in graph.get(dg.AssetKey("stg_collar")).parent_keys
     assert (
@@ -117,6 +119,7 @@ def test_definitions_load() -> None:
         in graph.get(dg.AssetKey("stg_drillhole_traces")).parent_keys
     )
     assert graph.get(dg.AssetKey("domain_stats")).group_name == "gold"
+    assert dg.AssetKey("intervals_merged") in graph.get(dg.AssetKey("grade_caps")).parent_keys
 
 
 def test_materialize_phase1(tmp_path: Path) -> None:
@@ -157,6 +160,9 @@ def test_materialize_phase1(tmp_path: Path) -> None:
     with duckdb.connect(str(root / "data" / "03_gold" / "gold.duckdb"), read_only=True) as con:
         holes = con.execute("SELECT hole_id FROM drillhole_summary ORDER BY hole_id").fetchall()
     assert holes == [("05QD-179",), ("08QD-200",)]
+    eda = (root / "reports" / "eda.md").read_text(encoding="utf-8")
+    assert "Ejercicio académico" in eda
+    assert (root / "data" / "03_gold" / "eda_stats.parquet").is_file()
 
 
 def test_bronze_metadata_has_rows_and_load_id(tmp_path: Path) -> None:

@@ -31,6 +31,42 @@ from minetwin.geostats.declustering import (
 from minetwin.geostats.stats import QUANTILES, UnivariateStats, impute_censored, weighted_stats
 
 BASES: Final = ("raw", "declustered", "capped")
+STATS_COLUMNS: Final = (
+    "domain",
+    "element",
+    "basis",
+    "n",
+    "total_weight_m",
+    "mean",
+    "std",
+    "cv",
+    "min",
+    *(f"p{q}" for q in QUANTILES),
+    "max",
+)
+CRITERIA_COLUMNS: Final = (
+    "top_decile_gt_40pct",
+    "top_decile_gt_2_3x_ninth",
+    "top_percentile_gt_10pct",
+    "top_percentile_gt_1_75x_next",
+)
+CAPS_COLUMNS: Final = (
+    "domain",
+    "element",
+    "cap_needed",
+    "percentile",
+    "cap_value",
+    "n_capped",
+    "metal_removed_pct",
+    "mean_before",
+    "mean_after",
+    "cv_before",
+    "cv_after",
+    *CRITERIA_COLUMNS,
+)
+CURVE_COLUMNS: Final = ("domain", "cell_size_m", "declustered_mean", "optimal")
+SENSITIVITY_COLUMNS: Final = ("domain", "factor", "mean_au_ppb", "cv_au")
+CORRELATION_COLUMNS: Final = ("domain", "element_a", "element_b", "spearman")
 AU: Final = "au_ppb"
 _REQUIRED: Final = ("domain", "sample_id", "x_mid", "y_mid", "z_mid", "length", AU, "au_below_dl")
 
@@ -214,10 +250,13 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
                     {"domain": name, "element_a": a, "element_b": b, "spearman": rho}
                 )
 
+    curve_frame = (
+        pd.concat(curves, ignore_index=True) if curves else pd.DataFrame(columns=CURVE_COLUMNS)
+    )
     return EdaResult(
-        stats=pd.DataFrame(stats_rows),
-        caps=pd.DataFrame(cap_rows),
-        declustering=pd.concat(curves, ignore_index=True) if curves else pd.DataFrame(),
-        censored_sensitivity=pd.DataFrame(sensitivity),
-        correlations=pd.DataFrame(correlations),
+        stats=pd.DataFrame(stats_rows, columns=STATS_COLUMNS),
+        caps=pd.DataFrame(cap_rows, columns=CAPS_COLUMNS),
+        declustering=curve_frame,
+        censored_sensitivity=pd.DataFrame(sensitivity, columns=SENSITIVITY_COLUMNS),
+        correlations=pd.DataFrame(correlations, columns=CORRELATION_COLUMNS),
     )
