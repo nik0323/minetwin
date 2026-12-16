@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -56,6 +57,7 @@ def test_report_marks_caps_and_optimal_cell() -> None:
     caps_section = text.split("## 3. Topes")[1].split("## 4.")[0]
     assert "| Breccia | au_ppb | sí |" in caps_section
     assert "| Skarn | au_ppb | no |" in caps_section
+    assert "Estado" in text.split("## 2. Desagrupamiento")[1].split("## 3.")[0]
 
 
 def test_write_eda_writes_tables_and_report(tmp_path: Path) -> None:
@@ -102,3 +104,22 @@ def test_report_with_only_small_domains(tmp_path: Path) -> None:
     assert result.caps.empty
     assert {"domain", "element", "cap_needed", "cap_value"} <= set(result.caps.columns)
     assert "## 3. Topes" in build_eda_report(result, CONFIG)
+
+
+def test_report_shows_declustering_not_needed() -> None:
+    from tests.unit.test_eda import _domain
+
+    xs = np.r_[np.linspace(0, 4, 30), np.linspace(100, 900, 10)]
+    au = np.r_[np.full(30, 1.0), np.full(10, 100.0)]
+    text = build_eda_report(build_eda(_domain("Carbonates", xs, au), CONFIG, DL), CONFIG)
+    assert "no aplicado (toda celda sube la media)" in text
+
+
+def test_report_shows_declustering_applied() -> None:
+    from tests.unit.test_eda import _domain
+
+    xs = np.r_[np.linspace(0, 4, 30), np.linspace(100, 900, 10)]
+    au = np.r_[np.full(30, 100.0), np.full(10, 1.0)]
+    text = build_eda_report(build_eda(_domain("Breccia", xs, au), CONFIG, DL), CONFIG)
+    section = text.split("## 2. Desagrupamiento")[1].split("## 3.")[0]
+    assert "| Breccia | aplicado |" in section

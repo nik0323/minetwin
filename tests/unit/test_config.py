@@ -228,6 +228,7 @@ def test_load_eda_config(tmp_path: Path) -> None:
         ("factor: 0.5", "factor: 1.5"),
         ("sensitivity_factors: [0.0, 0.5, 1.0]", "sensitivity_factors: [0.0, 1.0]"),  # sin factor
         ("sensitivity_factors: [0.0, 0.5, 1.0]", "sensitivity_factors: [0.5, 2.0]"),
+        ("sensitivity_factors: [0.0, 0.5, 1.0]", "sensitivity_factors: [0.5, 0.5]"),
         ("cell_sizes_m: [10, 50, 100]", "cell_sizes_m: []"),
         ("cell_sizes_m: [10, 50, 100]", "cell_sizes_m: [0, 50]"),
         ("default_percentile: 99.0", "default_percentile: 100"),

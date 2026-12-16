@@ -229,6 +229,8 @@ class CensoredConfig(_FrozenModel):
     def _factor_in_sensitivity(self) -> Self:
         if any(not 0 <= f <= 1 for f in self.sensitivity_factors):
             raise ValueError("los factores de sensibilidad deben estar en [0, 1]")
+        if len(set(self.sensitivity_factors)) != len(self.sensitivity_factors):
+            raise ValueError("sensitivity_factors no debe repetir valores")
         if self.factor not in self.sensitivity_factors:
             raise ValueError("sensitivity_factors debe incluir factor")
         return self
