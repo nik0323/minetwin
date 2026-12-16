@@ -69,6 +69,7 @@ CAPS_COLUMNS: Final = (
 CURVE_COLUMNS: Final = ("domain", "cell_size_m", "declustered_mean", "optimal", "status")
 SENSITIVITY_COLUMNS: Final = ("domain", "factor", "mean_au_ppb", "cv_au")
 CORRELATION_COLUMNS: Final = ("domain", "element_a", "element_b", "spearman")
+UPPER_LIMIT_COLUMNS: Final = ("domain", "element", "n_at_limit")
 AU: Final = "au_ppb"
 _REQUIRED: Final = ("domain", "sample_id", "x_mid", "y_mid", "z_mid", "length", AU, "au_below_dl")
 
@@ -87,6 +88,8 @@ class EdaResult:
             (`applied`, `edge`, `not_needed`).
         censored_sensitivity: `domain, factor, mean_au_ppb, cv_au`.
         correlations: `domain, element_a, element_b, spearman`.
+        upper_limit: `domain, element, n_at_limit`: valores en ppm iguales o mayores que el
+            límite superior del laboratorio (vienen capeados).
     """
 
     stats: pd.DataFrame
@@ -94,6 +97,7 @@ class EdaResult:
     declustering: pd.DataFrame
     censored_sensitivity: pd.DataFrame
     correlations: pd.DataFrame
+    upper_limit: pd.DataFrame
 
 
 def assayed_segments(merged: pd.DataFrame) -> pd.DataFrame:
@@ -245,6 +249,7 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig, au_dl_ppb: float) -> EdaR
     curves: list[pd.DataFrame] = []
     sensitivity: list[dict[str, object]] = []
     correlations: list[dict[str, object]] = []
+    upper_limit: list[dict[str, object]] = []
 
     for domain, frame in segments.groupby("domain", sort=True):
         name = str(domain)
@@ -257,6 +262,10 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig, au_dl_ppb: float) -> EdaR
         status, best = _declustering(name, coords, lengths, grades_by.get(AU), config, curves)
 
         for element, values in grades_by.items():
+            if element.endswith("_ppm"):
+                at_limit = int(np.count_nonzero(values >= config.upper_limit_ppm))
+                if at_limit:
+                    upper_limit.append({"domain": name, "element": element, "n_at_limit": at_limit})
             stats_rows.append(_stats_row(name, element, "raw", weighted_stats(values, lengths)))
             valid = ~np.isnan(values)
             if not large or np.count_nonzero(valid) < config.min_samples:
@@ -312,4 +321,5 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig, au_dl_ppb: float) -> EdaR
         declustering=curve_frame,
         censored_sensitivity=pd.DataFrame(sensitivity, columns=SENSITIVITY_COLUMNS),
         correlations=pd.DataFrame(correlations, columns=CORRELATION_COLUMNS),
+        upper_limit=pd.DataFrame(upper_limit, columns=UPPER_LIMIT_COLUMNS),
     )

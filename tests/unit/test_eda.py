@@ -26,6 +26,7 @@ CONFIG = EdaConfig(
     ),
     capping=CappingConfig(default_percentile=99.0, percentile_by_domain={"Skarn": 95.0}),
     min_samples=20,
+    upper_limit_ppm=10_000.0,
 )
 
 
@@ -277,3 +278,13 @@ def test_element_with_few_values_gets_only_raw_stats() -> None:
     assert ("Skarn", "au_ppb") in set(
         zip(result.caps["domain"], result.caps["element"], strict=True)
     )
+
+
+def test_values_at_upper_lab_limit_are_counted() -> None:
+    merged = merged_fixture()
+    skarn = merged.index[merged["domain"] == "Skarn"]
+    merged.loc[skarn[:3], "as_ppm"] = 10_000.0
+    result = build_eda(merged, CONFIG, DL)
+    counts = index(result.upper_limit, "domain", "element")
+    assert counts[("Skarn", "as_ppm")]["n_at_limit"] == 3
+    assert ("Skarn", "au_ppb") not in counts  # el límite es para elementos en ppm

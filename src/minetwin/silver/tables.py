@@ -187,7 +187,7 @@ def _ranges(*bounds: tuple[str, float | None, float | None]) -> Check:
     return check
 
 
-def _build_survey(bronze: pd.DataFrame) -> _Stage:
+def _build_survey(bronze: pd.DataFrame, config: SilverConfig) -> _Stage:
     _require_columns(bronze, _SURVEY_COLUMNS, "survey")
     work = _start(bronze, bronze["HOLE_NUMBER"] + "@" + bronze["DEPTH"])
     work["hole_id"] = work["HOLE_NUMBER"]
@@ -203,7 +203,10 @@ def _build_survey(bronze: pd.DataFrame) -> _Stage:
         ("PK", lambda df: check_duplicate_key(df, ["hole_id", "depth"])),
     ]
     stage = _apply(work, steps, "survey")
-    kept = stage.kept.assign(upward=lambda df: df["dip"] > 0)  # Q11: se marca, no se corrige
+    kept = stage.kept.assign(upward=lambda df: df["dip"] > 0)  # Q11: se marca
+    if config.positive_dip_is_down:
+        # Q11: dip positivo = hacia abajo (confirmado por el usuario, 2026-12-16).
+        kept = kept.assign(dip=lambda df: -df["dip"].abs())
     return _Stage(kept=kept, quarantine=stage.quarantine)
 
 
@@ -233,7 +236,15 @@ def _build_assay(bronze: pd.DataFrame, config: SilverConfig) -> _Stage:
     ]
     integrity: list[tuple[str, Check]] = [
         ("PK", lambda df: check_duplicate_key(df, ["sample_id"])),
-        ("Q6", lambda df: check_overlaps(df, key="sample_id", tol=config.interval_tolerance_m)),
+        (
+            "Q6",
+            lambda df: check_overlaps(
+                df,
+                key="sample_id",
+                tol=config.interval_tolerance_m,
+                keep_seed=config.duplicate_samples_seed,
+            ),
+        ),
     ]
     stage = _apply_in_two_phases(work, shape, integrity, "assay")
     dl = config.au_detection_limit_ppb
@@ -272,6 +283,18 @@ def _integer_codes(df: pd.DataFrame) -> "pd.Series[str]":
     return pd.Series(messages, index=df.index, dtype=object)
 
 
+def _q14(df: pd.DataFrame, mapping: pd.DataFrame, config: SilverConfig) -> "pd.Series[str]":
+    """Q14 con las excepciones de `description_overrides` (la descripción manda)."""
+    messages = check_domain_assignment(df, mapping)
+    tol = config.interval_tolerance_m
+    for override in config.description_overrides:
+        hit = (df["hole_id"] == override.hole_id) & (
+            (df["depth_from"] - override.depth_from).abs() <= tol
+        )
+        messages[hit] = None
+    return messages
+
+
 def _build_lithology(
     bronze: pd.DataFrame, config: SilverConfig, domain_mapping: pd.DataFrame
 ) -> _Stage:
@@ -296,7 +319,7 @@ def _build_lithology(
     integrity: list[tuple[str, Check]] = [
         ("PK", lambda df: check_duplicate_key(df, ["hole_id", "depth_from"])),
         ("Q6", lambda df: check_overlaps(df, key="record_key", tol=config.interval_tolerance_m)),
-        ("Q14", lambda df: check_domain_assignment(df, domain_mapping)),
+        ("Q14", lambda df: _q14(df, domain_mapping, config)),
     ]
     stage = _apply_in_two_phases(work, shape, integrity, "lithology")
     # Q10: el dominio sale de la descripción (domain_mapping.csv), no de Rock_Domain/Rock_Code.
@@ -448,7 +471,7 @@ def build_silver(
     if missing:
         msg = f"faltan tablas bronze (o su SHA-256): {missing}"
         raise ValueError(msg)
-    survey = _build_survey(bronze["survey"])
+    survey = _build_survey(bronze["survey"], config)
     assay = _build_assay(bronze["assay"], config)
     lithology = _build_lithology(bronze["lithology"], config, domain_mapping)
     collar = _build_collar(bronze["collar"], set(survey.kept["hole_id"]), config)

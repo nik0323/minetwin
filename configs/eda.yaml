@@ -23,7 +23,13 @@ capping:
   # [SUPUESTO: P99 ponderado, punto de partida habitual; se revisa por dominio con el análisis
   #  de Parrish y la gráfica de probabilidad del notebook 01.]
   default_percentile: 99.0
-  percentile_by_domain: {}
+  # [DECISIÓN del usuario (2026-12-16): percentil más alto donde P99 quitaba mucho metal
+  #  (Coarse-clastic 29 %, QDP 27 %).]
+  percentile_by_domain: {Coarse-clastic: 99.5, QDP: 99.5}
 
 # [SUPUESTO: con menos de 20 muestras los deciles de Parrish no tienen sentido.]
 min_samples: 20
+
+# [DATO del usuario (2026-12-16): los valores de 10 000 ppm (As, Zn, Cu) vienen capeados por el
+#  laboratorio (límite superior de reporte); su ley real es mayor. Se cuentan en el reporte.]
+upper_limit_ppm: 10000

@@ -32,6 +32,8 @@ CONFIG = SilverConfig.model_validate(
         "length_tolerance_m": 0.01,
         "suspect_collars": {"min_points": 5, "tolerance_m": 0.01},
         "domain_mapping_csv": "configs/domain_mapping.csv",
+        "positive_dip_is_down": False,
+        "duplicate_samples_seed": None,
     }
 )
 SHA = "d" * 64
@@ -149,7 +151,7 @@ def test_q_rows_are_computed(report: str) -> None:
     assert "07QD-463" in row_of(report, "Q8")
     assert "07QD-463" in row_of(report, "Q9")
     assert "1 intervalo con Rock_Code 13 → Breccia" in row_of(report, "Q10")
-    assert "1 sondaje (0 solo con dip ≥ 0, 1 con signos mezclados)" in row_of(report, "Q11")
+    assert "1 sondaje (0 solo con dip positivo, 1 con signos mezclados)" in row_of(report, "Q11")
     assert "0 collars" in row_of(report, "Q12")
     assert "X = eastwest_decimal" in row_of(report, "Q13")
     assert "26 descripciones → 8 dominios; 1 en cuarentena" in row_of(report, "Q14")
@@ -261,3 +263,18 @@ def test_cli_without_silver_fails(tmp_path: Path, capsys: pytest.CaptureFixture[
     write_project(tmp_path)
     assert main(["--root", str(tmp_path)]) == 1
     assert "make silver" in capsys.readouterr().err
+
+
+def test_q6_and_q11_rows_follow_user_decisions() -> None:
+    config = SilverConfig.model_validate(
+        {**CONFIG.model_dump(), "positive_dip_is_down": True, "duplicate_samples_seed": 5}
+    )
+    frames = bronze_frames()
+    tables = build_silver(frames[0], dict.fromkeys(frames[0], SHA), config, MAPPING)
+    text = build_quality_report(tables, frames[1], config)
+    q6 = row_of(text, "Q6")
+    assert "1 ensayo" in q6
+    assert "se conserva una de cada grupo con el mismo intervalo, elegida al azar (semilla 5)" in q6
+    q11 = row_of(text, "Q11")
+    assert "1 sondaje (0 solo con dip positivo, 1 con signos mezclados)" in q11
+    assert "dip positivo = hacia abajo" in q11

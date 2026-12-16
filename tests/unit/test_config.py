@@ -156,6 +156,8 @@ interval_tolerance_m: 0.001
 length_tolerance_m: 0.01
 suspect_collars: {min_points: 5, tolerance_m: 0.01}
 domain_mapping_csv: configs/domain_mapping.csv
+positive_dip_is_down: true
+duplicate_samples_seed: 11
 """
 
 
@@ -209,6 +211,7 @@ capping:
   default_percentile: 99.0
   percentile_by_domain: {Breccia: 99.5}
 min_samples: 20
+upper_limit_ppm: 10000
 """
 
 
@@ -235,6 +238,7 @@ def test_load_eda_config(tmp_path: Path) -> None:
         ("{Breccia: 99.5}", "{Breccia: 0}"),
         ("elements: [au_ppb, ag_ppm]", "elements: [au_ppb, Ag]"),
         ("min_samples: 20", "min_samples: 5"),
+        ("upper_limit_ppm: 10000", "upper_limit_ppm: 0"),
     ],
 )
 def test_invalid_eda_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:

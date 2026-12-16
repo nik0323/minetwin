@@ -124,7 +124,7 @@ def _declustering_section(result: EdaResult, config: EdaConfig) -> str:
     return "\n".join([*parts, markdown_table(headers, rows, set(headers[2:]))])
 
 
-def _caps_section(result: EdaResult) -> str:
+def _caps_section(result: EdaResult, config: EdaConfig) -> str:
     parts = [
         "## 3. Topes",
         "",
@@ -165,7 +165,17 @@ def _caps_section(result: EdaResult) -> str:
         "CV antes",
         "CV después",
     ]
-    return "\n".join([*parts, markdown_table(headers, rows, set(headers[3:]))])
+    table = markdown_table(headers, rows, set(headers[3:]))
+    limit = (
+        f"Valores en el límite superior del laboratorio ({_num(config.upper_limit_ppm)} ppm o más; "
+        "vienen capeados, su ley real es mayor):"
+    )
+    limit_rows = [
+        [r.domain, r.element, r.n_at_limit]
+        for r in result.upper_limit.sort_values(["domain", "element"]).itertuples()
+    ]
+    limit_table = markdown_table(["Dominio", "Elemento", "n"], limit_rows, {"n"})
+    return "\n".join([*parts, table, "", limit, "", limit_table])
 
 
 def _sensitivity_section(result: EdaResult, config: EdaConfig) -> str:
@@ -221,7 +231,7 @@ def build_eda_report(result: EdaResult, config: EdaConfig) -> str:
         header,
         _stats_section(result),
         _declustering_section(result, config),
-        _caps_section(result),
+        _caps_section(result, config),
         _sensitivity_section(result, config),
         _correlation_section(result),
     ]

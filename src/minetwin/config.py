@@ -171,6 +171,18 @@ class SuspectCollarConfig(_FrozenModel):
     tolerance_m: float = Field(ge=0)
 
 
+class DescriptionOverride(_FrozenModel):
+    """Litología cuya descripción manda aunque `rock_type` la contradiga (excepción a Q14).
+
+    Attributes:
+        hole_id: sondaje.
+        depth_from: profundidad de inicio del intervalo (m).
+    """
+
+    hole_id: str
+    depth_from: float = Field(ge=0)
+
+
 class SilverConfig(_FrozenModel):
     """Parámetros de bronze → silver (`configs/silver.yaml`, tarea 1.3).
 
@@ -182,6 +194,12 @@ class SilverConfig(_FrozenModel):
         suspect_collars: detección de coordenadas artificiales (Q12).
         domain_mapping_csv: ruta, relativa a la raíz del repo, del mapeo litología → dominio
             (Q10, Q14; `minetwin.geology.domains`).
+        positive_dip_is_down: si `True`, un dip positivo se interpreta como hacia abajo y se
+            guarda negativo (Q11); `upward` registra que venía positivo.
+        duplicate_samples_seed: semilla para conservar al azar una muestra de cada grupo con el
+            mismo intervalo (Q6); `None` = todas a cuarentena.
+        description_overrides: intervalos de litología donde la descripción manda sobre
+            `rock_type` (se exceptúan de Q14).
     """
 
     coordinates: CoordinateMapping
@@ -190,6 +208,9 @@ class SilverConfig(_FrozenModel):
     length_tolerance_m: float = Field(ge=0)
     suspect_collars: SuspectCollarConfig
     domain_mapping_csv: Path
+    positive_dip_is_down: bool
+    duplicate_samples_seed: int | None
+    description_overrides: tuple[DescriptionOverride, ...] = ()
 
     @field_validator("domain_mapping_csv")
     @classmethod
@@ -289,6 +310,8 @@ class EdaConfig(_FrozenModel):
         declustering: desagrupamiento por celdas.
         capping: percentiles de tope.
         min_samples: mínimo de muestras para desagrupar y topar un dominio.
+        upper_limit_ppm: límite superior de reporte del laboratorio (ppm); los valores iguales o
+            mayores vienen capeados y se cuentan en el reporte.
     """
 
     elements: tuple[str, ...] = Field(min_length=1)
@@ -296,6 +319,7 @@ class EdaConfig(_FrozenModel):
     declustering: DeclusteringConfig
     capping: CappingConfig
     min_samples: int = Field(ge=20)
+    upper_limit_ppm: float = Field(gt=0)
 
     @field_validator("elements")
     @classmethod

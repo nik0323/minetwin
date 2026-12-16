@@ -123,3 +123,11 @@ def test_report_shows_declustering_applied() -> None:
     text = build_eda_report(build_eda(_domain("Breccia", xs, au), CONFIG, DL), CONFIG)
     section = text.split("## 2. Desagrupamiento")[1].split("## 3.")[0]
     assert "| Breccia | aplicado |" in section
+
+
+def test_report_lists_values_at_upper_lab_limit() -> None:
+    merged = merged_fixture()
+    merged.loc[merged["domain"] == "Skarn", "as_ppm"] = 10_000.0
+    text = build_eda_report(build_eda(merged, CONFIG, DL), CONFIG)
+    assert "límite superior del laboratorio" in text
+    assert "| Skarn | as_ppm | 30 |" in text
