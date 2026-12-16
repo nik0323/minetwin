@@ -16,9 +16,14 @@ x-dagster: &dagster
   image: minetwin/dagster:dev
   environment:
     <<: *pg-env
+    # dbt/ se monta en solo lectura: artefactos y logs de dbt van al volumen de Dagster.
+    DBT_TARGET_PATH: /opt/dagster/storage/dbt-target
+    DBT_LOG_PATH: /opt/dagster/storage/dbt-logs
+    DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
   volumes:
     - ./orchestration:/opt/minetwin/orchestration:ro
     - ./configs:/opt/minetwin/configs:ro
+    - ./dbt:/opt/minetwin/dbt:ro
     - ./pyproject.toml:/opt/minetwin/pyproject.toml:ro
     # Datos y reportes del pipeline (lectura/escritura; nunca entran a la imagen).
     - ./data:/opt/minetwin/data

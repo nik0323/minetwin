@@ -12,6 +12,8 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `data_quality_report`: `reports/data_quality.md`.
 - `drillhole_traces`: trazas desurveyadas por curvatura mínima (gold, tarea 2.1).
 - `intervals_merged`: assay ∪ litología divididos en contactos, con punto medio 3D (gold, 2.2).
+
+Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
 
 from collections.abc import Iterator

@@ -11,6 +11,9 @@ macro-paths: ["macros"]
 target-path: target
 clean-targets: ["target", "logs"]
 
+flags:
+  send_anonymous_usage_stats: false  # sin telemetría hacia dbt Labs
+
 models:
   minetwin:
     staging:

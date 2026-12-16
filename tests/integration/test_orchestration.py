@@ -12,8 +12,10 @@ import dagster as dg
 import duckdb
 import pandas as pd
 import pytest
-from orchestration.assets import BRONZE_KEYS, SILVER_KEYS, phase1_assets
-from orchestration.definitions import defs
+from dagster_dbt import DbtCliResource
+from orchestration.assets import BRONZE_KEYS, SILVER_KEYS
+from orchestration.dbt_assets import DBT_PROJECT
+from orchestration.definitions import all_assets, defs
 from orchestration.resources import ProjectPaths
 
 from minetwin.config import find_project_root, load_ingest_config
@@ -57,6 +59,18 @@ ALL_KEYS = {
     dg.AssetKey("drillhole_traces"),
     dg.AssetKey("intervals_merged"),
 }
+DBT_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "stg_collar",
+        "stg_intervals_merged",
+        "stg_drillhole_traces",
+        "drillhole_summary",
+        "domain_stats",
+        "campaign_stats",
+    )
+}
+ALL_KEYS = ALL_KEYS | DBT_KEYS
 
 
 def make_project(root: Path) -> Path:
@@ -74,8 +88,11 @@ def make_project(root: Path) -> Path:
 
 def materialize(root: Path, *, raise_on_error: bool = True) -> dg.ExecuteInProcessResult:
     return dg.materialize(
-        phase1_assets,
-        resources={"paths": ProjectPaths(root=str(root))},
+        all_assets,
+        resources={
+            "paths": ProjectPaths(root=str(root)),
+            "dbt": DbtCliResource(project_dir=DBT_PROJECT),
+        },
         raise_on_error=raise_on_error,
     )
 
@@ -88,6 +105,18 @@ def test_definitions_load() -> None:
     assert dg.AssetKey("drillhole_traces") not in phase1
     assert dg.AssetKey("silver_duckdb") in phase1
     assert defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys == ALL_KEYS
+    assert not DBT_KEYS & phase1
+    graph = defs.resolve_asset_graph()
+    assert dg.AssetKey("silver_collar") in graph.get(dg.AssetKey("stg_collar")).parent_keys
+    assert (
+        dg.AssetKey("intervals_merged")
+        in graph.get(dg.AssetKey("stg_intervals_merged")).parent_keys
+    )
+    assert (
+        dg.AssetKey("drillhole_traces")
+        in graph.get(dg.AssetKey("stg_drillhole_traces")).parent_keys
+    )
+    assert graph.get(dg.AssetKey("domain_stats")).group_name == "gold"
 
 
 def test_materialize_phase1(tmp_path: Path) -> None:
@@ -101,11 +130,15 @@ def test_materialize_phase1(tmp_path: Path) -> None:
         (e.asset_key.to_user_string(), e.check_name): e.passed
         for e in result.get_asset_check_evaluations()
     }
-    assert checks == {
+    python_checks = {k: v for k, v in checks.items() if k[0] in {"raw_files", "silver_load_audit"}}
+    assert python_checks == {
         ("raw_files", "coincide_con_manifiesto"): True,
         ("silver_load_audit", "filas_cuadran"): True,
         ("silver_load_audit", "esquemas_pandera"): True,
     }
+    dbt_checks = {k: v for k, v in checks.items() if k not in python_checks}
+    assert ("drillhole_summary", "unique_drillhole_summary_hole_id") in dbt_checks
+    assert all(dbt_checks.values())
 
     with duckdb.connect(str(root / "data" / "02_silver" / "silver.duckdb"), read_only=True) as con:
         assert con.execute("SELECT count(*) FROM assay").fetchone() == (3,)
@@ -121,6 +154,9 @@ def test_materialize_phase1(tmp_path: Path) -> None:
     merged = pd.read_parquet(root / "data" / "03_gold" / "intervals_merged.parquet")
     assert merged["sample_id"].notna().sum() == 3
     assert merged["z_mid"].notna().all()
+    with duckdb.connect(str(root / "data" / "03_gold" / "gold.duckdb"), read_only=True) as con:
+        holes = con.execute("SELECT hole_id FROM drillhole_summary ORDER BY hole_id").fetchall()
+    assert holes == [("05QD-179",), ("08QD-200",)]
 
 
 def test_bronze_metadata_has_rows_and_load_id(tmp_path: Path) -> None:

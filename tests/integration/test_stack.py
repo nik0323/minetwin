@@ -83,4 +83,10 @@ def test_dagster_code_location_loads_phase1_assets() -> None:
         for repo in location["repositories"]
         for node in repo["assetNodes"]
     }
-    assert {"raw_files", "silver_assay", "silver_duckdb", "data_quality_report"} <= keys
+    assert {
+        "raw_files",
+        "silver_assay",
+        "silver_duckdb",
+        "data_quality_report",
+        "drillhole_summary",
+    } <= keys

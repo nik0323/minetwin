@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality pipeline
+	raw manifest verify-raw bronze silver quality dbt pipeline
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -68,5 +68,8 @@ silver:  ## Construye data/02_silver desde bronze (reglas Q1–Q15, cuarentena, 
 quality:  ## Escribe reports/data_quality.md desde silver (reporte de calidad Q1–Q15)
 	uv run python -m minetwin.silver.report
 
-pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold)
+dbt:  ## dbt build: modelos gold tabulares + tests → data/03_gold/gold.duckdb (requiere silver y gold de Python)
+	uv run python -m minetwin.io.dbt_runner build
+
+pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold → dbt)
 	uv run dagster job execute -m orchestration.definitions -j pipeline
