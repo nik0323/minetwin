@@ -1,0 +1,219 @@
+"""EDA de leyes por dominio: estadísticas, desagrupamiento, topes, censurados y correlaciones.
+
+Tarea 2.4 (PLAN §6 M3). Entrada: `intervals_merged` (gold, tarea 2.2); se usan los segmentos con
+ensayo y dominio, ponderados por su largo (m). Funciones puras: la E/S está en
+`minetwin.geostats.eda_io`.
+
+- **raw:** estadística ponderada por largo, con Au censurado imputado (`factor · DL`).
+- **declustered:** pesos de desagrupamiento por celdas con el tamaño que minimiza la media de Au
+  del dominio (los mismos pesos para todos los elementos del dominio).
+- **capped:** leyes topadas según `select_cap` (Parrish + percentil configurado), ponderadas por
+  largo. Si Parrish no pide tope, coincide con raw.
+
+Los dominios con menos de `min_samples` muestras solo tienen `raw`.
+"""
+
+from dataclasses import dataclass
+from itertools import combinations
+from typing import Final
+
+import numpy as np
+import pandas as pd
+
+from minetwin.config import EdaConfig
+from minetwin.geostats.capping import CapDecision, select_cap
+from minetwin.geostats.declustering import (
+    cell_declustering_weights,
+    declustering_curve,
+    optimal_cell_size,
+)
+from minetwin.geostats.stats import QUANTILES, UnivariateStats, impute_censored, weighted_stats
+
+BASES: Final = ("raw", "declustered", "capped")
+AU: Final = "au_ppb"
+_REQUIRED: Final = ("domain", "sample_id", "x_mid", "y_mid", "z_mid", "length", AU, "au_below_dl")
+
+
+@dataclass(frozen=True)
+class EdaResult:
+    """Tablas de la EDA.
+
+    Attributes:
+        stats: `domain, element, basis, n, total_weight_m, mean, std, cv, min, p10…p99, max`
+            (leyes en la unidad de `element`).
+        caps: `domain, element, cap_needed, percentile, cap_value, n_capped, metal_removed_pct,
+            mean_before, mean_after, cv_before, cv_after` y los cuatro criterios de Parrish.
+        declustering: `domain, cell_size_m, declustered_mean` (Au, ppb), `optimal`.
+        censored_sensitivity: `domain, factor, mean_au_ppb, cv_au`.
+        correlations: `domain, element_a, element_b, spearman`.
+    """
+
+    stats: pd.DataFrame
+    caps: pd.DataFrame
+    declustering: pd.DataFrame
+    censored_sensitivity: pd.DataFrame
+    correlations: pd.DataFrame
+
+
+def assayed_segments(merged: pd.DataFrame) -> pd.DataFrame:
+    """Segmentos con ensayo y dominio.
+
+    Args:
+        merged: tabla `intervals_merged`.
+
+    Returns:
+        Copia filtrada.
+    """
+    missing = [c for c in _REQUIRED if c not in merged.columns]
+    if missing:
+        raise ValueError(f"faltan columnas en intervals_merged: {missing}")
+    keep = merged["sample_id"].notna() & merged["domain"].notna()
+    return merged.loc[keep].reset_index(drop=True)
+
+
+def _grades(frame: pd.DataFrame, element: str, factor: float) -> np.ndarray:
+    values = frame[element].to_numpy(dtype=np.float64, na_value=np.nan)
+    if element == AU:
+        below = frame["au_below_dl"].fillna(False).to_numpy(dtype=bool)
+        values = impute_censored(values, below, factor)
+    return values
+
+
+def _stats_row(domain: str, element: str, basis: str, s: UnivariateStats) -> dict[str, object]:
+    row: dict[str, object] = {
+        "domain": domain,
+        "element": element,
+        "basis": basis,
+        "n": s.n,
+        "total_weight_m": s.total_weight,
+        "mean": s.mean,
+        "std": s.std,
+        "cv": s.cv,
+        "min": s.minimum,
+    }
+    row.update({f"p{q}": s.quantiles[q] for q in QUANTILES})
+    row["max"] = s.maximum
+    return row
+
+
+def _cap_row(domain: str, element: str, d: CapDecision) -> dict[str, object]:
+    return {
+        "domain": domain,
+        "element": element,
+        "cap_needed": d.cap_needed,
+        "percentile": d.percentile,
+        "cap_value": d.cap_value if d.cap_value is not None else np.nan,
+        "n_capped": d.effect.n_capped,
+        "metal_removed_pct": d.effect.metal_removed_pct,
+        "mean_before": d.effect.mean_before,
+        "mean_after": d.effect.mean_after,
+        "cv_before": d.effect.cv_before,
+        "cv_after": d.effect.cv_after,
+        **d.parrish.criteria,
+    }
+
+
+def _spearman(a: pd.Series, b: pd.Series) -> float:
+    """Correlación de Spearman sobre los pares completos (rangos promedio en empates).
+
+    Returns:
+        Coeficiente en [−1, 1]; NaN con menos de 3 pares o con una variable constante.
+    """
+    pairs = pd.DataFrame({"a": a, "b": b}).dropna()
+    if len(pairs) < 3:
+        return float("nan")
+    ra, rb = pairs["a"].rank(method="average"), pairs["b"].rank(method="average")
+    if ra.std() == 0 or rb.std() == 0:
+        return float("nan")
+    return float(np.corrcoef(ra.to_numpy(), rb.to_numpy())[0, 1])
+
+
+def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
+    """EDA completa por dominio y elemento.
+
+    Args:
+        merged: tabla `intervals_merged` (leyes en ppb/ppm, coordenadas en m, largo en m).
+        config: parámetros de `configs/eda.yaml`.
+
+    Returns:
+        Tablas de estadísticas, topes, curvas de desagrupamiento, sensibilidad y correlaciones.
+    """
+    segments = assayed_segments(merged)
+    factor = config.censored.factor
+    stats_rows: list[dict[str, object]] = []
+    cap_rows: list[dict[str, object]] = []
+    curves: list[pd.DataFrame] = []
+    sensitivity: list[dict[str, object]] = []
+    correlations: list[dict[str, object]] = []
+
+    for domain, frame in segments.groupby("domain", sort=True):
+        name = str(domain)
+        lengths = frame["length"].to_numpy(dtype=np.float64)
+        coords = frame[["x_mid", "y_mid", "z_mid"]].to_numpy(dtype=np.float64)
+        grades = {e: _grades(frame, e, factor) for e in config.elements}
+        grades = {e: v for e, v in grades.items() if not np.all(np.isnan(v))}
+        large = len(frame) >= config.min_samples
+
+        declus_weights = None
+        if large and AU in grades:
+            curve = declustering_curve(
+                coords,
+                lengths,
+                grades[AU],
+                config.declustering.cell_sizes_m,
+                n_offsets=config.declustering.n_offsets,
+                anisotropy_z=config.declustering.anisotropy_z,
+            )
+            best = optimal_cell_size(curve)
+            curve.insert(0, "domain", name)
+            curve["optimal"] = curve["cell_size_m"] == best
+            curves.append(curve)
+            declus_weights = cell_declustering_weights(
+                coords,
+                lengths,
+                cell_size=best,
+                n_offsets=config.declustering.n_offsets,
+                anisotropy_z=config.declustering.anisotropy_z,
+            )
+
+        for element, values in grades.items():
+            stats_rows.append(_stats_row(name, element, "raw", weighted_stats(values, lengths)))
+            if not large:
+                continue
+            if declus_weights is not None:
+                stats_rows.append(
+                    _stats_row(name, element, "declustered", weighted_stats(values, declus_weights))
+                )
+            decision = select_cap(values, lengths, config.capping.percentile_for(name))
+            cap_rows.append(_cap_row(name, element, decision))
+            cap = decision.cap_value if decision.cap_value is not None else np.inf
+            stats_rows.append(
+                _stats_row(
+                    name, element, "capped", weighted_stats(np.minimum(values, cap), lengths)
+                )
+            )
+
+        if AU in grades:
+            raw_au = frame[AU].to_numpy(dtype=np.float64, na_value=np.nan)
+            below = frame["au_below_dl"].fillna(False).to_numpy(dtype=bool)
+            for f in config.censored.sensitivity_factors:
+                s = weighted_stats(impute_censored(raw_au, below, f), lengths)
+                sensitivity.append(
+                    {"domain": name, "factor": f, "mean_au_ppb": s.mean, "cv_au": s.cv}
+                )
+
+        table = pd.DataFrame(grades)
+        for a, b in combinations(list(grades), 2):
+            rho = _spearman(table[a], table[b])
+            if not np.isnan(rho):
+                correlations.append(
+                    {"domain": name, "element_a": a, "element_b": b, "spearman": rho}
+                )
+
+    return EdaResult(
+        stats=pd.DataFrame(stats_rows),
+        caps=pd.DataFrame(cap_rows),
+        declustering=pd.concat(curves, ignore_index=True) if curves else pd.DataFrame(),
+        censored_sensitivity=pd.DataFrame(sensitivity),
+        correlations=pd.DataFrame(correlations),
+    )
