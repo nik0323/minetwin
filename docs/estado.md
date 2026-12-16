@@ -1,11 +1,17 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-15
+> Última actualización: 2026-12-16
 
 ## Posición actual
 - **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
 - **Tarea activa:** 2.5 — Contraste con datos públicos (§2.5 de `data/auditoria_dataset.md`) → `reports/contraste_publico.md`.
+- **Para retomar la 2.5** (acordado con el usuario el 2026-12-16): fuentes = **USGS** (modelos
+  descriptivos y de ley-tonelaje de los tipos de depósito afines: Au skarn, reemplazo en carbonatos /
+  sedimentos) y **precios del oro** (propuesta: Pink Sheet mensual del Banco Mundial, sin registro).
+  Descargas en `data/external/` (fuera de git; registrar URL, fecha y SHA-256 de cada archivo).
+  Sin contraste sitio-específico: los sondajes son sintéticos y no tienen CRS. Falta el diseño corto
+  antes de implementar.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
