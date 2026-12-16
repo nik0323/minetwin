@@ -15,6 +15,9 @@ from minetwin.config import (
 )
 from minetwin.geostats.eda import BASES, EdaResult, build_eda
 
+# Límite de detección de Au del fixture (ppb): las 4 censuradas de Breccia (10 ppb) → 5 ppb.
+DL = 10.0
+
 CONFIG = EdaConfig(
     elements=("au_ppb", "as_ppm", "zn_ppm"),
     censored=CensoredConfig(factor=0.5, sensitivity_factors=(0.0, 0.5, 1.0)),
@@ -72,7 +75,7 @@ def index(df: pd.DataFrame, *keys: str) -> dict[tuple[Any, ...], dict[Hashable, 
 
 @pytest.fixture(scope="module")
 def result() -> EdaResult:
-    return build_eda(merged_fixture(), CONFIG)
+    return build_eda(merged_fixture(), CONFIG, DL)
 
 
 def test_stats_have_every_basis_for_large_domains(result: EdaResult) -> None:
@@ -149,7 +152,7 @@ def test_correlations_spearman(result: EdaResult) -> None:
 
 def test_rejects_missing_columns() -> None:
     with pytest.raises(ValueError, match="columnas"):
-        build_eda(merged_fixture().drop(columns=["x_mid"]), CONFIG)
+        build_eda(merged_fixture().drop(columns=["x_mid"]), CONFIG, DL)
 
 
 def test_spearman_handles_degenerate_pairs() -> None:
@@ -162,7 +165,7 @@ def test_spearman_handles_degenerate_pairs() -> None:
 
 def test_without_au_there_is_no_declustering_nor_sensitivity() -> None:
     config = CONFIG.model_copy(update={"elements": ("as_ppm",)})
-    result = build_eda(merged_fixture(), config)
+    result = build_eda(merged_fixture(), config, DL)
     assert set(result.stats["basis"]) == {"raw", "capped"}
     assert result.declustering.empty
     assert result.censored_sensitivity.empty
@@ -170,14 +173,14 @@ def test_without_au_there_is_no_declustering_nor_sensitivity() -> None:
 
 def test_rejects_missing_element_columns() -> None:
     with pytest.raises(ValueError, match="columnas de ley"):
-        build_eda(merged_fixture().drop(columns=["zn_ppm"]), CONFIG)
+        build_eda(merged_fixture().drop(columns=["zn_ppm"]), CONFIG, DL)
 
 
 def test_element_with_few_values_gets_only_raw_stats() -> None:
     merged = merged_fixture()
     skarn = merged.index[merged["domain"] == "Skarn"]
     merged.loc[skarn[5:], "as_ppm"] = np.nan  # solo 5 valores de As en Skarn
-    result = build_eda(merged, CONFIG)
+    result = build_eda(merged, CONFIG, DL)
     skarn_as = result.stats[
         (result.stats["domain"] == "Skarn") & (result.stats["element"] == "as_ppm")
     ]

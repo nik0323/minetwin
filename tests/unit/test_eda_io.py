@@ -17,13 +17,13 @@ from minetwin.geostats.eda_io import (
     write_eda,
 )
 from minetwin.silver.report import DISCLAIMER
-from tests.unit.test_eda import CONFIG, merged_fixture
+from tests.unit.test_eda import CONFIG, DL, merged_fixture
 
 ROOT = find_project_root(Path(__file__).parent)
 
 
 def test_report_has_disclaimer_sections_and_domains() -> None:
-    text = build_eda_report(build_eda(merged_fixture(), CONFIG), CONFIG)
+    text = build_eda_report(build_eda(merged_fixture(), CONFIG, DL), CONFIG)
     assert DISCLAIMER in text
     for heading in (
         "## 1. Estadísticas por dominio",
@@ -40,19 +40,19 @@ def test_report_has_disclaimer_sections_and_domains() -> None:
 
 def test_report_handles_empty_sections() -> None:
     config = CONFIG.model_copy(update={"elements": ("as_ppm",)})
-    text = build_eda_report(build_eda(merged_fixture(), config), config)
+    text = build_eda_report(build_eda(merged_fixture(), config, DL), config)
     assert "Sin dominios con muestras suficientes." in text
     assert "Sin datos de Au." in text
     assert "Sin pares de elementos." in text
 
 
 def test_report_is_deterministic() -> None:
-    result = build_eda(merged_fixture(), CONFIG)
+    result = build_eda(merged_fixture(), CONFIG, DL)
     assert build_eda_report(result, CONFIG) == build_eda_report(result, CONFIG)
 
 
 def test_report_marks_caps_and_optimal_cell() -> None:
-    text = build_eda_report(build_eda(merged_fixture(), CONFIG), CONFIG)
+    text = build_eda_report(build_eda(merged_fixture(), CONFIG, DL), CONFIG)
     caps_section = text.split("## 3. Topes")[1].split("## 4.")[0]
     assert "| Breccia | au_ppb | sí |" in caps_section
     assert "| Skarn | au_ppb | no |" in caps_section
@@ -62,7 +62,7 @@ def test_write_eda_writes_tables_and_report(tmp_path: Path) -> None:
     gold, reports = tmp_path / "03_gold", tmp_path / "reports"
     gold.mkdir()
     merged_fixture().to_parquet(gold / "intervals_merged.parquet", index=False)
-    result = write_eda(gold, reports, CONFIG)
+    result = write_eda(gold, reports, CONFIG, DL)
     stats = pd.read_parquet(gold / f"{STATS_TABLE}.parquet")
     caps = pd.read_parquet(gold / f"{CAPS_TABLE}.parquet")
     assert len(stats) == len(result.stats)
@@ -72,7 +72,7 @@ def test_write_eda_writes_tables_and_report(tmp_path: Path) -> None:
 
 def test_write_eda_requires_intervals_merged(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
-        write_eda(tmp_path, tmp_path / "reports", CONFIG)
+        write_eda(tmp_path, tmp_path / "reports", CONFIG, DL)
 
 
 def _project(root: Path) -> Path:
@@ -98,7 +98,7 @@ def test_main_returns_one_without_gold(tmp_path: Path) -> None:
 def test_report_with_only_small_domains(tmp_path: Path) -> None:
     merged = merged_fixture()
     small = merged[merged["domain"] == "QDP"]
-    result = build_eda(small, CONFIG)
+    result = build_eda(small, CONFIG, DL)
     assert result.caps.empty
     assert {"domain", "element", "cap_needed", "cap_value"} <= set(result.caps.columns)
     assert "## 3. Topes" in build_eda_report(result, CONFIG)

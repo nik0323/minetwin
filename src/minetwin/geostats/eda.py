@@ -108,11 +108,22 @@ def assayed_segments(merged: pd.DataFrame) -> pd.DataFrame:
     return merged.loc[keep].reset_index(drop=True)
 
 
-def _grades(frame: pd.DataFrame, element: str, factor: float) -> np.ndarray:
+def grades(frame: pd.DataFrame, element: str, factor: float, au_dl_ppb: float) -> np.ndarray:
+    """Leyes de un elemento; para Au, censuradas imputadas como `factor · DL`.
+
+    Args:
+        frame: segmentos con la columna `element` (y `au_below_dl` para Au).
+        element: columna de ley (p. ej. `au_ppb`).
+        factor: fracción del DL a imputar.
+        au_dl_ppb: límite de detección de Au (ppb).
+
+    Returns:
+        Arreglo de leyes (NaN = sin dato).
+    """
     values = frame[element].to_numpy(dtype=np.float64, na_value=np.nan)
     if element == AU:
         below = frame["au_below_dl"].fillna(False).to_numpy(dtype=bool)
-        values = impute_censored(values, below, factor)
+        values = impute_censored(values, below, factor, au_dl_ppb)
     return values
 
 
@@ -165,12 +176,13 @@ def _spearman(a: pd.Series, b: pd.Series) -> float:
     return float(np.corrcoef(ra.to_numpy(), rb.to_numpy())[0, 1])
 
 
-def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
+def build_eda(merged: pd.DataFrame, config: EdaConfig, au_dl_ppb: float) -> EdaResult:
     """EDA completa por dominio y elemento.
 
     Args:
         merged: tabla `intervals_merged` (leyes en ppb/ppm, coordenadas en m, largo en m).
         config: parámetros de `configs/eda.yaml`.
+        au_dl_ppb: límite de detección de Au (ppb, `configs/silver.yaml`).
 
     Returns:
         Tablas de estadísticas, topes, curvas de desagrupamiento, sensibilidad y correlaciones.
@@ -190,16 +202,16 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
         name = str(domain)
         lengths = frame["length"].to_numpy(dtype=np.float64)
         coords = frame[["x_mid", "y_mid", "z_mid"]].to_numpy(dtype=np.float64)
-        grades = {e: _grades(frame, e, factor) for e in config.elements}
-        grades = {e: v for e, v in grades.items() if not np.all(np.isnan(v))}
+        grades_by = {e: grades(frame, e, factor, au_dl_ppb) for e in config.elements}
+        grades_by = {e: v for e, v in grades_by.items() if not np.all(np.isnan(v))}
         large = len(frame) >= config.min_samples
 
         declus_weights = None
-        if large and AU in grades:
+        if large and AU in grades_by:
             curve = declustering_curve(
                 coords,
                 lengths,
-                grades[AU],
+                grades_by[AU],
                 config.declustering.cell_sizes_m,
                 n_offsets=config.declustering.n_offsets,
                 anisotropy_z=config.declustering.anisotropy_z,
@@ -216,7 +228,7 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
                 anisotropy_z=config.declustering.anisotropy_z,
             )
 
-        for element, values in grades.items():
+        for element, values in grades_by.items():
             stats_rows.append(_stats_row(name, element, "raw", weighted_stats(values, lengths)))
             if not large or np.count_nonzero(~np.isnan(values)) < config.min_samples:
                 continue
@@ -233,17 +245,17 @@ def build_eda(merged: pd.DataFrame, config: EdaConfig) -> EdaResult:
                 )
             )
 
-        if AU in grades:
+        if AU in grades_by:
             raw_au = frame[AU].to_numpy(dtype=np.float64, na_value=np.nan)
             below = frame["au_below_dl"].fillna(False).to_numpy(dtype=bool)
             for f in config.censored.sensitivity_factors:
-                s = weighted_stats(impute_censored(raw_au, below, f), lengths)
+                s = weighted_stats(impute_censored(raw_au, below, f, au_dl_ppb), lengths)
                 sensitivity.append(
                     {"domain": name, "factor": f, "mean_au_ppb": s.mean, "cv_au": s.cv}
                 )
 
-        table = pd.DataFrame(grades)
-        for a, b in combinations(list(grades), 2):
+        table = pd.DataFrame(grades_by)
+        for a, b in combinations(list(grades_by), 2):
             rho = _spearman(table[a], table[b])
             if not np.isnan(rho):
                 correlations.append(

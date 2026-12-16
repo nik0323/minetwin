@@ -78,17 +78,21 @@ def test_weighted_stats_rejects_negative_weights() -> None:
         weighted_stats(np.array([1.0, 2.0]), np.array([1.0, -1.0]))
 
 
-def test_impute_censored_scales_only_censored() -> None:
-    values = np.array([5.0, 120.0, 2.5, np.nan])
-    below = np.array([True, False, True, False])
-    out = impute_censored(values, below, factor=0.5)
-    np.testing.assert_allclose(out, [2.5, 120.0, 1.25, np.nan])
+def test_impute_censored_uses_factor_times_detection_limit() -> None:
+    # En silver, una censurada puede venir como DL (5) o ya imputada (2.5, 2.0):
+    # siempre factor · DL.
+    values = np.array([5.0, 120.0, 2.5, 2.0, np.nan])
+    below = np.array([True, False, True, True, False])
+    out = impute_censored(values, below, factor=0.5, detection_limit=5.0)
+    np.testing.assert_allclose(out, [2.5, 120.0, 2.5, 2.5, np.nan])
     assert values[0] == 5.0  # no modifica la entrada
 
 
 def test_impute_censored_rejects_bad_factor() -> None:
     with pytest.raises(ValueError, match="factor"):
-        impute_censored(np.array([1.0]), np.array([True]), factor=1.5)
+        impute_censored(np.array([1.0]), np.array([True]), factor=1.5, detection_limit=5.0)
+    with pytest.raises(ValueError, match="detection_limit"):
+        impute_censored(np.array([1.0]), np.array([True]), factor=0.5, detection_limit=0.0)
 
 
 def test_weighted_stats_rejects_mismatched_lengths() -> None:
