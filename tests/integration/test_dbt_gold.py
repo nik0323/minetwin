@@ -216,3 +216,14 @@ def test_hole_length_test_fails_when_assays_exceed_depth(tmp_path: Path) -> None
     collar.loc[collar["hole_id"] == "H1", "max_depth"] = 3.0
     silver, gold = make_layers(tmp_path, collar=collar)
     assert not build(tmp_path, silver, gold)
+
+
+def test_null_campaign_keeps_its_meters(tmp_path: Path) -> None:
+    collar = COLLAR.copy()
+    collar["campaign"] = collar["campaign"].astype("Int64")
+    collar.loc[collar["hole_id"] == "H2", "campaign"] = pd.NA
+    silver, gold = make_layers(tmp_path, collar=collar)
+    assert build(tmp_path, silver, gold)
+    by_campaign = {r["campaign"]: r for r in rows(gold, "SELECT * FROM campaign_stats")}
+    assert by_campaign[None]["assayed_m"] == pytest.approx(3.0)
+    assert by_campaign[None]["n_holes"] == 1

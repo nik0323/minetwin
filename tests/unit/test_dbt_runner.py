@@ -174,3 +174,21 @@ def test_manifest_ignores_files_under_target(tmp_path: Path) -> None:
         os.utime(f, (1_000, 1_000))
     (project / "target" / "run_results.sql").write_text("x", encoding="utf-8")
     assert not manifest_is_stale(project, manifest)
+
+
+def test_run_dbt_resolves_relative_paths(
+    tmp_path: Path, fake_run: type[FakeRun], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "dbt").mkdir()
+    run_dbt(
+        ["build"],
+        project_dir=Path("dbt"),
+        silver_dir=Path("s"),
+        gold_dir=Path("g"),
+        target_path=Path("t"),
+    )
+    (args,) = fake_run.calls
+    assert args[args.index("--project-dir") + 1] == str(tmp_path / "dbt")
+    assert args[args.index("--target-path") + 1] == str(tmp_path / "t")
+    assert fake_run.cwds == [tmp_path / "dbt"]
