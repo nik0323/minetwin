@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: stg_collar
+    description: Collars de silver con nombres de columna con unidad.
+    columns:
+      - name: hole_id
+        description: Identificador del sondaje.
+        tests: [unique, not_null]
+      - name: x_m
+        description: Coordenada Este del collar (m, grilla local mientras el CRS esté pendiente).
+      - name: y_m
+        description: Coordenada Norte del collar (m).
+      - name: z_msnm
+        description: Cota del collar (msnm).
+      - name: campaign
+        description: Año de la campaña de perforación.
+      - name: hole_type
+        description: Tipo de sondaje.
+      - name: coord_quality
+        description: Calidad de las coordenadas según las reglas de silver (Q13).
+      - name: max_depth_m
+        description: Largo del sondaje (m).
+        tests:
+          - not_null
+          - accepted_range: {arguments: {min_value: 0}}
+
+  - name: stg_intervals_merged
+    description: Segmentos de intervals_merged (ensayos ∪ litología) con nombres con unidad.
+    columns:
+      - name: hole_id
+        description: Identificador del sondaje.
+        tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_collar'), field: hole_id}}
+      - name: length_m
+        description: Largo del segmento (m).
+        tests:
+          - not_null
+          - accepted_range: {arguments: {min_value: 0}}
+
+  - name: stg_drillhole_traces
+    description: Estaciones desurveyadas con nombres con unidad.
+    columns:
+      - name: hole_id
+        description: Identificador del sondaje.
+        tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_collar'), field: hole_id}}
+      - name: depth_m
+        description: Profundidad medida a lo largo del sondaje (m).
+      - name: z_msnm
+        description: Cota de la estación (msnm).

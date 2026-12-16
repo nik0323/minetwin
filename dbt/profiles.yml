@@ -1,0 +1,13 @@
+# Perfil dbt-duckdb. Las rutas llegan por variables de entorno (minetwin.io.dbt_runner.dbt_env);
+# los valores por defecto sirven solo si dbt corre con cwd = dbt/.
+minetwin:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('MINETWIN_GOLD_DIR', '../data/03_gold') }}/gold.duckdb"
+      threads: 1
+      attach:
+        - path: "{{ env_var('MINETWIN_SILVER_DIR', '../data/02_silver') }}/silver.duckdb"
+          alias: silver
+          read_only: true
