@@ -43,6 +43,20 @@ agrega módulos.
 
 ::: minetwin.drillholes.merged
 
+## Modelos dbt (gold)
+
+`make dbt` corre `dbt build` sobre el proyecto `dbt/` y escribe `data/03_gold/gold.duckdb`
+(ADR-023). Leyes ponderadas por largo sobre los segmentos con ensayo; la unidad de cada columna
+está en `dbt/models/gold/schema.yml`.
+
+| Tabla | Granularidad | Contenido |
+|---|---|---|
+| `drillhole_summary` | sondaje (todos los collars) | collar, largo, cota de fondo, metros ensayados, Au/Ag/As ponderados, Au máx., % censurado, dominio principal |
+| `domain_stats` | dominio | metros, muestras, sondajes, Au/Ag/As/Cu/Zn ponderados, % censurado |
+| `campaign_stats` | campaña | sondajes, sondajes con ensayo, metros, muestras, Au ponderado, % censurado |
+
+::: minetwin.io.dbt_runner
+
 ## Escritura de Parquet
 
 ::: minetwin.io.parquet

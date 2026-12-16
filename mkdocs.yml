@@ -82,4 +82,5 @@ nav:
       - "020 Silver con reglas puras en cadena y cuarentena contable": adr/020-silver-reglas-cuarentena.md
       - "021 Mapeo litología → dominio por descripción, escrito a mano y verificado": adr/021-mapeo-dominios-por-descripcion.md
       - "022 Orquestación de la Fase 1 con multi-assets, checks bloqueantes e imagen desde uv.lock": adr/022-orquestacion-fase1-dagster.md
+      - "023 Modelos gold tabulares en dbt, con frontera explícita respecto de Python": adr/023-dbt-gold-frontera-python.md
   - Referencia del código: referencia.md

@@ -1,11 +1,11 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-14
+> Última actualización: 2026-12-15
 
 ## Posición actual
 - **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 2.3 — dbt-duckdb: modelos gold tabulares con tests.
+- **Tarea activa:** 2.4 — EDA reproducible (módulo + notebook 01); declustering; topes por dominio.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -121,6 +121,23 @@
   reproduce la auditoría §2.2: Breccia 1 498, Skarn 474, Fine-clastic 324, Marble 254, Carbonates 168, N.R 100,
   QDP 68, Coarse-clastic 40 ppb.
 
+- 2026-12-15: **tarea 2.3 cerrada** (rama `feat/2.3-dbt-gold`). Proyecto `dbt/` (dbt-core 1.12,
+  dbt-duckdb 1.12, dagster-dbt 0.29.33): `silver.duckdb` adjunto en solo lectura + Parquet gold de
+  Python como fuentes externas; `stg_*` (vistas) y tres tablas en `data/03_gold/gold.duckdb`:
+  `drillhole_summary` (por sondaje, todos los collars), `domain_stats`, `campaign_stats`. Tests:
+  `unique`/`not_null`/`relationships`, macro propia `accepted_range` (sin `dbt_utils` ni red) y tres
+  tests singulares (metros por dominio conservados, metros por campaña = por sondaje, metros
+  ensayados ≤ largo). `minetwin.io.dbt_runner` (`run_dbt` en subproceso, rutas por
+  `MINETWIN_SILVER_DIR`/`MINETWIN_GOLD_DIR`, `manifest_is_stale`), `make dbt`, asset
+  `minetwin_dbt_assets` en el grupo gold del job `pipeline`. En docker `dbt/` va en solo lectura y
+  los artefactos de dbt van al volumen de Dagster. Telemetría de dbt apagada. ADR-023. Fixture
+  sintético de 3 sondajes armado por el test (corre en `make check` → CI). 334 tests, cobertura
+  100 %. Datos reales (`make pipeline` RUN_SUCCESS): 264 sondajes, 65 732.4 m ensayados;
+  `domain_stats` reproduce el Au ponderado de la auditoría §2.2 al entero. Au censurado **por
+  metros** por campaña: 2005 35.0 %, 2006 40.6 %, 2007 42.2 %, 2008 21.7 % (el reporte de calidad
+  de la 1.5 lo cuenta por muestras: 34/41/42/23 %).
+  `make smoke` no se corrió en local (Docker apagado): lo verifica el job `compose` de la CI.
+
 ## Pendientes con el profesor (de la auditoría §2.4, bloqueantes solo para publicar)
 - [ ] Permiso para publicar el dataset o sus derivados. Sin permiso → demo pública con `data/public/` anonimizado (PLAN §3.4).
 - [ ] CRS real de las coordenadas y convención de dip. **Urgente para el visor 3D (2.6):** con el dip como viene,
@@ -132,7 +149,7 @@
 - [ ] 08QD-565, 54.44–82.29 m: ¿mármol bandeado (`MRBA`) o brecha de mármol (descripción)? Hoy en cuarentena (Q14).
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 023); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 024); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) aún no existe: se hace cuando haya que publicar la demo
   (Fase 2.6) o si el profesor niega el permiso. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
