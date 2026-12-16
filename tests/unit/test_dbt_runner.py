@@ -97,10 +97,11 @@ def test_run_dbt_returns_failure(tmp_path: Path, fake_run: type[FakeRun]) -> Non
     assert not run_dbt(["build"], project_dir=tmp_path, silver_dir=tmp_path, gold_dir=gold)
 
 
-def test_run_dbt_creates_gold_dir(tmp_path: Path, fake_run: type[FakeRun]) -> None:
+def test_run_dbt_does_not_create_gold_dir(tmp_path: Path, fake_run: type[FakeRun]) -> None:
+    # `dbt parse` corre al cargar Dagster, donde data/ puede no admitir escritura (docker, CI).
     gold = tmp_path / "a" / "03_gold"
-    run_dbt(["build"], project_dir=tmp_path, silver_dir=tmp_path, gold_dir=gold)
-    assert gold.is_dir()
+    run_dbt(["parse"], project_dir=tmp_path, silver_dir=tmp_path, gold_dir=gold)
+    assert not gold.exists()
 
 
 def test_dbt_command_runs_dbt_cli() -> None:
@@ -127,6 +128,7 @@ def test_main_uses_project_layers(tmp_path: Path, fake_run: type[FakeRun]) -> No
     assert args[args.index("--project-dir") + 1] == str(root / "dbt")
     (env,) = fake_run.envs
     assert env["MINETWIN_GOLD_DIR"] == (root / "data" / "03_gold").resolve().as_posix()
+    assert (root / "data" / "03_gold").is_dir()  # build escribe gold.duckdb ahí
 
 
 def test_main_returns_one_on_failure(tmp_path: Path, fake_run: type[FakeRun]) -> None:

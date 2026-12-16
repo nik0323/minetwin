@@ -82,7 +82,8 @@ def run_dbt(
         args: comando y opciones de dbt (p. ej. `["build"]`).
         project_dir: carpeta del proyecto dbt (también la de `profiles.yml`).
         silver_dir: carpeta de la capa silver.
-        gold_dir: carpeta de la capa gold; se crea si no existe.
+        gold_dir: carpeta de la capa gold; no se crea aquí (`dbt parse` no la necesita y corre
+            donde `data/` puede no admitir escritura); `build` la necesita existente.
         target_path: carpeta de artefactos de dbt; `None` = `<project_dir>/target`.
 
     Returns:
@@ -90,7 +91,6 @@ def run_dbt(
     """
     # dbt corre con cwd = project_dir: las rutas relativas se resuelven antes, contra el cwd actual.
     project_dir = project_dir.resolve()
-    gold_dir.mkdir(parents=True, exist_ok=True)
     cli_args = [*args, "--project-dir", str(project_dir), "--profiles-dir", str(project_dir)]
     if target_path is not None:
         cli_args += ["--target-path", str(target_path.resolve())]
@@ -116,11 +116,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     args, dbt_args = parser.parse_known_args(argv)
     root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
     paths = load_project_config(root / "configs" / "project.yaml").paths
+    gold_dir = paths.resolve("gold", root)
+    gold_dir.mkdir(parents=True, exist_ok=True)
     ok = run_dbt(
         dbt_args,
         project_dir=root / DBT_PROJECT_DIR_NAME,
         silver_dir=paths.resolve("silver", root),
-        gold_dir=paths.resolve("gold", root),
+        gold_dir=gold_dir,
     )
     return 0 if ok else 1
 
