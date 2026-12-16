@@ -1,0 +1,19 @@
+# Proyecto dbt-duckdb: modelos gold tabulares (tarea 2.3, ADR-004, ADR-023).
+# Correr con `make dbt` (o `python -m minetwin.io.dbt_runner build`): fija las rutas de silver y gold.
+name: minetwin
+version: "0.1.0"
+config-version: 2
+profile: minetwin
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: target
+clean-targets: ["target", "logs"]
+
+models:
+  minetwin:
+    staging:
+      +materialized: view
+    gold:
+      +materialized: table

@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: silver
+    description: Capa silver (silver.duckdb, adjunta en solo lectura).
+    database: silver
+    schema: main
+    tables:
+      - name: collar
+        description: Collars validados (una fila por sondaje).
+        meta:
+          dagster:
+            asset_key: ["silver_collar"]
+
+  - name: gold_py
+    description: Tablas gold calculadas en Python (Parquet en data/03_gold).
+    tables:
+      - name: intervals_merged
+        description: Ensayos ∪ litología divididos en contactos, con punto medio 3D (tarea 2.2).
+        config:
+          external_location: "{{ env_var('MINETWIN_GOLD_DIR', '../data/03_gold') }}/intervals_merged.parquet"
+        meta:
+          dagster:
+            asset_key: ["intervals_merged"]
+      - name: drillhole_traces
+        description: Trazas desurveyadas por curvatura mínima (tarea 2.1).
+        config:
+          external_location: "{{ env_var('MINETWIN_GOLD_DIR', '../data/03_gold') }}/drillhole_traces.parquet"
+        meta:
+          dagster:
+            asset_key: ["drillhole_traces"]

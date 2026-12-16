@@ -1,0 +1,142 @@
+version: 2
+
+# Leyes ponderadas por largo sobre los segmentos con ensayo; los nulos de cada ley salen del
+# numerador y del denominador. Au censurado tal como queda en silver (sin imputar DL/2).
+
+models:
+  - name: drillhole_summary
+    description: Una fila por sondaje (todos los collars, con o sin ensayos).
+    columns:
+      - name: hole_id
+        description: Identificador del sondaje.
+        tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_collar'), field: hole_id}}
+      - name: x_m
+        description: Coordenada Este del collar (m).
+      - name: y_m
+        description: Coordenada Norte del collar (m).
+      - name: z_msnm
+        description: Cota del collar (msnm).
+      - name: campaign
+        description: Año de la campaña de perforación.
+      - name: hole_type
+        description: Tipo de sondaje.
+      - name: coord_quality
+        description: Calidad de las coordenadas (Q13).
+      - name: max_depth_m
+        description: Largo del sondaje (m).
+      - name: z_end_msnm
+        description: Cota de la estación desurveyada más profunda (msnm).
+      - name: assayed_m
+        description: Metros con ensayo (m); 0 si el sondaje no tiene ensayos.
+        tests:
+          - not_null
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: n_samples
+        description: Número de muestras distintas (una muestra cortada por un contacto cuenta una vez).
+        tests:
+          - not_null
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: au_ppb_wavg
+        description: Au ponderado por largo (ppb).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: ag_ppm_wavg
+        description: Ag ponderado por largo (ppm).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: as_ppm_wavg
+        description: As ponderado por largo (ppm).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: au_ppb_max
+        description: Au máximo de las muestras del sondaje (ppb).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: au_censored_pct
+        description: Metros con Au bajo el límite de detección sobre metros con Au medido (%).
+        tests:
+          - accepted_range: {arguments: {min_value: 0, max_value: 100}}
+      - name: main_domain
+        description: >-
+          Dominio con más metros en el sondaje (todos los segmentos con dominio, con o sin ensayo);
+          empate → orden alfabético.
+
+  - name: domain_stats
+    description: Una fila por dominio geológico; solo segmentos con ensayo y dominio.
+    columns:
+      - name: domain
+        description: Dominio geológico (configs/domain_mapping.csv).
+        tests: [unique, not_null]
+      - name: domain_group
+        description: Grupo del dominio.
+      - name: assayed_m
+        description: Metros con ensayo en el dominio (m).
+        tests:
+          - not_null
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: n_samples
+        description: Número de muestras distintas con algún tramo en el dominio.
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: n_holes
+        description: Número de sondajes con ensayos en el dominio.
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: au_ppb_wavg
+        description: Au ponderado por largo (ppb).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: ag_ppm_wavg
+        description: Ag ponderado por largo (ppm).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: as_ppm_wavg
+        description: As ponderado por largo (ppm).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: cu_ppm_wavg
+        description: Cu ponderado por largo (ppm).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: zn_ppm_wavg
+        description: Zn ponderado por largo (ppm).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: au_censored_pct
+        description: Metros con Au bajo el límite de detección sobre metros con Au medido (%).
+        tests:
+          - accepted_range: {arguments: {min_value: 0, max_value: 100}}
+
+  - name: campaign_stats
+    description: Una fila por campaña de perforación.
+    columns:
+      - name: campaign
+        description: Año de la campaña.
+        tests: [unique, not_null]
+      - name: n_holes
+        description: Número de sondajes (collars) de la campaña.
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: n_holes_assayed
+        description: Número de sondajes de la campaña con al menos un ensayo.
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: assayed_m
+        description: Metros con ensayo (m).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: n_samples
+        description: Número de muestras distintas.
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: au_ppb_wavg
+        description: Au ponderado por largo (ppb).
+        tests:
+          - accepted_range: {arguments: {min_value: 0}}
+      - name: au_censored_pct
+        description: Metros con Au bajo el límite de detección sobre metros con Au medido (%).
+        tests:
+          - accepted_range: {arguments: {min_value: 0, max_value: 100}}
