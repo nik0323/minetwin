@@ -1,0 +1,29 @@
+# Parámetros de la EDA, desagrupamiento y topes (tarea 2.4, PLAN §6 M3).
+# Esquema: minetwin.config.EdaConfig (claves desconocidas = error).
+
+# Leyes a analizar (nombre de columna de intervals_merged, con unidad).
+elements: [au_ppb, ag_ppm, as_ppm, cu_ppm, zn_ppm]
+
+censored:
+  # [SUPUESTO: DL/2, convención del PLAN M3; se acompaña de sensibilidad con 0 y DL.]
+  factor: 0.5
+  sensitivity_factors: [0.0, 0.5, 1.0]
+
+declustering:
+  # [SUPUESTO: de 10 m a 300 m; el espaciamiento entre sondajes cercanos va de pocos metros
+  #  (abanicos desde una misma plataforma) a ~100 m (P90 de la distancia al collar más cercano).]
+  cell_sizes_m: [10, 20, 30, 50, 75, 100, 150, 200, 300]
+  # [SUPUESTO: 5 orígenes desplazados, valor habitual en DECLUS.]
+  n_offsets: 5
+  # [SUPUESTO: celdas la mitad de altas que anchas; los sondajes muestrean densamente en
+  #  vertical (2 m) y la extensión vertical es menor que la horizontal.]
+  anisotropy_z: 0.5
+
+capping:
+  # [SUPUESTO: P99 ponderado, punto de partida habitual; se revisa por dominio con el análisis
+  #  de Parrish y la gráfica de probabilidad del notebook 01.]
+  default_percentile: 99.0
+  percentile_by_domain: {}
+
+# [SUPUESTO: con menos de 20 muestras los deciles de Parrish no tienen sentido.]
+min_samples: 20
