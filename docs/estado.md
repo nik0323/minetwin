@@ -5,8 +5,9 @@
 
 ## Posición actual
 - **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 2.6 — Primer visor 3D (Streamlit + stpyvista): trazas coloreadas por Au, filtros.
-  Primera demo pública (hay permiso para publicar los datos reales). Falta el diseño corto.
+- **Tarea activa:** cierre de la Fase 2 (DoD: sondajes en 3D en la web ✔, EDA y contraste
+  documentados ✔). Falta publicar la demo (pedir confirmación al usuario: es una acción pública) y
+  mergear los PR de la 2.5 y la 2.6. Siguiente: Fase 3 (dominios y compósitos).
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -212,6 +213,28 @@
     cero en `fraction_metres` sin segmentos; falta `make verify-external`; Ag y Au se promedian
     sobre subconjuntos levemente distintos (46 de 6 186 segmentos sin Ag).
 
+- 2026-12-17: **tarea 2.6 cerrada** (rama `feat/2.6-visor-3d`, apilada sobre la 2.5; diseño en
+  `docs/superpowers/specs/2026-12-17-visor-3d-design.md`, hecho sin ronda de preguntas por pedido
+  del usuario, con prioridad en que se vea profesional). `minetwin.viz.theme` (tokens: fondo
+  basalto `#1E2528`, ley de Au de gris roca a oro en escala log 0.01–10 g/t, 8 colores de dominio
+  de la paleta validada, Barlow), `minetwin.viz.drillholes3d` (tramos con extremos 3D, filtros,
+  resumen, `richest_hole`, `focus_bounds`, escena 3D y registro por sondaje),
+  `minetwin.viz.viewer_data` (tablas gold `viewer_segments` y `viewer_collars`, asset Dagster,
+  `make viewer`). Web Streamlit 1.68 en `web/` (`make web`, http://127.0.0.1:8501): visor 3D
+  (colorear por ley o dominio, campañas, dominios, encuadre núcleo/todo, ley mínima, cifras de la
+  selección, registro del sondaje) y "Sobre el proyecto"; tema y fuentes propias
+  (`web/.streamlit/config.toml`, `web/static/`, OFL). Servicio `web` en docker compose
+  (`docker/web/Dockerfile`, `WEB_PORT`). ADR-026: Plotly en vez de stpyvista para el 3D.
+  Dependencias: grupo `web` (streamlit, plotly), instalado por defecto. Pruebas: figuras como
+  datos (pytest) y humo de la web con `AppTest`. 522 tests, cobertura 100 %; `make pipeline`
+  RUN_SUCCESS. Revisión visual con capturas (Playwright + Chrome) en escritorio y celular.
+  **El build de la imagen web no se probó en local (Docker apagado): lo cubre el job `compose`.**
+- **Hallazgos de la 2.6:**
+  - 26 de 264 sondajes son casi horizontales (dip entre 0 y −4°; p. ej. 05QD-179: 133 m de largo y
+    5 m de desnivel). Es el dato del survey (no un error de desurvey); el visor lo muestra tal cual.
+  - La serie artificial de collares (Q12) estira la escena 3D a ~5 km: el encuadre "Núcleo"
+    (percentiles 5–95 de las trazas) es el predeterminado y "Todo" muestra la extensión completa.
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -234,7 +257,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 026); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 027); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.

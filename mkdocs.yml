@@ -85,4 +85,5 @@ nav:
       - "023 Modelos gold tabulares en dbt, con frontera explícita respecto de Python": adr/023-dbt-gold-frontera-python.md
       - "024 Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario": adr/024-decisiones-datos-usuario.md
       - "025 Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256": adr/025-datos-externos.md
+      - "026 Visor 3D v1 con Plotly en vez de stpyvista": adr/026-visor-3d-plotly.md
   - Referencia del código: referencia.md
