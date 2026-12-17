@@ -17,12 +17,19 @@ from minetwin.geology.benchmark import (
 def _sediment_zip(tmp_path: Path) -> Path:
     table = pd.DataFrame(
         {
-            "NameDeposit": ["Uno", "Dos", "Tres", "Cuatro", "Sin ley"],
-            "Subtype": ["Carlin", "Carlin ", "Chinese", "Chinese", "Carlin"],
-            "AuToGrade": [2.0, 4.0, 5.0, 3.0, np.nan],
-            "AgToGrade": [0.0, 1.5, 0.0, 0.0, 0.0],
-            "TotalTonnage": [10.0, 2.0, 3.0, 4.0, 1.0],
-            "GeochemicalIndicators": ["Au, As, Sb, Hg", "Au, Hg", None, "Au, Sb, As ", "As"],
+            "NameDeposit": ["Uno", "Dos", "Tres", "Cuatro", "Sin ley", "Cinco"],
+            "Subtype": ["Carlin", "Carlin ", "Chinese", "Chinese", "Carlin", "Carlin"],
+            "AuToGrade": [2.0, 4.0, 5.0, 3.0, np.nan, 1.0],
+            "AgToGrade": [0.0, 1.5, 0.0, 0.0, 0.0, 0.0],
+            "TotalTonnage": [10.0, 2.0, 3.0, 4.0, 1.0, 1.0],
+            "GeochemicalIndicators": [
+                "Au, As, Sb, Hg",
+                "Au, Hg",
+                None,
+                "Au, Sb, As ",
+                "As",
+                "n.d.",
+            ],
         }
     )
     xlsx = tmp_path / "db.xlsx"
@@ -38,8 +45,8 @@ def test_sediment_hosted_duplicates_by_subtype(tmp_path: Path) -> None:
     assert tuple(deposits.columns) == DEPOSIT_COLUMNS
     counts = deposits["model"].value_counts().to_dict()
     assert counts == {
-        "sediment_hosted": 4,
-        "sediment_hosted_carlin": 2,
+        "sediment_hosted": 5,
+        "sediment_hosted_carlin": 3,
         "sediment_hosted_chinese": 2,
     }
     general = deposits[deposits["model"] == "sediment_hosted"].set_index("deposit")
@@ -66,6 +73,7 @@ def test_lists_as_parsed(tmp_path: Path) -> None:
     assert lists_as["Dos"] == False  # noqa: E712
     assert lists_as["Cuatro"] == True  # noqa: E712
     assert pd.isna(lists_as["Tres"])
+    assert pd.isna(lists_as["Cinco"])  # "n.d." = no determinado, no "sin As"
 
 
 def test_au_skarn_csv_units(tmp_path: Path) -> None:

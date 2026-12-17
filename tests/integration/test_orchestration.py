@@ -129,7 +129,7 @@ def test_definitions_load() -> None:
     )
     assert graph.get(dg.AssetKey("domain_stats")).group_name == "gold"
     assert dg.AssetKey("intervals_merged") in graph.get(dg.AssetKey("grade_caps")).parent_keys
-    assert dg.AssetKey("eda_stats") in graph.get(dg.AssetKey("public_contrast")).parent_keys
+    assert dg.AssetKey("grade_caps") in graph.get(dg.AssetKey("public_contrast")).parent_keys
 
 
 def test_materialize_phase1(tmp_path: Path) -> None:

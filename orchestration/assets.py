@@ -296,13 +296,13 @@ def eda(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
         ),
         dg.AssetSpec(
             "public_contrast",
-            deps=["intervals_merged", "grade_caps", "eda_stats"],
+            deps=["intervals_merged", "grade_caps"],
             group_name="gold",
             description="Posición percentil de las leyes del proyecto en los modelos del USGS.",
         ),
         dg.AssetSpec(
             "public_contrast_report",
-            deps=["intervals_merged", "grade_caps", "eda_stats"],
+            deps=["intervals_merged", "grade_caps"],
             group_name="reports",
             description="Reporte del contraste con datos públicos (reports/contraste_publico.md).",
         ),

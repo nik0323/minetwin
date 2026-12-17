@@ -95,17 +95,6 @@ def _caps() -> pd.DataFrame:
     )
 
 
-def _eda_stats() -> pd.DataFrame:
-    return pd.DataFrame(
-        {
-            "domain": ["Breccia", "Breccia", "Skarn", "Skarn"],
-            "element": ["au_ppb"] * 4,
-            "basis": ["declustered", "capped"] * 2,
-            "mean": [1100.0, 1400.0, 200.0, 400.0],
-        }
-    )
-
-
 def _deposits() -> pd.DataFrame:
     rows = []
     for model, grades in {
@@ -156,7 +145,6 @@ def _build(contrast: ContrastConfig | None = None) -> ContrastResult:
     return build_contrast(
         _merged(),
         _caps(),
-        _eda_stats(),
         _deposits(),
         _prices(),
         contrast or _contrast(),
@@ -168,8 +156,8 @@ def _build(contrast: ContrastConfig | None = None) -> ContrastResult:
 
 def test_build_contrast_tables() -> None:
     result = _build()
-    # 3 cortes + 2 dominios × 2 bases, en 4 modelos.
-    assert len(result.positions) == (3 + 4) * 4
+    # 3 cortes + 2 dominios, en 4 modelos.
+    assert len(result.positions) == (3 + 2) * 4
     assert result.cutoff_grades["cutoff_gpt"].tolist() == [0.3, 0.5, 1.0]
     assert result.cutoff_grades["metres"].is_monotonic_decreasing
     ratio = result.signature[result.signature["statistic"] == "au_ag_ratio"]
@@ -215,7 +203,7 @@ def test_report_skips_models_without_deposits() -> None:
     deposits = _deposits()
     deposits = deposits[deposits["model"] != "sediment_hosted_chinese"]
     result = build_contrast(
-        _merged(), _caps(), _eda_stats(), deposits, _prices(), _contrast(), EDA, 5.0, MANIFEST
+        _merged(), _caps(), deposits, _prices(), _contrast(), EDA, 5.0, MANIFEST
     )
     text = build_contrast_report(result, _contrast(), EDA)
     assert "subtipo chino" not in text
@@ -228,7 +216,7 @@ def test_report_skips_models_without_deposits() -> None:
 def test_report_position_words(grade: float, word: str) -> None:
     deposits = _deposits().assign(au_gpt=grade)
     result = build_contrast(
-        _merged(), _caps(), _eda_stats(), deposits, _prices(), _contrast(), EDA, 5.0, MANIFEST
+        _merged(), _caps(), deposits, _prices(), _contrast(), EDA, 5.0, MANIFEST
     )
     assert word in build_contrast_report(result, _contrast(), EDA)
 
@@ -246,7 +234,7 @@ def test_report_flags_declustering_at_edge_of_range() -> None:
 def test_spearman_without_arsenic_is_nan() -> None:
     merged = _merged().assign(as_ppm=np.nan)
     result = build_contrast(
-        merged, _caps(), _eda_stats(), _deposits(), _prices(), _contrast(), EDA, 5.0, MANIFEST
+        merged, _caps(), _deposits(), _prices(), _contrast(), EDA, 5.0, MANIFEST
     )
     assert np.isnan(result.spearman_au_as)
     assert "Spearman —" in build_contrast_report(result, _contrast(), EDA)
@@ -281,7 +269,6 @@ def _repo(tmp_path: Path) -> Path:
     gold.mkdir(parents=True)
     _merged().to_parquet(gold / "intervals_merged.parquet")
     _caps().to_parquet(gold / "grade_caps.parquet")
-    _eda_stats().to_parquet(gold / "eda_stats.parquet")
     register_fake_sources(root / "data" / "external", SOURCES)
     return root
 

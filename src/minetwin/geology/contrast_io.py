@@ -1,14 +1,15 @@
 """Contraste del proyecto con datos públicos: cálculo, tablas gold y `reports/contraste_publico.md`.
 
 Tarea 2.5 (diseño: `docs/superpowers/specs/2026-12-17-contraste-publico-design.md`). Entradas:
-gold `intervals_merged` (2.2), `grade_caps` y `eda_stats` (2.4); fuentes de `data/external/`
+gold `intervals_merged` (2.2) y `grade_caps` (2.4); fuentes de `data/external/`
 verificadas contra su SHA-256 (`minetwin.io.external`, ADR-025) y la tabla Au-skarn transcrita
 en `configs/external/`. Salidas: `data/03_gold/public_contrast.parquet`,
 `data/03_gold/gold_price_monthly.parquet` y el reporte.
 
 - **Ley A (principal):** ley "tipo depósito" = media de Au topada y desagrupada (todo el
   proyecto) de los segmentos con Au ≥ corte `[SUPUESTO]`.
-- **Ley B (referencia):** media de Au por dominio, desagrupada y topada, sin corte (EDA).
+- **Ley B (referencia):** media de Au por dominio, topada y desagrupada dentro del dominio
+  (mismo criterio de celdas que la EDA), sin corte.
 """
 
 import argparse
@@ -36,7 +37,7 @@ from minetwin.economics.prices import price_summary, read_pink_sheet
 from minetwin.geology.benchmark import (
     MODELS,
     au_ag_ratio,
-    capped_au_gpt,
+    capped_segments,
     deposit_type_grade,
     domain_reference_grades,
     global_declustering_weights,
@@ -69,7 +70,7 @@ MODEL_NAMES: Final = {
     "sediment_hosted_carlin": "Oro en sedimentos, subtipo Carlin",
     "sediment_hosted_chinese": "Oro en sedimentos, subtipo chino",
 }
-_GOLD_INPUTS: Final = ("intervals_merged", "grade_caps", "eda_stats")
+_GOLD_INPUTS: Final = ("intervals_merged", "grade_caps")
 _NO_SEGMENTS: Final = "sin segmentos sobre el corte"
 
 
@@ -142,7 +143,6 @@ def _signature(deposits: pd.DataFrame, project_ratio: float) -> pd.DataFrame:
 def build_contrast(
     merged: pd.DataFrame,
     caps: pd.DataFrame,
-    eda_stats: pd.DataFrame,
     deposits: pd.DataFrame,
     prices: pd.DataFrame,
     contrast: ContrastConfig,
@@ -155,7 +155,6 @@ def build_contrast(
     Args:
         merged: gold `intervals_merged` (Au ppb, Ag y As ppm).
         caps: gold `grade_caps`.
-        eda_stats: gold `eda_stats`.
         deposits: tablas del USGS normalizadas (`DEPOSIT_COLUMNS`).
         prices: serie `gold_price_monthly` (USD/oz troy).
         contrast: parámetros de `configs/contrast.yaml`.
@@ -167,7 +166,7 @@ def build_contrast(
         Resultado del contraste.
     """
     factor = eda.censored.factor
-    segments = capped_au_gpt(merged, caps, factor, au_dl_ppb)
+    segments = capped_segments(merged, caps, factor, au_dl_ppb)
     weights, cell = global_declustering_weights(segments, eda)
     by_cutoff = {
         c: deposit_type_grade(segments, weights, c) for c in sorted(contrast.cutoff_sensitivity_gpt)
@@ -176,7 +175,7 @@ def build_contrast(
     main = by_cutoff[contrast.cutoff_gpt]
     project_ratio = main.mean_au_gpt / main.mean_ag_gpt if main.mean_ag_gpt > 0 else float("nan")
     return ContrastResult(
-        positions=model_positions(by_cutoff, domain_reference_grades(eda_stats), deposits),
+        positions=model_positions(by_cutoff, domain_reference_grades(segments, eda), deposits),
         cutoff_grades=cutoff_grades,
         declustering_cell_m=cell,
         signature=_signature(deposits, project_ratio),
@@ -228,8 +227,10 @@ def _scope_section(contrast: ContrastConfig) -> str:
   segmentos con Au ≥ {contrast.cutoff_gpt:g} g/t
   `[SUPUESTO: corte típico de rajo para oro diseminado, configs/contrast.yaml]`; sensibilidad a
   {", ".join(f"{c:g}" for c in contrast.cutoff_sensitivity_gpt)} g/t.
-- **Ley B (referencia):** media de Au por dominio, desagrupada y topada, **sin corte** (EDA, tarea
-  2.4). Diluye la ley con el estéril del dominio.
+- **Ley B (referencia):** media de Au por dominio, topada y desagrupada dentro del dominio (mismo
+  criterio de celdas que la EDA, tarea 2.4), **sin corte**. Diluye la ley con el estéril del
+  dominio.
+- Au y Ag se topan con los topes efectivos de `grade_caps` (EDA) antes de promediar.
 - **No se contrasta:** el tonelaje (no hay modelo de bloques hasta la Fase 6) ni la ubicación (los
   sondajes son sintéticos y no tienen CRS).
 - Au-skarn: la tabla 2 del Bulletin 1930 (transcrita a mano) reproduce n = 40, la mediana de Au
@@ -416,7 +417,6 @@ def write_contrast(root: Path) -> ContrastResult:
     result = build_contrast(
         tables["intervals_merged"],
         tables["grade_caps"],
-        tables["eda_stats"],
         deposits,
         prices,
         contrast,
