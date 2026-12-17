@@ -5,11 +5,14 @@ Reproduce las medianas publicadas por el USGS desde las tablas que usa el report
 
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from minetwin.config import find_project_root, load_contrast_config
+from minetwin.economics.prices import read_pink_sheet
 from minetwin.geology.benchmark import read_au_skarn, read_sediment_hosted
 from minetwin.io.external import require_external
+from minetwin.schemas.gold import GOLD_PRICE_MONTHLY
 
 ROOT = find_project_root(Path(__file__).parent)
 EXTERNAL = ROOT / "data" / "external"
@@ -50,3 +53,11 @@ def test_usgs_au_skarn_published_medians() -> None:
     ordered = deposits["tonnage_mt"].sort_values().to_numpy()
     assert ordered[19] == pytest.approx(0.120)
     assert ordered[20] == pytest.approx(0.206)
+
+
+def test_pink_sheet_real() -> None:
+    xlsx = require_external(EXTERNAL, ["worldbank_pink_sheet"])["worldbank_pink_sheet"]
+    prices = read_pink_sheet(xlsx).set_index("month")
+    GOLD_PRICE_MONTHLY.validate(prices.reset_index())
+    assert prices.loc[pd.Timestamp("1960-01-01"), "gold_usd_oz"] == pytest.approx(35.0)
+    assert prices["gold_usd_oz"].dropna().index.max() >= pd.Timestamp("2026-01-01")

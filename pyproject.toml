@@ -27,6 +27,7 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.17.7",
+    "types-openpyxl>=3.1.5.20261216",
     "types-pyyaml>=6.0.12.20261206",
 ]
 docs = [

@@ -78,3 +78,21 @@ INTERVALS_MERGED = pa.DataFrameSchema(
 Leyes nulas = tramo sin ensayo (o ensayo en cuarentena); dominio nulo = tramo sin litología.
 Unidades: Au en ppb; Ag, As, Cu, Zn en ppm.
 """
+
+_PRICE = pa.Column(float, pa.Check.gt(0), nullable=True)
+
+GOLD_PRICE_MONTHLY = pa.DataFrameSchema(
+    {
+        "month": pa.Column("datetime64[ns]"),
+        "gold_usd_oz": _PRICE,
+        "silver_usd_oz": _PRICE,
+    },
+    strict=True,
+    ordered=True,
+    unique=["month"],
+    name="gold_price_monthly",
+)
+"""Precio mensual nominal del oro y la plata (USD/oz troy), Pink Sheet del Banco Mundial.
+
+`month` es el primer día del mes; nulo = mes sin dato en la fuente.
+"""
