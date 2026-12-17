@@ -17,6 +17,8 @@ hash, rutas). Dagster registra además la duración de cada paso.
   (2.5). Leen `data/external/`, que se descarga aparte con `make external` (ADR-025): sin esas
   fuentes, o si no calzan con su SHA-256, el asset falla con un mensaje que lo dice.
 - `viewer_segments`, `viewer_collars`: tablas del visor 3D de la web (2.6).
+- `domain_contacts`, `contact_profiles`, `contact_classes`, `domain_grade_stats`,
+  `domain_report`: validación de dominios y contactos duros/blandos (3.1).
 
 Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
@@ -32,6 +34,9 @@ from minetwin.drillholes.merged import MERGED_TABLE, write_intervals_merged
 from minetwin.drillholes.traces import TRACES_TABLE, holes_above_collar, write_traces
 from minetwin.geology.contrast_io import POSITIONS_TABLE, PRICES_TABLE, write_contrast
 from minetwin.geology.contrast_io import REPORT_NAME as CONTRAST_REPORT_NAME
+from minetwin.geology.domain_validation import REPORT_NAME as DOMAINS_REPORT_NAME
+from minetwin.geology.domain_validation import TABLES as DOMAIN_TABLES
+from minetwin.geology.domain_validation import write_domain_validation
 from minetwin.geology.domains import load_domain_mapping
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
@@ -372,6 +377,48 @@ def viewer_data(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=["intervals_merged"],
+                group_name="gold",
+                description="Validación de dominios: contactos, perfiles, clases y leyes (3.1).",
+            )
+            for name in DOMAIN_TABLES
+        ),
+        dg.AssetSpec(
+            "domain_report",
+            deps=["intervals_merged"],
+            group_name="reports",
+            description="Reporte de validación de dominios (reports/dominios.md).",
+        ),
+    ]
+)
+def domain_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Validación de dominios de estimación y contactos duros/blandos (tarea 3.1)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_domain_validation(paths.root_path())
+    tables = (result.contacts, result.profiles, result.classes, result.stats)
+    for name, table in zip(DOMAIN_TABLES, tables, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(table),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / DOMAINS_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="domain_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -383,4 +430,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     eda,
     public_contrast,
     viewer_data,
+    domain_validation,
 ]

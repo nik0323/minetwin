@@ -78,7 +78,17 @@ CONTRAST_KEYS = {
     dg.AssetKey("public_contrast_report"),
 }
 VIEWER_KEYS = {dg.AssetKey("viewer_segments"), dg.AssetKey("viewer_collars")}
-ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS | VIEWER_KEYS
+DOMAIN_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "domain_contacts",
+        "contact_profiles",
+        "contact_classes",
+        "domain_grade_stats",
+        "domain_report",
+    )
+}
+ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS | VIEWER_KEYS | DOMAIN_KEYS
 
 
 def make_project(root: Path) -> Path:
@@ -123,6 +133,7 @@ def test_definitions_load() -> None:
     assert not EDA_KEYS & phase1
     assert not CONTRAST_KEYS & phase1
     assert not VIEWER_KEYS & phase1
+    assert not DOMAIN_KEYS & phase1
     assert dg.AssetKey("drillhole_summary") in graph_parents("viewer_segments")
     graph = defs.resolve_asset_graph()
     assert dg.AssetKey("silver_collar") in graph.get(dg.AssetKey("stg_collar")).parent_keys
@@ -183,6 +194,7 @@ def test_materialize_phase1(tmp_path: Path) -> None:
     contrast = (root / "reports" / "contraste_publico.md").read_text(encoding="utf-8")
     assert "Ejercicio académico" in contrast
     assert (root / "data" / "03_gold" / "gold_price_monthly.parquet").is_file()
+    assert "Ejercicio académico" in (root / "reports" / "dominios.md").read_text(encoding="utf-8")
     viewer = pd.read_parquet(root / "data" / "03_gold" / "viewer_segments.parquet")
     assert set(viewer["hole_id"]) == {"05QD-179", "08QD-200"}
 
