@@ -9,11 +9,13 @@ from minetwin.config import (
     ProjectConfig,
     find_project_root,
     load_contrast_config,
+    load_domains_config,
     load_eda_config,
     load_ingest_config,
     load_project_config,
     load_silver_config,
 )
+from minetwin.geology.domains import load_domain_mapping
 
 VALID_YAML = """\
 name: minetwin
@@ -310,3 +312,53 @@ def test_repository_contrast_yaml_is_valid() -> None:
 def test_external_path_defaults_to_data_external(tmp_path: Path) -> None:
     cfg = load_project_config(write(tmp_path, VALID_YAML))
     assert cfg.paths.resolve("external", tmp_path) == tmp_path / "data" / "external"
+
+
+DOMAINS_YAML = """\
+estimation_domains:
+  BX: [Breccia]
+  MB: [Marble, Carbonates]
+contacts:
+  bin_m: 2.0
+  max_distance_m: 20.0
+  near_m: 4.0
+  hard_ratio: 0.7
+  min_contrast: 1.5
+  min_contacts: 10
+  min_metres: 20.0
+"""
+
+
+def test_load_domains_config(tmp_path: Path) -> None:
+    path = tmp_path / "domains.yaml"
+    path.write_text(DOMAINS_YAML, encoding="utf-8")
+    cfg = load_domains_config(path)
+    assert cfg.estimation_domain_of() == {"Breccia": "BX", "Marble": "MB", "Carbonates": "MB"}
+    assert cfg.contacts.near_m == 4.0
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("MB: [Marble, Carbonates]", "MB: [Marble, Breccia]"),  # litología en dos dominios
+        ("MB: [Marble, Carbonates]", "mb: [Marble]"),  # código en minúsculas
+        ("MB: [Marble, Carbonates]", "MB: []"),
+        ("near_m: 4.0", "near_m: 20.0"),  # cerca debe ser menor que el máximo
+        ("near_m: 4.0", "near_m: 3.0"),  # múltiplo de bin_m
+        ("hard_ratio: 0.7", "hard_ratio: 1.5"),
+        ("min_contrast: 1.5", "min_contrast: 0.9"),
+        ("min_contacts: 10", "min_contacts: 0"),
+    ],
+)
+def test_invalid_domains_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    path = tmp_path / "domains.yaml"
+    path.write_text(DOMAINS_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_domains_config(path)
+
+
+def test_repository_domains_yaml_covers_every_lithological_domain() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_domains_config(root / "configs" / "domains.yaml")
+    mapping = load_domain_mapping(root / "configs" / "domain_mapping.csv")
+    assert set(cfg.estimation_domain_of()) == set(mapping["domain"])

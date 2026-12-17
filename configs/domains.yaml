@@ -1,0 +1,29 @@
+# Dominios de estimación y análisis de contactos (tarea 3.1, PLAN §6 M2).
+# Esquema: minetwin.config.DomainsConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-17-validacion-dominios-design.md
+
+# [SUPUESTO: agrupación inicial del PLAN M2, a validar con reports/dominios.md (leyes y contactos).
+#  N.R no está en el plan; el usuario lo definió como un dominio más (2026-12-16): va solo.]
+estimation_domains:
+  BX: [Breccia]
+  SK: [Skarn]
+  MB: [Marble, Carbonates]
+  QDP: [QDP]
+  CL: [Coarse-clastic, Fine-clastic]
+  NR: [N.R]
+
+contacts:
+  # [SUPUESTO: 2 m = moda del largo de muestra; 20 m cubre varias muestras por lado sin cruzar,
+  #  en general, el cuerpo siguiente.]
+  bin_m: 2.0
+  max_distance_m: 20.0
+  # [SUPUESTO: franja de 2 muestras a cada lado del contacto.]
+  near_m: 4.0
+  # [SUPUESTO: si cerca del contacto se conserva ≥ 70 % del contraste lejano, la ley salta en el
+  #  borde (duro); si cae más, converge (blando).]
+  hard_ratio: 0.7
+  # [SUPUESTO: con medias que difieren menos de 1.5 veces, el borde no cambia la ley.]
+  min_contrast: 1.5
+  # [SUPUESTO: mínimos para no clasificar pares con pocos datos.]
+  min_contacts: 10
+  min_metres: 20.0
