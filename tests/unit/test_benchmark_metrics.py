@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pandas as pd
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -12,7 +13,7 @@ from minetwin.geology.benchmark import (
     POSITION_COLUMNS,
     CutoffGrade,
     au_ag_ratio,
-    capped_au_gpt,
+    capped_segments,
     deposit_type_grade,
     domain_reference_grades,
     global_declustering_weights,
@@ -50,8 +51,10 @@ def _merged(au_ppb: list[float], domains: list[str]) -> pd.DataFrame:
     )
 
 
-def _caps(effective: dict[str, bool], value_ppb: float) -> pd.DataFrame:
-    return pd.DataFrame(
+def _caps(
+    effective: dict[str, bool], value_ppb: float, ag_ppm: float | None = None
+) -> pd.DataFrame:
+    caps = pd.DataFrame(
         {
             "domain": list(effective),
             "element": ["au_ppb"] * len(effective),
@@ -59,6 +62,10 @@ def _caps(effective: dict[str, bool], value_ppb: float) -> pd.DataFrame:
             "cap_value": [value_ppb] * len(effective),
         }
     )
+    if ag_ppm is None:
+        return caps
+    silver = caps.assign(element="ag_ppm", cap_value=ag_ppm)
+    return pd.concat([caps, silver], ignore_index=True)
 
 
 def test_percentile_rank_bounds() -> None:
@@ -84,15 +91,23 @@ def test_percentile_rank_monotonic(reference: list[float], a: float, b: float) -
 def test_capped_au_respects_cap_effective() -> None:
     merged = _merged([5000.0, 5000.0, 100.0], ["Breccia", "Skarn", "Skarn"])
     caps = _caps({"Breccia": True, "Skarn": False}, 2000.0)
-    segments = capped_au_gpt(merged, caps, factor=0.5, au_dl_ppb=5.0)
+    segments = capped_segments(merged, caps, factor=0.5, au_dl_ppb=5.0)
     assert segments["au_gpt"].tolist() == [2.0, 5.0, 0.1]
     assert segments["ag_gpt"].tolist() == [1.0, 1.0, 1.0]
+
+
+def test_capped_segments_caps_silver_too() -> None:
+    merged = _merged([100.0, 100.0, 100.0], ["Breccia", "Breccia", "Skarn"])
+    merged["ag_ppm"] = [1901.0, 2.0, 1901.0]
+    caps = _caps({"Breccia": True, "Skarn": False}, 2000.0, ag_ppm=14.2)
+    segments = capped_segments(merged, caps, factor=0.5, au_dl_ppb=5.0)
+    assert segments["ag_gpt"].tolist() == [14.2, 2.0, 1901.0]
 
 
 def test_capped_au_imputes_censored() -> None:
     merged = _merged([2.5, 100.0], ["Skarn", "Skarn"])
     merged["au_below_dl"] = [True, False]
-    segments = capped_au_gpt(merged, _caps({"Skarn": False}, 1.0), factor=0.5, au_dl_ppb=5.0)
+    segments = capped_segments(merged, _caps({"Skarn": False}, 1.0), factor=0.5, au_dl_ppb=5.0)
     assert segments["au_gpt"].tolist() == [0.0025, 0.1]
 
 
@@ -119,7 +134,7 @@ def test_deposit_type_grade_none_above_cutoff() -> None:
 def test_global_declustering_uniform_grid_not_needed() -> None:
     # Ley constante: ninguna celda puede bajar la media ponderada por largo.
     merged = _merged([1000.0] * 40, ["Skarn"] * 40)
-    segments = capped_au_gpt(merged, _caps({"Skarn": False}, 1.0), factor=0.5, au_dl_ppb=5.0)
+    segments = capped_segments(merged, _caps({"Skarn": False}, 1.0), factor=0.5, au_dl_ppb=5.0)
     weights, size = global_declustering_weights(segments, EDA)
     assert size is None
     np.testing.assert_allclose(weights, segments["length"].to_numpy())
@@ -131,28 +146,31 @@ def test_global_declustering_downweights_cluster() -> None:
     au = [5000.0] * 20 + [100.0] * 20
     merged = _merged(au, ["Skarn"] * 40)
     merged["x_mid"] = x
-    segments = capped_au_gpt(merged, _caps({"Skarn": False}, 1.0), factor=0.5, au_dl_ppb=5.0)
+    segments = capped_segments(merged, _caps({"Skarn": False}, 1.0), factor=0.5, au_dl_ppb=5.0)
     weights, size = global_declustering_weights(segments, EDA)
     assert size is not None
     assert weights[:20].sum() < weights[20:].sum()
     assert math.isclose(weights.sum(), 40.0)
 
 
-def test_domain_reference_grades() -> None:
-    stats = pd.DataFrame(
-        {
-            "domain": ["Breccia"] * 4,
-            "element": ["au_ppb", "au_ppb", "au_ppb", "ag_ppm"],
-            "basis": ["raw", "declustered", "capped", "capped"],
-            "mean": [1500.0, 1100.0, 1400.0, 3.0],
-        }
-    )
-    ref = domain_reference_grades(stats)
-    assert ref.to_dict("list") == {
-        "domain": ["Breccia", "Breccia"],
-        "basis": ["declustered", "capped"],
-        "au_gpt": [1.1, 1.4],
-    }
+def test_domain_reference_grades_are_declustered_and_capped() -> None:
+    # Skarn: 20 muestras de alta ley agrupadas en 1 m y 20 de baja ley cada 10 m; tope 3000 ppb.
+    # Breccia: 3 muestras (< min_samples) → sin desagrupar, pesos = largos.
+    x = np.concatenate([np.linspace(0, 1, 20), 100 + np.arange(20) * 10.0, [0.0, 10.0, 20.0]])
+    au = [5000.0] * 20 + [100.0] * 20 + [1000.0, 2000.0, 3000.0]
+    merged = _merged(au, ["Skarn"] * 40 + ["Breccia"] * 3)
+    merged["x_mid"] = x
+    caps = _caps({"Skarn": True, "Breccia": False}, 3000.0)
+    segments = capped_segments(merged, caps, factor=0.5, au_dl_ppb=5.0)
+    ref = domain_reference_grades(segments, EDA)
+    assert list(ref.columns) == ["domain", "au_gpt", "cell_size_m"]
+    mean_by = dict(zip(ref["domain"], ref["au_gpt"].astype(float), strict=True))
+    cell = dict(zip(ref["domain"], ref["cell_size_m"].astype(float), strict=True))
+    plain_capped = (20 * 3.0 + 20 * 0.1) / 40
+    assert mean_by["Skarn"] < plain_capped
+    assert cell["Skarn"] in (5.0, 10.0, 20.0)
+    assert mean_by["Breccia"] == pytest.approx(2.0)
+    assert np.isnan(cell["Breccia"])
 
 
 def test_au_ag_ratio_ignores_missing_silver() -> None:
@@ -166,11 +184,7 @@ def test_model_positions_shape() -> None:
         0.5: CutoffGrade(0.5, float("nan"), float("nan"), 0.0, 0.0),
     }
     grade_b = pd.DataFrame(
-        {
-            "domain": ["Breccia", "Breccia", "Skarn", "Skarn"],
-            "basis": ["declustered", "capped"] * 2,
-            "au_gpt": [1.1, 1.4, 0.2, 0.4],
-        }
+        {"domain": ["Breccia", "Skarn"], "au_gpt": [1.4, 0.4], "cell_size_m": [50.0, np.nan]}
     )
     models = ("au_skarn", "sediment_hosted", "sediment_hosted_carlin", "sediment_hosted_chinese")
     deposits = pd.DataFrame(
@@ -185,12 +199,12 @@ def test_model_positions_shape() -> None:
     )
     positions = model_positions(grade_a, grade_b, deposits)
     assert tuple(positions.columns) == POSITION_COLUMNS
-    assert len(positions) == 24
+    assert len(positions) == 16
     row = positions[(positions["model"] == "sediment_hosted") & (positions["label"] == "0.3")]
     assert row[["kind", "au_gpt", "percentile", "n_deposits", "model_median_au_gpt"]].iloc[
         0
     ].tolist() == ["A", 1.0, 0.0, 2, 3.0]
     empty = positions[positions["label"] == "0.5"]
     assert empty["percentile"].isna().all()
-    b = positions[(positions["model"] == "au_skarn") & (positions["label"] == "Breccia/capped")]
+    b = positions[(positions["model"] == "au_skarn") & (positions["label"] == "Breccia")]
     assert b["kind"].iloc[0] == "B"

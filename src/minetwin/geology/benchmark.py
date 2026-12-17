@@ -58,8 +58,12 @@ SEGMENT_COLUMNS: Final = (
 SEDIMENT_HOSTED_MEMBER: Final = "ofr2014-1074_appendixes/Appendix 2. Sediment-hosted Au DB.xlsx"
 
 
+_NOT_DETERMINED: Final = frozenset({"", "n.d.", "nd", "n.d"})
+
+
 def _lists_as(indicators: object) -> object:
-    if not isinstance(indicators, str):
+    # Celda vacía o "n.d." (no determinado) = no se sabe, no "sin As".
+    if not isinstance(indicators, str) or indicators.strip().lower() in _NOT_DETERMINED:
         return pd.NA
     return "As" in {item.strip() for item in indicators.split(",")}
 
@@ -162,15 +166,21 @@ def percentile_rank(value: float, reference: ArrayLike) -> float:
     return float(100.0 * np.count_nonzero(ref <= value) / ref.size)
 
 
-def capped_au_gpt(
+def _domain_caps(caps: pd.DataFrame, element: str, domains: pd.Series) -> NDArray[np.float64]:
+    effective = caps[(caps["element"] == element) & caps["cap_effective"].astype(bool)]
+    limit = domains.map(dict(zip(effective["domain"], effective["cap_value"], strict=True)))
+    return limit.to_numpy(dtype=np.float64, na_value=np.inf)
+
+
+def capped_segments(
     merged: pd.DataFrame, caps: pd.DataFrame, factor: float, au_dl_ppb: float
 ) -> pd.DataFrame:
-    """Segmentos ensayados con Au topado por dominio, en g/t.
+    """Segmentos ensayados con Au y Ag topados por dominio, en g/t.
 
     Args:
-        merged: tabla `intervals_merged` (leyes en ppb y ppm).
+        merged: tabla `intervals_merged` (Au en ppb, Ag en ppm).
         caps: tabla `grade_caps` (`domain, element, cap_effective, cap_value` en la unidad del
-            elemento); solo se aplican los topes de Au con `cap_effective`.
+            elemento); se aplican los topes de `au_ppb` y `ag_ppm` con `cap_effective`.
         factor: fracción del límite de detección para los censurados (adimensional).
         au_dl_ppb: límite de detección de Au (ppb).
 
@@ -179,12 +189,10 @@ def capped_au_gpt(
     """
     frame = assayed_segments(merged)
     au_ppb = grades(frame, AU, factor, au_dl_ppb)
-    au_caps = caps[(caps["element"] == AU) & caps["cap_effective"].astype(bool)]
-    limit = frame["domain"].map(dict(zip(au_caps["domain"], au_caps["cap_value"], strict=True)))
-    limit_ppb = limit.to_numpy(dtype=np.float64, na_value=np.inf)
+    ag_ppm = frame["ag_ppm"].to_numpy(dtype=np.float64, na_value=np.nan)
     out = frame.loc[:, ["hole_id", "domain", "x_mid", "y_mid", "z_mid", "length"]].copy()
-    out["au_gpt"] = np.minimum(au_ppb, limit_ppb) / 1000.0
-    out["ag_gpt"] = frame["ag_ppm"].to_numpy(dtype=np.float64, na_value=np.nan)
+    out["au_gpt"] = np.minimum(au_ppb, _domain_caps(caps, AU, frame["domain"])) / 1000.0
+    out["ag_gpt"] = np.minimum(ag_ppm, _domain_caps(caps, "ag_ppm", frame["domain"]))
     keep = out["au_gpt"].notna()
     return out.loc[keep].reset_index(drop=True)
 
@@ -192,10 +200,12 @@ def capped_au_gpt(
 def global_declustering_weights(
     segments: pd.DataFrame, config: EdaConfig
 ) -> tuple[NDArray[np.float64], float | None]:
-    """Pesos de desagrupamiento de todo el proyecto (Au), con la grilla de `configs/eda.yaml`.
+    """Pesos de desagrupamiento (Au) de un conjunto de segmentos (grilla de `configs/eda.yaml`).
+
+    Mismo criterio que la EDA: el tamaño de celda que minimiza la media de Au.
 
     Args:
-        segments: salida de `capped_au_gpt`.
+        segments: salida de `capped_segments` (todo el proyecto o un dominio).
         config: parámetros de la EDA (tamaños de celda, orígenes, anisotropía).
 
     Returns:
@@ -255,19 +265,34 @@ def deposit_type_grade(
     )
 
 
-def domain_reference_grades(eda_stats: pd.DataFrame) -> pd.DataFrame:
-    """Ley B por dominio: media de Au desagrupada y topada, sin corte (de `eda_stats`).
+def domain_reference_grades(segments: pd.DataFrame, config: EdaConfig) -> pd.DataFrame:
+    """Ley B por dominio: media de Au topada y desagrupada dentro del dominio, sin corte.
+
+    Los dominios con menos de `config.min_samples` segmentos no se desagrupan (pesos = largos),
+    como en la EDA.
 
     Args:
-        eda_stats: tabla gold `eda_stats` (Au en ppb).
+        segments: salida de `capped_segments`.
+        config: parámetros de la EDA (desagrupamiento y `min_samples`).
 
     Returns:
-        `domain, basis` (`declustered` o `capped`), `au_gpt` (g/t).
+        `domain` (orden alfabético), `au_gpt` (g/t), `cell_size_m` (m; NaN = sin desagrupar).
     """
-    keep = (eda_stats["element"] == AU) & eda_stats["basis"].isin(["declustered", "capped"])
-    out = eda_stats.loc[keep, ["domain", "basis"]].reset_index(drop=True)
-    out["au_gpt"] = eda_stats.loc[keep, "mean"].to_numpy(dtype=np.float64) / 1000.0
-    return out
+    rows = []
+    for domain, group in segments.groupby("domain", sort=True):
+        if len(group) >= config.min_samples:
+            weights, size = global_declustering_weights(group, config)
+        else:
+            weights, size = group["length"].to_numpy(dtype=np.float64), None
+        au = group["au_gpt"].to_numpy(dtype=np.float64)
+        rows.append(
+            {
+                "domain": str(domain),
+                "au_gpt": _weighted_mean(au, weights),
+                "cell_size_m": float("nan") if size is None else size,
+            }
+        )
+    return pd.DataFrame(rows, columns=["domain", "au_gpt", "cell_size_m"])
 
 
 def au_ag_ratio(au_gpt: ArrayLike, ag_gpt: ArrayLike) -> float:
@@ -295,21 +320,19 @@ def model_positions(
 
     Args:
         grade_a: ley tipo depósito por corte (g/t).
-        grade_b: salida de `domain_reference_grades`.
+        grade_b: salida de `domain_reference_grades` (`domain`, `au_gpt`).
         deposits: tablas del USGS (`DEPOSIT_COLUMNS`).
 
     Returns:
-        `POSITION_COLUMNS`: `kind` = `A` (`label` = corte en g/t) o `B` (`label` =
-        `dominio/base`); `percentile` 0–100; mediana y n del modelo.
+        `POSITION_COLUMNS`: `kind` = `A` (`label` = corte en g/t) o `B` (`label` = dominio);
+        `percentile` 0–100; mediana y n del modelo.
     """
     candidates: list[tuple[str, str, float]] = [
         ("A", f"{cutoff:g}", grade.mean_au_gpt) for cutoff, grade in grade_a.items()
     ]
     candidates += [
-        ("B", f"{domain}/{basis}", float(au))
-        for domain, basis, au in zip(
-            grade_b["domain"], grade_b["basis"], grade_b["au_gpt"].astype(float), strict=True
-        )
+        ("B", str(domain), float(au))
+        for domain, au in zip(grade_b["domain"], grade_b["au_gpt"].astype(float), strict=True)
     ]
     rows = []
     for model, group in deposits.groupby("model", sort=True):
