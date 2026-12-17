@@ -8,15 +8,19 @@ import os
 from pathlib import Path
 from typing import Final
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from minetwin.config import (
+    DomainsConfig,
     find_project_root,
     load_contrast_config,
+    load_domains_config,
     load_project_config,
     load_silver_config,
 )
+from minetwin.viz.domains import load_domain_tables
 from minetwin.viz.drillholes3d import (
     ColorBy,
     ViewerFilter,
@@ -91,6 +95,20 @@ def scene_figure(
     selected = filter_segments(data.segments, viewer_filter)
     bounds = focus_bounds(data.collars, data.traces) if focus else None
     return drillhole_figure(selected, data.traces, data.collars, color_by, data.colors, bounds)
+
+
+@st.cache_data(show_spinner="Cargando dominios…")
+def domain_tables(root: str) -> dict[str, pd.DataFrame]:
+    """Tablas de la validación de dominios, en caché por raíz del proyecto."""
+    base = Path(root)
+    gold = load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
+    return load_domain_tables(gold)
+
+
+@st.cache_data
+def domains_config(root: str) -> DomainsConfig:
+    """`configs/domains.yaml`."""
+    return load_domains_config(Path(root) / "configs" / "domains.yaml")
 
 
 @st.cache_data

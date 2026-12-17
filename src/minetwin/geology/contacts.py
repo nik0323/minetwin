@@ -157,7 +157,9 @@ def contact_profiles(
             inside = (hole["mid"] > top) & (hole["mid"] < bottom) & (hole["domain"] == domain)
             inside &= distance <= config.max_distance_m
             part = hole.loc[inside, ["au_gpt", "length"]].copy()
-            bins = np.floor(distance[inside] / config.bin_m)
+            # La última clase es cerrada: un tramo justo en `max_distance_m` va a ella.
+            last = round(config.max_distance_m / config.bin_m) - 1
+            bins = np.minimum(np.floor(distance[inside] / config.bin_m), last)
             center = (bins + 0.5) * config.bin_m
             part["distance_m"] = -center if domain == a else center
             part["domain"] = domain

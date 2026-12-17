@@ -161,3 +161,22 @@ def test_side_without_far_data_is_not_classified() -> None:
     profiles = contact_profiles(merged, contacts, config, factor=0.5, dl_ppb=5)
     classes = classify_contacts(profiles, contacts, config).set_index("pair")
     assert classes.loc["Breccia|Marble", "kind"] == "sin datos"
+
+
+def test_distance_equal_to_max_falls_in_last_class() -> None:
+    # Tramos de 4 m: puntos medios a 2, 6, 10, 14 y 18 m del contacto (20 m); el de 10 m cae
+    # justo en el máximo y debe ir a la última clase (8–10 m), no a una clase de 10–12 m.
+    depth_from = np.arange(0.0, 40.0, 4.0)
+    merged = pd.DataFrame(
+        {
+            "hole_id": "H5",
+            "depth_from": depth_from,
+            "depth_to": depth_from + 4.0,
+            "sample_id": [f"s{i}" for i in range(10)],
+            "au_ppb": 100.0,
+            "au_below_dl": False,
+            "domain": ["Marble"] * 5 + ["Breccia"] * 5,
+        }
+    )
+    profiles = contact_profiles(merged, find_contacts(merged, 0.001), CONFIG, factor=0.5, dl_ppb=5)
+    assert profiles["distance_m"].abs().max() == pytest.approx(9.0)

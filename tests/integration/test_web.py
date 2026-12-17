@@ -9,7 +9,11 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from minetwin.config import find_project_root
+from minetwin.geology.domain_validation import TABLES, build_domain_validation
+from minetwin.io.parquet import write_parquet_atomic
 from minetwin.viz.viewer_data import write_viewer_data
+from tests.unit.test_domain_validation import CONFIG as DOMAINS
+from tests.unit.test_domain_validation import _merged as domain_merged
 from tests.unit.test_viewer_data import _gold
 
 ROOT = find_project_root(Path(__file__).parent)
@@ -22,7 +26,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     configs = tmp_path / "configs"
     configs.mkdir()
-    for name in ("project.yaml", "silver.yaml", "contrast.yaml"):
+    for name in ("project.yaml", "silver.yaml", "contrast.yaml", "domains.yaml"):
         shutil.copy(ROOT / "configs" / name, configs / name)
     (configs / "domain_mapping.csv").write_text(
         "description,rock_type,domain,domain_code,domain_group\n"
@@ -31,7 +35,15 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "Breccia,BX,Breccia,6,Breccia\n",
         encoding="utf-8",
     )
-    write_viewer_data(_gold(tmp_path))
+    gold = _gold(tmp_path)
+    write_viewer_data(gold)
+    result = build_domain_validation(
+        domain_merged(), DOMAINS, factor=0.5, dl_ppb=5.0, tolerance_m=0.001
+    )
+    for name, table in zip(
+        TABLES, (result.contacts, result.profiles, result.classes, result.stats), strict=True
+    ):
+        write_parquet_atomic(table, gold / f"{name}.parquet")
     monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
     st.cache_data.clear()
     return tmp_path
@@ -88,9 +100,21 @@ def test_empty_selection_renders(project: Path) -> None:
     assert "—" in _html(app)
 
 
+def test_domains_page_renders(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/dominios.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Dominios de estimación"
+    assert len(app.get("plotly_chart")) == 2
+    assert DISCLAIMER in _main_html(app)
+    app.segmented_control(key="level").set_value("Litológico").run()
+    assert not app.exception
+    assert "Duro." in _html(app)  # Breccia|Marble, el par con más contactos
+
+
 def test_project_page_renders(project: Path) -> None:
     app = AppTest.from_file(str(APP), default_timeout=60)
-    app.switch_page("pages/proyecto.py").run()
+    app.switch_page("views/proyecto.py").run()
     assert not app.exception
     assert app.title[0].value == "Sobre el proyecto"
     assert DISCLAIMER in _main_html(app)
