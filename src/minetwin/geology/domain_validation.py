@@ -238,12 +238,13 @@ def _grouping_lines(result: DomainValidation, config: DomainsConfig) -> list[str
         if mapping.get(a) != mapping.get(b):
             continue
         kind = str(r["kind"])
-        verdict = (
-            "respalda la agrupación"
-            if kind in ("blando", "sin contraste")
-            else ("revisar la agrupación" if kind == "duro" else "sin datos para juzgar")
-        )
-        lines.append(f"- {a} y {b} (en {mapping[a]}): contacto {kind}, {verdict}.")
+        if kind in ("blando", "sin contraste"):
+            verdict = "respalda la agrupación"
+        elif kind == "sin datos":
+            verdict = "sin datos para juzgar"
+        else:
+            verdict = "revisar la agrupación"
+        lines.append(f"- {a} y {b} (en {mapping[a]}): {kind}; {verdict}.")
     return lines or ["- Ningún dominio de estimación agrupa litologías con contactos entre sí."]
 
 
@@ -253,6 +254,8 @@ def _border_lines(result: DomainValidation) -> list[str]:
         "duro": "borde duro: cada dominio se estima solo con sus muestras",
         "blando": "borde blando: se comparten muestras cerca del contacto",
         "sin contraste": "sin contraste de ley: el borde puede tratarse como blando",
+        "invertido": "la ley se invierte junto al borde: revisar antes de estimar (como duro)",
+        "anomalía de contacto": "ley anómala solo junto al borde: tratar como duro y revisar",
         "sin datos": "sin datos suficientes: tratar como duro hasta tener más contactos",
     }
     return [f"- {r['pair']}: {rules[str(r['kind'])]}." for r in est.to_dict("records")]
@@ -273,7 +276,7 @@ def build_domain_report(result: DomainValidation, config: DomainsConfig) -> str:
         ["Dominio de estimación", "Litologías"],
         [[code, ", ".join(members)] for code, members in config.estimation_domains.items()],
     )
-    stats_header = ["Dominio", "n", "Metros", "Au medio (g/t)", "CV", "P50 (g/t)", "P90 (g/t)"]
+    stats_header = ["Dominio", "Tramos", "Metros", "Au medio (g/t)", "CV", "P50 (g/t)", "P90 (g/t)"]
     lith_header = [stats_header[0], "Estimación", *stats_header[1:]]
     class_header = ["Par A|B", "Contactos", "Cerca A / B (g/t)", "Lejos A / B (g/t)",
                     "Retención", "Tipo"]  # fmt: skip
@@ -290,10 +293,14 @@ def build_domain_report(result: DomainValidation, config: DomainsConfig) -> str:
         + _table(lith_header, _stats_rows(result.stats, "litológico")),
         "## 3. Contactos entre dominios litológicos\n\n"
         f"Distancia a lo largo del sondaje, clases de {c.bin_m:g} m hasta {c.max_distance_m:g} m; "
-        f"cerca = hasta {c.near_m:g} m del contacto. Retención = ln(contraste cerca) / "
-        f"ln(contraste lejos). Duro si la retención es ≥ {c.hard_ratio:g}; sin contraste si el "
-        f"contraste lejos es < {c.min_contrast:g}; sin datos con menos de {c.min_contacts} "
-        f"contactos o de {c.min_metres:g} m por lado `[SUPUESTO: configs/domains.yaml]`.\n\n"
+        f"cerca = hasta {c.near_m:g} m del contacto. Salto = ln(B / A); retención = salto cerca / "
+        f"salto lejos. Duro si la retención es ≥ {c.hard_ratio:g}, blando si está entre 0 y ese "
+        "valor, invertido si es negativa (cerca del borde manda el otro lado). Sin contraste si ni "
+        f"lejos ni cerca la razón de medias llega a {c.min_contrast:g}; anomalía de contacto si "
+        f"solo llega cerca. Sin datos con menos de {c.min_contacts} contactos o de "
+        f"{c.min_metres:g} m por franja `[SUPUESTO: configs/domains.yaml]`. Los tramos de cuerpos "
+        "delgados aportan a los dos contactos del cuerpo. Las medias cercanas al límite de "
+        "detección dependen del factor de imputación de los censurados.\n\n"
         + _table(class_header, _class_rows(result.classes, "litológico")),
         "## 4. ¿Respaldan los contactos la agrupación?\n\n"
         + "\n".join(_grouping_lines(result, config)),

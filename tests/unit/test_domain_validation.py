@@ -98,6 +98,15 @@ def test_report_flags_hard_contact_inside_a_group() -> None:
     assert "revisar la agrupación" in build_domain_report(result, config)
 
 
+def test_report_flags_contact_anomaly_inside_a_group() -> None:
+    grade = np.full(20, 150.0)
+    grade[10:12] = 4000.0  # Carbonates rico solo junto al contacto con Marble
+    merged = _hole("H2", "Marble", "Carbonates", grade)
+    result = build_domain_validation(merged, CONFIG, factor=0.5, dl_ppb=5.0, tolerance_m=0.001)
+    text = build_domain_report(result, CONFIG)
+    assert "anomalía de contacto; revisar la agrupación" in text
+
+
 def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     root = Path(__file__).resolve().parents[2]
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")

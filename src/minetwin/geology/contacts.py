@@ -7,10 +7,19 @@ PLAN §6 M2. Diseño en `docs/superpowers/specs/2026-12-17-validacion-dominios-d
 - **Perfil:** ley media de Au ponderada por largo según la distancia al contacto, medida a lo largo
   del sondaje y solo dentro del cuerpo de cada lado. Para el par `A|B` (orden alfabético) el lado A
   tiene distancia negativa y el lado B positiva; la distancia es el centro de la clase (m).
-- **Clasificación:** contraste = razón entre la media mayor y la menor de los dos lados, cerca del
-  contacto (`|d| ≤ near_m`) y lejos (`near_m < |d| ≤ max_distance_m`). Retención =
-  `ln(contraste cerca) / ln(contraste lejos)`: la fracción del salto de ley (en log) que se conserva
-  junto al contacto. Duro si la retención es ≥ `hard_ratio`; blando si es menor.
+- **Clasificación:** salto de ley con signo `ln(B / A)` entre las medias de los dos lados, cerca
+  del contacto (`|d| ≤ near_m`) y lejos (`near_m < |d| ≤ max_distance_m`); contraste =
+  `exp(|salto|)` (razón entre la media mayor y la menor). Retención = salto cerca / salto lejos:
+  la fracción del salto lejano que se conserva junto al contacto.
+  - **sin contraste:** ni lejos ni cerca hay un contraste ≥ `min_contrast`.
+  - **anomalía de contacto:** lejos no hay contraste pero cerca sí (enriquecimiento o
+    empobrecimiento solo junto al borde).
+  - **invertido:** retención negativa: cerca del borde manda el otro lado.
+  - **duro:** retención ≥ `hard_ratio` (puede pasar de 1: realce junto al contacto).
+  - **blando:** retención entre 0 y `hard_ratio`: la ley converge hacia el contacto.
+  - **sin datos:** menos de `min_contacts` contactos o de `min_metres` m en alguna franja.
+- Un tramo de un cuerpo delgado aporta a los dos contactos del cuerpo; si ambos son del mismo par,
+  sus metros cuentan dos veces (práctica habitual en perfiles de contacto).
 
 Funciones puras. Unidades: profundidades y distancias en m; Au en g/t.
 """
@@ -48,7 +57,14 @@ CLASS_COLUMNS: Final = (
     "retention",
     "kind",
 )
-KINDS: Final = ("duro", "blando", "sin contraste", "sin datos")
+KINDS: Final = (
+    "duro",
+    "blando",
+    "invertido",
+    "anomalía de contacto",
+    "sin contraste",
+    "sin datos",
+)
 
 
 def _bodies(merged: pd.DataFrame, tolerance_m: float) -> pd.DataFrame:
@@ -187,10 +203,24 @@ def _side_mean(profile: pd.DataFrame, mask: "pd.Series[bool]") -> tuple[float, f
     return float((part["au_gpt"] * part["metres"]).sum() / metres), metres
 
 
-def _contrast(a: float, b: float) -> float:
+def _log_jump(a: float, b: float) -> float:
+    """Salto de ley con signo, `ln(b / a)`: positivo si B tiene más ley que A."""
     if math.isnan(a) or math.isnan(b) or min(a, b) <= 0:
         return float("nan")
-    return max(a, b) / min(a, b)
+    return math.log(b / a)
+
+
+def _kind(jump_near: float, jump_far: float, config: ContactConfig) -> tuple[str, float]:
+    """Tipo de contacto y retención (`salto cerca / salto lejos`, con signo)."""
+    threshold = math.log(config.min_contrast)
+    far_flat = abs(jump_far) < threshold or jump_far == 0.0
+    near_flat = abs(jump_near) < threshold or jump_near == 0.0
+    if far_flat:
+        return ("sin contraste" if near_flat else "anomalía de contacto"), float("nan")
+    retention = jump_near / jump_far
+    if retention < 0:
+        return "invertido", retention
+    return ("duro" if retention >= config.hard_ratio else "blando"), retention
 
 
 def classify_contacts(
@@ -222,17 +252,15 @@ def classify_contacts(
         near_b, m_near_b = _side_mean(profile, near & ~side_a)
         far_a, m_far_a = _side_mean(profile, far & side_a)
         far_b, m_far_b = _side_mean(profile, far & ~side_a)
-        contrast_near, contrast_far = _contrast(near_a, near_b), _contrast(far_a, far_b)
+        jump_near, jump_far = _log_jump(near_a, near_b), _log_jump(far_a, far_b)
+        contrast_near, contrast_far = math.exp(abs(jump_near)), math.exp(abs(jump_far))
         n = int(counts.get(pair, 0))
         min_metres = min(m_near_a, m_near_b, m_far_a, m_far_b)
-        no_data = math.isnan(contrast_near) or math.isnan(contrast_far)
+        no_data = math.isnan(jump_near) or math.isnan(jump_far)
         if no_data or n < config.min_contacts or min_metres < config.min_metres:
             kind, retention = "sin datos", float("nan")
-        elif contrast_far < config.min_contrast:
-            kind, retention = "sin contraste", float("nan")
         else:
-            retention = math.log(contrast_near) / math.log(contrast_far)
-            kind = "duro" if retention >= config.hard_ratio else "blando"
+            kind, retention = _kind(jump_near, jump_far, config)
         rows.append(
             {
                 "pair": pair,

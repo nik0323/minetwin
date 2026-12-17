@@ -13,6 +13,10 @@ VERDICTS: Final = {
     "blando": "La ley cambia de a poco hacia el borde: se pueden compartir muestras cerca del "
     "contacto.",
     "sin contraste": "Las leyes de los dos lados son parecidas: el borde no cambia la ley.",
+    "invertido": "Cerca del borde manda el otro lado: la ley se invierte junto al contacto. Hay "
+    "que revisarlo antes de estimar.",
+    "anomalía de contacto": "Lejos del borde las leyes se parecen, pero junto al contacto una "
+    "cambia: hay un enriquecimiento o empobrecimiento solo en el borde.",
     "sin datos": "Hay pocos contactos o pocos metros para clasificar este par.",
 }
 
@@ -41,7 +45,8 @@ level = LEVELS[level_label or "Estimación"]
 st.subheader("Ley de Au por dominio")
 st.html(
     '<p class="mt-hole">Caja de P25 a P75 con la mediana, bigotes de P10 a P90 y la media como '
-    "rombo; ponderado por largo, sin topes.</p>"
+    "línea discontinua; ponderado por largo, sin topes. El piso de las cajas de baja ley es el "
+    "Au censurado imputado (la mitad del límite de detección).</p>"
 )
 st.plotly_chart(
     domain_boxplot(tables["domain_grade_stats"], level, colors),
@@ -53,23 +58,16 @@ st.plotly_chart(
 st.subheader("Contactos")
 classes = tables["contact_classes"]
 classes = classes[classes["level"] == level].reset_index(drop=True)
-display = classes[["pair", "n_contacts", "contrast_far", "contrast_near", "retention", "kind"]]
-display = display.assign(
-    **{
-        column: display[column].map(lambda v: "—" if v != v else f"{v:.2f}")
-        for column in ("contrast_far", "contrast_near", "retention")
-    }
-)
 st.dataframe(
-    display,
+    classes[["pair", "n_contacts", "contrast_far", "contrast_near", "retention", "kind"]],
     hide_index=True,
     width="stretch",
     column_config={
         "pair": st.column_config.TextColumn("Par"),
         "n_contacts": st.column_config.NumberColumn("Contactos"),
-        "contrast_far": st.column_config.TextColumn("Contraste lejos"),
-        "contrast_near": st.column_config.TextColumn("Contraste cerca"),
-        "retention": st.column_config.TextColumn("Retención"),
+        "contrast_far": st.column_config.NumberColumn("Contraste lejos", format="%.2f"),
+        "contrast_near": st.column_config.NumberColumn("Contraste cerca", format="%.2f"),
+        "retention": st.column_config.NumberColumn("Retención", format="%.2f"),
         "kind": st.column_config.TextColumn("Tipo"),
     },
 )

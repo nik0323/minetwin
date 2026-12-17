@@ -463,6 +463,8 @@ class DomainsConfig(_FrozenModel):
                 raise ValueError(f"código de dominio de estimación inválido (mayúsculas): {code}")
             if not members:
                 raise ValueError(f"el dominio de estimación {code} no agrupa ninguna litología")
+            if len(set(members)) != len(members):
+                raise ValueError(f"litologías repetidas en el dominio de estimación {code}")
             repeated = seen & set(members)
             if repeated:
                 raise ValueError(f"litologías en más de un dominio de estimación: {repeated}")

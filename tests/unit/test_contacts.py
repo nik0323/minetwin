@@ -180,3 +180,28 @@ def test_distance_equal_to_max_falls_in_last_class() -> None:
     )
     profiles = contact_profiles(merged, find_contacts(merged, 0.001), CONFIG, factor=0.5, dl_ppb=5)
     assert profiles["distance_m"].abs().max() == pytest.approx(9.0)
+
+
+def test_inverted_contact_is_flagged() -> None:
+    # Lejos: Breccia 0.1 y Marble 2.0; junto al contacto se invierte (Breccia 2.0, Marble 0.1).
+    # Marble arriba (0–20 m, índices 0–9), Breccia abajo (20–40 m, índices 10–19).
+    grade = np.array([2000.0] * 8 + [100.0] * 2 + [2000.0] * 2 + [100.0] * 8)
+    row = _classify(_hole("H6", "Marble", "Breccia", grade)).iloc[0]
+    assert row["kind"] == "invertido"
+    assert row["retention"] < 0
+
+
+def test_contrast_only_at_the_contact_is_not_no_contrast() -> None:
+    # Lejos ambas leyes iguales (0.2); junto al contacto Breccia sube a 4.0.
+    grade = np.array([200.0] * 20)
+    grade[10:12] = 4000.0
+    row = _classify(_hole("H7", "Marble", "Breccia", grade)).iloc[0]
+    assert row["kind"] == "anomalía de contacto"
+
+
+def test_equal_grades_with_min_contrast_one_do_not_divide_by_zero() -> None:
+    merged = _hole("H8", "Marble", "Carbonates", np.full(20, 300.0))
+    contacts = find_contacts(merged, 0.001)
+    config = CONFIG.model_copy(update={"min_contrast": 1.0})
+    profiles = contact_profiles(merged, contacts, config, factor=0.5, dl_ppb=5)
+    assert classify_contacts(profiles, contacts, config).iloc[0]["kind"] == "sin contraste"
