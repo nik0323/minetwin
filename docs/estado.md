@@ -1,17 +1,12 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-16
+> Última actualización: 2026-12-17
 
 ## Posición actual
 - **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** 2.5 — Contraste con datos públicos (§2.5 de `data/auditoria_dataset.md`) → `reports/contraste_publico.md`.
-- **Para retomar la 2.5** (acordado con el usuario el 2026-12-16): fuentes = **USGS** (modelos
-  descriptivos y de ley-tonelaje de los tipos de depósito afines: Au skarn, reemplazo en carbonatos /
-  sedimentos) y **precios del oro** (propuesta: Pink Sheet mensual del Banco Mundial, sin registro).
-  Descargas en `data/external/` (fuera de git; registrar URL, fecha y SHA-256 de cada archivo).
-  Sin contraste sitio-específico: los sondajes son sintéticos y no tienen CRS. Falta el diseño corto
-  antes de implementar.
+- **Tarea activa:** 2.6 — Primer visor 3D (Streamlit + stpyvista): trazas coloreadas por Au, filtros.
+  Primera demo pública (hay permiso para publicar los datos reales). Falta el diseño corto.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
@@ -176,6 +171,35 @@
   sin tipo en Parquet; ningún test ejecuta el notebook; el histograma log del notebook omite valores
   < 1 ppb; el multi-asset `eda` no admite selección parcial (y vive en `phase1_assets`).
 
+- 2026-12-17: **tarea 2.5 cerrada** (rama `feat/2.5-public-contrast`; diseño en
+  `docs/superpowers/specs/2026-12-17-contraste-publico-design.md`, plan en
+  `docs/superpowers/plans/2026-12-17-contraste-publico.md`). `minetwin.io.external` (`make external`:
+  descarga a `data/external/` con registro de URL, fecha y SHA-256; `require_external` se niega a usar
+  archivos faltantes o modificados; ADR-025), `minetwin.geology.benchmark` (tablas del USGS
+  normalizadas, percentil empírico, ley tipo depósito sobre corte, Au/Ag),
+  `minetwin.economics.prices` (Pink Sheet → `gold_price_monthly`), `minetwin.geology.contrast_io`
+  (`make contrast` → `data/03_gold/{public_contrast,gold_price_monthly}.parquet` +
+  `reports/contraste_publico.md`), `configs/contrast.yaml` (corte 0.5 g/t `[SUPUESTO]`, decisión del
+  usuario: ley A sobre corte como principal y B por dominio al lado), assets `gold_price_monthly`,
+  `public_contrast`, `public_contrast_report` (job `pipeline`; **`make pipeline` necesita `make
+  external` una vez antes**), notebook `02_contraste_publico`. Dependencias: `openpyxl`
+  (+ `types-openpyxl` en dev). Fuentes: USGS OFR 2014-1074 (118 depósitos de oro en sedimentos),
+  USGS Bulletin 1930 tabla 2 (40 Au-skarn, transcrita a mano a `configs/external/`), Pink Sheet.
+  Un test con los datos reales reproduce las medianas publicadas del USGS.
+- **Resultados de la 2.5** (fuentes descargadas el 2026-12-17): ley A = 1.79 g/t Au (corte 0.5 g/t,
+  17.6 % de los metros ensayados; 1.46 g/t a 0.3 y 2.68 g/t a 1.0). Percentil de A: Carlin 45,
+  sedimentario general 34, Au-skarn 10, subtipo chino 0 → **leyes de un depósito tipo Carlin /
+  oro diseminado en carbonatos, no de un Au-skarn de alta ley**. Au/Ag 1.44 (Au-skarn 1.49; Carlin
+  5.32). El 83 % de los depósitos sedimentarios lista As como indicador; Spearman Au-As del proyecto
+  0.75. Oro (Pink Sheet, nominal): último 3 821 USD/oz (2026-11), promedios de 1, 5 y 10 años 4 434,
+  2 759 y 2 123 USD/oz.
+- **Hallazgos de la 2.5:**
+  - La tabla 2 del Bulletin 1930 reproduce n = 40, la mediana de Au (8.61 g/t) y las 29 leyes de Ag
+    (mediana 5.1, "about 5.0"), pero su mediana de tonelaje es 0.163 Mt y el texto dice "about
+    213,000 t" (leído del gráfico). Queda anotado en el reporte.
+  - El desagrupamiento global de Au elige 300 m, el borde del rango de `configs/eda.yaml` (como
+    Skarn y Coarse-clastic en la 2.4); el reporte lo advierte.
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -198,7 +222,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 025); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 026); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
