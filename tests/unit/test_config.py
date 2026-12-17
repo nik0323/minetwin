@@ -348,6 +348,7 @@ def test_load_domains_config(tmp_path: Path) -> None:
         ("hard_ratio: 0.7", "hard_ratio: 1.5"),
         ("min_contrast: 1.5", "min_contrast: 0.9"),
         ("min_contacts: 10", "min_contacts: 0"),
+        ("MB: [Marble, Carbonates]", "MB: [Marble, Marble]"),  # repetida dentro del grupo
     ],
 )
 def test_invalid_domains_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:

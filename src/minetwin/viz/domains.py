@@ -68,7 +68,8 @@ def _log_axis(title: str, ticks: tuple[float, ...] = _TICKS_GPT) -> dict[str, ob
 def domain_boxplot(stats: pd.DataFrame, level: str, colors: Mapping[str, str]) -> go.Figure:
     """Boxplots de Au por dominio con los cuantiles ponderados ya calculados.
 
-    La caja va de P25 a P75 con la mediana; los bigotes, de P10 a P90; el rombo es la media.
+    La caja va de P25 a P75 con la mediana; los bigotes, de P10 a P90; la línea discontinua es la
+    media.
 
     Args:
         stats: tabla gold `domain_grade_stats` (leyes en g/t).
@@ -99,7 +100,7 @@ def domain_boxplot(stats: pd.DataFrame, level: str, colors: Mapping[str, str]) -
                 fillcolor="rgba(0,0,0,0)",
                 width=0.5,
                 hovertemplate=(
-                    f"<b>{domain}</b><br>{int(row['n'])} muestras, {row['metres']:,.0f} m"
+                    f"<b>{domain}</b><br>{int(row['n'])} tramos ensayados, {row['metres']:,.0f} m"
                     "<extra></extra>"
                 ),
                 showlegend=False,
