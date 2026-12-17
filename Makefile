@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external contrast pipeline
+	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer web pipeline
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -79,6 +79,9 @@ external:  ## Descarga las fuentes públicas a data/external (USGS, Banco Mundia
 
 contrast:  ## Contraste con datos públicos (USGS, precio del oro) → data/03_gold + reports/contraste_publico.md (requiere make external y make eda)
 	uv run python -m minetwin.geology.contrast_io
+
+viewer:  ## Tablas del visor 3D → data/03_gold/{viewer_segments,viewer_collars}.parquet (requiere gold y dbt)
+	uv run python -m minetwin.viz.viewer_data
 
 pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold → dbt)
 	uv run dagster job execute -m orchestration.definitions -j pipeline
