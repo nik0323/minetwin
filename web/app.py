@@ -11,8 +11,9 @@ st.set_page_config(
 
 navigation = st.navigation(
     [
-        st.Page("pages/visor.py", title="Visor 3D", icon=":material/view_in_ar:", default=True),
-        st.Page("pages/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
+        st.Page("views/visor.py", title="Visor 3D", icon=":material/view_in_ar:", default=True),
+        st.Page("views/dominios.py", title="Dominios", icon=":material/layers:"),
+        st.Page("views/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
     ]
 )
 navigation.run()
