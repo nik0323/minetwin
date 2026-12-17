@@ -4,10 +4,10 @@
 > Última actualización: 2026-12-17
 
 ## Posición actual
-- **Fase activa:** 2 — Sondajes en 3D + EDA + contraste público (`docs/PLAN_MAESTRO.md` §10)
-- **Tarea activa:** cierre de la Fase 2 (DoD: sondajes en 3D en la web ✔, EDA y contraste
-  documentados ✔). Falta publicar la demo (pedir confirmación al usuario: es una acción pública) y
-  mergear los PR de la 2.5 y la 2.6. Siguiente: Fase 3 (dominios y compósitos).
+- **Fase activa:** 3 — Dominios y compósitos (`docs/PLAN_MAESTRO.md` §10, §6 M2–M3).
+- **Tarea activa:** 3.1 — Validación de dominios (contactos duros/blandos).
+- **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
+- Fase 2 cerrada: PR #13 (2.5) y #14 (2.6) integrados en `master` (01f6246), CI verde.
 
 ## Hecho
 - 2026-12-13: organización del repo (git init, `.gitignore`, auditoría movida a `data/auditoria_dataset.md`, este archivo, `docs/adr/`). Sin código todavía.
