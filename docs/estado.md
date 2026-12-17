@@ -5,7 +5,8 @@
 
 ## Posición actual
 - **Fase activa:** 3 — Dominios y compósitos (`docs/PLAN_MAESTRO.md` §10, §6 M2–M3).
-- **Tarea activa:** 3.1 — Validación de dominios (contactos duros/blandos).
+- **Tarea activa:** 3.2 — Modelamiento implícito de sólidos de dominio; export VTK; capa en el
+  visor. Falta el diseño corto.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
 - Fase 2 cerrada: PR #13 (2.5) y #14 (2.6) integrados en `master` (01f6246), CI verde.
 
@@ -249,6 +250,29 @@
     las trazas de contexto unen estaciones con rectas y los tramos usan curvatura mínima (se
     apartan un poco cuando un filtro oculta tramos); el selector de sondaje no sigue a los filtros
     después de la primera carga (el texto de ayuda ya lo dice).
+
+- 2026-12-17: **tarea 3.1 cerrada** (rama `feat/3.1-validacion-dominios`; diseño en
+  `docs/superpowers/specs/2026-12-17-validacion-dominios-design.md`, sin ronda de preguntas por
+  pedido del usuario). `configs/domains.yaml` (`DomainsConfig`: dominios de estimación BX, SK,
+  MB = Marble + Carbonates, QDP, CL = Coarse- + Fine-clastic, NR `[SUPUESTO]`, y parámetros del
+  análisis de contactos `[SUPUESTO]`), `minetwin.geology.contacts` (contactos entre cuerpos
+  litológicos contiguos, perfiles de Au contra la distancia al contacto a lo largo del sondaje,
+  clasificación por retención = ln(contraste cerca) / ln(contraste lejos): duro ≥ 0.7, blando,
+  sin contraste, sin datos), `minetwin.geology.domain_validation` (leyes por dominio litológico y
+  de estimación, contactos en los dos niveles, `reports/dominios.md`, `make domains`, asset
+  Dagster con 4 tablas gold + reporte), `minetwin.viz.domains` y página web "Dominios" (boxplots
+  por dominio, tabla de contactos y perfil con veredicto). Las páginas web pasan a `web/views/`.
+  564 tests, cobertura 100 %; `make pipeline` RUN_SUCCESS.
+- **Resultados de la 3.1** (2 318 contactos litológicos):
+  - Agrupaciones respaldadas: Carbonates|Marble (299 contactos) y Coarse-|Fine-clastic (20) son
+    **sin contraste** → MB y CL se mantienen.
+  - Bordes entre dominios de estimación: **BX|MB duro** (962 contactos; Au 1.42 vs 0.47 g/t
+    junto al contacto, retención 0.75). Blandos: MB|QDP, MB|SK, QDP|SK, BX|QDP, BX|SK, BX|CL. Sin
+    datos (tratar como duros): MB|NR, NR|QDP, CL|QDP, NR|SK, CL|MB, CL|SK.
+  - Au medio por dominio de estimación (g/t, ponderado por largo, sin topes): BX 1.49, SK 0.47,
+    MB 0.23, CL 0.11, NR 0.10, QDP 0.07. NR tiene solo 56 muestras (127 m).
+  - Para la 3.2–4: los sólidos y el kriging deben tratar BX|MB como borde duro; los blandos
+    pueden compartir muestras en una franja de 4 m.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
