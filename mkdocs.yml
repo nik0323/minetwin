@@ -84,4 +84,5 @@ nav:
       - "022 Orquestación de la Fase 1 con multi-assets, checks bloqueantes e imagen desde uv.lock": adr/022-orquestacion-fase1-dagster.md
       - "023 Modelos gold tabulares en dbt, con frontera explícita respecto de Python": adr/023-dbt-gold-frontera-python.md
       - "024 Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario": adr/024-decisiones-datos-usuario.md
+      - "025 Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256": adr/025-datos-externos.md
   - Referencia del código: referencia.md

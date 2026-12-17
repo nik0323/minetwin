@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from minetwin.config import (
     ProjectConfig,
     find_project_root,
+    load_contrast_config,
     load_eda_config,
     load_ingest_config,
     load_project_config,
@@ -252,3 +253,60 @@ def test_repository_eda_yaml_is_valid() -> None:
     root = find_project_root(Path(__file__).parent)
     cfg = load_eda_config(root / "configs" / "eda.yaml")
     assert "au_ppb" in cfg.elements
+
+
+CONTRAST_YAML = """\
+sources:
+  - {name: a, url: "https://example.org/a.zip", filename: a.zip, citation: "Autor A, 2014"}
+  - {name: b, url: "https://example.org/b.xlsx", filename: b.xlsx, citation: "Autor B"}
+cutoff_gpt: 0.5
+cutoff_sensitivity_gpt: [0.3, 0.5, 1.0]
+au_skarn_csv: configs/external/skarn.csv
+price_windows_years: [1, 5, 10]
+"""
+
+
+def test_load_contrast_config(tmp_path: Path) -> None:
+    path = tmp_path / "contrast.yaml"
+    path.write_text(CONTRAST_YAML, encoding="utf-8")
+    cfg = load_contrast_config(path)
+    assert [s.name for s in cfg.sources] == ["a", "b"]
+    assert cfg.cutoff_gpt == 0.5
+    assert cfg.au_skarn_csv == Path("configs/external/skarn.csv")
+    assert cfg.price_windows_years == (1, 5, 10)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("cutoff_gpt: 0.5", "cutoff_gpt: 0.7"),  # no está en la sensibilidad
+        ("cutoff_gpt: 0.5", "cutoff_gpt: 0"),
+        ("name: b,", "name: a,"),  # nombres repetidos
+        ("filename: b.xlsx", "filename: ../b.xlsx"),
+        ("price_windows_years: [1, 5, 10]", "price_windows_years: [0]"),
+        ("au_skarn_csv: configs/external/skarn.csv", "au_skarn_csv: /abs/skarn.csv"),
+        ("name: a,", "name: Fuente-A,"),
+        ("[0.3, 0.5, 1.0]", "[-0.3, 0.5, 1.0]"),
+    ],
+)
+def test_invalid_contrast_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    path = tmp_path / "contrast.yaml"
+    path.write_text(CONTRAST_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_contrast_config(path)
+
+
+def test_repository_contrast_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_contrast_config(root / "configs" / "contrast.yaml")
+    assert {s.name for s in cfg.sources} == {
+        "usgs_sediment_hosted_au",
+        "usgs_au_skarn",
+        "worldbank_pink_sheet",
+    }
+    assert cfg.cutoff_gpt in cfg.cutoff_sensitivity_gpt
+
+
+def test_external_path_defaults_to_data_external(tmp_path: Path) -> None:
+    cfg = load_project_config(write(tmp_path, VALID_YAML))
+    assert cfg.paths.resolve("external", tmp_path) == tmp_path / "data" / "external"

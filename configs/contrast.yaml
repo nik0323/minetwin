@@ -1,0 +1,30 @@
+# Contraste con datos públicos (tarea 2.5; diseño en
+# docs/superpowers/specs/2026-12-17-contraste-publico-design.md).
+# Esquema: minetwin.config.ContrastConfig (claves desconocidas = error).
+# Las fuentes se descargan con `make external` a data/external/ (fuera de git), con SHA-256 (ADR-025).
+
+sources:
+  - name: usgs_sediment_hosted_au
+    url: "https://pubs.usgs.gov/of/2014/1074/downloads/ofr2014-1074_appendixes.zip"
+    filename: ofr2014-1074_appendixes.zip
+    citation: "Berger, V.I., Mosier, D.L., Bliss, J.D., y Moring, B.C., 2014, Sediment-hosted gold deposits of the world: database and grade and tonnage models (ver. 1.1): USGS Open-File Report 2014-1074, doi:10.3133/ofr20141074"
+  - name: usgs_au_skarn
+    url: "https://pubs.usgs.gov/bul/1930/report.pdf"
+    filename: usgs_b1930.pdf
+    citation: "Theodore, T.G., Orris, G.J., Hammarstrom, J.M., y Bliss, J.D., 1991, Gold-bearing skarns: USGS Bulletin 1930"
+  - name: worldbank_pink_sheet
+    url: "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
+    filename: CMO-Historical-Data-Monthly.xlsx
+    citation: "World Bank, Commodity Price Data (The Pink Sheet), precios mensuales nominales"
+
+# [SUPUESTO: corte típico de rajo para oro diseminado; decisión del usuario (2026-12-17) de usar
+#  una ley "tipo depósito" sobre corte como ley principal del contraste.]
+cutoff_gpt: 0.5
+# [SUPUESTO: sensibilidad alrededor del corte principal.]
+cutoff_sensitivity_gpt: [0.3, 0.5, 1.0]
+
+# Tabla de depósitos Au-skarn del USGS Bulletin 1930, transcrita a mano desde el PDF (solo PDF).
+au_skarn_csv: configs/external/usgs_b1930_au_skarn.csv
+
+# [SUPUESTO: horizontes habituales para precios de escenario.]
+price_windows_years: [1, 5, 10]
