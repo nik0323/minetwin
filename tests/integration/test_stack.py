@@ -12,7 +12,7 @@ import pytest
 
 pytestmark = pytest.mark.docker
 
-SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon")
+SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon", "web")
 
 
 def compose(*args: str) -> str:
@@ -52,6 +52,11 @@ def test_service_databases_exist() -> None:
 def test_mlflow_health() -> None:
     port = os.environ.get("MLFLOW_PORT", "5000")
     assert http_status(f"http://127.0.0.1:{port}/health") == 200
+
+
+def test_web_health() -> None:
+    port = os.environ.get("WEB_PORT", "8501")
+    assert http_status(f"http://127.0.0.1:{port}/_stcore/health") == 200
 
 
 def test_dagster_webserver_responds() -> None:

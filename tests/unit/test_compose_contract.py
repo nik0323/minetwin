@@ -14,7 +14,7 @@ import yaml
 from minetwin.config import find_project_root
 
 ROOT = find_project_root(Path(__file__).parent)
-EXPECTED_SERVICES = {"db", "mlflow", "dagster-webserver", "dagster-daemon"}
+EXPECTED_SERVICES = {"db", "mlflow", "dagster-webserver", "dagster-daemon", "web"}
 VAR_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)")
 
 
@@ -83,3 +83,9 @@ def test_dagster_mounts_project_and_data(compose: dict[str, Any], service: str) 
         "./data:/opt/minetwin/data",
         "./reports:/opt/minetwin/reports",
     } <= volumes
+
+
+def test_web_mounts_data_read_only(compose: dict[str, Any]) -> None:
+    web = compose["services"]["web"]
+    assert "./data:/opt/minetwin/data:ro" in set(web["volumes"])
+    assert web["environment"]["MINETWIN_ROOT"] == "/opt/minetwin"
