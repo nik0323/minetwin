@@ -16,6 +16,7 @@ from typing import Final, Literal
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from numpy.typing import NDArray
 from plotly.subplots import make_subplots
 
 from minetwin.drillholes.desurvey import locate
@@ -50,6 +51,8 @@ ColorBy = Literal["au", "domain"]
 _GRADE_WIDTH: Final = 8
 _CONTEXT_WIDTH: Final = 2
 _TICKS_GPT: Final = (0.01, 0.1, 1.0, 10.0)
+_MIN_PAD_M: Final = 1.0
+"""Margen mínimo del encuadre (m): evita ejes de rango cero (p. ej. collares en una línea)."""
 
 
 def build_segments(
@@ -182,54 +185,66 @@ def richest_hole(segments: pd.DataFrame, cutoff_gpt: float) -> str | None:
     return str(sorted(best)[0])
 
 
-def _broken_lines(frame: pd.DataFrame) -> tuple[list[float | None], ...]:
-    """Coordenadas de tramos sueltos: (inicio, fin, corte) por tramo."""
-    xs: list[float | None] = []
-    ys: list[float | None] = []
-    zs: list[float | None] = []
-    for x0, y0, z0, x1, y1, z1 in frame[["x0", "y0", "z0", "x1", "y1", "z1"]].itertuples(
-        index=False
-    ):
-        xs += [float(x0), float(x1), None]
-        ys += [float(y0), float(y1), None]
-        zs += [float(z0), float(z1), None]
-    return xs, ys, zs
+def _broken_lines(frame: pd.DataFrame) -> tuple[NDArray[np.float64], ...]:
+    """Coordenadas de tramos sueltos: (inicio, fin, NaN) por tramo.
+
+    Arreglos NumPy (no listas): Plotly los envía en binario y corta la línea en cada NaN.
+    """
+    out = []
+    for axis in ("x", "y", "z"):
+        block = np.full((len(frame), 3), np.nan)
+        block[:, 0] = frame[f"{axis}0"].to_numpy(dtype=float)
+        block[:, 1] = frame[f"{axis}1"].to_numpy(dtype=float)
+        out.append(block.ravel())
+    return tuple(out)
 
 
-def _hover(frame: pd.DataFrame) -> list[str | None]:
-    texts: list[str | None] = []
-    for hole, top, bottom, au, below, domain in frame[
-        ["hole_id", "depth_from", "depth_to", "au_gpt", "au_below_dl", "domain"]
-    ].itertuples(index=False):
-        if pd.isna(au):
-            grade = "sin ensayo"
-        elif bool(below) if not pd.isna(below) else False:
-            grade = "Au bajo el límite de detección"
-        else:
-            grade = f"Au {au:.2f} g/t"
-        rock = domain if isinstance(domain, str) else "sin litología"
-        text = f"<b>{hole}</b><br>{top:.1f} a {bottom:.1f} m<br>{grade}<br>{rock}"
-        texts += [text, text, None]
-    return texts
+def _hover(frame: pd.DataFrame) -> NDArray[np.object_]:
+    """Texto del tooltip de cada vértice (el mismo para inicio y fin; vacío en el corte)."""
+    below = frame["au_below_dl"].fillna(False).astype(bool).to_numpy()
+    au = frame["au_gpt"].to_numpy(dtype=float)
+    grade = np.where(
+        np.isnan(au),
+        "sin ensayo",
+        np.where(below, "Au bajo el límite de detección", [f"Au {v:.2f} g/t" for v in au]),
+    )
+    rock = frame["domain"].where(frame["domain"].notna(), "sin litología").astype(str).to_numpy()
+    text = (
+        "<b>"
+        + frame["hole_id"].astype(str).to_numpy()
+        + "</b><br>"
+        + np.char.mod("%.1f", frame["depth_from"].to_numpy(dtype=float))
+        + " a "
+        + np.char.mod("%.1f", frame["depth_to"].to_numpy(dtype=float))
+        + " m<br>"
+        + grade
+        + "<br>"
+        + rock
+    )
+    out = np.empty((len(frame), 3), dtype=object)
+    out[:, 0] = text
+    out[:, 1] = text
+    out[:, 2] = None
+    return out.ravel()
 
 
 def _context_trace(traces: pd.DataFrame) -> go.Scatter3d:
-    xs: list[float | None] = []
-    ys: list[float | None] = []
-    zs: list[float | None] = []
-    for _, hole in traces.sort_values(["hole_id", "depth"]).groupby("hole_id", sort=True):
-        xs += [*hole["x"].astype(float), None]
-        ys += [*hole["y"].astype(float), None]
-        zs += [*hole["z"].astype(float), None]
+    ordered = traces.sort_values(["hole_id", "depth"])
+    last = ordered["hole_id"].ne(ordered["hole_id"].shift(-1)).to_numpy()
+    coords = []
+    for axis in ("x", "y", "z"):
+        values = ordered[axis].to_numpy(dtype=float)
+        # Un NaN después de la última estación de cada sondaje separa las trazas.
+        coords.append(np.insert(values, np.flatnonzero(last) + 1, np.nan))
     return go.Scatter3d(
-        x=xs,
-        y=ys,
-        z=zs,
+        x=coords[0],
+        y=coords[1],
+        z=coords[2],
         mode="lines",
-        name="Trazas",
+        name="Sin ensayo",
         line={"color": BENCH, "width": _CONTEXT_WIDTH},
         hoverinfo="skip",
-        showlegend=False,
+        showlegend=True,
     )
 
 
@@ -240,8 +255,8 @@ def _grade_traces(segments: pd.DataFrame) -> list[go.Scatter3d]:
     out = []
     if len(assayed):
         xs, ys, zs = _broken_lines(assayed)
-        values = [grade_to_color_value(float(v)) for v in assayed["au_gpt"]]
-        color = [c for v in values for c in (v, v, v)]
+        values = np.array([grade_to_color_value(float(v)) for v in assayed["au_gpt"]])
+        color = np.repeat(values, 3)
         out.append(
             go.Scatter3d(
                 x=xs,
@@ -289,7 +304,7 @@ def _grade_traces(segments: pd.DataFrame) -> list[go.Scatter3d]:
                 line={"color": BELOW_DL_COLOR, "width": _GRADE_WIDTH - 3},
                 hovertext=_hover(censored),
                 hoverinfo="text",
-                showlegend=False,
+                showlegend=True,
             )
         )
     return out
@@ -334,26 +349,38 @@ def _collar_trace(summary: pd.DataFrame) -> go.Scatter3d:
 Bounds = Mapping[str, tuple[float, float]]
 
 
-def focus_bounds(points: pd.DataFrame, quantile: float = 0.05, margin: float = 0.15) -> Bounds:
-    """Encuadre de la escena: rango por eje entre cuantiles, con un margen.
+def focus_bounds(
+    collars: pd.DataFrame, traces: pd.DataFrame, fence: float = 3.0, margin: float = 0.1
+) -> Bounds:
+    """Encuadre del núcleo del proyecto: sondajes completos cuyos collares no son atípicos.
 
-    Sirve para que unos pocos sondajes lejanos (p. ej. la serie artificial de la regla Q12) no
-    aplasten el núcleo del proyecto. Con `quantile=0` y `margin=0` es la extensión completa.
+    Un collar es atípico si su distancia en planta a la mediana de los collares supera
+    `Q3 + fence · IQR` de esas distancias (valla de Tukey). Con `fence = 3` quedan fuera solo los
+    collares muy alejados, como la serie artificial de la regla Q12. Los demás sondajes entran
+    **enteros** (todas sus estaciones): ningún tramo del núcleo se recorta.
 
     Args:
-        points: columnas `x`, `y`, `z` (m, msnm), p. ej. las estaciones de `drillhole_traces`.
-        quantile: fracción que se recorta en cada extremo (0–0.5).
-        margin: margen agregado a cada lado, como fracción del rango recortado.
+        collars: `hole_id`, `x_m`, `y_m` (m).
+        traces: estaciones desurveyadas (`hole_id`, `x`, `y`, `z`; m y msnm).
+        fence: multiplicador del rango intercuartil (adimensional).
+        margin: margen agregado a cada lado, como fracción del rango (adimensional).
 
     Returns:
         `{"x": (min, max), "y": ..., "z": ...}` en m y msnm.
     """
+    x = collars["x_m"].astype(float)
+    y = collars["y_m"].astype(float)
+    distance = pd.Series(np.hypot(x - x.median(), y - y.median()), index=collars.index)
+    q1, q3 = distance.quantile([0.25, 0.75])
+    keep = distance <= q3 + fence * (q3 - q1)
+    core = traces[traces["hole_id"].isin(collars.loc[keep, "hole_id"])]
+    if core.empty:  # muy pocos collares para hablar de atípicos: se encuadra todo
+        core = traces
     out: dict[str, tuple[float, float]] = {}
     for axis in ("x", "y", "z"):
-        values = points[axis].to_numpy(dtype=float)
-        low, high = np.quantile(values, [quantile, 1 - quantile])
-        pad = (high - low) * margin
-        out[axis] = (float(low - pad), float(high + pad))
+        low_v, high_v = float(core[axis].min()), float(core[axis].max())
+        pad = max((high_v - low_v) * margin, _MIN_PAD_M)
+        out[axis] = (low_v - pad, high_v + pad)
     return out
 
 
@@ -414,7 +441,12 @@ def drillhole_figure(
         template=plotly_template(),
         height=660,
         uirevision="visor",
-        legend={"x": 0.01, "y": 0.98, "itemsizing": "constant", "title": {"text": "Dominio"}},
+        legend={
+            "x": 0.01,
+            "y": 0.98,
+            "itemsizing": "constant",
+            "title": {"text": "Dominio" if color_by == "domain" else ""},
+        },
         scene=scene,
     )
     return fig
@@ -430,6 +462,16 @@ def _rock_blocks(hole: pd.DataFrame) -> list[tuple[float, float, str]]:
         else:
             blocks.append((float(top), float(bottom), str(domain)))
     return blocks
+
+
+def _core_log_customdata(assayed: pd.DataFrame, labels: NDArray[np.str_]) -> NDArray[np.object_]:
+    """`[ley g/t, desde m, hasta m, rótulo]` por tramo, con los números como números."""
+    data = np.empty((len(assayed), 4), dtype=object)
+    data[:, 0] = assayed["au_gpt"].to_numpy(dtype=float)
+    data[:, 1] = assayed["depth_from"].to_numpy(dtype=float)
+    data[:, 2] = assayed["depth_to"].to_numpy(dtype=float)
+    data[:, 3] = labels
+    return data
 
 
 def core_log_figure(
@@ -478,6 +520,8 @@ def core_log_figure(
     assayed = hole[hole["au_gpt"].notna()]
     low = AU_RANGE_GPT[0] / 2
     grade = assayed["au_gpt"].to_numpy(dtype=float)
+    censored = assayed["au_below_dl"].fillna(False).astype(bool).to_numpy()
+    labels = np.where(censored, "bajo el límite de detección", [f"{v:.3f} g/t" for v in grade])
     shown = np.maximum(grade, low)
     length = (assayed["depth_to"] - assayed["depth_from"]).to_numpy(dtype=float)
     fig.add_trace(
@@ -494,9 +538,9 @@ def core_log_figure(
                 "cmax": math.log10(AU_RANGE_GPT[1]),
                 "line": {"width": 0},
             },
-            customdata=np.column_stack([grade, assayed["depth_from"], assayed["depth_to"]]),
+            customdata=_core_log_customdata(assayed, labels),
             hovertemplate=(
-                "Au %{customdata[0]:.3f} g/t<br>%{customdata[1]:.1f} a %{customdata[2]:.1f} m"
+                "Au %{customdata[3]}<br>%{customdata[1]:.1f} a %{customdata[2]:.1f} m"
                 "<extra></extra>"
             ),
             name="Au",

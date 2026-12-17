@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
@@ -40,13 +41,18 @@ def _html(app: AppTest) -> str:
     return " ".join(str(el.proto.body) for el in app.get("html"))
 
 
+def _main_html(app: AppTest) -> str:
+    return " ".join(str(el.proto.body) for el in app.main.get("html"))
+
+
 def test_viewer_page_renders(project: Path) -> None:
     app = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not app.exception
     assert app.title[0].value == "Visor de sondajes"
     assert len(app.get("plotly_chart")) == 2
-    assert DISCLAIMER in _html(app)
+    assert DISCLAIMER in _main_html(app)  # visible también con la barra lateral cerrada
     assert "sondajes en la selección" in _html(app)
+    assert "2 sondajes" in _html(app)
     assert app.selectbox(key="hole").value == "A"  # más metros sobre 0.5 g/t
 
 
@@ -61,12 +67,33 @@ def test_viewer_filters_and_modes(project: Path) -> None:
     assert not app.exception
 
 
+def test_all_selected_keeps_segments_without_lithology(project: Path) -> None:
+    # B 0–10 m tiene ensayo; se le quita la litología: con todos los dominios marcados sigue.
+    gold = project / "data" / "03_gold"
+    segments = pd.read_parquet(gold / "viewer_segments.parquet")
+    segments.loc[segments["hole_id"] == "B", "domain"] = None
+    segments.to_parquet(gold / "viewer_segments.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    # 16 m ensayados (A: 2 + 4, B: 10): el tramo de B sin litología no se pierde.
+    assert 'mt-value">16<span class="mt-unit">m' in _html(app)
+
+
+def test_empty_selection_renders(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app.pills(key="campaigns").set_value([]).run()
+    assert not app.exception
+    app.pills(key="campaigns").set_value([2005]).run()
+    app.pills(key="domains").set_value([]).run()
+    assert not app.exception
+    assert "—" in _html(app)
+
+
 def test_project_page_renders(project: Path) -> None:
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("pages/proyecto.py").run()
     assert not app.exception
     assert app.title[0].value == "Sobre el proyecto"
-    assert DISCLAIMER in _html(app)
+    assert DISCLAIMER in _main_html(app)
 
 
 def test_viewer_without_tables_explains_how_to_fix(

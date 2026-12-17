@@ -111,11 +111,15 @@ def test_selection_summary_empty() -> None:
 def test_drillhole_figure_by_grade() -> None:
     fig = drillhole_figure(_segments(), _traces(), _summary(), color_by="au", colors=COLORS)
     names = [t.name for t in fig.data]
-    assert names == ["Trazas", "Au (g/t)", "Bajo el límite de detección", "Collares"]
+    assert names == ["Sin ensayo", "Au (g/t)", "Bajo el límite de detección", "Collares"]
+    # Los grises se explican en la leyenda, no solo en el tooltip.
+    assert fig.data[0].showlegend
+    assert fig.data[2].showlegend
     grade = fig.data[1]
     # 2 tramos con ley sobre el límite, 3 puntos cada uno (inicio, fin, corte).
     assert len(grade.x) == 6
-    assert grade.x[2] is None
+    assert isinstance(grade.x, np.ndarray)  # Plotly lo envía como arreglo binario
+    assert np.isnan(grade.x[2])
     assert grade.line.cmin == -2
     assert grade.line.cmax == 1
     assert fig.data[2].line.color == BELOW_DL_COLOR
@@ -139,7 +143,7 @@ def test_drillhole_figure_empty_selection_keeps_context() -> None:
     fig = drillhole_figure(
         _segments().iloc[0:0], _traces(), _summary(), color_by="au", colors=COLORS
     )
-    assert [t.name for t in fig.data] == ["Trazas", "Collares"]
+    assert [t.name for t in fig.data] == ["Sin ensayo", "Collares"]
 
 
 def test_core_log_figure() -> None:
@@ -158,17 +162,43 @@ def test_core_log_figure() -> None:
     assert list(fig.layout.xaxis2.tickvals) == pytest.approx([0.01, 0.1, 1.0, 10.0])
 
 
-def test_focus_bounds_ignore_outliers() -> None:
+def _cluster() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """40 collares agrupados (uno de ellos con un sondaje profundo) y uno lejano."""
     rng = np.random.default_rng(3)
-    core = pd.DataFrame(
-        {"x": rng.uniform(0, 100, 200), "y": rng.uniform(0, 100, 200), "z": rng.uniform(0, 50, 200)}
+    xy = rng.uniform(0, 100, (40, 2))
+    collars = pd.DataFrame(
+        {"hole_id": [f"H{i}" for i in range(40)], "x_m": xy[:, 0], "y_m": xy[:, 1]}
     )
-    far = pd.DataFrame({"x": [5000.0], "y": [5000.0], "z": [25.0]})
-    bounds = focus_bounds(pd.concat([core, far], ignore_index=True))
-    assert bounds["x"][1] < 200
-    assert bounds["x"][0] < 5 < bounds["x"][1]
-    full = focus_bounds(pd.concat([core, far], ignore_index=True), quantile=0.0, margin=0.0)
-    assert full["x"][1] == pytest.approx(5000.0)
+    far = pd.DataFrame({"hole_id": ["FAR"], "x_m": [5000.0], "y_m": [5000.0]})
+    collars = pd.concat([collars, far], ignore_index=True)
+    rows = []
+    for hole, x, y in collars[["hole_id", "x_m", "y_m"]].itertuples(index=False):
+        depth = 900.0 if hole == "H0" else 50.0
+        rows += [
+            {"hole_id": hole, "x": x, "y": y, "z": 1000.0},
+            {"hole_id": hole, "x": x + 30.0, "y": y, "z": 1000.0 - depth},
+        ]
+    return collars, pd.DataFrame(rows)
+
+
+def test_focus_bounds_drops_far_collars_but_keeps_whole_core_holes() -> None:
+    collars, traces = _cluster()
+    bounds = focus_bounds(collars, traces)
+    assert bounds["x"][1] < 500  # el collar lejano queda fuera
+    assert bounds["z"][0] < 100  # el sondaje profundo del núcleo entra completo
+    core = traces[traces["hole_id"] != "FAR"]
+    for axis in ("x", "y", "z"):
+        assert bounds[axis][0] <= core[axis].min()
+        assert bounds[axis][1] >= core[axis].max()
+
+
+def test_focus_bounds_few_collars_falls_back_to_all_and_never_zero_span() -> None:
+    # Dos collares en la misma Y: los cuantiles los dejan fuera a ambos y la Y no tiene rango.
+    bounds = focus_bounds(_summary(), _traces())
+    assert bounds["x"][0] <= 0.0
+    assert bounds["x"][1] >= 50.0
+    assert bounds["y"][1] - bounds["y"][0] >= 1.0
+    assert all(np.isfinite(v) for pair in bounds.values() for v in pair)
 
 
 def test_drillhole_figure_focus_sets_manual_ranges() -> None:
@@ -183,6 +213,20 @@ def test_drillhole_figure_focus_sets_manual_ranges() -> None:
     assert scene.aspectratio.y == pytest.approx(0.2)
 
 
+def test_core_log_figure_marks_censored_grades() -> None:
+    fig = core_log_figure(_segments(), "A", colors=COLORS, cutoff_gpt=0.5)
+    grade = next(t for t in fig.data if t.xaxis == "x2")
+    labels = [str(row[3]) for row in grade.customdata]
+    assert labels == ["bajo el límite de detección", "1.500 g/t"]
+    assert isinstance(grade.customdata[1][1], float)  # profundidades numéricas para el formato
+
+
+def test_core_log_figure_hole_without_assays_or_rock() -> None:
+    segments = _segments().assign(au_gpt=np.nan, domain=None)
+    fig = core_log_figure(segments, "A", colors=COLORS, cutoff_gpt=0.5)
+    assert [t.xaxis for t in fig.data] == ["x2"]
+
+
 def test_core_log_figure_unknown_hole() -> None:
     with pytest.raises(ValueError, match="ZZ"):
         core_log_figure(_segments(), "ZZ", colors=COLORS, cutoff_gpt=0.5)
@@ -192,3 +236,10 @@ def test_richest_hole_has_most_metres_above_cutoff() -> None:
     assert richest_hole(_segments(), cutoff_gpt=0.2) == "B"  # B: 10 m a 0.3; A: 4 m a 1.5
     assert richest_hole(_segments(), cutoff_gpt=1.0) == "A"
     assert richest_hole(_segments(), cutoff_gpt=100.0) is None
+
+
+def test_focus_bounds_without_matching_traces_frames_everything() -> None:
+    collars = _summary().assign(hole_id=["X", "Y"])
+    bounds = focus_bounds(collars, _traces())
+    assert bounds["z"][0] <= 90.0
+    assert bounds["z"][1] >= 100.0

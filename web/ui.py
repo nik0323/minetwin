@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from typing import Final
 
+import plotly.graph_objects as go
 import streamlit as st
 
 from minetwin.config import (
@@ -15,6 +16,13 @@ from minetwin.config import (
     load_contrast_config,
     load_project_config,
     load_silver_config,
+)
+from minetwin.viz.drillholes3d import (
+    ColorBy,
+    ViewerFilter,
+    drillhole_figure,
+    filter_segments,
+    focus_bounds,
 )
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
 
@@ -64,6 +72,27 @@ def viewer_data(root: str) -> ViewerData:
     return load_viewer_data(gold, mapping)
 
 
+@st.cache_resource(max_entries=24, show_spinner="Dibujando la escena…")
+def scene_figure(
+    root: str,
+    color_by: ColorBy,
+    campaigns: tuple[int, ...] | None,
+    domains: tuple[str, ...] | None,
+    min_au_gpt: float,
+    focus: bool,
+) -> go.Figure:
+    """Escena 3D en caché por filtros (no se copia: la figura no se modifica después)."""
+    data = viewer_data(root)
+    viewer_filter = ViewerFilter(
+        campaigns=None if campaigns is None else frozenset(campaigns),
+        domains=None if domains is None else frozenset(domains),
+        min_au_gpt=min_au_gpt,
+    )
+    selected = filter_segments(data.segments, viewer_filter)
+    bounds = focus_bounds(data.collars, data.traces) if focus else None
+    return drillhole_figure(selected, data.traces, data.collars, color_by, data.colors, bounds)
+
+
 @st.cache_data
 def cutoff_gpt(root: str) -> float:
     """Ley de corte del proyecto (g/t Au, `configs/contrast.yaml`)."""
@@ -75,10 +104,9 @@ def apply_style() -> None:
     st.html(_CSS)
 
 
-def sidebar_footer() -> None:
-    """Aviso académico al pie de la barra lateral (en todas las páginas)."""
-    with st.sidebar:
-        st.html(f'<p class="mt-note mt-footer">{DISCLAIMER}.</p>')
+def page_footer() -> None:
+    """Aviso académico al pie del contenido (visible aunque la barra lateral esté cerrada)."""
+    st.html(f'<p class="mt-note mt-footer">{DISCLAIMER}.</p>')
 
 
 def figures(items: list[tuple[str, str, str]]) -> None:

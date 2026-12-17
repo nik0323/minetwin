@@ -9,9 +9,7 @@ from minetwin.viz.drillholes3d import (
     ColorBy,
     ViewerFilter,
     core_log_figure,
-    drillhole_figure,
     filter_segments,
-    focus_bounds,
     richest_hole,
     selection_summary,
 )
@@ -65,11 +63,13 @@ with st.sidebar:
         format_func=lambda v: "todas" if v == 0 else f"{v:g} g/t",
         key="min_au",
     )
-ui.sidebar_footer()
 
+# Con todas las opciones marcadas no se filtra: así no se pierden los tramos sin litología.
+campaign_key = None if set(campaigns or ()) == set(data.campaigns) else tuple(sorted(campaigns))
+domain_key = None if set(domains or ()) == set(data.colors) else tuple(sorted(domains))
 viewer_filter = ViewerFilter(
-    campaigns=frozenset(campaigns or ()),
-    domains=frozenset(domains or ()),
+    campaigns=None if campaign_key is None else frozenset(campaign_key),
+    domains=None if domain_key is None else frozenset(domain_key),
     min_au_gpt=float(min_au),
 )
 selected = filter_segments(data.segments, viewer_filter)
@@ -77,14 +77,18 @@ summary = selection_summary(selected, cutoff)
 
 st.title("Visor de sondajes")
 st.html(
-    '<p class="mt-lede">264 sondajes de un proyecto aurífero con firma Au-Ag-As, desurveyados por '
-    "curvatura mínima. Gira la escena con el mouse, acerca con la rueda y pasa sobre un tramo "
-    "para ver su ley, profundidad y dominio.</p>"
+    f'<p class="mt-lede">{len(data.collars)} sondajes de un proyecto aurífero con firma Au-Ag-As, '
+    "desurveyados por curvatura mínima. Gira la escena con el mouse, acerca con la rueda y pasa "
+    "sobre un tramo para ver su ley, profundidad y dominio.</p>"
 )
 
-bounds = focus_bounds(data.traces) if frame != FRAMES[1] else None
-figure = drillhole_figure(
-    selected, data.traces, data.collars, COLOR_MODES[mode or "Ley de Au"], data.colors, bounds
+figure = ui.scene_figure(
+    root,
+    COLOR_MODES[mode or "Ley de Au"],
+    campaign_key,
+    domain_key,
+    float(min_au),
+    frame != FRAMES[1],
 )
 st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="scene")
 
@@ -98,25 +102,32 @@ ui.figures(
     ]
 )
 
-st.subheader("Registro del sondaje")
-holes = sorted(data.collars["hole_id"].astype(str))
-default = richest_hole(selected, cutoff) or holes[0]
-hole = st.selectbox(
-    "Sondaje",
-    holes,
-    index=holes.index(default),
-    help="Por defecto, el sondaje de la selección con más metros sobre la ley de corte.",
-    key="hole",
-)
-collar = data.collars[data.collars["hole_id"] == hole].to_dict("records")[0]
-st.html(
-    f'<p class="mt-hole">Campaña {int(collar["campaign"])}, '
-    f"{_number(float(collar['max_depth_m']), 1)} m de largo, dominio principal "
-    f"{collar['main_domain']}. La línea punteada marca la ley de corte de {cutoff:g} g/t.</p>"
-)
-st.plotly_chart(
-    core_log_figure(data.segments, hole, data.colors, cutoff),
-    width="stretch",
-    config={"displaylogo": False},
-    key="core_log",
-)
+
+@st.fragment
+def core_log(default: str) -> None:
+    """Registro del sondaje: cambiar de sondaje no vuelve a correr la escena 3D."""
+    st.subheader("Registro del sondaje")
+    holes = sorted(data.collars["hole_id"].astype(str))
+    hole = st.selectbox(
+        "Sondaje",
+        holes,
+        index=holes.index(default),
+        help="Al abrir la página se muestra el sondaje con más metros sobre la ley de corte.",
+        key="hole",
+    )
+    collar = data.collars[data.collars["hole_id"] == hole].to_dict("records")[0]
+    st.html(
+        f'<p class="mt-hole">Campaña {int(collar["campaign"])}, '
+        f"{_number(float(collar['max_depth_m']), 1)} m de largo, dominio principal "
+        f"{collar['main_domain']}. La línea punteada marca la ley de corte de {cutoff:g} g/t.</p>"
+    )
+    st.plotly_chart(
+        core_log_figure(data.segments, hole, data.colors, cutoff),
+        width="stretch",
+        config={"displaylogo": False},
+        key="core_log",
+    )
+
+
+core_log(richest_hole(data.segments, cutoff) or sorted(data.collars["hole_id"].astype(str))[0])
+ui.page_footer()
