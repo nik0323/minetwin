@@ -24,7 +24,8 @@ Los datos no se versionan. Con el `.zip` entregado en `data/`:
 
 ```bash
 make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
-make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → trazas 3D (gold)
+make external  # descarga las fuentes públicas (USGS, Banco Mundial) a data/external (una vez)
+make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → gold → contraste
 ```
 
 El reporte queda en `reports/data_quality.md`, silver en `data/02_silver/` (Parquet y

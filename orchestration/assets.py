@@ -13,6 +13,9 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `drillhole_traces`: trazas desurveyadas por curvatura mínima (gold, tarea 2.1).
 - `intervals_merged`: assay ∪ litología divididos en contactos, con punto medio 3D (gold, 2.2).
 - `eda_stats`, `grade_caps`, `eda_report`: EDA por dominio, topes y `reports/eda.md` (2.4).
+- `gold_price_monthly`, `public_contrast`, `public_contrast_report`: contraste con datos públicos
+  (2.5). Leen `data/external/`, que se descarga aparte con `make external` (ADR-025): sin esas
+  fuentes, o si no calzan con su SHA-256, el asset falla con un mensaje que lo dice.
 
 Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
@@ -26,6 +29,8 @@ from pandera.errors import SchemaErrors
 from minetwin.config import find_project_root, load_ingest_config
 from minetwin.drillholes.merged import MERGED_TABLE, write_intervals_merged
 from minetwin.drillholes.traces import TRACES_TABLE, holes_above_collar, write_traces
+from minetwin.geology.contrast_io import POSITIONS_TABLE, PRICES_TABLE, write_contrast
+from minetwin.geology.contrast_io import REPORT_NAME as CONTRAST_REPORT_NAME
 from minetwin.geology.domains import load_domain_mapping
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
@@ -282,6 +287,55 @@ def eda(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+@dg.multi_asset(
+    specs=[
+        dg.AssetSpec(
+            "gold_price_monthly",
+            group_name="gold",
+            description="Precio mensual nominal del oro y la plata (USD/oz troy, Pink Sheet).",
+        ),
+        dg.AssetSpec(
+            "public_contrast",
+            deps=["intervals_merged", "grade_caps", "eda_stats"],
+            group_name="gold",
+            description="Posición percentil de las leyes del proyecto en los modelos del USGS.",
+        ),
+        dg.AssetSpec(
+            "public_contrast_report",
+            deps=["intervals_merged", "grade_caps", "eda_stats"],
+            group_name="reports",
+            description="Reporte del contraste con datos públicos (reports/contraste_publico.md).",
+        ),
+    ]
+)
+def public_contrast(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Contraste con datos públicos (tarea 2.5); requiere `make external` una vez."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_contrast(paths.root_path())
+    yield dg.MaterializeResult(
+        asset_key="gold_price_monthly",
+        metadata={
+            "meses": len(result.prices),
+            "ruta": dg.MetadataValue.path(str(gold / f"{PRICES_TABLE}.parquet")),
+        },
+    )
+    yield dg.MaterializeResult(
+        asset_key="public_contrast",
+        metadata={
+            "filas": len(result.positions),
+            "ruta": dg.MetadataValue.path(str(gold / f"{POSITIONS_TABLE}.parquet")),
+        },
+    )
+    out = reports / CONTRAST_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="public_contrast_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -291,4 +345,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     drillhole_traces,
     intervals_merged,
     eda,
+    public_contrast,
 ]

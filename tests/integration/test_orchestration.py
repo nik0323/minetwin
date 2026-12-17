@@ -18,8 +18,9 @@ from orchestration.dbt_assets import DBT_PROJECT
 from orchestration.definitions import all_assets, defs
 from orchestration.resources import ProjectPaths
 
-from minetwin.config import find_project_root, load_ingest_config
+from minetwin.config import find_project_root, load_contrast_config, load_ingest_config
 from minetwin.io.manifest import build_manifest, write_manifest
+from tests.fixtures.public_sources import register_fake_sources
 
 pytestmark = pytest.mark.integration
 
@@ -71,7 +72,12 @@ DBT_KEYS = {
     )
 }
 EDA_KEYS = {dg.AssetKey("eda_stats"), dg.AssetKey("grade_caps"), dg.AssetKey("eda_report")}
-ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS
+CONTRAST_KEYS = {
+    dg.AssetKey("gold_price_monthly"),
+    dg.AssetKey("public_contrast"),
+    dg.AssetKey("public_contrast_report"),
+}
+ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS
 
 
 def make_project(root: Path) -> Path:
@@ -84,6 +90,8 @@ def make_project(root: Path) -> Path:
     for table, file in ingest.tables.items():
         (raw / file).write_text(CSV_BY_TABLE[table], encoding="utf-8")
     write_manifest(build_manifest(raw), root / "data" / "raw_manifest.json")
+    contrast = load_contrast_config(root / "configs" / "contrast.yaml")
+    register_fake_sources(root / "data" / "external", contrast.sources)
     return root
 
 
@@ -108,6 +116,7 @@ def test_definitions_load() -> None:
     assert defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys == ALL_KEYS
     assert not DBT_KEYS & phase1
     assert not EDA_KEYS & phase1
+    assert not CONTRAST_KEYS & phase1
     graph = defs.resolve_asset_graph()
     assert dg.AssetKey("silver_collar") in graph.get(dg.AssetKey("stg_collar")).parent_keys
     assert (
@@ -120,6 +129,7 @@ def test_definitions_load() -> None:
     )
     assert graph.get(dg.AssetKey("domain_stats")).group_name == "gold"
     assert dg.AssetKey("intervals_merged") in graph.get(dg.AssetKey("grade_caps")).parent_keys
+    assert dg.AssetKey("eda_stats") in graph.get(dg.AssetKey("public_contrast")).parent_keys
 
 
 def test_materialize_phase1(tmp_path: Path) -> None:
@@ -163,6 +173,9 @@ def test_materialize_phase1(tmp_path: Path) -> None:
     eda = (root / "reports" / "eda.md").read_text(encoding="utf-8")
     assert "Ejercicio académico" in eda
     assert (root / "data" / "03_gold" / "eda_stats.parquet").is_file()
+    contrast = (root / "reports" / "contraste_publico.md").read_text(encoding="utf-8")
+    assert "Ejercicio académico" in contrast
+    assert (root / "data" / "03_gold" / "gold_price_monthly.parquet").is_file()
 
 
 def test_bronze_metadata_has_rows_and_load_id(tmp_path: Path) -> None:

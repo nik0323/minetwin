@@ -1,18 +1,13 @@
 """Pruebas del reporte de contraste con datos públicos (`minetwin.geology.contrast_io`)."""
 
-import io
 import shutil
-import zipfile
-from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
-from openpyxl import Workbook
 
 from minetwin.config import ContrastConfig, EdaConfig, ExternalSource, find_project_root
-from minetwin.geology.benchmark import SEDIMENT_HOSTED_MEMBER
 from minetwin.geology.contrast_io import (
     DISCLAIMER,
     POSITIONS_TABLE,
@@ -24,7 +19,7 @@ from minetwin.geology.contrast_io import (
     build_contrast_report,
     main,
 )
-from minetwin.io.external import download_sources
+from tests.fixtures.public_sources import SKARN_CSV, register_fake_sources
 
 REPO = find_project_root(Path(__file__).parent)
 EDA = EdaConfig.model_validate(
@@ -257,45 +252,6 @@ def test_spearman_without_arsenic_is_nan() -> None:
     assert "Spearman —" in build_contrast_report(result, _contrast(), EDA)
 
 
-def _skarn_csv() -> str:
-    return "deposit,au_gpt,ag_gpt,tonnage_t,source_page\nA,8,5,200000,41\nB,2,,1500000,43\n"
-
-
-def _sediment_zip() -> bytes:
-    table = pd.DataFrame(
-        {
-            "NameDeposit": ["Uno", "Dos"],
-            "Subtype": ["Carlin", "Chinese"],
-            "AuToGrade": [2.0, 4.0],
-            "AgToGrade": [0.0, 1.0],
-            "TotalTonnage": [5.0, 3.0],
-            "GeochemicalIndicators": ["Au, As", "Au, Sb"],
-        }
-    )
-    xlsx = io.BytesIO()
-    table.to_excel(xlsx, index=False)
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as zf:
-        zf.writestr(SEDIMENT_HOSTED_MEMBER, xlsx.getvalue())
-    return buffer.getvalue()
-
-
-def _pink_sheet() -> bytes:
-    wb = Workbook()
-    ws = wb.active
-    assert ws is not None
-    ws.title = "Monthly Prices"
-    for _ in range(4):
-        ws.append(["título"])
-    ws.append([None, "Gold", "Silver"])
-    ws.append([None, "($/troy oz)", "($/troy oz)"])
-    for p in pd.period_range("2025-01", "2026-11", freq="M"):
-        ws.append([f"{p.year}M{p.month:02d}", 3000.0, 30.0])
-    buffer = io.BytesIO()
-    wb.save(buffer)
-    return buffer.getvalue()
-
-
 def _repo(tmp_path: Path) -> Path:
     root = tmp_path
     (root / "pyproject.toml").write_text("", encoding="utf-8")
@@ -320,19 +276,13 @@ def _repo(tmp_path: Path) -> Path:
         "au_skarn_csv: configs/external/skarn.csv\nprice_windows_years: [1]\n",
         encoding="utf-8",
     )
-    (configs / "external" / "skarn.csv").write_text(_skarn_csv(), encoding="utf-8")
+    (configs / "external" / "skarn.csv").write_text(SKARN_CSV, encoding="utf-8")
     gold = root / "data" / "03_gold"
     gold.mkdir(parents=True)
     _merged().to_parquet(gold / "intervals_merged.parquet")
     _caps().to_parquet(gold / "grade_caps.parquet")
     _eda_stats().to_parquet(gold / "eda_stats.parquet")
-    payload = {"sed.zip": _sediment_zip(), "b.pdf": b"%PDF", "pink.xlsx": _pink_sheet()}
-    download_sources(
-        SOURCES,
-        root / "data" / "external",
-        fetch=lambda url: payload[url.rsplit("/", 1)[1]],
-        today=date(2026, 12, 17),
-    )
+    register_fake_sources(root / "data" / "external", SOURCES)
     return root
 
 
