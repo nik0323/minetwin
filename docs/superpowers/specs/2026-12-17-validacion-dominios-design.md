@@ -27,14 +27,17 @@ que leen las fases 3.2 a 5.
 - **Perfil:** para cada par A|B (en orden alfabético) se calcula la ley media de Au ponderada por
   largo, en clases de distancia `bin_m` hasta `max_distance_m`, con signo negativo del lado A y
   positivo del lado B. Au censurado = `factor · DL` (igual que la EDA).
-- **Clasificación** `[SUPUESTO, configs/domains.yaml]`: con `near_m` metros a cada lado del contacto
-  y el resto como "lejos", contraste = razón entre la media mayor y la menor de cada lado.
-  - **Duro:** el contraste cerca del contacto conserva al menos `hard_ratio` (0.7) del contraste
-    lejos. La ley salta en el borde.
-  - **Blando:** el contraste cerca cae. La ley converge hacia el contacto.
-  - **Sin contraste:** el contraste lejos es menor que `min_contrast` (1.5). Las leyes son parecidas
-    y el borde no importa para la ley.
-  - **Sin datos suficientes:** menos de `min_contacts` contactos o de `min_metres` m por lado.
+- **Clasificación** `[SUPUESTO, configs/domains.yaml]` (revisada tras la revisión final): con
+  `near_m` metros a cada lado del contacto ("cerca") y el resto hasta `max_distance_m` ("lejos"),
+  salto = `ln(B / A)` entre las medias de cada lado (con signo) y retención = salto cerca / salto
+  lejos.
+  - **Duro:** retención ≥ `hard_ratio` (0.7). La ley salta en el borde (> 1 = realce junto al
+    contacto).
+  - **Blando:** retención entre 0 y `hard_ratio`. La ley converge hacia el contacto.
+  - **Invertido:** retención negativa. Cerca del borde manda el otro lado; hay que revisarlo.
+  - **Sin contraste:** ni lejos ni cerca la razón de medias llega a `min_contrast` (1.5).
+  - **Anomalía de contacto:** lejos no hay contraste, pero cerca sí.
+  - **Sin datos suficientes:** menos de `min_contacts` contactos o de `min_metres` m por franja.
 - **Comparación de dominios:** estadística ponderada por largo de Au por dominio litológico y de
   estimación (n, metros, media, CV, cuantiles para boxplot) y puntos de probabilidad log, reusando
   `minetwin.geostats`.

@@ -257,15 +257,19 @@
   MB = Marble + Carbonates, QDP, CL = Coarse- + Fine-clastic, NR `[SUPUESTO]`, y parámetros del
   análisis de contactos `[SUPUESTO]`), `minetwin.geology.contacts` (contactos entre cuerpos
   litológicos contiguos, perfiles de Au contra la distancia al contacto a lo largo del sondaje,
-  clasificación por retención = ln(contraste cerca) / ln(contraste lejos): duro ≥ 0.7, blando,
-  sin contraste, sin datos), `minetwin.geology.domain_validation` (leyes por dominio litológico y
+  clasificación por salto con signo ln(B/A) y retención = salto cerca / salto lejos: duro ≥ 0.7,
+  blando, invertido, anomalía de contacto, sin contraste, sin datos), `minetwin.geology.domain_validation` (leyes por dominio litológico y
   de estimación, contactos en los dos niveles, `reports/dominios.md`, `make domains`, asset
   Dagster con 4 tablas gold + reporte), `minetwin.viz.domains` y página web "Dominios" (boxplots
   por dominio, tabla de contactos y perfil con veredicto). Las páginas web pasan a `web/views/`.
-  564 tests, cobertura 100 %; `make pipeline` RUN_SUCCESS.
+  569 tests, cobertura 100 %; `make pipeline` RUN_SUCCESS.
 - **Resultados de la 3.1** (2 318 contactos litológicos):
-  - Agrupaciones respaldadas: Carbonates|Marble (299 contactos) y Coarse-|Fine-clastic (20) son
-    **sin contraste** → MB y CL se mantienen.
+  - MB respaldado: Carbonates|Marble (299 contactos) es **sin contraste**.
+  - **CL a revisar:** Coarse-|Fine-clastic (20 contactos) es **anomalía de contacto**: lejos del
+    borde las leyes se parecen (0.046 / 0.033 g/t), pero junto al contacto Coarse-clastic sube a
+    0.197 frente a 0.010 g/t. Pocos datos (CL = 1 213 m); se mantiene el grupo hasta la 3.2.
+  - Carbonates|Skarn (24 contactos) sale **invertido**: lejos manda Skarn y cerca Carbonates
+    (posible enriquecimiento de contacto). No cambia el borde MB|SK, que es blando.
   - Bordes entre dominios de estimación: **BX|MB duro** (962 contactos; Au 1.42 vs 0.47 g/t
     junto al contacto, retención 0.75). Blandos: MB|QDP, MB|SK, QDP|SK, BX|QDP, BX|SK, BX|CL. Sin
     datos (tratar como duros): MB|NR, NR|QDP, CL|QDP, NR|SK, CL|MB, CL|SK.
@@ -273,6 +277,14 @@
     MB 0.23, CL 0.11, NR 0.10, QDP 0.07. NR tiene solo 56 muestras (127 m).
   - Para la 3.2–4: los sólidos y el kriging deben tratar BX|MB como borde duro; los blandos
     pueden compartir muestras en una franja de 4 m.
+  - Revisión final (revisor nuevo, "con correcciones"; corregidas con tests): el contraste sin
+    signo clasificaba como duro un contacto invertido (Carbonates|Skarn) y "sin contraste" miraba
+    solo lejos del borde (CL quedaba "respaldado" con 20× junto al contacto). Además: litología
+    repetida dentro de un grupo, división por cero con `min_contrast = 1`, "tramos" en vez de
+    "muestras", contrastes numéricos en la tabla web.
+  - Menores diferidos: doble conteo de metros en cuerpos delgados (documentado); línea de
+    referencia DL/2 en los boxplots (hay una nota); curvas de probabilidad log por dominio (están
+    en el notebook de la EDA, no en la página).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
