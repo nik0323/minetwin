@@ -15,7 +15,16 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 LogFormat = Literal["console", "json"]
 _SNAKE_CASE = re.compile(r"[a-z][a-z0-9_]*")
 DataLayer = Literal[
-    "raw", "bronze", "silver", "gold", "models", "quarantine", "public", "reports", "raw_manifest"
+    "raw",
+    "bronze",
+    "silver",
+    "gold",
+    "models",
+    "quarantine",
+    "public",
+    "reports",
+    "raw_manifest",
+    "external",
 ]
 
 
@@ -29,6 +38,7 @@ class PathsConfig(_FrozenModel):
     """Rutas de las capas de datos, relativas a la raíz del repositorio (PLAN §4).
 
     `raw_manifest` es el JSON con los SHA-256 de `raw` (PLAN §3.4, `minetwin.io.manifest`).
+    `external` guarda las fuentes públicas descargadas (`minetwin.io.external`, ADR-025).
     """
 
     raw: Path
@@ -40,6 +50,7 @@ class PathsConfig(_FrozenModel):
     public: Path
     reports: Path
     raw_manifest: Path
+    external: Path = Path("data/external")
 
     @field_validator("*")
     @classmethod
@@ -330,6 +341,72 @@ class EdaConfig(_FrozenModel):
         return value
 
 
+class ExternalSource(_FrozenModel):
+    """Fuente pública descargable (`configs/contrast.yaml`, tarea 2.5).
+
+    Attributes:
+        name: identificador en snake_case (clave del registro `external_manifest.json`).
+        url: URL de descarga (https).
+        filename: nombre del archivo en `data/external/` (sin directorios).
+        citation: cita bibliográfica para el reporte.
+    """
+
+    name: str
+    url: str = Field(pattern=r"^https://")
+    filename: str = Field(pattern=r"^[A-Za-z0-9._-]+$")
+    citation: str = Field(min_length=1)
+
+    @field_validator("name")
+    @classmethod
+    def _snake_case(cls, value: str) -> str:
+        if not _SNAKE_CASE.fullmatch(value):
+            raise ValueError(f"nombre de fuente inválido (snake_case): {value}")
+        return value
+
+
+class ContrastConfig(_FrozenModel):
+    """Parámetros del contraste con datos públicos (`configs/contrast.yaml`, tarea 2.5).
+
+    Attributes:
+        sources: fuentes externas a descargar.
+        cutoff_gpt: ley de corte de la ley "tipo depósito" (g/t Au).
+        cutoff_sensitivity_gpt: cortes de la sensibilidad (g/t Au); incluye `cutoff_gpt`.
+        au_skarn_csv: tabla Au-skarn del USGS Bulletin 1930 transcrita a mano (relativa a la raíz).
+        price_windows_years: ventanas de promedio del precio (años).
+    """
+
+    sources: tuple[ExternalSource, ...] = Field(min_length=1)
+    cutoff_gpt: float = Field(gt=0)
+    cutoff_sensitivity_gpt: tuple[float, ...] = Field(min_length=1)
+    au_skarn_csv: Path
+    price_windows_years: tuple[int, ...] = Field(min_length=1)
+
+    @field_validator("au_skarn_csv")
+    @classmethod
+    def _relative_csv(cls, value: Path) -> Path:
+        if value.is_absolute() or value.as_posix().startswith("/"):
+            raise ValueError(f"la ruta debe ser relativa a la raíz del repo: {value}")
+        return value
+
+    @field_validator("price_windows_years")
+    @classmethod
+    def _positive_windows(cls, value: tuple[int, ...]) -> tuple[int, ...]:
+        if any(v < 1 for v in value):
+            raise ValueError("las ventanas de precio deben ser ≥ 1 año")
+        return value
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        names = [s.name for s in self.sources]
+        if len(set(names)) != len(names):
+            raise ValueError(f"nombres de fuente repetidos: {names}")
+        if self.cutoff_gpt not in self.cutoff_sensitivity_gpt:
+            raise ValueError("cutoff_gpt debe estar en cutoff_sensitivity_gpt")
+        if any(c <= 0 for c in self.cutoff_sensitivity_gpt):
+            raise ValueError("los cortes deben ser positivos")
+        return self
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -398,6 +475,18 @@ def load_eda_config(path: Path) -> EdaConfig:
         Configuración de la EDA validada e inmutable.
     """
     return EdaConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_contrast_config(path: Path) -> ContrastConfig:
+    """Carga `configs/contrast.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Configuración del contraste validada e inmutable.
+    """
+    return ContrastConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
