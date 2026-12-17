@@ -26,7 +26,7 @@ LIMONITE: Final = "#D19A3B"
 """Acento de interacción (selección, foco)."""
 
 FONT_FAMILY: Final = "Barlow, 'Segoe UI', sans-serif"
-HEADING_FAMILY: Final = "'Barlow Semi Condensed', Barlow, 'Segoe UI', sans-serif"
+HEADING_FAMILY: Final = "BarlowSemiCondensed, Barlow, 'Segoe UI', sans-serif"
 
 GRADE_STOPS: Final = ("#3E4A50", "#6E6A4C", "#A4843E", "#D19A3B", "#F2C44F", "#FFE9A3")
 """Escala de ley de Au: de gris roca (ley baja) a oro luminoso (ley alta)."""

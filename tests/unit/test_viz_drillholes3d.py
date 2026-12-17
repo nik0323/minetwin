@@ -11,6 +11,8 @@ from minetwin.viz.drillholes3d import (
     core_log_figure,
     drillhole_figure,
     filter_segments,
+    focus_bounds,
+    richest_hole,
     selection_summary,
 )
 from minetwin.viz.theme import BELOW_DL_COLOR, DOMAIN_PALETTE
@@ -142,12 +144,51 @@ def test_drillhole_figure_empty_selection_keeps_context() -> None:
 
 def test_core_log_figure() -> None:
     fig = core_log_figure(_segments(), "A", colors=COLORS, cutoff_gpt=0.5)
-    bars = [t for t in fig.data if t.type == "bar"]
-    assert len(bars) == 3  # un bloque por tramo con dominio
+    rock = [t for t in fig.data if t.type == "bar" and t.xaxis == "x"]
+    # Breccia 2–6 y 6–10 son contiguos: se unen en un bloque (Marble + Breccia).
+    assert [(t.base[0], t.y[0]) for t in rock] == [(0.0, 2.0), (2.0, 8.0)]
+    assert [(t.name, t.showlegend) for t in rock] == [("Marble", True), ("Breccia", True)]
+    grade = [t for t in fig.data if t.xaxis == "x2"]
+    assert len(grade) == 1
+    tips = np.asarray(grade[0].x) + np.asarray(grade[0].base)
+    assert list(tips) == pytest.approx([0.005, 1.5])  # el censurado se dibuja en el piso del eje
+    assert list(grade[0].width) == [2.0, 4.0]
     assert fig.layout.yaxis.autorange == "reversed"
     assert fig.layout.xaxis2.type == "log"
+    assert list(fig.layout.xaxis2.tickvals) == pytest.approx([0.01, 0.1, 1.0, 10.0])
+
+
+def test_focus_bounds_ignore_outliers() -> None:
+    rng = np.random.default_rng(3)
+    core = pd.DataFrame(
+        {"x": rng.uniform(0, 100, 200), "y": rng.uniform(0, 100, 200), "z": rng.uniform(0, 50, 200)}
+    )
+    far = pd.DataFrame({"x": [5000.0], "y": [5000.0], "z": [25.0]})
+    bounds = focus_bounds(pd.concat([core, far], ignore_index=True))
+    assert bounds["x"][1] < 200
+    assert bounds["x"][0] < 5 < bounds["x"][1]
+    full = focus_bounds(pd.concat([core, far], ignore_index=True), quantile=0.0, margin=0.0)
+    assert full["x"][1] == pytest.approx(5000.0)
+
+
+def test_drillhole_figure_focus_sets_manual_ranges() -> None:
+    bounds = {"x": (0.0, 100.0), "y": (-10.0, 10.0), "z": (80.0, 110.0)}
+    fig = drillhole_figure(
+        _segments(), _traces(), _summary(), color_by="au", colors=COLORS, bounds=bounds
+    )
+    scene = fig.layout.scene
+    assert scene.aspectmode == "manual"
+    assert tuple(scene.xaxis.range) == (0.0, 100.0)
+    assert scene.aspectratio.x == pytest.approx(1.0)
+    assert scene.aspectratio.y == pytest.approx(0.2)
 
 
 def test_core_log_figure_unknown_hole() -> None:
     with pytest.raises(ValueError, match="ZZ"):
         core_log_figure(_segments(), "ZZ", colors=COLORS, cutoff_gpt=0.5)
+
+
+def test_richest_hole_has_most_metres_above_cutoff() -> None:
+    assert richest_hole(_segments(), cutoff_gpt=0.2) == "B"  # B: 10 m a 0.3; A: 4 m a 1.5
+    assert richest_hole(_segments(), cutoff_gpt=1.0) == "A"
+    assert richest_hole(_segments(), cutoff_gpt=100.0) is None

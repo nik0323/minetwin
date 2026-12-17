@@ -24,7 +24,6 @@ from minetwin.viz.theme import (
     BASALT,
     BELOW_DL_COLOR,
     BENCH,
-    LIMONITE,
     LOGSHEET,
     PENCIL,
     grade_colorscale,
@@ -165,6 +164,24 @@ def selection_summary(segments: pd.DataFrame, cutoff_gpt: float) -> SelectionSum
     )
 
 
+def richest_hole(segments: pd.DataFrame, cutoff_gpt: float) -> str | None:
+    """Sondaje con más metros ensayados sobre la ley de corte.
+
+    Args:
+        segments: tramos (filtrados o no).
+        cutoff_gpt: ley de corte (g/t Au).
+
+    Returns:
+        `hole_id`; en empate, el primero en orden alfabético; `None` si ningún tramo la supera.
+    """
+    above = segments[segments["au_gpt"].fillna(-1.0) >= cutoff_gpt]
+    if above.empty:
+        return None
+    metres = (above["depth_to"] - above["depth_from"]).groupby(above["hole_id"]).sum()
+    best = metres[metres == metres.max()].index
+    return str(sorted(best)[0])
+
+
 def _broken_lines(frame: pd.DataFrame) -> tuple[list[float | None], ...]:
     """Coordenadas de tramos sueltos: (inicio, fin, corte) por tramo."""
     xs: list[float | None] = []
@@ -239,14 +256,20 @@ def _grade_traces(segments: pd.DataFrame) -> list[go.Scatter3d]:
                     "cmax": math.log10(AU_RANGE_GPT[1]),
                     "width": _GRADE_WIDTH,
                     "colorbar": {
-                        "title": {"text": "Au (g/t)", "font": {"color": PENCIL, "size": 13}},
+                        "title": {
+                            "text": "Au (g/t)",
+                            "side": "top",
+                            "font": {"color": PENCIL, "size": 13},
+                        },
                         "tickvals": [math.log10(t) for t in _TICKS_GPT],
                         "ticktext": [f"{t:g}" for t in _TICKS_GPT],
                         "tickfont": {"color": PENCIL, "size": 12},
                         "outlinewidth": 0,
                         "thickness": 12,
-                        "len": 0.6,
-                        "x": 0.98,
+                        "len": 0.55,
+                        "y": 0.5,
+                        "ypad": 0,
+                        "x": 0.97,
                     },
                 },
                 hovertext=_hover(assayed),
@@ -301,11 +324,37 @@ def _collar_trace(summary: pd.DataFrame) -> go.Scatter3d:
         z=summary["z_msnm"].astype(float),
         mode="markers",
         name="Collares",
-        marker={"size": 2.5, "color": LOGSHEET, "opacity": 0.8},
+        marker={"size": 2, "color": PENCIL, "opacity": 0.7},
         hovertext=[f"<b>{h}</b><br>collar" for h in summary["hole_id"]],
         hoverinfo="text",
         showlegend=False,
     )
+
+
+Bounds = Mapping[str, tuple[float, float]]
+
+
+def focus_bounds(points: pd.DataFrame, quantile: float = 0.05, margin: float = 0.15) -> Bounds:
+    """Encuadre de la escena: rango por eje entre cuantiles, con un margen.
+
+    Sirve para que unos pocos sondajes lejanos (p. ej. la serie artificial de la regla Q12) no
+    aplasten el núcleo del proyecto. Con `quantile=0` y `margin=0` es la extensión completa.
+
+    Args:
+        points: columnas `x`, `y`, `z` (m, msnm), p. ej. las estaciones de `drillhole_traces`.
+        quantile: fracción que se recorta en cada extremo (0–0.5).
+        margin: margen agregado a cada lado, como fracción del rango recortado.
+
+    Returns:
+        `{"x": (min, max), "y": ..., "z": ...}` en m y msnm.
+    """
+    out: dict[str, tuple[float, float]] = {}
+    for axis in ("x", "y", "z"):
+        values = points[axis].to_numpy(dtype=float)
+        low, high = np.quantile(values, [quantile, 1 - quantile])
+        pad = (high - low) * margin
+        out[axis] = (float(low - pad), float(high + pad))
+    return out
 
 
 def drillhole_figure(
@@ -314,6 +363,7 @@ def drillhole_figure(
     summary: pd.DataFrame,
     color_by: ColorBy,
     colors: Mapping[str, str],
+    bounds: Bounds | None = None,
 ) -> go.Figure:
     """Escena 3D: trazas de contexto, tramos coloreados y collares.
 
@@ -323,9 +373,11 @@ def drillhole_figure(
         summary: `drillhole_summary` (collares: `x_m`, `y_m`, `z_msnm`).
         color_by: `au` (escala de ley) o `domain` (un color por dominio).
         colors: dominio → color (`minetwin.viz.theme.domain_colors`).
+        bounds: encuadre (`focus_bounds`); `None` = extensión completa. En ambos casos la escena
+            conserva las proporciones reales.
 
     Returns:
-        Figura Plotly con escena de proporciones reales (`aspectmode="data"`).
+        Figura Plotly.
     """
     data: list[go.Scatter3d] = [_context_trace(traces)]
     if color_by == "au":
@@ -340,23 +392,44 @@ def drillhole_figure(
         "showbackground": True,
         "tickfont": {"color": PENCIL, "size": 11},
         "tickformat": "d",
+        "title": {"font": {"color": PENCIL, "size": 12}},
     }
+    titles = {"x": "Este (m)", "y": "Norte (m)", "z": "Cota (msnm)"}
+    scene: dict[str, object] = {
+        "aspectmode": "data",
+        "bgcolor": BASALT,
+        "camera": {"eye": {"x": 0.95, "y": -0.95, "z": 0.6}},
+    }
+    for name, title in titles.items():
+        scene[f"{name}axis"] = {**axis, "title": {**axis["title"], "text": title}}  # type: ignore[dict-item]
+    if bounds is not None:
+        spans = {name: bounds[name][1] - bounds[name][0] for name in titles}
+        largest = max(spans.values())
+        scene["aspectmode"] = "manual"
+        scene["aspectratio"] = {name: span / largest for name, span in spans.items()}
+        for name in titles:
+            scene[f"{name}axis"]["range"] = list(bounds[name])  # type: ignore[index]
     fig = go.Figure(data=data)
     fig.update_layout(
         template=plotly_template(),
-        height=640,
+        height=660,
         uirevision="visor",
         legend={"x": 0.01, "y": 0.98, "itemsizing": "constant", "title": {"text": "Dominio"}},
-        scene={
-            "aspectmode": "data",
-            "bgcolor": BASALT,
-            "xaxis": {**axis, "title": {"text": "Este (m)"}},
-            "yaxis": {**axis, "title": {"text": "Norte (m)"}},
-            "zaxis": {**axis, "title": {"text": "Cota (msnm)"}},
-            "camera": {"eye": {"x": 1.4, "y": -1.4, "z": 0.9}},
-        },
+        scene=scene,
     )
     return fig
+
+
+def _rock_blocks(hole: pd.DataFrame) -> list[tuple[float, float, str]]:
+    """Tramos contiguos del mismo dominio unidos en bloques `(desde, hasta, dominio)`."""
+    blocks: list[tuple[float, float, str]] = []
+    rock = hole[hole["domain"].notna()]
+    for top, bottom, domain in rock[["depth_from", "depth_to", "domain"]].itertuples(index=False):
+        if blocks and blocks[-1][2] == domain and abs(blocks[-1][1] - top) < 1e-6:
+            blocks[-1] = (blocks[-1][0], float(bottom), str(domain))
+        else:
+            blocks.append((float(top), float(bottom), str(domain)))
+    return blocks
 
 
 def core_log_figure(
@@ -371,7 +444,8 @@ def core_log_figure(
         cutoff_gpt: ley de corte que se marca en el panel de Au (g/t).
 
     Returns:
-        Figura con dos paneles que comparten la profundidad (m, hacia abajo).
+        Figura con dos paneles que comparten la profundidad (m, hacia abajo): bloques de dominio
+        y barras de ley de Au (eje log, color de la escala de ley).
 
     Raises:
         ValueError: si el sondaje no está en `segments`.
@@ -380,63 +454,76 @@ def core_log_figure(
     if hole.empty:
         raise ValueError(f"sondaje desconocido: {hole_id}")
     fig = make_subplots(
-        rows=1, cols=2, shared_yaxes=True, column_widths=[0.18, 0.82], horizontal_spacing=0.03
+        rows=1, cols=2, shared_yaxes=True, column_widths=[0.14, 0.86], horizontal_spacing=0.025
     )
-    rock = hole[hole["domain"].notna()]
-    for top, bottom, domain in rock[["depth_from", "depth_to", "domain"]].itertuples(index=False):
+    seen: set[str] = set()
+    for top, bottom, domain in _rock_blocks(hole):
         fig.add_trace(
             go.Bar(
                 x=["Dominio"],
                 y=[bottom - top],
                 base=[top],
-                marker={"color": colors.get(domain, BENCH), "line": {"color": BASALT, "width": 1}},
+                marker={"color": colors.get(domain, BENCH), "line": {"width": 0}},
                 hovertext=f"{domain}<br>{top:.1f} a {bottom:.1f} m",
                 hoverinfo="text",
-                showlegend=False,
-                width=0.9,
+                name=domain,
+                legendgroup=domain,
+                showlegend=domain not in seen,
+                width=1.0,
             ),
             row=1,
             col=1,
         )
+        seen.add(domain)
     assayed = hole[hole["au_gpt"].notna()]
     low = AU_RANGE_GPT[0] / 2
-    xs: list[float | None] = []
-    ys: list[float | None] = []
-    for top, bottom, au in assayed[["depth_from", "depth_to", "au_gpt"]].itertuples(index=False):
-        value = max(float(au), low)
-        xs += [value, value, None]
-        ys += [float(top), float(bottom), None]
+    grade = assayed["au_gpt"].to_numpy(dtype=float)
+    shown = np.maximum(grade, low)
+    length = (assayed["depth_to"] - assayed["depth_from"]).to_numpy(dtype=float)
     fig.add_trace(
-        go.Scatter(
-            x=xs,
-            y=ys,
-            mode="lines",
-            line={"color": LIMONITE, "width": 3},
+        go.Bar(
+            orientation="h",
+            x=shown - low,
+            base=[low] * len(shown),
+            y=((assayed["depth_from"] + assayed["depth_to"]) / 2).to_numpy(dtype=float),
+            width=length,
+            marker={
+                "color": [grade_to_color_value(float(v)) for v in grade],
+                "colorscale": grade_colorscale(),
+                "cmin": math.log10(AU_RANGE_GPT[0]),
+                "cmax": math.log10(AU_RANGE_GPT[1]),
+                "line": {"width": 0},
+            },
+            customdata=np.column_stack([grade, assayed["depth_from"], assayed["depth_to"]]),
+            hovertemplate=(
+                "Au %{customdata[0]:.3f} g/t<br>%{customdata[1]:.1f} a %{customdata[2]:.1f} m"
+                "<extra></extra>"
+            ),
             name="Au",
-            hovertemplate="Au %{x:.2f} g/t<br>%{y:.1f} m<extra></extra>",
             showlegend=False,
         ),
         row=1,
         col=2,
     )
-    fig.add_vline(x=cutoff_gpt, line={"color": PENCIL, "dash": "dot", "width": 1}, row=1, col=2)
+    fig.add_vline(x=cutoff_gpt, line={"color": LOGSHEET, "dash": "dot", "width": 1}, row=1, col=2)
     depth = float(hole["depth_to"].max())
     fig.update_layout(
         template=plotly_template(),
-        height=max(360, min(900, int(depth * 2.2))),
+        height=max(380, min(920, int(depth * 2.2))),
         barmode="overlay",
         bargap=0,
-        margin={"l": 56, "r": 12, "t": 8, "b": 40},
+        margin={"l": 64, "r": 12, "t": 40, "b": 48},
+        legend={"orientation": "h", "x": 0, "y": 1.0, "yanchor": "bottom", "title": {"text": ""}},
     )
     fig.update_yaxes(autorange="reversed", title={"text": "Profundidad (m)"}, row=1, col=1)
     fig.update_yaxes(autorange="reversed", row=1, col=2)
     fig.update_xaxes(showgrid=False, row=1, col=1)
+    top_value = max(AU_RANGE_GPT[1], float(np.nanmax(grade)) if len(grade) else 1.0)
     fig.update_xaxes(
         type="log",
-        range=[
-            math.log10(low),
-            math.log10(max(AU_RANGE_GPT[1], float(assayed["au_gpt"].max() or 1))),
-        ],
+        range=[math.log10(low), math.log10(top_value * 1.2)],
+        tickvals=list(_TICKS_GPT),
+        ticktext=[f"{t:g}" for t in _TICKS_GPT],
         title={"text": "Au (g/t, escala log)"},
         row=1,
         col=2,
