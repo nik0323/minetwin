@@ -89,3 +89,11 @@ def test_web_mounts_data_read_only(compose: dict[str, Any]) -> None:
     web = compose["services"]["web"]
     assert "./data:/opt/minetwin/data:ro" in set(web["volumes"])
     assert web["environment"]["MINETWIN_ROOT"] == "/opt/minetwin"
+
+
+def test_dagster_image_installs_groups_its_assets_import() -> None:
+    # Los assets importan minetwin.viz (Plotly, grupo `web`): sin ese grupo la code location no
+    # carga dentro del contenedor (la CI lo detectó en la tarea 2.6).
+    dockerfile = (ROOT / "docker" / "dagster" / "Dockerfile").read_text(encoding="utf-8")
+    assert "--group orchestration" in dockerfile
+    assert "--group web" in dockerfile
