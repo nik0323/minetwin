@@ -1,6 +1,7 @@
 # Imagen compartida por dagster-webserver y dagster-daemon (ADR-001).
 # Instala el paquete `minetwin` y sus dependencias desde `uv.lock` (mismas versiones que en local,
-# incluido el grupo `orchestration` con Dagster). `orchestration/`, `configs/`, `pyproject.toml`,
+# incluido el grupo `orchestration` con Dagster y el grupo `web`, porque el asset del visor importa
+# `minetwin.viz`, que usa Plotly). `orchestration/`, `configs/`, `pyproject.toml`,
 # `data/` y `reports/` se montan como volúmenes (docker-compose.yml); los datos nunca entran a la
 # imagen (.dockerignore).
 FROM python:3.12-slim
@@ -19,7 +20,7 @@ COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 # Dependencias exactas del lock (sin dev/docs) + el propio paquete; luego el webserver y el
 # almacenamiento en Postgres, que no son dependencias del proyecto.
-RUN uv export --frozen --no-dev --no-default-groups --group orchestration \
+RUN uv export --frozen --no-dev --no-default-groups --group orchestration --group web \
         --no-emit-project --format requirements-txt -o requirements.txt \
     && uv pip install -r requirements.txt \
     && uv pip install --no-deps . \
