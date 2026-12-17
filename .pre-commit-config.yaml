@@ -3,8 +3,11 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # web/static/ trae archivos de terceros (fuentes y su licencia OFL) que no se retocan.
       - id: trailing-whitespace
+        exclude: ^web/static/
       - id: end-of-file-fixer
+        exclude: ^web/static/
       - id: check-yaml
       - id: check-toml
       - id: check-added-large-files

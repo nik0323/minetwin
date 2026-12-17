@@ -1,0 +1,81 @@
+"""Prueba de humo de la web (Streamlit `AppTest`) sobre un proyecto temporal (tarea 2.6)."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+from minetwin.config import find_project_root
+from minetwin.viz.viewer_data import write_viewer_data
+from tests.unit.test_viewer_data import _gold
+
+ROOT = find_project_root(Path(__file__).parent)
+APP = ROOT / "web" / "app.py"
+DISCLAIMER = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    for name in ("project.yaml", "silver.yaml", "contrast.yaml"):
+        shutil.copy(ROOT / "configs" / name, configs / name)
+    (configs / "domain_mapping.csv").write_text(
+        "description,rock_type,domain,domain_code,domain_group\n"
+        "Marble,MRBL,Marble,4,Host_Rock\n"
+        "Skarn,SKRN,Skarn,5,Minz_Host\n"
+        "Breccia,BX,Breccia,6,Breccia\n",
+        encoding="utf-8",
+    )
+    write_viewer_data(_gold(tmp_path))
+    monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
+    st.cache_data.clear()
+    return tmp_path
+
+
+def _html(app: AppTest) -> str:
+    return " ".join(str(el.proto.body) for el in app.get("html"))
+
+
+def test_viewer_page_renders(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not app.exception
+    assert app.title[0].value == "Visor de sondajes"
+    assert len(app.get("plotly_chart")) == 2
+    assert DISCLAIMER in _html(app)
+    assert "sondajes en la selección" in _html(app)
+    assert app.selectbox(key="hole").value == "A"  # más metros sobre 0.5 g/t
+
+
+def test_viewer_filters_and_modes(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app.select_slider(key="min_au").set_value(1.0).run()
+    assert not app.exception
+    app.segmented_control(key="mode").set_value("Dominio").run()
+    app.segmented_control(key="frame").set_value("Todo").run()
+    assert not app.exception
+    app.selectbox(key="hole").set_value("B").run()
+    assert not app.exception
+
+
+def test_project_page_renders(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("pages/proyecto.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Sobre el proyecto"
+    assert DISCLAIMER in _html(app)
+
+
+def test_viewer_without_tables_explains_how_to_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "configs").mkdir()
+    for name in ("project.yaml", "silver.yaml", "contrast.yaml"):
+        shutil.copy(ROOT / "configs" / name, tmp_path / "configs" / name)
+    monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
+    st.cache_data.clear()
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert "make viewer" in app.error[0].value

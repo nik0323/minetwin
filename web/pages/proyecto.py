@@ -1,0 +1,46 @@
+"""Página "Sobre el proyecto": qué es, de dónde salen los datos y qué no es."""
+
+import streamlit as st
+import ui
+
+ui.apply_style()
+ui.sidebar_footer()
+
+st.title("Sobre el proyecto")
+st.html(
+    '<p class="mt-lede">minetwin es una plataforma de ciencia de datos para un proyecto aurífero: '
+    "de los sondajes crudos a recursos, economía y operación, con cada paso reproducible.</p>"
+)
+
+left, right = st.columns(2, gap="large")
+with left:
+    st.subheader("Qué muestra el visor")
+    st.markdown(
+        """
+- **Trazas en 3D** calculadas por curvatura mínima a partir del collar y los surveys.
+- **Ley de Au** de cada tramo ensayado, en escala logarítmica de 0.01 a 10 g/t. Los tramos bajo el
+  límite de detección van en gris.
+- **Dominios** geológicos asignados desde la descripción litológica (8 dominios).
+- **Registro por sondaje**: columna de dominios y ley de Au contra profundidad.
+"""
+    )
+    st.subheader("Cómo se construyen los datos")
+    st.markdown(
+        """
+Los CSV entregados pasan por capas bronze, silver y gold con reglas de calidad explícitas, todo
+orquestado con Dagster y probado con pytest y dbt. Las decisiones de arquitectura están en los ADR
+del repositorio.
+"""
+    )
+with right:
+    st.subheader("Qué no es")
+    st.markdown(
+        """
+- No es un reporte de recursos: no hay estimación, clasificación ni modelo de bloques todavía.
+- Los sondajes son **sintéticos** y no tienen sistema de coordenadas real: las coordenadas son una
+  grilla local en metros.
+- Las leyes se comparan con modelos públicos del USGS: se parecen a un depósito tipo Carlin
+  (oro diseminado en carbonatos), no a un skarn de alta ley.
+"""
+    )
+    st.html(f'<p class="mt-callout">{ui.DISCLAIMER}.</p>')

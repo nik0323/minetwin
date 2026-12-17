@@ -83,5 +83,8 @@ contrast:  ## Contraste con datos públicos (USGS, precio del oro) → data/03_g
 viewer:  ## Tablas del visor 3D → data/03_gold/{viewer_segments,viewer_collars}.parquet (requiere gold y dbt)
 	uv run python -m minetwin.viz.viewer_data
 
+web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (requiere make viewer)
+	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
+
 pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold → dbt)
 	uv run dagster job execute -m orchestration.definitions -j pipeline
