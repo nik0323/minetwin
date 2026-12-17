@@ -4,7 +4,6 @@ import streamlit as st
 import ui
 
 ui.apply_style()
-ui.sidebar_footer()
 
 st.title("Sobre el proyecto")
 st.html(
@@ -44,3 +43,4 @@ with right:
 """
     )
     st.html(f'<p class="mt-callout">{ui.DISCLAIMER}.</p>')
+ui.page_footer()
