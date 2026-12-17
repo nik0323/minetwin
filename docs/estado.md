@@ -189,9 +189,11 @@
 - **Resultados de la 2.5** (fuentes descargadas el 2026-12-17): ley A = 1.79 g/t Au (corte 0.5 g/t,
   17.6 % de los metros ensayados; 1.46 g/t a 0.3 y 2.68 g/t a 1.0). Percentil de A: Carlin 45,
   sedimentario general 34, Au-skarn 10, subtipo chino 0 → **leyes de un depósito tipo Carlin /
-  oro diseminado en carbonatos, no de un Au-skarn de alta ley**. Au/Ag 1.44 (Au-skarn 1.49; Carlin
-  5.32). El 83 % de los depósitos sedimentarios lista As como indicador; Spearman Au-As del proyecto
-  0.75. Oro (Pink Sheet, nominal): último 3 821 USD/oz (2026-11), promedios de 1, 5 y 10 años 4 434,
+  oro diseminado en carbonatos, no de un Au-skarn de alta ley**. Au/Ag 2.86 con Au y Ag topados
+  (Au-skarn 1.49; Carlin 5.32): entre ambos modelos. El 95 % de los depósitos sedimentarios con dato
+  (103; "n.d." no cuenta) lista As como indicador; Spearman Au-As del proyecto 0.75. Ley B (topada y
+  desagrupada por dominio, sin corte): Breccia 1.05 g/t (percentil 17 en Carlin); los demás
+  dominios < 0.5 g/t. Oro (Pink Sheet, nominal): último 3 821 USD/oz (2026-11), promedios de 1, 5 y 10 años 4 434,
   2 759 y 2 123 USD/oz.
 - **Hallazgos de la 2.5:**
   - La tabla 2 del Bulletin 1930 reproduce n = 40, la mediana de Au (8.61 g/t) y las 29 leyes de Ag
@@ -199,6 +201,16 @@
     213,000 t" (leído del gráfico). Queda anotado en el reporte.
   - El desagrupamiento global de Au elige 300 m, el borde del rango de `configs/eda.yaml` (como
     Skarn y Coarse-clastic en la 2.4); el reporte lo advierte.
+  - Revisión final (revisor nuevo, "con correcciones"; corregidos con tests): la Ag del proyecto no
+    se topaba (Au/Ag 1.44 → 2.86), "n.d." en los indicadores del USGS se contaba como "sin As"
+    (83 % → 95 %) y la ley B era desagrupada **o** topada según la fila de `eda_stats` (ahora se
+    calcula topada y desagrupada por dominio; el contraste ya no lee `eda_stats`).
+  - Menores diferidos: la ley A es de soporte de muestra (sin dilución ni ancho mínimo: optimista
+    frente a una ley de depósito; falta decirlo en el reporte); las conclusiones solo usan el corte
+    principal; redacción rara cuando no hay segmentos sobre el corte; `price_summary` revienta con
+    una columna de metal toda vacía; el inicio de la ventana de precio es nominal; división por
+    cero en `fraction_metres` sin segmentos; falta `make verify-external`; Ag y Au se promedian
+    sobre subconjuntos levemente distintos (46 de 6 186 segmentos sin Ag).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
