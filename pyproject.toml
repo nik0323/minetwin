@@ -94,7 +94,7 @@ convention = "google"
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests", "orchestration"]
+files = ["src", "tests", "orchestration", "web"]
 warn_unreachable = true
 plugins = ["pydantic.mypy"]
 

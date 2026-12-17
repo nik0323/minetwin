@@ -1,0 +1,18 @@
+"""Punto de entrada de la web (Streamlit multipágina, tarea 2.6). Correr con `make web`."""
+
+import streamlit as st
+
+st.set_page_config(
+    page_title="Visor de sondajes | minetwin",
+    page_icon=":material/landscape:",
+    layout="wide",
+    initial_sidebar_state="auto",
+)
+
+navigation = st.navigation(
+    [
+        st.Page("pages/visor.py", title="Visor 3D", icon=":material/view_in_ar:", default=True),
+        st.Page("pages/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
+    ]
+)
+navigation.run()

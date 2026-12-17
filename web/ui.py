@@ -1,0 +1,91 @@
+"""Piezas comunes de la web: raíz del proyecto, carga de datos en caché, estilos y aviso.
+
+La web solo orquesta (CLAUDE.md): la lógica está en `minetwin.viz`. La raíz del proyecto se toma
+de `MINETWIN_ROOT` o se busca hacia arriba desde este archivo.
+"""
+
+import os
+from pathlib import Path
+from typing import Final
+
+import streamlit as st
+
+from minetwin.config import (
+    find_project_root,
+    load_contrast_config,
+    load_project_config,
+    load_silver_config,
+)
+from minetwin.viz.viewer_data import ViewerData, load_viewer_data
+
+DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
+
+# Ajustes que el tema de Streamlit no cubre: cifras tabulares, la franja de cifras y el
+# espaciado del encabezado. Los colores salen de minetwin.viz.theme (mismos hex que config.toml).
+_CSS: Final = """
+<style>
+  .block-container { padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1480px; }
+  h1, h2, h3 { letter-spacing: -0.005em; }
+  h1 { font-weight: 600; font-size: 2.1rem; margin-bottom: 0.1rem; }
+  .mt-lede { color: #A3ABAD; font-size: 1.02rem; max-width: 72ch; margin: 0 0 1.1rem 0; }
+  .mt-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid #3A464B; border-bottom: 1px solid #3A464B; margin: 0.6rem 0 1.6rem 0; }
+  .mt-figure { padding: 0.75rem 1rem 0.8rem 0; }
+  .mt-figure + .mt-figure { padding-left: 1rem; border-left: 1px solid #3A464B; }
+  .mt-value { font-family: BarlowSemiCondensed, Barlow, sans-serif; font-weight: 600;
+    font-size: 1.75rem; line-height: 1.1; font-variant-numeric: tabular-nums; color: #E8E3D6; }
+  .mt-unit { font-size: 1rem; font-weight: 500; color: #A3ABAD; margin-left: 0.2rem; }
+  .mt-label { color: #A3ABAD; font-size: 0.88rem; margin-top: 0.15rem; }
+  .mt-note { color: #A3ABAD; font-size: 0.85rem; line-height: 1.45; }
+  .mt-footer { margin-top: 2.5rem; }
+  .mt-callout { border-left: 3px solid #D19A3B; padding: 0.2rem 0 0.2rem 1rem; color: #E8E3D6;
+    max-width: 60ch; }
+  .mt-hole { color: #A3ABAD; font-size: 0.95rem; margin: -0.3rem 0 0.4rem 0; }
+  @media (max-width: 760px) {
+    .mt-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mt-figure:nth-child(3) { padding-left: 0; border-left: 0; }
+  }
+</style>
+"""
+
+
+def project_root() -> Path:
+    """Raíz del proyecto (`MINETWIN_ROOT` o la primera carpeta con `pyproject.toml`)."""
+    env = os.environ.get("MINETWIN_ROOT")
+    return Path(env) if env else find_project_root(Path(__file__).parent)
+
+
+@st.cache_data(show_spinner="Cargando sondajes…")
+def viewer_data(root: str) -> ViewerData:
+    """Tablas del visor, en caché por raíz del proyecto."""
+    base = Path(root)
+    gold = load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
+    mapping = load_silver_config(base / "configs" / "silver.yaml").domain_mapping_path(base)
+    return load_viewer_data(gold, mapping)
+
+
+@st.cache_data
+def cutoff_gpt(root: str) -> float:
+    """Ley de corte del proyecto (g/t Au, `configs/contrast.yaml`)."""
+    return load_contrast_config(Path(root) / "configs" / "contrast.yaml").cutoff_gpt
+
+
+def apply_style() -> None:
+    """Inyecta los ajustes de estilo de la página."""
+    st.html(_CSS)
+
+
+def sidebar_footer() -> None:
+    """Aviso académico al pie de la barra lateral (en todas las páginas)."""
+    with st.sidebar:
+        st.html(f'<p class="mt-note mt-footer">{DISCLAIMER}.</p>')
+
+
+def figures(items: list[tuple[str, str, str]]) -> None:
+    """Franja de cifras: `(valor, unidad, rótulo)` por celda."""
+    cells = "".join(
+        f'<div class="mt-figure"><div class="mt-value">{value}'
+        f'<span class="mt-unit">{unit}</span></div><div class="mt-label">{label}</div></div>'
+        for value, unit, label in items
+    )
+    st.html(f'<div class="mt-figures">{cells}</div>')

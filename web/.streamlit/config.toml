@@ -1,0 +1,55 @@
+# Tema y servidor de la web (tarea 2.6). Tokens en minetwin.viz.theme; diseño en
+# docs/superpowers/specs/2026-12-17-visor-3d-design.md. Se corre desde web/ (`make web`).
+
+[server]
+headless = true
+enableStaticServing = true
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+# Barlow y Barlow Semi Condensed (SIL Open Font License, web/static/OFL.txt).
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/Barlow-Regular.ttf"
+weight = 400
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/Barlow-Medium.ttf"
+weight = 500
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/Barlow-SemiBold.ttf"
+weight = 600
+[[theme.fontFaces]]
+family = "BarlowSemiCondensed"
+url = "app/static/BarlowSemiCondensed-Medium.ttf"
+weight = 500
+[[theme.fontFaces]]
+family = "BarlowSemiCondensed"
+url = "app/static/BarlowSemiCondensed-SemiBold.ttf"
+weight = 600
+
+[theme]
+base = "dark"
+primaryColor = "#D19A3B"
+backgroundColor = "#1E2528"
+secondaryBackgroundColor = "#273034"
+textColor = "#E8E3D6"
+linkColor = "#D19A3B"
+borderColor = "#3A464B"
+showWidgetBorder = true
+baseRadius = "4px"
+buttonRadius = "4px"
+font = "Barlow, sans-serif"
+headingFont = "BarlowSemiCondensed, Barlow, sans-serif"
+baseFontSize = 16
+chartCategoricalColors = ["#338CED", "#E76624", "#00A888", "#D28E05", "#E24D8B", "#0AAC23", "#9887EF", "#EB6263"]
+
+[theme.sidebar]
+backgroundColor = "#273034"
+secondaryBackgroundColor = "#1E2528"
