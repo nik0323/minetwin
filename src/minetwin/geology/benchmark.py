@@ -17,14 +17,44 @@ Theodore y otros (1991), USGS Bulletin 1930, tabla 2 (Au-skarn, transcrita a man
 import io
 import warnings
 import zipfile
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike, NDArray
+
+from minetwin.config import EdaConfig
+from minetwin.geostats.declustering import (
+    cell_declustering_weights,
+    declustering_curve,
+    optimal_cell_size,
+)
+from minetwin.geostats.eda import AU, assayed_segments, grades
 
 DEPOSIT_COLUMNS: Final = ("deposit", "model", "au_gpt", "ag_gpt", "tonnage_mt", "lists_as")
 MODELS: Final = ("au_skarn", "sediment_hosted", "sediment_hosted_carlin", "sediment_hosted_chinese")
+POSITION_COLUMNS: Final = (
+    "model",
+    "kind",
+    "label",
+    "au_gpt",
+    "percentile",
+    "n_deposits",
+    "model_median_au_gpt",
+)
+SEGMENT_COLUMNS: Final = (
+    "hole_id",
+    "domain",
+    "x_mid",
+    "y_mid",
+    "z_mid",
+    "length",
+    "au_gpt",
+    "ag_gpt",
+)
 SEDIMENT_HOSTED_MEMBER: Final = "ofr2014-1074_appendixes/Appendix 2. Sediment-hosted Au DB.xlsx"
 
 
@@ -94,3 +124,206 @@ def read_au_skarn(csv: Path) -> pd.DataFrame:
         }
     )
     return out.loc[:, list(DEPOSIT_COLUMNS)]
+
+
+@dataclass(frozen=True)
+class CutoffGrade:
+    """Ley "tipo depósito" del proyecto sobre una ley de corte.
+
+    Attributes:
+        cutoff_gpt: ley de corte (g/t Au).
+        mean_au_gpt: media ponderada de Au de los segmentos sobre el corte (g/t; NaN si no hay).
+        mean_ag_gpt: media ponderada de Ag de esos segmentos con dato de Ag (g/t; NaN si no hay).
+        metres: largo de los segmentos sobre el corte (m).
+        fraction_metres: `metres` / largo de todos los segmentos (adimensional).
+    """
+
+    cutoff_gpt: float
+    mean_au_gpt: float
+    mean_ag_gpt: float
+    metres: float
+    fraction_metres: float
+
+
+def percentile_rank(value: float, reference: ArrayLike) -> float:
+    """Porcentaje de depósitos con ley menor o igual a `value`.
+
+    Args:
+        value: ley del proyecto (misma unidad que `reference`).
+        reference: leyes de los depósitos del modelo (se ignoran los NaN).
+
+    Returns:
+        Percentil empírico (0–100); NaN si `value` es NaN o la referencia está vacía.
+    """
+    ref = np.asarray(reference, dtype=np.float64)
+    ref = ref[~np.isnan(ref)]
+    if np.isnan(value) or ref.size == 0:
+        return float("nan")
+    return float(100.0 * np.count_nonzero(ref <= value) / ref.size)
+
+
+def capped_au_gpt(
+    merged: pd.DataFrame, caps: pd.DataFrame, factor: float, au_dl_ppb: float
+) -> pd.DataFrame:
+    """Segmentos ensayados con Au topado por dominio, en g/t.
+
+    Args:
+        merged: tabla `intervals_merged` (leyes en ppb y ppm).
+        caps: tabla `grade_caps` (`domain, element, cap_effective, cap_value` en la unidad del
+            elemento); solo se aplican los topes de Au con `cap_effective`.
+        factor: fracción del límite de detección para los censurados (adimensional).
+        au_dl_ppb: límite de detección de Au (ppb).
+
+    Returns:
+        `SEGMENT_COLUMNS` (largo en m; Au y Ag en g/t), sin las filas sin Au.
+    """
+    frame = assayed_segments(merged)
+    au_ppb = grades(frame, AU, factor, au_dl_ppb)
+    au_caps = caps[(caps["element"] == AU) & caps["cap_effective"].astype(bool)]
+    limit = frame["domain"].map(dict(zip(au_caps["domain"], au_caps["cap_value"], strict=True)))
+    limit_ppb = limit.to_numpy(dtype=np.float64, na_value=np.inf)
+    out = frame.loc[:, ["hole_id", "domain", "x_mid", "y_mid", "z_mid", "length"]].copy()
+    out["au_gpt"] = np.minimum(au_ppb, limit_ppb) / 1000.0
+    out["ag_gpt"] = frame["ag_ppm"].to_numpy(dtype=np.float64, na_value=np.nan)
+    keep = out["au_gpt"].notna()
+    return out.loc[keep].reset_index(drop=True)
+
+
+def global_declustering_weights(
+    segments: pd.DataFrame, config: EdaConfig
+) -> tuple[NDArray[np.float64], float | None]:
+    """Pesos de desagrupamiento de todo el proyecto (Au), con la grilla de `configs/eda.yaml`.
+
+    Args:
+        segments: salida de `capped_au_gpt`.
+        config: parámetros de la EDA (tamaños de celda, orígenes, anisotropía).
+
+    Returns:
+        `(pesos en m, lado de celda en m)`. Si ninguna celda baja la media de Au ponderada por
+        largo, los pesos son los largos y el lado es `None`.
+    """
+    coords = segments[["x_mid", "y_mid", "z_mid"]].to_numpy(dtype=np.float64)
+    lengths = segments["length"].to_numpy(dtype=np.float64)
+    au = segments["au_gpt"].to_numpy(dtype=np.float64)
+    d = config.declustering
+    curve = declustering_curve(
+        coords, lengths, au, d.cell_sizes_m, n_offsets=d.n_offsets, anisotropy_z=d.anisotropy_z
+    )
+    size = optimal_cell_size(curve)
+    lowest = float(curve.loc[curve["cell_size_m"] == size, "declustered_mean"].iloc[0])
+    naive = float(np.sum(lengths * au) / lengths.sum())
+    if lowest >= naive * (1 - 1e-9):
+        return lengths, None
+    weights = cell_declustering_weights(
+        coords, lengths, cell_size=size, n_offsets=d.n_offsets, anisotropy_z=d.anisotropy_z
+    )
+    return weights, size
+
+
+def _weighted_mean(values: NDArray[np.float64], weights: NDArray[np.float64]) -> float:
+    keep = ~np.isnan(values)
+    if not keep.any():
+        return float("nan")
+    return float(np.sum(values[keep] * weights[keep]) / weights[keep].sum())
+
+
+def deposit_type_grade(
+    segments: pd.DataFrame, weights: NDArray[np.float64], cutoff_gpt: float
+) -> CutoffGrade:
+    """Ley "tipo depósito": media ponderada de los segmentos con Au ≥ corte.
+
+    Args:
+        segments: `length` (m), `au_gpt`, `ag_gpt` (g/t).
+        weights: peso de cada segmento (m; largos o desagrupados).
+        cutoff_gpt: ley de corte (g/t Au).
+
+    Returns:
+        Ley sobre el corte; NaN y 0 m si ningún segmento lo supera.
+    """
+    au = segments["au_gpt"].to_numpy(dtype=np.float64)
+    ag = segments["ag_gpt"].to_numpy(dtype=np.float64)
+    lengths = segments["length"].to_numpy(dtype=np.float64)
+    above = au >= cutoff_gpt
+    w = np.asarray(weights, dtype=np.float64)
+    metres = float(lengths[above].sum())
+    return CutoffGrade(
+        cutoff_gpt=cutoff_gpt,
+        mean_au_gpt=_weighted_mean(au[above], w[above]),
+        mean_ag_gpt=_weighted_mean(ag[above], w[above]),
+        metres=metres,
+        fraction_metres=metres / float(lengths.sum()),
+    )
+
+
+def domain_reference_grades(eda_stats: pd.DataFrame) -> pd.DataFrame:
+    """Ley B por dominio: media de Au desagrupada y topada, sin corte (de `eda_stats`).
+
+    Args:
+        eda_stats: tabla gold `eda_stats` (Au en ppb).
+
+    Returns:
+        `domain, basis` (`declustered` o `capped`), `au_gpt` (g/t).
+    """
+    keep = (eda_stats["element"] == AU) & eda_stats["basis"].isin(["declustered", "capped"])
+    out = eda_stats.loc[keep, ["domain", "basis"]].reset_index(drop=True)
+    out["au_gpt"] = eda_stats.loc[keep, "mean"].to_numpy(dtype=np.float64) / 1000.0
+    return out
+
+
+def au_ag_ratio(au_gpt: ArrayLike, ag_gpt: ArrayLike) -> float:
+    """Mediana de la razón Au/Ag sobre los pares con Ag reportada (> 0).
+
+    Args:
+        au_gpt: leyes de Au (g/t).
+        ag_gpt: leyes de Ag (g/t); NaN o 0 = no reportada.
+
+    Returns:
+        Mediana de Au/Ag (adimensional); NaN si no hay pares.
+    """
+    au = np.asarray(au_gpt, dtype=np.float64)
+    ag = np.asarray(ag_gpt, dtype=np.float64)
+    keep = ~np.isnan(au) & ~np.isnan(ag) & (ag > 0)
+    if not keep.any():
+        return float("nan")
+    return float(np.median(au[keep] / ag[keep]))
+
+
+def model_positions(
+    grade_a: Mapping[float, CutoffGrade], grade_b: pd.DataFrame, deposits: pd.DataFrame
+) -> pd.DataFrame:
+    """Posición percentil de las leyes A (por corte) y B (por dominio y base) en cada modelo.
+
+    Args:
+        grade_a: ley tipo depósito por corte (g/t).
+        grade_b: salida de `domain_reference_grades`.
+        deposits: tablas del USGS (`DEPOSIT_COLUMNS`).
+
+    Returns:
+        `POSITION_COLUMNS`: `kind` = `A` (`label` = corte en g/t) o `B` (`label` =
+        `dominio/base`); `percentile` 0–100; mediana y n del modelo.
+    """
+    candidates: list[tuple[str, str, float]] = [
+        ("A", f"{cutoff:g}", grade.mean_au_gpt) for cutoff, grade in grade_a.items()
+    ]
+    candidates += [
+        ("B", f"{domain}/{basis}", float(au))
+        for domain, basis, au in zip(
+            grade_b["domain"], grade_b["basis"], grade_b["au_gpt"].astype(float), strict=True
+        )
+    ]
+    rows = []
+    for model, group in deposits.groupby("model", sort=True):
+        reference = group["au_gpt"].to_numpy(dtype=np.float64)
+        for kind, label, value in candidates:
+            rows.append(
+                {
+                    "model": model,
+                    "kind": kind,
+                    "label": label,
+                    "au_gpt": value,
+                    "percentile": percentile_rank(value, reference),
+                    "n_deposits": len(group),
+                    "model_median_au_gpt": float(np.median(reference)),
+                }
+            )
+    return pd.DataFrame(rows, columns=list(POSITION_COLUMNS))
