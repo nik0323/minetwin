@@ -77,7 +77,8 @@ CONTRAST_KEYS = {
     dg.AssetKey("public_contrast"),
     dg.AssetKey("public_contrast_report"),
 }
-ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS
+VIEWER_KEYS = {dg.AssetKey("viewer_segments"), dg.AssetKey("viewer_collars")}
+ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS | VIEWER_KEYS
 
 
 def make_project(root: Path) -> Path:
@@ -106,6 +107,10 @@ def materialize(root: Path, *, raise_on_error: bool = True) -> dg.ExecuteInProce
     )
 
 
+def graph_parents(key: str) -> set[dg.AssetKey]:
+    return set(defs.resolve_asset_graph().get(dg.AssetKey(key)).parent_keys)
+
+
 def test_definitions_load() -> None:
     dg.Definitions.validate_loadable(defs)
     keys = set(defs.resolve_asset_graph().get_all_asset_keys())
@@ -117,6 +122,8 @@ def test_definitions_load() -> None:
     assert not DBT_KEYS & phase1
     assert not EDA_KEYS & phase1
     assert not CONTRAST_KEYS & phase1
+    assert not VIEWER_KEYS & phase1
+    assert dg.AssetKey("drillhole_summary") in graph_parents("viewer_segments")
     graph = defs.resolve_asset_graph()
     assert dg.AssetKey("silver_collar") in graph.get(dg.AssetKey("stg_collar")).parent_keys
     assert (
@@ -176,6 +183,8 @@ def test_materialize_phase1(tmp_path: Path) -> None:
     contrast = (root / "reports" / "contraste_publico.md").read_text(encoding="utf-8")
     assert "Ejercicio académico" in contrast
     assert (root / "data" / "03_gold" / "gold_price_monthly.parquet").is_file()
+    viewer = pd.read_parquet(root / "data" / "03_gold" / "viewer_segments.parquet")
+    assert set(viewer["hole_id"]) == {"05QD-179", "08QD-200"}
 
 
 def test_bronze_metadata_has_rows_and_load_id(tmp_path: Path) -> None:

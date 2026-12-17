@@ -16,6 +16,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `gold_price_monthly`, `public_contrast`, `public_contrast_report`: contraste con datos públicos
   (2.5). Leen `data/external/`, que se descarga aparte con `make external` (ADR-025): sin esas
   fuentes, o si no calzan con su SHA-256, el asset falla con un mensaje que lo dice.
+- `viewer_segments`, `viewer_collars`: tablas del visor 3D de la web (2.6).
 
 Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
@@ -40,6 +41,7 @@ from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze
 from minetwin.silver.duckdb_load import DUCKDB_NAME, load_silver_duckdb
 from minetwin.silver.report import REPORT_NAME, read_silver_tables, write_quality_report
 from minetwin.silver.tables import TABLES, validate_silver
+from minetwin.viz.viewer_data import COLLARS_TABLE, SEGMENTS_TABLE, write_viewer_data
 from orchestration.resources import ProjectPaths
 
 # Las claves de los assets se fijan al cargar las definiciones, con las tablas de
@@ -336,6 +338,40 @@ def public_contrast(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+@dg.multi_asset(
+    specs=[
+        dg.AssetSpec(
+            "viewer_segments",
+            deps=["intervals_merged", "drillhole_traces", "drillhole_summary"],
+            group_name="gold",
+            description="Tramos con sus extremos en 3D, ley de Au y dominio (visor web).",
+        ),
+        dg.AssetSpec(
+            "viewer_collars",
+            deps=["drillhole_summary"],
+            group_name="gold",
+            description="Collares y resumen por sondaje (visor web).",
+        ),
+    ]
+)
+def viewer_data(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Tablas del visor 3D (tarea 2.6)."""
+    gold = paths.layer("gold")
+    segments = write_viewer_data(gold)
+    yield dg.MaterializeResult(
+        asset_key="viewer_segments",
+        metadata={
+            "filas": len(segments),
+            "sondajes": int(segments["hole_id"].nunique()),
+            "ruta": dg.MetadataValue.path(str(gold / f"{SEGMENTS_TABLE}.parquet")),
+        },
+    )
+    yield dg.MaterializeResult(
+        asset_key="viewer_collars",
+        metadata={"ruta": dg.MetadataValue.path(str(gold / f"{COLLARS_TABLE}.parquet"))},
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -346,4 +382,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     intervals_merged,
     eda,
     public_contrast,
+    viewer_data,
 ]
