@@ -407,6 +407,73 @@ class ContrastConfig(_FrozenModel):
         return self
 
 
+_DOMAIN_CODE = re.compile(r"[A-Z][A-Z0-9]*")
+
+
+class ContactConfig(_FrozenModel):
+    """Parámetros del análisis de contactos entre dominios (tarea 3.1).
+
+    Attributes:
+        bin_m: ancho de las clases de distancia al contacto (m).
+        max_distance_m: distancia máxima analizada a cada lado (m).
+        near_m: franja "cerca del contacto" a cada lado (m); múltiplo de `bin_m`.
+        hard_ratio: fracción del contraste lejano que debe conservarse cerca del contacto para
+            llamarlo duro (adimensional, 0–1).
+        min_contrast: contraste lejano mínimo (razón de medias) para que el borde importe.
+        min_contacts: contactos mínimos de un par para clasificarlo.
+        min_metres: metros mínimos por lado (cerca y lejos) para clasificar (m).
+    """
+
+    bin_m: float = Field(gt=0)
+    max_distance_m: float = Field(gt=0)
+    near_m: float = Field(gt=0)
+    hard_ratio: float = Field(gt=0, le=1)
+    min_contrast: float = Field(ge=1)
+    min_contacts: int = Field(ge=1)
+    min_metres: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.near_m >= self.max_distance_m:
+            raise ValueError("near_m debe ser menor que max_distance_m")
+        for name in ("near_m", "max_distance_m"):
+            ratio = getattr(self, name) / self.bin_m
+            if abs(ratio - round(ratio)) > 1e-9:
+                raise ValueError(f"{name} debe ser múltiplo de bin_m")
+        return self
+
+
+class DomainsConfig(_FrozenModel):
+    """Dominios de estimación y análisis de contactos (`configs/domains.yaml`, tarea 3.1).
+
+    Attributes:
+        estimation_domains: código del dominio de estimación → dominios litológicos que agrupa.
+        contacts: parámetros del análisis de contactos.
+    """
+
+    estimation_domains: dict[str, tuple[str, ...]] = Field(min_length=1)
+    contacts: ContactConfig
+
+    @field_validator("estimation_domains")
+    @classmethod
+    def _valid_groups(cls, value: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
+        seen: set[str] = set()
+        for code, members in value.items():
+            if not _DOMAIN_CODE.fullmatch(code):
+                raise ValueError(f"código de dominio de estimación inválido (mayúsculas): {code}")
+            if not members:
+                raise ValueError(f"el dominio de estimación {code} no agrupa ninguna litología")
+            repeated = seen & set(members)
+            if repeated:
+                raise ValueError(f"litologías en más de un dominio de estimación: {repeated}")
+            seen |= set(members)
+        return value
+
+    def estimation_domain_of(self) -> dict[str, str]:
+        """Dominio litológico → código del dominio de estimación."""
+        return {lith: code for code, members in self.estimation_domains.items() for lith in members}
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -487,6 +554,18 @@ def load_contrast_config(path: Path) -> ContrastConfig:
         Configuración del contraste validada e inmutable.
     """
     return ContrastConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_domains_config(path: Path) -> DomainsConfig:
+    """Carga `configs/domains.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Dominios de estimación y parámetros de contactos, validados e inmutables.
+    """
+    return DomainsConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
