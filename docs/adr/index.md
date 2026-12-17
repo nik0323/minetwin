@@ -30,3 +30,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 023 | [Modelos gold tabulares en dbt, con frontera explícita respecto de Python](023-dbt-gold-frontera-python.md) | aceptado |
 | 024 | [Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario](024-decisiones-datos-usuario.md) | aceptado |
 | 025 | [Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256](025-datos-externos.md) | aceptado |
+| 026 | [Visor 3D v1 con Plotly en vez de stpyvista](026-visor-3d-plotly.md) | aceptado |

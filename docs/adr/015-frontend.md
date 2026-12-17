@@ -6,7 +6,8 @@ La plataforma debe mostrarse pronto (demo por fase) y, a largo plazo, verse prof
 front de back (PLAN §7, Fase 9).
 
 ## Decisión
-- v1: Streamlit multipágina en `web/` con Plotly y `stpyvista` para el visor 3D.
+- v1: Streamlit multipágina en `web/` con Plotly y `stpyvista` para el visor 3D (el visor 3D
+  usa Plotly: ver ADR-026).
 - v2 (Fase 9, opcional): Next.js + TypeScript en `frontend/` con deck.gl / vtk.js / three.js
   consumiendo la API (ADR-014).
 - Toda página muestra: "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235".
