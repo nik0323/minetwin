@@ -232,8 +232,23 @@
 - **Hallazgos de la 2.6:**
   - 26 de 264 sondajes son casi horizontales (dip entre 0 y −4°; p. ej. 05QD-179: 133 m de largo y
     5 m de desnivel). Es el dato del survey (no un error de desurvey); el visor lo muestra tal cual.
-  - La serie artificial de collares (Q12) estira la escena 3D a ~5 km: el encuadre "Núcleo"
-    (percentiles 5–95 de las trazas) es el predeterminado y "Todo" muestra la extensión completa.
+  - La serie artificial de collares (Q12) estira la escena 3D a ~5 km: el encuadre "Núcleo" (valla
+    de Tukey k = 3 sobre la distancia de cada collar a la mediana; deja fuera los 10 sondajes más
+    alejados de la serie, todos de Q12, y el resto entra entero) es el predeterminado; "Todo"
+    muestra la extensión completa.
+  - Revisión final (revisor nuevo, "con correcciones"; corregidas con tests): la escena se
+    reconstruía y reenviaba en cada interacción (1.85 s, 14.5 MB) → arreglos NumPy, figura en
+    caché por filtros y registro en `st.fragment` (0.4 s, solo al cambiar filtros); el encuadre por
+    cuantiles por eje recortaba 19 % de los tramos; con todos los dominios marcados se perdían 107
+    tramos ensayados sin litología; el aviso académico no se veía en celular (ahora al pie de cada
+    página); grises de la escena explicados en la leyenda; tooltip de censurados en el registro.
+    Se mantuvo "sondajes sintéticos" en la web (dato del usuario, 2026-12-16), aunque el revisor
+    lo objetó.
+  - Menores diferidos: la caché de datos de la web no se invalida al regenerar los Parquet
+    (reiniciar la app tras `make viewer`); la escena pesa ~14 MB (los tooltips son la mayor parte);
+    las trazas de contexto unen estaciones con rectas y los tramos usan curvatura mínima (se
+    apartan un poco cuando un filtro oculta tramos); el selector de sondaje no sigue a los filtros
+    después de la primera carga (el texto de ayuda ya lo dice).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
