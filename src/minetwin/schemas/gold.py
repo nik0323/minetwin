@@ -96,3 +96,46 @@ GOLD_PRICE_MONTHLY = pa.DataFrameSchema(
 
 `month` es el primer día del mes; nulo = mes sin dato en la fuente.
 """
+
+
+_ELEMENTS = ("au_ppb", "ag_ppm", "as_ppm", "cu_ppm", "zn_ppm")
+_LENGTH = pa.Column(float, pa.Check.ge(0))
+
+COMPOSITES = pa.DataFrameSchema(
+    {
+        "hole_id": pa.Column(str),
+        "run_id": pa.Column("int64", pa.Check.ge(0)),
+        "domain": pa.Column(str),
+        "depth_from": pa.Column(float, pa.Check.ge(0)),
+        "depth_to": pa.Column(float),
+        "length": pa.Column(float, pa.Check.gt(0)),
+        "x_mid": _COORD,
+        "y_mid": _COORD,
+        "z_mid": _COORD,
+        **{c: _GRADE for e in _ELEMENTS for c in (e, f"{e}_cap")},
+        **{f"len_{e}": _LENGTH for e in _ELEMENTS},
+        "n_samples": pa.Column("int64", pa.Check.ge(0)),
+        "length_coverage": pa.Column(float, pa.Check.in_range(0, 1 + 1e-9)),
+        "was_capped": pa.Column(bool),
+        "estimable": pa.Column(bool),
+    },
+    checks=[
+        pa.Check(_positive_length, name="depth_to_mayor_que_depth_from"),
+        pa.Check(_length_matches, name="length_igual_a_to_menos_from"),
+        pa.Check(_no_overlaps, name="sin_traslapes", element_wise=False),
+        pa.Check(
+            lambda df: (df["au_ppb_cap"] <= df["au_ppb"] + 1e-9) | df["au_ppb"].isna(),
+            name="ley_con_tope_no_supera_sin_tope",
+        ),
+    ],
+    strict=True,
+    ordered=True,
+    unique=["hole_id", "depth_from"],
+    name="composites",
+)
+"""Compósitos de largo regular por dominio de estimación (tarea 3.3), `composites_<L>m`.
+
+Leyes ponderadas por el largo ensayado (Au en ppb con censurados imputados; Ag, As, Cu, Zn en
+ppm); `<elemento>_cap` con los topes de la EDA; `len_<elemento>` = m ensayados de cada elemento;
+`length_coverage` = fracción del largo con ensayo de Au; NaN = sin ensayo.
+"""

@@ -189,3 +189,11 @@ def test_property_metal_is_conserved_and_contacts_are_never_crossed(
     assert (out["length"] < 1.5 * length_m + 1e-9).all()
     runs = out.groupby(["hole_id", "run_id"])["length"].transform("size")
     assert (out.loc[runs >= 2, "length"] >= 0.75 * length_m - 1e-9).all()
+
+
+def test_intervals_without_domain_give_no_composites() -> None:
+    out = composites(frame([("H1", 0, 2, None, 1.0)]), length_m=2.0)
+    assert out.empty
+    assert "estimable" in out.columns
+    balance = metal_balance(frame([("H1", 0, 2, None, 1.0)]), out, ELEMENTS)
+    assert balance.empty
