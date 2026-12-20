@@ -374,6 +374,7 @@ kernel: linear
 neighbors: 48
 smoothing: 1.0
 folds: 5
+mesh_smoothing: 10
 """
 
 
@@ -396,7 +397,8 @@ def test_load_solids_config(tmp_path: Path) -> None:
         ("neighbors: 48", "neighbors: 2"),
         ("smoothing: 1.0", "smoothing: -0.5"),
         ("folds: 5", "folds: 1"),
-        ("folds: 5", "folds: 5\nextra: 1"),
+        ("mesh_smoothing: 10", "mesh_smoothing: -1"),
+        ("mesh_smoothing: 10", "mesh_smoothing: 10\nextra: 1"),
     ],
 )
 def test_invalid_solids_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:

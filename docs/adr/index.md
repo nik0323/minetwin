@@ -31,3 +31,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 024 | [Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario](024-decisiones-datos-usuario.md) | aceptado |
 | 025 | [Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256](025-datos-externos.md) | aceptado |
 | 026 | [Visor 3D v1 con Plotly en vez de stpyvista](026-visor-3d-plotly.md) | aceptado |
+| 027 | [Sólidos de dominio con RBF de distancia con signo, scipy + scikit-image y VTK propio](027-solidos-implicitos-vtk-propio.md) | aceptado |

@@ -8,7 +8,8 @@ Método (diseño en `docs/superpowers/specs/2026-12-20-solidos-dominio-design.md
 3. **Partición** (`partition_level`): en cada celda gana el dominio de menor distancia; el sólido
    de `d` es la isosuperficie 0 de `f_d − min_{o≠d} f_o`. Fuera del volumen modelado (celdas a más
    de `mask_m` de una muestra) no hay sólido.
-4. **Superficies** por marching cubes (`extract_solid`), cerradas con un borde de relleno.
+4. **Superficies** por marching cubes (`extract_solid`), cerradas con un borde de relleno y
+   suavizadas por Taubin (`smooth_mesh`, solo visual).
 5. **Validación por sondajes** (`cross_validate`): GroupKFold por sondaje frente a la línea base de
    vecino más cercano.
 """
@@ -21,6 +22,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 from scipy.interpolate import RBFInterpolator
+from scipy.sparse import coo_matrix, diags
 from scipy.spatial import KDTree
 from skimage.measure import marching_cubes
 
@@ -148,8 +150,6 @@ def fit_fields(
     Returns:
         Campos interpolados `(t, k)` (m).
     """
-    if len(targets) == 0:
-        return np.empty((0, values.shape[1]))
     rbf = RBFInterpolator(
         points,
         values,
@@ -196,10 +196,43 @@ def extract_solid(level: FloatArray, grid: Grid) -> TriangleMesh:
     padded = np.pad(level, 1, constant_values=outside)
     vertices, faces, _, _ = marching_cubes(padded, level=0.0, spacing=(grid.cell_m,) * 3)
     vertices = vertices + grid.origin - grid.cell_m
-    mesh = TriangleMesh(vertices.astype(np.float64), faces.astype(np.int64))
-    if mesh.volume() < 0:
-        mesh = TriangleMesh(mesh.vertices, mesh.faces[:, ::-1].copy())
-    return mesh
+    # Con el campo negativo adentro, el gradiente apunta hacia afuera y marching cubes
+    # ("descent") orienta los triángulos con la normal hacia afuera (volumen positivo).
+    return TriangleMesh(vertices.astype(np.float64), faces.astype(np.int64))
+
+
+def smooth_mesh(
+    mesh: TriangleMesh, iterations: int, lam: float = 0.5, mu: float = -0.53
+) -> TriangleMesh:
+    """Suavizado de Taubin: alterna un paso que encoge (`lam`) y uno que expande (`mu`).
+
+    Quita el escalonado de marching cubes sin el encogimiento del suavizado laplaciano simple.
+    No cambia la conectividad.
+
+    Args:
+        mesh: malla a suavizar (m).
+        iterations: pasadas (cada una = un paso `lam` y un paso `mu`).
+        lam: factor del paso que encoge (adimensional, 0–1).
+        mu: factor del paso que expande (adimensional, negativo, `|mu| > lam`).
+
+    Returns:
+        Malla con los vértices movidos.
+    """
+    if iterations == 0 or mesh.n_faces == 0:
+        return mesh
+    n = mesh.n_vertices
+    a, b, c = mesh.faces.T
+    rows = np.concatenate([a, b, b, c, c, a])
+    cols = np.concatenate([b, a, c, b, a, c])
+    adjacency = coo_matrix((np.ones(len(rows)), (rows, cols)), shape=(n, n)).tocsr()
+    adjacency.data[:] = 1.0  # aristas compartidas por dos triángulos cuentan una vez
+    degree = np.asarray(adjacency.sum(axis=1)).ravel()
+    average = diags(1.0 / np.maximum(degree, 1.0)) @ adjacency
+    vertices = mesh.vertices.copy()
+    for _ in range(iterations):
+        for factor in (lam, mu):
+            vertices = vertices + factor * (average @ vertices - vertices)
+    return TriangleMesh(vertices, mesh.faces)
 
 
 def hole_folds(holes: NDArray[np.str_], folds: int, seed: int) -> IntArray:
@@ -325,7 +358,7 @@ def build_solids(
     rows = []
     for j, domain in enumerate(domains):
         level = partition_level(fields, j, mask, config.cap_m).reshape(grid.shape)
-        mesh = extract_solid(level, grid)
+        mesh = smooth_mesh(extract_solid(level, grid), config.mesh_smoothing)
         meshes[domain] = mesh
         mine = truth == j
         cells = int((winner == j).sum())

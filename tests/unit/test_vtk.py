@@ -65,7 +65,10 @@ def test_mesh_volume_and_area_of_unit_cube_corner() -> None:
     "text",
     [
         "no es vtk\n",
-        "# vtk DataFile Version 3.0\nt\nBINARY\nDATASET POLYDATA\n",
+        "# vtk DataFile Version 3.0\nt\nBINARY\nDATASET POLYDATA\nPOINTS 0 double\n",
+        "# vtk DataFile Version 3.0\nt\nASCII\nDATASET POLYDATA\nVERTICES 0 0\n",
+        "# vtk DataFile Version 3.0\nt\nASCII\nDATASET POLYDATA\nPOINTS 3 double\n"
+        "0 0 0 1 0 0 0 1 0\nPOLYGONS 1 4\n4 0 1 2\n",
         "# vtk DataFile Version 3.0\nt\nASCII\nDATASET POLYDATA\nPOINTS 3 double\n0 0 0\n",
         "# vtk DataFile Version 3.0\nt\nASCII\nDATASET POLYDATA\nPOINTS 3 double\n"
         "0 0 0 1 0 0 0 1 0\nPOLYGONS 1 5\n4 0 1 2 2\n",

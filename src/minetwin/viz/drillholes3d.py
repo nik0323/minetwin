@@ -9,7 +9,7 @@ Unidades: profundidades y coordenadas X/Y en m; Z en msnm; Au en g/t (`au_gpt = 
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -391,8 +391,9 @@ def drillhole_figure(
     color_by: ColorBy,
     colors: Mapping[str, str],
     bounds: Bounds | None = None,
+    layers: Sequence[go.Mesh3d] = (),
 ) -> go.Figure:
-    """Escena 3D: trazas de contexto, tramos coloreados y collares.
+    """Escena 3D: trazas de contexto, tramos coloreados, capas (sólidos) y collares.
 
     Args:
         segments: tramos filtrados (`build_segments` + `filter_segments`).
@@ -402,6 +403,8 @@ def drillhole_figure(
         colors: dominio → color (`minetwin.viz.theme.domain_colors`).
         bounds: encuadre (`focus_bounds`); `None` = extensión completa. En ambos casos la escena
             conserva las proporciones reales.
+        layers: mallas adicionales (p. ej. `minetwin.viz.solids.solid_traces`), dibujadas
+            después de los tramos.
 
     Returns:
         Figura Plotly.
@@ -411,6 +414,7 @@ def drillhole_figure(
         data += _grade_traces(segments)
     else:
         data += _domain_traces(segments, colors)
+    data += list(layers)
     data.append(_collar_trace(summary))
     axis = {
         "backgroundcolor": BASALT,

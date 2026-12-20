@@ -15,10 +15,18 @@ from minetwin.geology.implicit import (
     make_grid,
     partition_level,
     signed_distances,
+    smooth_mesh,
 )
 
 CONFIG = SolidsConfig(
-    cell_m=5.0, cap_m=20.0, mask_m=15.0, kernel="linear", neighbors=16, smoothing=0.0, folds=3
+    cell_m=5.0,
+    cap_m=20.0,
+    mask_m=15.0,
+    kernel="linear",
+    neighbors=16,
+    smoothing=0.0,
+    folds=3,
+    mesh_smoothing=0,
 )
 
 
@@ -193,3 +201,22 @@ def test_build_solids_with_few_holes_uses_fewer_folds_or_skips_validation() -> N
     assert single.overall["folds"] == 0
     assert np.isnan(single.overall["cv_accuracy"])
     assert single.summary["cv_accuracy"].isna().all()
+
+
+def test_smooth_mesh_rounds_a_blocky_sphere_and_keeps_its_volume() -> None:
+    grid = Grid(origin=np.zeros(3), cell_m=4.0, shape=(16, 16, 16))
+    blocky = extract_solid(np.sign(sphere_level(grid, np.array([30.0, 30.0, 30.0]), 22.0)), grid)
+    smooth = smooth_mesh(blocky, iterations=20)
+    np.testing.assert_array_equal(smooth.faces, blocky.faces)
+    assert smooth.volume() == pytest.approx(blocky.volume(), rel=0.05)
+    assert smooth.area() < blocky.area()
+    radii = np.linalg.norm(smooth.vertices - 30.0, axis=1)
+    assert radii.std() < np.linalg.norm(blocky.vertices - 30.0, axis=1).std()
+
+
+def test_smooth_mesh_with_no_iterations_or_empty_mesh_is_unchanged() -> None:
+    grid = Grid(origin=np.zeros(3), cell_m=2.0, shape=(10, 10, 10))
+    mesh = extract_solid(sphere_level(grid, np.array([9.0, 9.0, 9.0]), 6.0), grid)
+    np.testing.assert_array_equal(smooth_mesh(mesh, iterations=0).vertices, mesh.vertices)
+    empty = extract_solid(np.ones(grid.shape), grid)
+    assert smooth_mesh(empty, iterations=5).n_vertices == 0

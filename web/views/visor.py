@@ -17,6 +17,7 @@ from minetwin.viz.drillholes3d import (
 GRADE_STEPS: Final = (0.0, 0.1, 0.3, 0.5, 1.0, 3.0, 10.0)
 COLOR_MODES: Final[dict[str, ColorBy]] = {"Ley de Au": "au", "Dominio": "domain"}
 FRAMES: Final = ("Núcleo", "Todo")
+DEFAULT_SOLIDS: Final = ("BX",)
 
 
 def _number(value: float, digits: int = 0) -> str:
@@ -31,6 +32,7 @@ except FileNotFoundError as exc:
     st.error(f"Faltan las tablas del visor. {exc}")
     st.stop()
 cutoff = ui.cutoff_gpt(root)
+available_solids = list(ui.solids(root))
 
 with st.sidebar:
     mode = st.segmented_control("Colorear por", list(COLOR_MODES), default="Ley de Au", key="mode")
@@ -56,6 +58,19 @@ with st.sidebar:
         help="El núcleo deja fuera de cuadro los pocos sondajes alejados del resto, como la serie "
         "de collares con coordenadas sospechosas (regla Q12 de calidad).",
     )
+    solid_choice = (
+        st.pills(
+            "Sólidos de dominio",
+            available_solids,
+            selection_mode="multi",
+            default=[d for d in DEFAULT_SOLIDS if d in available_solids],
+            key="solids",
+            help="Volúmenes modelados entre sondajes, por dominio de estimación (BX brecha, SK "
+            "skarn, MB mármol y carbonatos, QDP pórfido, CL clásticos, NR). Tarea 3.2.",
+        )
+        if available_solids
+        else []
+    )
     min_au = st.select_slider(
         "Ley mínima de Au",
         options=GRADE_STEPS,
@@ -79,7 +94,8 @@ st.title("Visor de sondajes")
 st.html(
     f'<p class="mt-lede">{len(data.collars)} sondajes de un proyecto aurífero con firma Au-Ag-As, '
     "desurveyados por curvatura mínima. Gira la escena con el mouse, acerca con la rueda y pasa "
-    "sobre un tramo para ver su ley, profundidad y dominio.</p>"
+    "sobre un tramo para ver su ley, profundidad y dominio. Los sólidos muestran los dominios de "
+    "estimación modelados entre sondajes.</p>"
 )
 
 figure = ui.scene_figure(
@@ -89,6 +105,7 @@ figure = ui.scene_figure(
     domain_key,
     float(min_au),
     frame != FRAMES[1],
+    tuple(d for d in available_solids if d in (solid_choice or ())),
 )
 st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="scene")
 

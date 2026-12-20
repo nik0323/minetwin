@@ -28,7 +28,9 @@ manual de sólidos. **Anti-objetivo:** un sólido "bonito" sin medir su error.
 - **Volumen modelado:** celdas a menos de `mask_m` de alguna muestra `[SUPUESTO]`. Más lejos no hay
   información y no se dibuja nada (la serie de collares de Q12 queda como islas pequeñas).
 - **Superficies:** marching cubes (`skimage.measure.marching_cubes`) sobre la grilla de `cell_m`
-  `[SUPUESTO: 20 m]`, con un borde de relleno para que cada sólido quede cerrado.
+  `[SUPUESTO: 20 m]`, con un borde de relleno para que cada sólido quede cerrado, y suavizado de
+  Taubin `[SUPUESTO: 10 pasadas]` para quitar el escalonado de las celdas (solo visual: volúmenes y
+  validación salen de la partición en celdas).
 - **Validación por sondajes (GroupKFold):** los sondajes se reparten en `folds` grupos al azar con
   semilla del proyecto; se ajusta sin un grupo y se predice el dominio en sus muestras. Se reporta
   el acierto ponderado por largo, global y por dominio, frente a una línea base de vecino más

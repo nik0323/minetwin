@@ -86,4 +86,5 @@ nav:
       - "024 Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario": adr/024-decisiones-datos-usuario.md
       - "025 Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256": adr/025-datos-externos.md
       - "026 Visor 3D v1 con Plotly en vez de stpyvista": adr/026-visor-3d-plotly.md
+      - "027 Sólidos de dominio con RBF de distancia con signo, scipy + scikit-image y VTK propio": adr/027-solidos-implicitos-vtk-propio.md
   - Referencia del código: referencia.md

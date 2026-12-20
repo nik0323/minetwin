@@ -21,3 +21,6 @@ neighbors: 48
 smoothing: 200.0
 # [SUPUESTO: 5 grupos de sondajes (GroupKFold, CLAUDE.md: nada de validación aleatoria).]
 folds: 5
+# [SUPUESTO: 10 pasadas de Taubin (λ = 0.5, μ = −0.53) quitan el escalonado de las celdas de 20 m
+#  sin encoger el sólido; es solo visual: volúmenes y validación salen de la partición en celdas.]
+mesh_smoothing: 10

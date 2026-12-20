@@ -11,10 +11,12 @@ from streamlit.testing.v1 import AppTest
 from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
 from minetwin.io.parquet import write_parquet_atomic
+from minetwin.io.vtk import write_vtk_polydata
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
 from tests.unit.test_domain_validation import _merged as domain_merged
 from tests.unit.test_viewer_data import _gold
+from tests.unit.test_viz_solids import tetra
 
 ROOT = find_project_root(Path(__file__).parent)
 APP = ROOT / "web" / "app.py"
@@ -46,6 +48,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         write_parquet_atomic(table, gold / f"{name}.parquet")
     monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
     st.cache_data.clear()
+    st.cache_resource.clear()
     return tmp_path
 
 
@@ -98,6 +101,29 @@ def test_empty_selection_renders(project: Path) -> None:
     app.pills(key="domains").set_value([]).run()
     assert not app.exception
     assert "—" in _html(app)
+
+
+def test_viewer_without_solids_has_no_solid_control(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not app.exception
+    assert not [p for p in app.get("button_group") if p.proto.label == "Sólidos de dominio"]
+
+
+def test_viewer_draws_domain_solids(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    write_vtk_polydata(tetra(), gold / "solids" / "BX.vtk", "BX")
+    write_vtk_polydata(tetra(20.0), gold / "solids" / "MB.vtk", "MB")
+    pd.DataFrame({"domain": ["BX", "MB"], "volume_m3": [1.0e6, 2.0e6], "faces": [4, 4]}).to_parquet(
+        gold / "domain_solids.parquet"
+    )
+    st.cache_resource.clear()
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not app.exception
+    assert app.pills(key="solids").value == ["BX"]  # brecha encendida por defecto
+    app.pills(key="solids").set_value(["BX", "MB"]).run()
+    assert not app.exception
+    app.pills(key="solids").set_value([]).run()
+    assert not app.exception
 
 
 def test_domains_page_renders(project: Path) -> None:

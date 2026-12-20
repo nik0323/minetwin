@@ -19,7 +19,14 @@ from minetwin.geology.solids_io import (
 from minetwin.io.vtk import read_vtk_polydata
 
 CONFIG = SolidsConfig(
-    cell_m=5.0, cap_m=20.0, mask_m=15.0, kernel="linear", neighbors=16, smoothing=0.0, folds=3
+    cell_m=5.0,
+    cap_m=20.0,
+    mask_m=15.0,
+    kernel="linear",
+    neighbors=16,
+    smoothing=0.0,
+    folds=3,
+    mesh_smoothing=2,
 )
 
 
@@ -80,7 +87,7 @@ def test_main_writes_table_vtk_and_report(
         (configs / name).write_text((root / "configs" / name).read_text(encoding="utf-8"), "utf-8")
     (configs / "solids.yaml").write_text(
         "cell_m: 5.0\ncap_m: 20.0\nmask_m: 15.0\nkernel: linear\nneighbors: 16\n"
-        "smoothing: 0.0\nfolds: 3\n",
+        "smoothing: 0.0\nfolds: 3\nmesh_smoothing: 2\n",
         encoding="utf-8",
     )
     assert main(["--root", str(tmp_path)]) == 1
