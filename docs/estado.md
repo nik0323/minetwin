@@ -4,10 +4,11 @@
 > Última actualización: 2026-12-20
 
 ## Posición actual
-- **Fase activa:** 3 — Dominios y compósitos (`docs/PLAN_MAESTRO.md` §10, §6 M2–M3).
-- **Tarea activa:** 3.3 — Compósitos por dominio; test de conservación de metal. Falta el diseño
-  corto en `docs/superpowers/specs/2026-12-20-compositos-design.md`; rama `feat/3.3-compositos`.
-- 3.2 integrada en `master` por fast-forward (PR #16, 20439bf), CI verde.
+- **Fase activa:** 4 — Geoestadística núcleo (`docs/PLAN_MAESTRO.md` §10, §6 M4–M5).
+- **Tarea activa:** 4.1 — Variografía propia + validación contra scikit-gstat; página de
+  variografía. Falta el diseño corto. Entrada: `composites_2m` (estimables).
+- Fase 3 cerrada en la rama `feat/3.3-compositos` (3.3; PR pendiente de merge). 3.2 integrada en
+  `master` por fast-forward (PR #16, 20439bf), CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
 - Fase 2 cerrada: PR #13 (2.5) y #14 (2.6) integrados en `master` (01f6246), CI verde.
 
@@ -315,6 +316,36 @@
   - Menores diferidos: la distancia con signo se mide a lo largo del sondaje, no en 3D; el acierto
     por dominio es sensibilidad (no precisión); el volumen de la malla suavizada es 5–10 % menor
     que el de la partición en el borde de la máscara.
+
+- 2026-12-20: **tarea 3.3 cerrada** (rama `feat/3.3-compositos`; diseño en
+  `docs/superpowers/specs/2026-12-20-compositos-design.md`). `configs/composites.yaml`
+  (`CompositesConfig`: largos 2, 4 y 6 m, principal 2 m, `min_coverage` 0.5,
+  `min_length_fraction` 0.5, todo `[SUPUESTO]`), `minetwin.drillholes.compositing` (tramos de
+  dominio de estimación, mejor ajuste n = max(1, ⌊T/L + ½⌋), ley ponderada por largo ensayado
+  con y sin tope, `n_samples` por `sample_id`, balance de metal por dominio y control
+  independiente por metal acumulado), `minetwin.drillholes.compositing_io` (Au censurado DL/2,
+  topes de la EDA por litología, punto medio 3D, esquema pandera `composites_schema`, tablas gold
+  `composites_{2,4,6}m`, `composite_stats`, `composite_metal_balance`, `reports/compositos.md`,
+  `make composites`; no escribe nada si el metal no se conserva) y multi-asset Dagster
+  `composites` con check bloqueante `conserva_metal` sobre `composites_2m`. Tests de propiedades
+  (hypothesis): metal conservado y ningún compósito cruza un contacto, con huecos tolerados,
+  ensayos parciales y muestras partidas. 666 tests, cobertura 100 %; `make pipeline`
+  RUN_SUCCESS. **DoD de la Fase 3 cumplido** (sólidos en 3D, compósitos gold con tests).
+- **Resultados de la 3.3:**
+  - 2 m: 33 987 compósitos (33 076 estimables); 4 m: 17 184; 6 m: 11 623. Error de metal
+    1.6e-16 (balance) y 6.1e-16 (acumulado). Queda fuera el 0.04 % del metal de Au (tramos sin
+    litología).
+  - Efecto de soporte (Au con tope, CV muestras → 6 m): BX 1.57 → 1.39, MB 2.37 → 2.01,
+    SK 3.19 → 2.56, QDP 4.07 → 3.58, CL 9.42 → 8.25; la media se mantiene.
+  - Para la Fase 4: CL y MB mezclan topes de Au distintos por litología (CL: Coarse 1 251 frente a
+    Fine 15 797 ppb; MB: Marble 3 287 frente a Carbonates 2 265); revisar topes por dominio de
+    estimación. La cobertura de `estimable` mira solo Au: para Zn hay 1 361 compósitos de 2 m
+    estimables con menos de 50 % ensayado (filtrar por `len_<elemento>`).
+  - Revisión final (revisor nuevo, "con correcciones"; corregidas con tests): el check "bloqueante"
+    se evaluaba después de escribir y colgaba de una tabla sin dependientes; el balance por
+    dominio era casi tautológico (se agregó el control por metal acumulado); `n_samples` contaba
+    piezas de muestra; compósitos de 0.23 m eran estimables; traslapes de redondeo; estadística
+    por soporte sobre poblaciones distintas; esquema con elementos fijos.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
