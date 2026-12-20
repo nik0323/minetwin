@@ -10,8 +10,8 @@ Método (diseño en `docs/superpowers/specs/2026-12-20-solidos-dominio-design.md
    de `mask_m` de una muestra) no hay sólido.
 4. **Superficies** por marching cubes (`extract_solid`), cerradas con un borde de relleno y
    suavizadas por Taubin (`smooth_mesh`, solo visual).
-5. **Validación por sondajes** (`cross_validate`): GroupKFold por sondaje frente a la línea base de
-   vecino más cercano.
+5. **Validación por plataformas** (`cross_validate`): GroupKFold por plataforma (sondajes con
+   collares a menos de `pad_m`, `pad_groups`) frente a la línea base de vecino más cercano.
 """
 
 from collections.abc import Sequence
@@ -23,6 +23,7 @@ import pandas as pd
 from numpy.typing import NDArray
 from scipy.interpolate import RBFInterpolator
 from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import KDTree
 from skimage.measure import marching_cubes
 
@@ -41,6 +42,9 @@ SUMMARY_COLUMNS: Final = (
     "cv_accuracy",
     "nn_accuracy",
 )
+
+_MIN_SAMPLES: Final = 4
+"""Mínimo de muestras de la RBF con polinomio de grado 1 en 3D (núcleos `linear`, `cubic`, ...)."""
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -149,7 +153,12 @@ def fit_fields(
 
     Returns:
         Campos interpolados `(t, k)` (m).
+
+    Raises:
+        ValueError: con menos de 4 muestras (el polinomio de grado 1 no queda determinado).
     """
+    if len(points) < _MIN_SAMPLES:
+        raise ValueError(f"la RBF necesita al menos {_MIN_SAMPLES} muestras, hay {len(points)}")
     rbf = RBFInterpolator(
         points,
         values,
@@ -235,48 +244,77 @@ def smooth_mesh(
     return TriangleMesh(vertices, mesh.faces)
 
 
-def hole_folds(holes: NDArray[np.str_], folds: int, seed: int) -> IntArray:
-    """Grupo de validación de cada muestra: los sondajes se reparten al azar en `folds` grupos.
+def pad_groups(samples: pd.DataFrame, pad_m: float) -> NDArray[np.str_]:
+    """Plataforma de cada muestra: sondajes cuyos collares quedan a menos de `pad_m` entre sí.
+
+    El collar de cada sondaje se aproxima por su muestra más somera. Dos sondajes van a la misma
+    plataforma si sus collares están a `pad_m` o menos, de forma transitiva (componentes
+    conexas). Así los sondajes en abanico desde un mismo collar no se separan en la validación.
 
     Args:
-        holes: sondaje de cada muestra.
-        folds: número de grupos.
+        samples: `hole_id`, `depth_from` (m) y `x_mid`, `y_mid`, `z_mid` (m, m, msnm).
+        pad_m: distancia máxima entre collares de una plataforma (m).
+
+    Returns:
+        Identificador de plataforma (`P000`, `P001`, …) de cada muestra, en el orden de las filas.
+    """
+    first = samples.sort_values(["hole_id", "depth_from"]).groupby("hole_id", sort=True).head(1)
+    holes = first["hole_id"].astype(str).to_numpy()
+    collars = first[list(COORDS)].to_numpy(dtype=np.float64)
+    pairs = KDTree(collars).query_pairs(pad_m, output_type="ndarray")
+    graph = coo_matrix(
+        (np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(holes), len(holes))
+    )
+    _, label = connected_components(graph, directed=False)
+    pad_of = dict(zip(holes, (f"P{k:03d}" for k in label), strict=True))
+    return np.asarray([pad_of[h] for h in samples["hole_id"].astype(str)], dtype=np.str_)
+
+
+def group_folds(groups: NDArray[np.str_], folds: int, seed: int) -> IntArray:
+    """Grupo de validación de cada muestra: los grupos espaciales se reparten al azar en `folds`.
+
+    Args:
+        groups: grupo espacial (plataforma o sondaje) de cada muestra.
+        folds: número de grupos de validación.
         seed: semilla (`minetwin.utils.seeds.derive_seed`).
 
     Returns:
-        Grupo (0 … folds−1) de cada muestra; todas las muestras de un sondaje comparten grupo.
+        Grupo de validación (0 … folds−1) de cada muestra; las muestras de un mismo grupo espacial
+        comparten grupo de validación.
 
     Raises:
-        ValueError: si hay menos sondajes que grupos.
+        ValueError: si hay menos grupos espaciales que grupos de validación.
     """
-    unique = np.unique(holes)
+    unique = np.unique(groups)
     if len(unique) < folds:
-        raise ValueError(f"hay {len(unique)} sondajes para {folds} grupos de validación")
+        raise ValueError(
+            f"hay {len(unique)} plataformas o sondajes para {folds} grupos de validación"
+        )
     rng = np.random.default_rng(seed)
-    of_hole = rng.permutation(len(unique)) % folds
-    return of_hole[np.searchsorted(unique, holes)].astype(np.int64)
+    of_group = rng.permutation(len(unique)) % folds
+    return of_group[np.searchsorted(unique, groups)].astype(np.int64)
 
 
 def cross_validate(
     points: FloatArray,
     distances: FloatArray,
-    holes: NDArray[np.str_],
+    groups: NDArray[np.str_],
     config: SolidsConfig,
     seed: int,
 ) -> tuple[IntArray, IntArray]:
-    """Dominio predicho en cada muestra con su sondaje fuera del ajuste (GroupKFold).
+    """Dominio predicho en cada muestra con su grupo espacial fuera del ajuste (GroupKFold).
 
     Args:
         points: coordenadas de las muestras `(n, 3)` (m).
         distances: distancias con signo `(n, k)` (m).
-        holes: sondaje de cada muestra.
+        groups: grupo espacial de cada muestra (plataforma, `pad_groups`).
         config: parámetros del modelo y número de grupos.
-        seed: semilla del reparto de sondajes.
+        seed: semilla del reparto de grupos.
 
     Returns:
         `(rbf, nn)`: columna de dominio predicha por el modelo y por el vecino más cercano.
     """
-    fold = hole_folds(holes, config.folds, seed)
+    fold = group_folds(groups, config.folds, seed)
     observed = distances.argmin(axis=1)
     rbf = np.empty(len(points), dtype=np.int64)
     nn = np.empty(len(points), dtype=np.int64)
@@ -298,10 +336,12 @@ class SolidsResult:
         meshes: dominio → malla cerrada (vacía si el dominio no gana ninguna celda).
         summary: una fila por dominio (`SUMMARY_COLUMNS`): volumen (m³) y celdas de la
             partición, tamaño de la malla, muestras y metros, y acierto ponderado por largo con
-            validación por sondajes (modelo y vecino más cercano; NaN sin muestras).
-        overall: aciertos globales (fracción; NaN con un solo sondaje), grupos de validación
-            usados (`folds`, a lo sumo uno por sondaje; 0 = sin validación), volumen modelado (m³)
-            y celdas modeladas.
+            validación por plataformas (modelo y vecino más cercano; NaN sin muestras).
+        overall: aciertos globales ponderados por largo (`cv_accuracy`, `nn_accuracy`) y
+            balanceados, promedio simple del acierto de cada dominio con muestras
+            (`cv_balanced`, `nn_balanced`), en fracción (NaN sin validación); plataformas
+            (`pads`), grupos de validación usados (`folds`, a lo sumo uno por plataforma;
+            0 = sin validación), volumen modelado (m³) y celdas modeladas.
         grid: grilla usada.
     """
 
@@ -326,7 +366,7 @@ def build_solids(
             `x_mid`, `y_mid`, `z_mid` (m, m, msnm) del punto medio de cada muestra.
         domains: dominios a modelar (orden del resumen).
         config: `configs/solids.yaml`.
-        seed: semilla de la validación por sondajes.
+        seed: semilla de la validación por plataformas.
 
     Returns:
         Mallas, resumen por dominio y cifras globales.
@@ -341,15 +381,20 @@ def build_solids(
     fields[mask] = fit_fields(points, distances, centres[mask], config)
     winner = np.where(mask, fields.argmin(axis=1), -1)
 
-    holes = np.asarray(samples["hole_id"].astype(str), dtype=np.str_)
-    folds = min(config.folds, len(np.unique(holes)))
+    groups = pad_groups(samples, config.pad_m)
+    folds = min(config.folds, len(np.unique(groups)))
     truth = np.array([list(domains).index(d) for d in samples["domain"].astype(str)])
     length = (samples["depth_to"] - samples["depth_from"]).to_numpy(dtype=np.float64)
     if folds >= 2:
+        fold = group_folds(groups, folds, seed)
+        smallest_train = min(int((fold != k).sum()) for k in range(folds))
+        if smallest_train < _MIN_SAMPLES:
+            folds = 0  # algún ajuste quedaría con menos muestras de las que pide la RBF
+    if folds >= 2:
         cv_config = config.model_copy(update={"folds": folds})
-        rbf, nn = cross_validate(points, distances, holes, cv_config, seed)
+        rbf, nn = cross_validate(points, distances, groups, cv_config, seed)
         scored = np.ones(len(truth), dtype=bool)
-    else:  # un solo sondaje: no hay con qué validar
+    else:  # una sola plataforma o muy pocas muestras: no hay con qué validar
         rbf = nn = np.full(len(truth), -1, dtype=np.int64)
         scored = np.zeros(len(truth), dtype=bool)
     cell_volume = config.cell_m**3
@@ -376,9 +421,13 @@ def build_solids(
             )
         )
     summary = pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS))
+    present = summary[summary["samples"] > 0]
     overall = {
         "cv_accuracy": _weighted_hits(rbf == truth, length * scored),
         "nn_accuracy": _weighted_hits(nn == truth, length * scored),
+        "cv_balanced": float(present["cv_accuracy"].mean()),
+        "nn_balanced": float(present["nn_accuracy"].mean()),
+        "pads": float(len(np.unique(groups))),
         "folds": float(folds if folds >= 2 else 0),
         "modelled_m3": float(mask.sum()) * cell_volume,
         "cells": float(mask.sum()),

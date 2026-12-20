@@ -486,8 +486,11 @@ class SolidsConfig(_FrozenModel):
             al menos `cell_m`.
         kernel: núcleo RBF sin escala (`linear`, `thin_plate_spline` o `cubic`).
         neighbors: muestras vecinas que usa la RBF en cada punto (≥ 4).
-        smoothing: suavizado de la RBF (m², ≥ 0; 0 = interpola exacto).
-        folds: grupos de sondajes de la validación cruzada (≥ 2).
+        smoothing: suavizado de la RBF (≥ 0; 0 = interpola exacto). Se suma a la diagonal de la
+            matriz del núcleo; con `linear` está en m, como la distancia.
+        folds: grupos de plataformas de la validación cruzada (≥ 2).
+        pad_m: distancia máxima entre collares de una misma plataforma (m); los sondajes de una
+            plataforma van juntos en la validación.
         mesh_smoothing: iteraciones del suavizado de Taubin de las mallas (0 = sin suavizar).
     """
 
@@ -498,6 +501,7 @@ class SolidsConfig(_FrozenModel):
     neighbors: int = Field(ge=4)
     smoothing: float = Field(ge=0)
     folds: int = Field(ge=2)
+    pad_m: float = Field(ge=0)
     mesh_smoothing: int = Field(ge=0)
 
     @model_validator(mode="after")

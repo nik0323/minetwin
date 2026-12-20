@@ -20,8 +20,10 @@ manual de sólidos. **Anti-objetivo:** un sólido "bonito" sin medir su error.
   en ±`cap_m`; un sondaje sin contactos de `d` da ±`cap_m`. Es la forma estándar ("truncated signed
   distance") de llevar logueos a un campo continuo.
 - **Interpolación RBF** (`scipy.interpolate.RBFInterpolator`) de cada campo, núcleo `linear` con
-  `neighbors` vecinos y suavizado pequeño `[SUPUESTO, configs/solids.yaml]`. Con vecinos locales el
-  costo es lineal en el número de muestras (~35 000) y se evita resolver un sistema denso.
+  `neighbors` vecinos y suavizado `[SUPUESTO, configs/solids.yaml]`. Con vecinos locales el costo es
+  lineal en el número de muestras (~35 000) y se evita resolver un sistema denso. El suavizado
+  elegido (50) es grande frente al núcleo: el campo queda cerca de un ajuste lineal local por
+  mínimos cuadrados, que absorbe contactos ruidosos entre sondajes vecinos.
 - **Partición sin traslapes.** En cada celda de una grilla regular gana el dominio de menor distancia
   interpolada. El sólido de `d` es la isosuperficie 0 de `f_d − min_{o≠d} f_o`, así que dos sólidos
   no se traslapan y juntos llenan el volumen modelado.
@@ -31,11 +33,14 @@ manual de sólidos. **Anti-objetivo:** un sólido "bonito" sin medir su error.
   `[SUPUESTO: 20 m]`, con un borde de relleno para que cada sólido quede cerrado, y suavizado de
   Taubin `[SUPUESTO: 10 pasadas]` para quitar el escalonado de las celdas (solo visual: volúmenes y
   validación salen de la partición en celdas).
-- **Validación por sondajes (GroupKFold):** los sondajes se reparten en `folds` grupos al azar con
-  semilla del proyecto; se ajusta sin un grupo y se predice el dominio en sus muestras. Se reporta
-  el acierto ponderado por largo, global y por dominio, frente a una línea base de vecino más
-  cercano (la roca de la muestra más próxima). El prototipo da ~66 % frente a ~63 %: la geología es
-  compleja y el reporte lo dice tal cual.
+- **Validación por plataformas (GroupKFold):** los sondajes se agrupan en plataformas (collares a
+  `pad_m` o menos, de forma transitiva; 264 sondajes → 74 plataformas) y las plataformas se reparten
+  en `folds` grupos al azar con semilla del proyecto; se ajusta sin un grupo y se predice el dominio
+  en sus muestras. Agrupar solo por sondaje dejaba muestras casi coincidentes de sondajes en abanico
+  a ambos lados y daba un acierto optimista (68.7 % frente a 60.5 %; revisión de la 3.2). Se
+  reporta el acierto ponderado por largo y el balanceado (promedio por dominio), global y por
+  dominio, frente a una línea base de vecino más cercano. La geología es compleja y el reporte lo
+  dice tal cual.
 - **VTK propio, sin PyVista.** El export es VTK legacy ASCII `POLYDATA` (vértices y triángulos), que
   leen ParaView, PyVista y Leapfrog. Escribirlo cuesta 40 líneas; PyVista + VTK pesan ~150 MB y el
   visor ya es Plotly (ADR-026). Va con lector propio para el test de ida y vuelta y para la web.
@@ -44,7 +49,7 @@ manual de sólidos. **Anti-objetivo:** un sólido "bonito" sin medir su error.
 ## Salidas
 - `data/03_gold/solids/<DOM>.vtk` (un sólido por dominio, coordenadas del proyecto en m / msnm).
 - Tabla gold `domain_solids`: dominio, volumen (m³, por celdas), vértices, triángulos, metros de
-  muestra, acierto con validación por sondajes y de la línea base.
+  muestra, acierto con validación por plataformas y de la línea base.
 - `reports/solidos.md` con método, parámetros, volúmenes y validación; lleva el aviso académico.
 - Visor: control "Sólidos" (dominios de estimación; por defecto BX) que agrega cada sólido como
   malla semitransparente del color de su dominio, con el encuadre y los filtros de siempre.
@@ -54,7 +59,7 @@ manual de sólidos. **Anti-objetivo:** un sólido "bonito" sin medir su error.
 1. `configs/solids.yaml` + `SolidsConfig`.
 2. `minetwin.io.vtk` (malla, escritura y lectura) con tests.
 3. `minetwin.geology.implicit` (puro): distancias con signo, grilla, campos, partición,
-   superficies, validación por sondajes; con tests.
+   superficies, validación por plataformas; con tests.
 4. `minetwin.geology.solids_io` (tabla, VTK, reporte, CLI) + asset + `make solids`.
 5. Capa en el visor (`minetwin.viz.solids` + página) con test de humo y capturas.
 6. Datos reales, ADR-027, `estado.md`, revisión y PR.

@@ -13,11 +13,11 @@ from minetwin.viz.drillholes3d import (
     richest_hole,
     selection_summary,
 )
+from minetwin.viz.solids import solids_help
 
 GRADE_STEPS: Final = (0.0, 0.1, 0.3, 0.5, 1.0, 3.0, 10.0)
 COLOR_MODES: Final[dict[str, ColorBy]] = {"Ley de Au": "au", "Dominio": "domain"}
 FRAMES: Final = ("Núcleo", "Todo")
-DEFAULT_SOLIDS: Final = ("BX",)
 
 
 def _number(value: float, digits: int = 0) -> str:
@@ -32,7 +32,8 @@ except FileNotFoundError as exc:
     st.error(f"Faltan las tablas del visor. {exc}")
     st.stop()
 cutoff = ui.cutoff_gpt(root)
-available_solids = list(ui.solids(root))
+solids_version = ui.solids_version(root)
+available_solids = list(ui.solids(root, solids_version))
 
 with st.sidebar:
     mode = st.segmented_control("Colorear por", list(COLOR_MODES), default="Ley de Au", key="mode")
@@ -63,10 +64,9 @@ with st.sidebar:
             "Sólidos de dominio",
             available_solids,
             selection_mode="multi",
-            default=[d for d in DEFAULT_SOLIDS if d in available_solids],
+            default=available_solids[:1],  # el primer dominio de configs/domains.yaml (BX)
             key="solids",
-            help="Volúmenes modelados entre sondajes, por dominio de estimación (BX brecha, SK "
-            "skarn, MB mármol y carbonatos, QDP pórfido, CL clásticos, NR). Tarea 3.2.",
+            help=solids_help(ui.domains_config(root)),
         )
         if available_solids
         else []
@@ -106,6 +106,7 @@ figure = ui.scene_figure(
     float(min_au),
     frame != FRAMES[1],
     tuple(d for d in available_solids if d in (solid_choice or ())),
+    solids_version,
 )
 st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="scene")
 

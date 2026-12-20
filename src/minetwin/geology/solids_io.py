@@ -5,7 +5,8 @@ dominios de estimación (`configs/domains.yaml`). Modelo: `minetwin.geology.impl
 `configs/solids.yaml`. Salidas:
 
 - `data/03_gold/solids/<DOM>.vtk`: un sólido cerrado por dominio (VTK legacy, m y msnm).
-- gold `domain_solids`: volumen, tamaño de malla, muestras y aciertos de la validación por sondajes.
+- gold `domain_solids`: volumen, tamaño de malla, muestras y aciertos de la validación por
+  plataformas.
 - `reports/solidos.md`.
 """
 
@@ -76,8 +77,24 @@ def _domain_rows(summary: pd.DataFrame) -> list[str]:
     return rows
 
 
-def _notes(summary: pd.DataFrame) -> list[str]:
+def _versus(difference: float) -> str:
+    """Comparación con la línea base; menos de un punto porcentual es un empate."""
+    if abs(difference) < 0.01:
+        return "empata"
+    return "supera" if difference > 0 else "queda bajo"
+
+
+def _notes(summary: pd.DataFrame, overall: dict[str, float]) -> list[str]:
     notes = []
+    if overall["folds"] >= 2:
+        weighted = overall["cv_accuracy"] - overall["nn_accuracy"]
+        balanced = overall["cv_balanced"] - overall["nn_balanced"]
+        notes.append(
+            f"- Ponderado por metros, el modelo {_versus(weighted)} al vecino más cercano "
+            f"({weighted * 100:+.1f} puntos); en el promedio por dominio {_versus(balanced)} "
+            f"({balanced * 100:+.1f} puntos). El acierto por metros lo domina el dominio con más "
+            "metros."
+        )
     for r in summary.to_dict("records"):
         model, nearest = float(r["cv_accuracy"]), float(r["nn_accuracy"])
         if int(r["samples"]) == 0:
@@ -88,17 +105,29 @@ def _notes(summary: pd.DataFrame) -> list[str]:
                 f"({_pct(model)} frente a {_pct(nearest)}); "
                 "el sólido suaviza un dominio de cuerpos chicos o dispersos."
             )
-    return notes or ["- En todos los dominios el modelo iguala o supera al vecino más cercano."]
+    notes.append(
+        "- El acierto de cada dominio es la fracción de sus metros que el modelo predice bien "
+        "(sensibilidad); no mide cuánto se predice el dominio donde no está."
+    )
+    return notes
 
 
-def _validation_text(folds: float) -> str:
-    if folds < 2:
-        return "Hay un solo sondaje: no hay con qué validar el modelo."
+def _validation_text(overall: dict[str, float], config: SolidsConfig) -> str:
+    if overall["folds"] < 2:
+        return "No hay plataformas ni muestras suficientes para validar el modelo."
     return (
-        f"Los sondajes se reparten en {folds:.0f} grupos; cada grupo se predice con un modelo "
-        "ajustado sin él (GroupKFold). El acierto es la fracción de metros cuyo dominio predicho "
-        "coincide con el logueado. La línea base es el vecino más cercano: la roca de la muestra "
-        "más próxima de otro grupo."
+        f"Los sondajes se agrupan en {_n(overall['pads'])} plataformas (collares a "
+        f"{config.pad_m:g} m o menos, de forma transitiva) y las plataformas se reparten en "
+        f"{overall['folds']:.0f} grupos; cada grupo se predice con un modelo ajustado sin él "
+        "(GroupKFold). Agrupar por plataforma evita que sondajes en abanico desde un mismo collar, "
+        "con muestras casi coincidentes, queden a ambos lados de la validación. El acierto es la "
+        "fracción de metros cuyo dominio predicho coincide con el logueado; el balanceado es el "
+        "promedio simple del acierto de cada dominio. La línea base es el vecino más cercano: la "
+        "roca de la muestra más próxima de otro grupo.\n\n"
+        f"- Acierto del modelo: **{_pct(overall['cv_accuracy'])}** "
+        f"(balanceado {_pct(overall['cv_balanced'])}).\n"
+        f"- Acierto del vecino más cercano: {_pct(overall['nn_accuracy'])} "
+        f"(balanceado {_pct(overall['nn_balanced'])})."
     )
 
 
@@ -121,23 +150,21 @@ def build_solids_report(result: SolidsResult, config: SolidsConfig) -> str:
         "Para cada muestra y dominio de estimación se mide la distancia, a lo largo del sondaje, "
         "al contacto más cercano de ese dominio: negativa adentro, positiva afuera y truncada en "
         f"±{config.cap_m:g} m. Cada campo se interpola con una RBF local "
-        f"(núcleo `{config.kernel}`, {config.neighbors} vecinos, suavizado {config.smoothing:g}) "
+        f"(núcleo `{config.kernel}`, {config.neighbors} vecinos, suavizado {config.smoothing:g} m) "
         f"en una grilla de celdas de {config.cell_m:g} m ({nx} × {ny} × {nz}). En cada celda "
         "gana el dominio de menor distancia, así que los sólidos no se traslapan. Solo se modelan "
         f"las celdas a menos de {config.mask_m:g} m de una muestra. Las superficies salen por "
         f"marching cubes, se suavizan con {config.mesh_smoothing} pasadas de Taubin (solo visual: "
         "los volúmenes salen de las celdas) y se exportan a VTK "
         "(`data/03_gold/solids/<DOM>.vtk`).",
-        "## Validación por sondajes\n\n" + _validation_text(overall["folds"]) + "\n\n"
-        f"- Acierto del modelo: **{_pct(overall['cv_accuracy'])}**.\n"
-        f"- Acierto del vecino más cercano: {_pct(overall['nn_accuracy'])}.\n"
+        "## Validación por plataformas\n\n" + _validation_text(overall, config) + "\n"
         f"- Volumen modelado: {_n(overall['modelled_m3'] / 1e6, 1)} Mm³ "
         f"({_n(overall['cells'])} celdas).",
         "## Sólidos por dominio\n\n"
         "| Dominio | Volumen (Mm³) | Triángulos | Muestras | Metros | Acierto modelo | "
         "Acierto vecino |\n|---|---:|---:|---:|---:|---:|---:|\n"
         + "\n".join(_domain_rows(result.summary)),
-        "## Observaciones\n\n" + "\n".join(_notes(result.summary)),
+        "## Observaciones\n\n" + "\n".join(_notes(result.summary, overall)),
     ]
     return "\n\n".join(sections) + "\n"
 
@@ -205,8 +232,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     built = sum(1 for mesh in result.meshes.values() if mesh.n_faces)
     print(
-        f"sólidos: {built} dominios, acierto por sondajes {_pct(result.overall['cv_accuracy'])}, "
-        f"reporte en reports/{REPORT_NAME}"
+        f"sólidos: {built} dominios, acierto por plataformas "
+        f"{_pct(result.overall['cv_accuracy'])}, reporte en reports/{REPORT_NAME}"
     )
     return 0
 

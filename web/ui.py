@@ -28,7 +28,7 @@ from minetwin.viz.drillholes3d import (
     filter_segments,
     focus_bounds,
 )
-from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces
+from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
 
 DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
@@ -77,12 +77,21 @@ def viewer_data(root: str) -> ViewerData:
     return load_viewer_data(gold, mapping)
 
 
-@st.cache_resource(show_spinner="Cargando sólidos…")
-def solids(root: str) -> dict[str, Solid]:
-    """Sólidos de dominio (`make solids`); vacío si no se generaron."""
+def _gold(root: str) -> Path:
     base = Path(root)
-    gold = load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
-    return load_solids(gold)
+    return load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
+
+
+def solids_version(root: str) -> float:
+    """Versión de los sólidos en disco: cambia al correr `make solids` con la web levantada."""
+    return solids_stamp(_gold(root))
+
+
+@st.cache_resource(max_entries=2, show_spinner="Cargando sólidos…")
+def solids(root: str, version: float) -> dict[str, Solid]:
+    """Sólidos de dominio (`make solids`), en caché por versión; vacío si no se generaron."""
+    del version  # solo forma parte de la clave de la caché
+    return load_solids(_gold(root))
 
 
 @st.cache_resource(max_entries=24, show_spinner="Dibujando la escena…")
@@ -94,6 +103,7 @@ def scene_figure(
     min_au_gpt: float,
     focus: bool,
     solid_domains: tuple[str, ...] = (),
+    solids_version: float = 0.0,
 ) -> go.Figure:
     """Escena 3D en caché por filtros y sólidos (no se copia: la figura no se modifica después)."""
     data = viewer_data(root)
@@ -105,7 +115,7 @@ def scene_figure(
     selected = filter_segments(data.segments, viewer_filter)
     bounds = focus_bounds(data.collars, data.traces) if focus else None
     colors = estimation_colors(domains_config(root), data.colors)
-    layers = solid_traces(solids(root), solid_domains, colors)
+    layers = solid_traces(solids(root, solids_version), solid_domains, colors)
     return drillhole_figure(
         selected, data.traces, data.collars, color_by, data.colors, bounds, layers
     )

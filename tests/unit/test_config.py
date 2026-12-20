@@ -374,6 +374,7 @@ kernel: linear
 neighbors: 48
 smoothing: 1.0
 folds: 5
+pad_m: 15.0
 mesh_smoothing: 10
 """
 
@@ -398,6 +399,7 @@ def test_load_solids_config(tmp_path: Path) -> None:
         ("smoothing: 1.0", "smoothing: -0.5"),
         ("folds: 5", "folds: 1"),
         ("mesh_smoothing: 10", "mesh_smoothing: -1"),
+        ("pad_m: 15.0", "pad_m: -1"),
         ("mesh_smoothing: 10", "mesh_smoothing: 10\nextra: 1"),
     ],
 )
