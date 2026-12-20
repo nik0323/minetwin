@@ -5,9 +5,9 @@
 
 ## Posición actual
 - **Fase activa:** 4 — Geoestadística núcleo (`docs/PLAN_MAESTRO.md` §10, §6 M4–M5).
-- **Tarea activa:** 4.1 — Variografía propia + validación contra scikit-gstat; página de
-  variografía. Diseño en `docs/superpowers/specs/2026-12-20-variografia-design.md`; rama
-  `feat/4.1-variografia`. Entrada: `composites_2m` (estimables).
+- **Tarea activa:** 4.2 — Grilla de bloques; OK y SK (numba); validación contra
+  pykrige/gstools. Falta el diseño corto. Entrada: `composites_2m` y `variogram_models` (4.1, en
+  la rama `feat/4.1-variografia`, PR pendiente de merge).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
   CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
@@ -347,6 +347,37 @@
     dominio era casi tautológico (se agregó el control por metal acumulado); `n_samples` contaba
     piezas de muestra; compósitos de 0.23 m eran estimables; traslapes de redondeo; estadística
     por soporte sobre poblaciones distintas; esquema con elementos fijos.
+
+- 2026-12-20: **tarea 4.1 cerrada** (rama `feat/4.1-variografia`; diseño en
+  `docs/superpowers/specs/2026-12-20-variografia-design.md`). `configs/variography.yaml`
+  (`VariographyConfig`, todo `[SUPUESTO]`), `minetwin.geostats.variography` (normal scores con
+  despiking aleatorio, pares por KDTree, direcciones al estilo GSLIB, Matheron, variograma a lo
+  largo del sondaje con clases centradas, mapa horizontal, modelo esférico anidado anisótropo,
+  `variogram_value`, ajuste WLS de Cressie con meseta en banda 0.8–1.2 × varianza),
+  `minetwin.geostats.variography_io` (dirección mayor elegida en normal scores y aplicada a la
+  ley, tablas gold `variogram_experimental`, `variogram_maps`, `variogram_models`,
+  `variogram_azimuths`, `reports/variografia.md` con avisos, `make variography`, asset Dagster),
+  `minetwin.viz.variography` y página web "Variografía" (direccionales con modelo, mapa
+  horizontal, variograma del sondaje). Validación: omnidireccional = scikit-gstat (exacto),
+  direccionales = fuerza bruta, modelo = gstools (inclinación y cabeceo 0). Dependencias dev
+  nuevas: scikit-gstat, gstools. 716 tests, cobertura 100 %; `make pipeline` RUN_SUCCESS;
+  capturas en escritorio y celular (`docs/img/variografia.png`).
+- **Resultados de la 4.1** (normal scores; ley con tope en `reports/variografia.md`):
+  - Modelados BX, CL, MB, QDP, SK (NR tiene 64 compósitos, bajo el mínimo de 300).
+  - Pepita 16–42 % de la meseta (BX 16 %, MB 27 %, SK 28 %, QDP 33 %, CL 42 %). Azimut mayor:
+    BX 75°, MB 105°, QDP 150°, SK 165°, CL 165°.
+  - Los alcances mayores de BX (231 m), MB, QDP y SK (300 m, en el tope del ajuste) superan la
+    distancia máxima de 200 m: la continuidad larga no queda bien resuelta con estos datos.
+  - Ley con tope: ajuste pobre en QDP (0.72) y SK (0.38) por la asimetría; para el kriging
+    conviene revisar a mano o apoyarse en la forma de los normal scores.
+  - Empates en el límite de detección: QDP 60 %, CL 36 %, MB 32 %, SK 27 %.
+  - Revisión final (revisor nuevo, "con correcciones"; corregidas con tests): empates de los
+    normal scores (despiking), direcciones sin datos con alcance inventado (CL), meseta forzada a
+    la varianza que llevaba alcances al tope, estructuras con meseta 0 en los resúmenes,
+    validación del modelo contra librería (gstools), clases del sondaje en el borde de 2 m,
+    textos de configuración y reporte, web sin modelos y caché sin versión.
+  - Menores diferidos: rotación 3D con inclinación o cabeceo no validada contra librería
+    (gstools usa otra convención de ángulos); umbral de pares por clase absoluto (30).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
