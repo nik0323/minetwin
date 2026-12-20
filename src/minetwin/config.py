@@ -488,6 +488,7 @@ class SolidsConfig(_FrozenModel):
         neighbors: muestras vecinas que usa la RBF en cada punto (≥ 4).
         smoothing: suavizado de la RBF (m², ≥ 0; 0 = interpola exacto).
         folds: grupos de sondajes de la validación cruzada (≥ 2).
+        mesh_smoothing: iteraciones del suavizado de Taubin de las mallas (0 = sin suavizar).
     """
 
     cell_m: float = Field(gt=0)
@@ -497,6 +498,7 @@ class SolidsConfig(_FrozenModel):
     neighbors: int = Field(ge=4)
     smoothing: float = Field(ge=0)
     folds: int = Field(ge=2)
+    mesh_smoothing: int = Field(ge=0)
 
     @model_validator(mode="after")
     def _mask_covers_a_cell(self) -> Self:

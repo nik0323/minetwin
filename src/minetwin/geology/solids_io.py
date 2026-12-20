@@ -125,7 +125,9 @@ def build_solids_report(result: SolidsResult, config: SolidsConfig) -> str:
         f"en una grilla de celdas de {config.cell_m:g} m ({nx} × {ny} × {nz}). En cada celda "
         "gana el dominio de menor distancia, así que los sólidos no se traslapan. Solo se modelan "
         f"las celdas a menos de {config.mask_m:g} m de una muestra. Las superficies salen por "
-        "marching cubes y se exportan a VTK (`data/03_gold/solids/<DOM>.vtk`).",
+        f"marching cubes, se suavizan con {config.mesh_smoothing} pasadas de Taubin (solo visual: "
+        "los volúmenes salen de las celdas) y se exportan a VTK "
+        "(`data/03_gold/solids/<DOM>.vtk`).",
         "## Validación por sondajes\n\n" + _validation_text(overall["folds"]) + "\n\n"
         f"- Acierto del modelo: **{_pct(overall['cv_accuracy'])}**.\n"
         f"- Acierto del vecino más cercano: {_pct(overall['nn_accuracy'])}.\n"

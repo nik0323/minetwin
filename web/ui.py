@@ -28,6 +28,7 @@ from minetwin.viz.drillholes3d import (
     filter_segments,
     focus_bounds,
 )
+from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
 
 DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
@@ -76,6 +77,14 @@ def viewer_data(root: str) -> ViewerData:
     return load_viewer_data(gold, mapping)
 
 
+@st.cache_resource(show_spinner="Cargando sólidos…")
+def solids(root: str) -> dict[str, Solid]:
+    """Sólidos de dominio (`make solids`); vacío si no se generaron."""
+    base = Path(root)
+    gold = load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
+    return load_solids(gold)
+
+
 @st.cache_resource(max_entries=24, show_spinner="Dibujando la escena…")
 def scene_figure(
     root: str,
@@ -84,8 +93,9 @@ def scene_figure(
     domains: tuple[str, ...] | None,
     min_au_gpt: float,
     focus: bool,
+    solid_domains: tuple[str, ...] = (),
 ) -> go.Figure:
-    """Escena 3D en caché por filtros (no se copia: la figura no se modifica después)."""
+    """Escena 3D en caché por filtros y sólidos (no se copia: la figura no se modifica después)."""
     data = viewer_data(root)
     viewer_filter = ViewerFilter(
         campaigns=None if campaigns is None else frozenset(campaigns),
@@ -94,7 +104,11 @@ def scene_figure(
     )
     selected = filter_segments(data.segments, viewer_filter)
     bounds = focus_bounds(data.collars, data.traces) if focus else None
-    return drillhole_figure(selected, data.traces, data.collars, color_by, data.colors, bounds)
+    colors = estimation_colors(domains_config(root), data.colors)
+    layers = solid_traces(solids(root), solid_domains, colors)
+    return drillhole_figure(
+        selected, data.traces, data.collars, color_by, data.colors, bounds, layers
+    )
 
 
 @st.cache_data(show_spinner="Cargando dominios…")

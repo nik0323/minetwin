@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import pytest
 
 from minetwin.viz.drillholes3d import (
@@ -124,6 +125,14 @@ def test_drillhole_figure_by_grade() -> None:
     assert grade.line.cmax == 1
     assert fig.data[2].line.color == BELOW_DL_COLOR
     assert fig.layout.scene.aspectmode == "data"
+
+
+def test_drillhole_figure_draws_layers_before_the_collars() -> None:
+    layer = go.Mesh3d(x=[0, 1, 0], y=[0, 0, 1], z=[0, 0, 0], i=[0], j=[1], k=[2], name="Sólido BX")
+    fig = drillhole_figure(
+        _segments(), _traces(), _summary(), color_by="au", colors=COLORS, layers=[layer]
+    )
+    assert [t.name for t in fig.data][-2:] == ["Sólido BX", "Collares"]
 
 
 def test_drillhole_figure_by_domain() -> None:
