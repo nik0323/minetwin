@@ -1,12 +1,12 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-17
+> Última actualización: 2026-12-20
 
 ## Posición actual
 - **Fase activa:** 3 — Dominios y compósitos (`docs/PLAN_MAESTRO.md` §10, §6 M2–M3).
-- **Tarea activa:** 3.2 — Modelamiento implícito de sólidos de dominio; export VTK; capa en el
-  visor. Falta el diseño corto.
+- **Tarea activa:** 3.3 — Compósitos por dominio; test de conservación de metal. Falta el diseño
+  corto. (3.2 cerrada en la rama `feat/3.2-solidos-dominio`, PR pendiente de merge.)
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
 - Fase 2 cerrada: PR #13 (2.5) y #14 (2.6) integrados en `master` (01f6246), CI verde.
 
@@ -286,6 +286,35 @@
     referencia DL/2 en los boxplots (hay una nota); curvas de probabilidad log por dominio (están
     en el notebook de la EDA, no en la página).
 
+- 2026-12-20: **tarea 3.2 cerrada** (rama `feat/3.2-solidos-dominio`; diseño en
+  `docs/superpowers/specs/2026-12-20-solidos-dominio-design.md`, ADR-027). `configs/solids.yaml`
+  (`SolidsConfig`, todo `[SUPUESTO]`), `minetwin.io.vtk` (mallas y VTK legacy ASCII propio, con
+  lector), `minetwin.geology.implicit` (distancia con signo a lo largo del sondaje truncada en
+  30 m, RBF lineal local de scipy con 48 vecinos, partición por mínima distancia en grilla de 20 m
+  con máscara de 60 m, marching cubes de scikit-image cerrado con relleno, suavizado de Taubin,
+  validación GroupKFold por plataforma frente a vecino más cercano), `minetwin.geology.solids_io`
+  (`data/03_gold/solids/<DOM>.vtk`, tabla gold `domain_solids`, `reports/solidos.md`,
+  `make solids`, asset Dagster `domain_solids` + `solids_report`), `minetwin.viz.solids` y control
+  "Sólidos de dominio" en el visor (mallas Plotly semitransparentes, BX encendido por defecto).
+  Dependencias nuevas: scipy, scikit-image, scipy-stubs. 633 tests, cobertura 100 %;
+  `make pipeline` RUN_SUCCESS; capturas en escritorio y celular (`docs/img/visor-solidos.png`).
+- **Resultados de la 3.2:**
+  - 264 sondajes en 74 plataformas (collares a ≤ 15 m). Volumen modelado 383.6 Mm³; MB 240 Mm³,
+    BX 51, QDP 49, SK 21, CL 20, NR 1.
+  - Acierto por plataformas: **60.5 %** de los metros (vecino más cercano 53.4 %); balanceado por
+    dominio 35.2 % frente a 34.9 % (empate). El modelo gana en MB (81 % vs 71 %); BX (20 %) y SK
+    (17 %), los dominios mineralizados, se reproducen mal entre plataformas.
+  - Para la Fase 4: los sólidos sirven de envolvente y visualización, no como borde duro exacto de
+    BX. Conviene comparar con kriging de indicadores de dominio y usar la franja blanda de la 3.1.
+  - Revisión final (revisor nuevo, "con correcciones"; corregidas con tests): validar por sondaje
+    era optimista (68.7 %) por los sondajes en abanico → validación por plataforma; el titular
+    dependía de MB → acierto balanceado y comparación con empate; unidad del suavizado; volumen
+    del hover; caché de sólidos sin invalidar; test web que no miraba las mallas; ayuda escrita a
+    mano; mínimo de muestras de la RBF.
+  - Menores diferidos: la distancia con signo se mide a lo largo del sondaje, no en 3D; el acierto
+    por dominio es sensibilidad (no precisión); el volumen de la malla suavizada es 5–10 % menor
+    que el de la partición en el borde de la máscara.
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -308,7 +337,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 027); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 028); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
