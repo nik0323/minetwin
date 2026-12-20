@@ -182,13 +182,13 @@ def test_materialize_phase1(tmp_path: Path) -> None:
         (e.asset_key.to_user_string(), e.check_name): e.passed
         for e in result.get_asset_check_evaluations()
     }
-    python_assets = {"raw_files", "silver_load_audit", "composite_metal_balance"}
+    python_assets = {"raw_files", "silver_load_audit", "composites_2m"}
     python_checks = {k: v for k, v in checks.items() if k[0] in python_assets}
     assert python_checks == {
         ("raw_files", "coincide_con_manifiesto"): True,
         ("silver_load_audit", "filas_cuadran"): True,
         ("silver_load_audit", "esquemas_pandera"): True,
-        ("composite_metal_balance", "conserva_metal"): True,
+        ("composites_2m", "conserva_metal"): True,
     }
     dbt_checks = {k: v for k, v in checks.items() if k not in python_checks}
     assert ("drillhole_summary", "unique_drillhole_summary_hole_id") in dbt_checks

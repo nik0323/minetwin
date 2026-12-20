@@ -19,6 +19,9 @@ import pandas as pd
 from numpy.typing import NDArray
 
 RUN_COLUMNS: Final = ("hole_id", "run_id", "domain", "depth_from", "depth_to")
+_TOUCH_M: Final = 1e-9
+"""Traslape mínimo (m) para que un intervalo cuente como parte de un compósito (evita los
+traslapes de ~1e-15 m que deja el redondeo de los bordes)."""
 
 FloatArray = NDArray[np.float64]
 
@@ -105,6 +108,7 @@ def build_composites(
     length_m: float,
     min_coverage: float,
     tol_m: float,
+    min_length_fraction: float = 0.0,
 ) -> pd.DataFrame:
     """Compósitos de largo regular dentro de cada tramo de dominio.
 
@@ -116,11 +120,14 @@ def build_composites(
         length_m: largo objetivo del compósito (m).
         min_coverage: fracción mínima ensayada del primer elemento para `estimable`.
         tol_m: hueco máximo que no corta un tramo (m).
+        min_length_fraction: largo mínimo, como fracción de `length_m`, para `estimable`
+            (adimensional); los tramos cortos dan compósitos de soporte muy distinto.
 
     Returns:
         Un compósito por fila: `hole_id`, `run_id`, `domain`, `depth_from`, `depth_to`,
         `length` (m), las leyes (mismas unidades que la entrada), `len_<elemento>` (m ensayados
-        de cada elemento), `n_samples`, `length_coverage` (0–1), `was_capped`, `estimable`.
+        de cada elemento), `n_samples` (muestras distintas, por `sample_id`), `length_coverage`
+        (0–1), `was_capped` y `estimable` (cobertura y largo suficientes).
 
     Raises:
         ValueError: si faltan columnas.
@@ -157,7 +164,8 @@ def build_composites(
             0.0,
             None,
         )
-        touches = overlap > 0
+        touches = overlap > _TOUCH_M
+        sample_ids = inside["sample_id"].to_numpy(dtype=object)
         sampled = inside["sample_id"].notna().to_numpy()
         capped = inside["was_capped"].fillna(False).to_numpy(dtype=bool)
         block: dict[str, object] = {
@@ -179,7 +187,8 @@ def build_composites(
                 block[column] = np.divide(
                     metal, assayed, out=np.full(len(starts), np.nan), where=assayed > 0
                 )
-        block["n_samples"] = (touches & sampled).sum(axis=1)
+        # Una muestra partida en un contacto litológico está en dos intervalos: cuenta una vez.
+        block["n_samples"] = [len(set(sample_ids[row & sampled])) for row in touches]
         block["was_capped"] = (touches & capped).any(axis=1)
         rows.append(block)
 
@@ -201,7 +210,9 @@ def build_composites(
         return pd.DataFrame(columns=columns)
     out = pd.concat([pd.DataFrame(block) for block in rows], ignore_index=True)
     out["length_coverage"] = out[f"len_{elements[0]}"] / out["length"]
-    out["estimable"] = out["length_coverage"] >= min_coverage
+    out["estimable"] = (out["length_coverage"] >= min_coverage) & (
+        out["length"] >= min_length_fraction * length_m
+    )
     out["n_samples"] = out["n_samples"].astype(np.int64)
     return out[columns]
 
@@ -255,3 +266,49 @@ def metal_balance(
     return out.astype(
         {"metal_samples": np.float64, "metal_composites": np.float64, "relative_error": np.float64}
     )
+
+
+def cumulative_metal_error(
+    intervals: pd.DataFrame, composites: pd.DataFrame, elements: Sequence[str]
+) -> float:
+    """Control independiente del metal de cada compósito, por metal acumulado a lo largo del pozo.
+
+    Para cada sondaje y columna de ley se arma `F(d)` = metal acumulado (Σ ley · largo) desde el
+    collar hasta la profundidad `d`, lineal dentro de cada intervalo. El metal de un compósito debe
+    ser `F(hasta) − F(desde)`. A diferencia de `metal_balance`, detecta metal asignado al
+    compósito equivocado (p. ej. un corrimiento de bordes dentro de un tramo).
+
+    Args:
+        intervals: entrada de `build_composites` (solo cuentan los intervalos con dominio).
+        composites: salida de `build_composites`.
+        elements: elementos compuestos.
+
+    Returns:
+        Máximo, sobre compósitos y columnas, de `|metal − (F(hasta) − F(desde))|` dividido por el
+        metal total del sondaje en esa columna (adimensional; 0 si no hay compósitos).
+    """
+    logged = intervals[intervals["domain"].notna()].sort_values(["hole_id", "depth_from"])
+    holes = {str(h): g for h, g in logged.groupby("hole_id", sort=False)}
+    worst = 0.0
+    for hole_id, comps in composites.groupby(composites["hole_id"].astype(str), sort=False):
+        hole = holes[hole_id]
+        top = hole["depth_from"].to_numpy(dtype=np.float64)
+        bottom = hole["depth_to"].to_numpy(dtype=np.float64)
+        depths = np.column_stack([top, bottom]).ravel()
+        starts = comps["depth_from"].to_numpy(dtype=np.float64)
+        ends = comps["depth_to"].to_numpy(dtype=np.float64)
+        for element in elements:
+            assayed = comps[f"len_{element}"].to_numpy(dtype=np.float64)
+            for column in (element, f"{element}_cap"):
+                grade = hole[column].to_numpy(dtype=np.float64, na_value=0.0)
+                piece = np.nan_to_num(grade) * (bottom - top)
+                after = np.cumsum(piece)
+                cumulative = np.column_stack([after - piece, after]).ravel()
+                expected = np.interp(ends, depths, cumulative) - np.interp(
+                    starts, depths, cumulative
+                )
+                got = np.nan_to_num(comps[column].to_numpy(dtype=np.float64)) * assayed
+                total = float(after[-1]) if len(after) else 0.0
+                scale = total if total > 0 else 1.0
+                worst = max(worst, float(np.abs(got - expected).max(initial=0.0)) / scale)
+    return worst

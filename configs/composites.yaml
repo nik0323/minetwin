@@ -11,3 +11,6 @@ default_length_m: 2.0
 # [SUPUESTO: un compósito con menos de la mitad de su largo ensayado en Au no representa su
 #  soporte; se conserva, pero con estimable = false.]
 min_coverage: 0.5
+# [SUPUESTO: un tramo de dominio más corto que la mitad del largo objetivo da un compósito de
+#  soporte muy distinto (hasta 0.23 m); se conserva, pero con estimable = false.]
+min_length_fraction: 0.5

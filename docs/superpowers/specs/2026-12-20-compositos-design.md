@@ -18,7 +18,7 @@ dominio o que cambien el metal total.
   secuencia contigua de intervalos de `intervals_merged` del mismo dominio de estimación. Se corta
   en un cambio de dominio, en un tramo sin litología o en un hueco mayor que la tolerancia de silver.
   Ningún compósito cruza un contacto (test de propiedades con hypothesis).
-- **Método "mejor ajuste":** un tramo de largo `T` se divide en `n = max(1, round(T / L))`
+- **Método "mejor ajuste":** un tramo de largo `T` se divide en `n = max(1, ⌊T / L + ½⌋)` (el medio redondea hacia arriba)
   compósitos iguales de largo `T / n`. No quedan residuos que descartar ni que pegar al compósito
   anterior: todo el metal entra y el largo de cada compósito es menor que `1.5 L`, y al menos
   `0.75 L` cuando el tramo da dos o más compósitos (un tramo corto da un solo compósito, de su
@@ -28,13 +28,23 @@ dominio o que cambien el metal total.
 - **Topes:** se aplican a las muestras antes de componer, con los topes efectivos por dominio
   litológico de la EDA (`grade_caps`). Cada compósito lleva la ley sin tope y con tope
   (`<elemento>_cap`) y `was_capped` si alguna muestra suya se topó.
-- **Cobertura:** `length_coverage` = largo con ensayo de Au / largo del compósito. Con menos de
-  `min_coverage` `[SUPUESTO: 0.5]` el compósito queda con `estimable = False` (sus leyes se
-  conservan, pero la Fase 4 no lo usa).
+- **Cobertura y largo:** `length_coverage` = largo con ensayo de Au / largo del compósito. Con
+  menos de `min_coverage` `[SUPUESTO: 0.5]`, o con un largo menor que `min_length_fraction · L`
+  `[SUPUESTO: 0.5]` (tramos cortos), el compósito queda con `estimable = False` (sus leyes se
+  conservan, pero la Fase 4 no lo usa). Para Ag, As, Cu y Zn la cobertura se lee en
+  `len_<elemento>`.
+- **`n_samples`** cuenta muestras distintas (`sample_id`): una muestra partida en un contacto
+  litológico entre dos litologías del mismo dominio de estimación cuenta una vez.
 - **Largos:** `[SUPUESTO]` 2 m (moda del muestreo, PLAN M3) como principal, y 4 y 6 m para evaluar
   el efecto de soporte (n, media, CV y varianza por dominio).
-- **Conservación de metal:** por dominio y elemento, Σ ley·largo ensayado de los compósitos =
-  Σ ley·largo de las muestras. Es un test unitario y un **check bloqueante de Dagster**.
+- **Conservación de metal:** dos controles. (1) Por dominio y elemento, Σ ley·largo ensayado de los
+  compósitos = Σ ley·largo de las muestras. (2) Independiente: el metal de cada compósito es la
+  diferencia del metal acumulado a lo largo del sondaje entre sus bordes; detecta metal asignado al
+  compósito equivocado, que (1) no ve. Si alguno falla, no se escribe nada; además hay un **check
+  bloqueante de Dagster** sobre el compósito principal. Se informa el metal que queda fuera por
+  estar en tramos sin litología.
+- Los topes de la EDA son por litología: CL y MB mezclan topes distintos; el reporte lo lista
+  para revisarlo en la Fase 4.
 
 ## Salidas
 - Tablas gold `composites_2m`, `composites_4m`, `composites_6m` (esquema pandera): sondaje,

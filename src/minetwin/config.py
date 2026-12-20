@@ -519,11 +519,14 @@ class CompositesConfig(_FrozenModel):
         default_length_m: largo principal, el que usa la Fase 4 (m); uno de `lengths_m`.
         min_coverage: fracción mínima del compósito con ensayo de Au para usarlo en la
             estimación (0–1).
+        min_length_fraction: largo mínimo de un compósito estimable, como fracción del largo
+            objetivo (0–1).
     """
 
     lengths_m: tuple[float, ...] = Field(min_length=1)
     default_length_m: float
     min_coverage: float = Field(ge=0, le=1)
+    min_length_fraction: float = Field(ge=0, le=1)
 
     @field_validator("lengths_m")
     @classmethod

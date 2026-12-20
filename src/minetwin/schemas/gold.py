@@ -98,44 +98,57 @@ GOLD_PRICE_MONTHLY = pa.DataFrameSchema(
 """
 
 
-_ELEMENTS = ("au_ppb", "ag_ppm", "as_ppm", "cu_ppm", "zn_ppm")
 _LENGTH = pa.Column(float, pa.Check.ge(0))
 
-COMPOSITES = pa.DataFrameSchema(
-    {
-        "hole_id": pa.Column(str),
-        "run_id": pa.Column("int64", pa.Check.ge(0)),
-        "domain": pa.Column(str),
-        "depth_from": pa.Column(float, pa.Check.ge(0)),
-        "depth_to": pa.Column(float),
-        "length": pa.Column(float, pa.Check.gt(0)),
-        "x_mid": _COORD,
-        "y_mid": _COORD,
-        "z_mid": _COORD,
-        **{c: _GRADE for e in _ELEMENTS for c in (e, f"{e}_cap")},
-        **{f"len_{e}": _LENGTH for e in _ELEMENTS},
-        "n_samples": pa.Column("int64", pa.Check.ge(0)),
-        "length_coverage": pa.Column(float, pa.Check.in_range(0, 1 + 1e-9)),
-        "was_capped": pa.Column(bool),
-        "estimable": pa.Column(bool),
-    },
-    checks=[
-        pa.Check(_positive_length, name="depth_to_mayor_que_depth_from"),
-        pa.Check(_length_matches, name="length_igual_a_to_menos_from"),
-        pa.Check(_no_overlaps, name="sin_traslapes", element_wise=False),
-        pa.Check(
-            lambda df: (df["au_ppb_cap"] <= df["au_ppb"] + 1e-9) | df["au_ppb"].isna(),
-            name="ley_con_tope_no_supera_sin_tope",
-        ),
-    ],
-    strict=True,
-    ordered=True,
-    unique=["hole_id", "depth_from"],
-    name="composites",
-)
-"""Compósitos de largo regular por dominio de estimación (tarea 3.3), `composites_<L>m`.
 
-Leyes ponderadas por el largo ensayado (Au en ppb con censurados imputados; Ag, As, Cu, Zn en
-ppm); `<elemento>_cap` con los topes de la EDA; `len_<elemento>` = m ensayados de cada elemento;
-`length_coverage` = fracción del largo con ensayo de Au; NaN = sin ensayo.
-"""
+def composites_schema(elements: tuple[str, ...]) -> pa.DataFrameSchema:
+    """Esquema de `composites_<L>m` (tarea 3.3) para los elementos de `configs/eda.yaml`.
+
+    Leyes ponderadas por el largo ensayado (Au en ppb con censurados imputados; Ag, As, Cu, Zn en
+    ppm); `<elemento>_cap` con los topes de la EDA (nunca mayor que la ley sin tope);
+    `len_<elemento>` = m ensayados de cada elemento (nunca más que el largo);
+    `length_coverage` = fracción del largo con ensayo del primer elemento; NaN = sin ensayo.
+
+    Args:
+        elements: columnas de ley con unidad (p. ej. `("au_ppb", "ag_ppm")`).
+
+    Returns:
+        Esquema pandera estricto y ordenado.
+    """
+
+    def capped_below(df: pd.DataFrame) -> bool:
+        return all(((df[f"{e}_cap"] <= df[e] + 1e-9) | df[e].isna()).all() for e in elements)
+
+    def assayed_within(df: pd.DataFrame) -> bool:
+        return all((df[f"len_{e}"] <= df["length"] + 1e-9).all() for e in elements)
+
+    return pa.DataFrameSchema(
+        {
+            "hole_id": pa.Column(str),
+            "run_id": pa.Column("int64", pa.Check.ge(0)),
+            "domain": pa.Column(str),
+            "depth_from": pa.Column(float, pa.Check.ge(0)),
+            "depth_to": pa.Column(float),
+            "length": pa.Column(float, pa.Check.gt(0)),
+            "x_mid": _COORD,
+            "y_mid": _COORD,
+            "z_mid": _COORD,
+            **{c: _GRADE for e in elements for c in (e, f"{e}_cap")},
+            **{f"len_{e}": _LENGTH for e in elements},
+            "n_samples": pa.Column("int64", pa.Check.ge(0)),
+            "length_coverage": pa.Column(float, pa.Check.in_range(0, 1 + 1e-9)),
+            "was_capped": pa.Column(bool),
+            "estimable": pa.Column(bool),
+        },
+        checks=[
+            pa.Check(_positive_length, name="depth_to_mayor_que_depth_from"),
+            pa.Check(_length_matches, name="length_igual_a_to_menos_from"),
+            pa.Check(_no_overlaps, name="sin_traslapes", element_wise=False),
+            pa.Check(capped_below, name="ley_con_tope_no_supera_sin_tope"),
+            pa.Check(assayed_within, name="largo_ensayado_no_supera_largo"),
+        ],
+        strict=True,
+        ordered=True,
+        unique=["hole_id", "depth_from"],
+        name="composites",
+    )
