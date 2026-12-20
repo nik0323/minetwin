@@ -15,7 +15,9 @@ mask_m: 60.0
 #  falla con muestras casi coincidentes de sondajes en abanico).]
 kernel: linear
 neighbors: 48
-# [SUPUESTO: 1 m² de suavizado absorbe contactos ruidosos entre sondajes vecinos.]
-smoothing: 1.0
+# [SUPUESTO: con cap 30 m, el suavizado 1 / 50 / 200 / 1000 dio 66.2 / 67.0 / 67.1 / 67.0 % de
+#  acierto por sondajes: 200 absorbe contactos ruidosos entre sondajes vecinos (fanes del mismo
+#  collar) sin borrar cuerpos chicos.]
+smoothing: 200.0
 # [SUPUESTO: 5 grupos de sondajes (GroupKFold, CLAUDE.md: nada de validación aleatoria).]
 folds: 5

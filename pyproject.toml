@@ -99,6 +99,8 @@ python_version = "3.12"
 strict = true
 files = ["src", "tests", "orchestration", "web"]
 warn_unreachable = true
+# scikit-image no anota sus funciones: llamarlas desde código tipado no es un error.
+untyped_calls_exclude = ["skimage"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
@@ -130,6 +132,10 @@ addopts = [
     # Las pruebas `docker` necesitan el stack levantado: se corren aparte con `make smoke`.
     "-m",
     "not docker",
+]
+# scikit-image 0.26 asigna `.shape` a arreglos (obsoleto en NumPy 2.5); no es nuestro código.
+filterwarnings = [
+    "ignore:Setting the shape on a NumPy array:DeprecationWarning:skimage",
 ]
 markers = [
     "integration: pruebas de integración (pipeline sobre fixture reducido)",
