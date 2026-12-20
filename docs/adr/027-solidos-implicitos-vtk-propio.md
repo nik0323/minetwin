@@ -13,7 +13,9 @@ visor es Plotly (ADR-026), no stpyvista. Hasta ahora el proyecto no dependía de
   `configs/solids.yaml`.
 - **Superficies:** `skimage.measure.marching_cubes` con borde de relleno (sólidos cerrados) y
   suavizado de Taubin propio (solo visual).
-- **Validación:** GroupKFold por sondaje contra la línea base de vecino más cercano, en la tabla
+- **Validación:** GroupKFold por plataforma (sondajes con collares a menos de `pad_m`; por sondaje
+  la validación era optimista porque los sondajes en abanico comparten collar), con acierto
+  ponderado por metros y balanceado por dominio, contra la línea base de vecino más cercano, en la tabla
   gold `domain_solids` y en `reports/solidos.md`.
 - **VTK:** escritor y lector propios de VTK legacy ASCII `POLYDATA` (`minetwin.io.vtk`), sin
   PyVista/VTK. El visor dibuja las mallas con Plotly `Mesh3d`.
@@ -29,7 +31,10 @@ visor es Plotly (ADR-026), no stpyvista. Hasta ahora el proyecto no dependía de
 
 ## Consecuencias (positivas / negativas)
 - (+) Un `make solids` de ~10 s; los VTK se abren en ParaView, PyVista o Leapfrog.
-- (+) El error del modelo queda medido y publicado (acierto por sondajes frente a vecino cercano).
+- (+) El error del modelo queda medido y publicado (acierto por plataformas frente a vecino
+  cercano: 60.5 % frente a 53.4 % por metros, empate en el promedio por dominio).
+- (−) BX y SK, los dominios mineralizados, se reproducen mal entre plataformas (20 % y 17 % de sus
+  metros): los sólidos sirven para visualizar y como envolvente, no como borde duro exacto.
 - (−) El lector VTK solo entiende lo que escribe el proyecto (ASCII, triángulos).
 - (−) La distancia se mide a lo largo del sondaje, no en 3D: en sondajes casi paralelos al contacto
   sobreestima la distancia. Lo absorbe el truncamiento; un campo 3D exacto queda pendiente.

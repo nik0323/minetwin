@@ -11,8 +11,9 @@ from minetwin.geology.implicit import (
     cross_validate,
     extract_solid,
     fit_fields,
-    hole_folds,
+    group_folds,
     make_grid,
+    pad_groups,
     partition_level,
     signed_distances,
     smooth_mesh,
@@ -26,6 +27,7 @@ CONFIG = SolidsConfig(
     neighbors=16,
     smoothing=0.0,
     folds=3,
+    pad_m=0.0,
     mesh_smoothing=0,
 )
 
@@ -138,15 +140,37 @@ def test_partition_level_assigns_each_cell_to_one_domain() -> None:
     assert levels[0, 0] == pytest.approx(-8.0)
 
 
-def test_hole_folds_keep_each_hole_together_and_are_reproducible() -> None:
+def test_group_folds_keep_each_group_together_and_are_reproducible() -> None:
     holes = np.repeat([f"H{i}" for i in range(10)], 5)
-    folds = hole_folds(holes, folds=3, seed=7)
+    folds = group_folds(holes, folds=3, seed=7)
     assert (pd.Series(folds).groupby(holes).nunique() == 1).all()
     counts = pd.Series(folds).groupby(holes).first().value_counts()
     assert sorted(counts.tolist()) == [3, 3, 4]
-    np.testing.assert_array_equal(folds, hole_folds(holes, folds=3, seed=7))
-    with pytest.raises(ValueError, match="sondajes"):
-        hole_folds(np.array(["H1", "H1"]), folds=3, seed=7)
+    np.testing.assert_array_equal(folds, group_folds(holes, folds=3, seed=7))
+    with pytest.raises(ValueError, match="plataformas"):
+        group_folds(np.array(["H1", "H1"]), folds=3, seed=7)
+
+
+def test_pad_groups_join_fan_holes_from_one_collar_transitively() -> None:
+    rows = [
+        # Abanico: tres sondajes desde collares a 4 m, 4 m (cadena) del anterior.
+        ("A1", 0.0, 0.0, 0.0, 100.0),
+        ("A1", 10.0, 5.0, 0.0, 90.0),
+        ("A2", 0.0, 4.0, 0.0, 100.0),
+        ("A3", 0.0, 8.0, 0.0, 100.0),
+        ("B1", 0.0, 50.0, 0.0, 100.0),
+    ]
+    samples = pd.DataFrame(rows, columns=["hole_id", "depth_from", "x_mid", "y_mid", "z_mid"])
+    pads = pad_groups(samples, pad_m=5.0)
+    assert len(set(pads[:4])) == 1  # A1, A2 y A3 en la misma plataforma (A1–A3 por cadena)
+    assert pads[4] != pads[0]
+    assert len(set(pad_groups(samples, pad_m=0.0))) == 4  # cada sondaje solo
+
+
+def test_fit_fields_needs_four_samples() -> None:
+    points = np.eye(3)
+    with pytest.raises(ValueError, match="4 muestras"):
+        fit_fields(points, np.ones((3, 1)), points, CONFIG)
 
 
 def layered_samples() -> tuple[pd.DataFrame, np.ndarray]:
@@ -183,7 +207,20 @@ def test_build_solids_splits_the_volume_between_domains() -> None:
     assert summary["cv_accuracy"].between(0.9, 1.0).loc[["A", "B"]].all()
     assert summary["cv_accuracy"].isna().loc["C"]
     assert result.overall["cv_accuracy"] > 0.95
-    assert set(result.overall) == {"cv_accuracy", "nn_accuracy", "folds", "modelled_m3", "cells"}
+    assert set(result.overall) == {
+        "cv_accuracy",
+        "nn_accuracy",
+        "cv_balanced",
+        "nn_balanced",
+        "pads",
+        "folds",
+        "modelled_m3",
+        "cells",
+    }
+    assert result.overall["pads"] == 36
+    assert result.overall["cv_balanced"] == pytest.approx(
+        summary.loc[["A", "B"], "cv_accuracy"].mean()
+    )
     assert result.overall["folds"] == CONFIG.folds
     # Las mallas están en coordenadas del proyecto, dentro de la envolvente de las muestras.
     vertices = result.meshes["A"].vertices
@@ -220,3 +257,15 @@ def test_smooth_mesh_with_no_iterations_or_empty_mesh_is_unchanged() -> None:
     np.testing.assert_array_equal(smooth_mesh(mesh, iterations=0).vertices, mesh.vertices)
     empty = extract_solid(np.ones(grid.shape), grid)
     assert smooth_mesh(empty, iterations=5).n_vertices == 0
+
+
+def test_build_solids_skips_validation_when_a_fold_would_have_too_few_samples() -> None:
+    samples, points = layered_samples()
+    samples[["x_mid", "y_mid", "z_mid"]] = points
+    # H07 aporta 2 muestras: el ajuste sin H00 tendría menos de 4.
+    tiny = pd.concat(
+        [samples[samples["hole_id"] == "H00"], samples[samples["hole_id"] == "H07"].head(2)]
+    )
+    result = build_solids(tiny, ["A", "B"], CONFIG, seed=1)
+    assert result.overall["folds"] == 0
+    assert np.isnan(result.overall["cv_accuracy"])

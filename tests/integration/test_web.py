@@ -1,5 +1,6 @@
 """Prueba de humo de la web (Streamlit `AppTest`) sobre un proyecto temporal (tarea 2.6)."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -54,6 +55,12 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def _html(app: AppTest) -> str:
     return " ".join(str(el.proto.body) for el in app.get("html"))
+
+
+def _scene_meshes(app: AppTest) -> list[str]:
+    """Nombres de las mallas de la escena 3D (primer gráfico Plotly de la página del visor)."""
+    spec = json.loads(app.get("plotly_chart")[0].proto.spec)
+    return [t["name"] for t in spec["data"] if t["type"] == "mesh3d"]
 
 
 def _main_html(app: AppTest) -> str:
@@ -120,8 +127,10 @@ def test_viewer_draws_domain_solids(project: Path) -> None:
     app = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not app.exception
     assert app.pills(key="solids").value == ["BX"]  # brecha encendida por defecto
+    assert _scene_meshes(app) == ["Sólido BX"]
     app.pills(key="solids").set_value(["BX", "MB"]).run()
     assert not app.exception
+    assert _scene_meshes(app) == ["Sólido BX", "Sólido MB"]
     app.pills(key="solids").set_value([]).run()
     assert not app.exception
 

@@ -74,6 +74,34 @@ def estimation_colors(domains: DomainsConfig, lith_colors: Mapping[str, str]) ->
     }
 
 
+def solids_stamp(gold_dir: Path) -> float:
+    """Marca de versión de los sólidos para la caché de la web.
+
+    Args:
+        gold_dir: `data/03_gold/`.
+
+    Returns:
+        Fecha de modificación de `domain_solids.parquet` (s desde la época); 0 si no existe.
+    """
+    path = gold_dir / f"{TABLE}.parquet"
+    return path.stat().st_mtime if path.is_file() else 0.0
+
+
+def solids_help(domains: DomainsConfig) -> str:
+    """Texto de ayuda del control de sólidos: qué litologías agrupa cada dominio.
+
+    Args:
+        domains: agrupación de `configs/domains.yaml`.
+
+    Returns:
+        Texto para el `help` del control.
+    """
+    groups = "; ".join(
+        f"{code}: {', '.join(members)}" for code, members in domains.estimation_domains.items()
+    )
+    return f"Volúmenes modelados entre sondajes, por dominio de estimación ({groups})."
+
+
 def solid_traces(
     solids: Mapping[str, Solid], selected: Sequence[str], colors: Mapping[str, str]
 ) -> list[go.Mesh3d]:
@@ -110,7 +138,8 @@ def solid_traces(
                 lightposition={"x": 1000, "y": -1000, "z": 3000},
                 showlegend=True,
                 hovertemplate=(
-                    f"<b>Sólido {domain}</b><br>{solid.volume_m3 / 1e6:.1f} Mm³<extra></extra>"
+                    f"<b>Sólido {domain}</b><br>{solid.volume_m3 / 1e6:.1f} Mm³ "
+                    "en la partición por celdas<extra></extra>"
                 ),
             )
         )
