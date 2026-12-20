@@ -476,6 +476,35 @@ class DomainsConfig(_FrozenModel):
         return {lith: code for code, members in self.estimation_domains.items() for lith in members}
 
 
+class SolidsConfig(_FrozenModel):
+    """Modelamiento implícito de sólidos de dominio (`configs/solids.yaml`, tarea 3.2).
+
+    Attributes:
+        cell_m: lado de la celda cúbica de la grilla de interpolación (m).
+        cap_m: truncamiento de la distancia con signo a lo largo del sondaje (m).
+        mask_m: distancia máxima de una celda a la muestra más cercana para modelarla (m);
+            al menos `cell_m`.
+        kernel: núcleo RBF sin escala (`linear`, `thin_plate_spline` o `cubic`).
+        neighbors: muestras vecinas que usa la RBF en cada punto (≥ 4).
+        smoothing: suavizado de la RBF (m², ≥ 0; 0 = interpola exacto).
+        folds: grupos de sondajes de la validación cruzada (≥ 2).
+    """
+
+    cell_m: float = Field(gt=0)
+    cap_m: float = Field(gt=0)
+    mask_m: float = Field(gt=0)
+    kernel: Literal["linear", "thin_plate_spline", "cubic"]
+    neighbors: int = Field(ge=4)
+    smoothing: float = Field(ge=0)
+    folds: int = Field(ge=2)
+
+    @model_validator(mode="after")
+    def _mask_covers_a_cell(self) -> Self:
+        if self.mask_m < self.cell_m:
+            raise ValueError("mask_m debe ser al menos cell_m")
+        return self
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -568,6 +597,18 @@ def load_domains_config(path: Path) -> DomainsConfig:
         Dominios de estimación y parámetros de contactos, validados e inmutables.
     """
     return DomainsConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_solids_config(path: Path) -> SolidsConfig:
+    """Carga `configs/solids.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros del modelamiento implícito, validados e inmutables.
+    """
+    return SolidsConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

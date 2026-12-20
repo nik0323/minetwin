@@ -1,0 +1,21 @@
+# Modelamiento implícito de sólidos de dominio (tarea 3.2, PLAN §6 M2).
+# Esquema: minetwin.config.SolidsConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-20-solidos-dominio-design.md
+# Los dominios son los de estimación de configs/domains.yaml.
+
+# [SUPUESTO: 20 m = 10 muestras de 2 m; con ~35 000 muestras y una envolvente de ~1.5 km la
+#  grilla queda en decenas de miles de celdas útiles y la malla es liviana para la web.]
+cell_m: 20.0
+# [SUPUESTO: en la validación por sondajes del prototipo, 25–50 m dieron aciertos parecidos
+#  (66.3 % a 65.6 %); 30 m mantiene el campo local sin cortar cuerpos de pocas decenas de metros.]
+cap_m: 30.0
+# [SUPUESTO: tres celdas; más lejos de las muestras no se dibuja sólido.]
+mask_m: 60.0
+# [SUPUESTO: núcleo lineal con 48 vecinos (estable y sin escala que ajustar; thin plate spline
+#  falla con muestras casi coincidentes de sondajes en abanico).]
+kernel: linear
+neighbors: 48
+# [SUPUESTO: 1 m² de suavizado absorbe contactos ruidosos entre sondajes vecinos.]
+smoothing: 1.0
+# [SUPUESTO: 5 grupos de sondajes (GroupKFold, CLAUDE.md: nada de validación aleatoria).]
+folds: 5
