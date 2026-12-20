@@ -6,7 +6,8 @@
 ## Posición actual
 - **Fase activa:** 3 — Dominios y compósitos (`docs/PLAN_MAESTRO.md` §10, §6 M2–M3).
 - **Tarea activa:** 3.3 — Compósitos por dominio; test de conservación de metal. Falta el diseño
-  corto. (3.2 cerrada en la rama `feat/3.2-solidos-dominio`, PR pendiente de merge.)
+  corto en `docs/superpowers/specs/2026-12-20-compositos-design.md`; rama `feat/3.3-compositos`.
+- 3.2 integrada en `master` por fast-forward (PR #16, 20439bf), CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
 - Fase 2 cerrada: PR #13 (2.5) y #14 (2.6) integrados en `master` (01f6246), CI verde.
 
