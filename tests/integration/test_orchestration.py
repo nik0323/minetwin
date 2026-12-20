@@ -88,7 +88,8 @@ DOMAIN_KEYS = {
         "domain_report",
     )
 }
-ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS | VIEWER_KEYS | DOMAIN_KEYS
+SOLIDS_KEYS = {dg.AssetKey("domain_solids"), dg.AssetKey("solids_report")}
+ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS | VIEWER_KEYS | DOMAIN_KEYS | SOLIDS_KEYS
 
 
 def make_project(root: Path) -> Path:

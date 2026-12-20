@@ -175,7 +175,21 @@ def test_build_solids_splits_the_volume_between_domains() -> None:
     assert summary["cv_accuracy"].between(0.9, 1.0).loc[["A", "B"]].all()
     assert summary["cv_accuracy"].isna().loc["C"]
     assert result.overall["cv_accuracy"] > 0.95
-    assert set(result.overall) == {"cv_accuracy", "nn_accuracy", "modelled_m3", "cells"}
+    assert set(result.overall) == {"cv_accuracy", "nn_accuracy", "folds", "modelled_m3", "cells"}
+    assert result.overall["folds"] == CONFIG.folds
     # Las mallas están en coordenadas del proyecto, dentro de la envolvente de las muestras.
     vertices = result.meshes["A"].vertices
     assert vertices[:, 2].max() <= points[:, 2].max() + CONFIG.mask_m + CONFIG.cell_m
+
+
+def test_build_solids_with_few_holes_uses_fewer_folds_or_skips_validation() -> None:
+    samples, points = layered_samples()
+    samples[["x_mid", "y_mid", "z_mid"]] = points
+    two = samples["hole_id"].isin(["H00", "H07"]).to_numpy()
+    result = build_solids(samples[two], ["A", "B"], CONFIG, seed=1)
+    assert result.overall["folds"] == 2
+    one = (samples["hole_id"] == "H07").to_numpy()
+    single = build_solids(samples[one], ["A", "B"], CONFIG, seed=1)
+    assert single.overall["folds"] == 0
+    assert np.isnan(single.overall["cv_accuracy"])
+    assert single.summary["cv_accuracy"].isna().all()
