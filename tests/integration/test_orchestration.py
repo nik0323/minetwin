@@ -89,7 +89,27 @@ DOMAIN_KEYS = {
     )
 }
 SOLIDS_KEYS = {dg.AssetKey("domain_solids"), dg.AssetKey("solids_report")}
-ALL_KEYS = ALL_KEYS | DBT_KEYS | EDA_KEYS | CONTRAST_KEYS | VIEWER_KEYS | DOMAIN_KEYS | SOLIDS_KEYS
+COMPOSITE_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "composites_2m",
+        "composites_4m",
+        "composites_6m",
+        "composite_stats",
+        "composite_metal_balance",
+        "composites_report",
+    )
+}
+ALL_KEYS = (
+    ALL_KEYS
+    | DBT_KEYS
+    | EDA_KEYS
+    | CONTRAST_KEYS
+    | VIEWER_KEYS
+    | DOMAIN_KEYS
+    | SOLIDS_KEYS
+    | COMPOSITE_KEYS
+)
 
 
 def make_project(root: Path) -> Path:
@@ -162,11 +182,13 @@ def test_materialize_phase1(tmp_path: Path) -> None:
         (e.asset_key.to_user_string(), e.check_name): e.passed
         for e in result.get_asset_check_evaluations()
     }
-    python_checks = {k: v for k, v in checks.items() if k[0] in {"raw_files", "silver_load_audit"}}
+    python_assets = {"raw_files", "silver_load_audit", "composite_metal_balance"}
+    python_checks = {k: v for k, v in checks.items() if k[0] in python_assets}
     assert python_checks == {
         ("raw_files", "coincide_con_manifiesto"): True,
         ("silver_load_audit", "filas_cuadran"): True,
         ("silver_load_audit", "esquemas_pandera"): True,
+        ("composite_metal_balance", "conserva_metal"): True,
     }
     dbt_checks = {k: v for k, v in checks.items() if k not in python_checks}
     assert ("drillhole_summary", "unique_drillhole_summary_hole_id") in dbt_checks

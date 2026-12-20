@@ -19,6 +19,9 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `viewer_segments`, `viewer_collars`: tablas del visor 3D de la web (2.6).
 - `domain_contacts`, `contact_profiles`, `contact_classes`, `domain_grade_stats`,
   `domain_report`: validación de dominios y contactos duros/blandos (3.1).
+- `composites_<L>m`, `composite_stats`, `composite_metal_balance`, `composites_report`:
+  compósitos por dominio de estimación (3.3). El check bloqueante `conserva_metal` exige que el
+  metal de los compósitos sea el de las muestras.
 - `domain_solids`, `solids_report`: sólidos de dominio por modelamiento implícito, con sus VTK en
   `data/03_gold/solids/` (3.2).
 
@@ -31,7 +34,11 @@ from pathlib import Path
 import dagster as dg
 from pandera.errors import SchemaErrors
 
-from minetwin.config import find_project_root, load_ingest_config
+from minetwin.config import find_project_root, load_composites_config, load_ingest_config
+from minetwin.drillholes.compositing_io import BALANCE_TABLE as COMPOSITE_BALANCE_TABLE
+from minetwin.drillholes.compositing_io import MAX_RELATIVE_ERROR, write_composites
+from minetwin.drillholes.compositing_io import REPORT_NAME as COMPOSITES_REPORT_NAME
+from minetwin.drillholes.compositing_io import STATS_TABLE as COMPOSITE_STATS_TABLE
 from minetwin.drillholes.merged import MERGED_TABLE, write_intervals_merged
 from minetwin.drillholes.traces import TRACES_TABLE, holes_above_collar, write_traces
 from minetwin.geology.contrast_io import POSITIONS_TABLE, PRICES_TABLE, write_contrast
@@ -62,6 +69,9 @@ BRONZE_TABLES: tuple[str, ...] = tuple(
 )
 BRONZE_KEYS: tuple[dg.AssetKey, ...] = tuple(dg.AssetKey(f"bronze_{t}") for t in BRONZE_TABLES)
 SILVER_KEYS: tuple[dg.AssetKey, ...] = tuple(dg.AssetKey(f"silver_{t}") for t in SILVER_TABLES)
+
+_COMPOSITES = load_composites_config(_DEFINITIONS_ROOT / "configs" / "composites.yaml")
+COMPOSITE_TABLES: tuple[str, ...] = tuple(_COMPOSITES.table_name(v) for v in _COMPOSITES.lengths_m)
 
 _RAW_CHECK = "coincide_con_manifiesto"
 
@@ -463,6 +473,84 @@ def domain_solids(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_COMPOSITE_DEPS = ["intervals_merged", "drillhole_traces", "grade_caps"]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_COMPOSITE_DEPS,
+                group_name="gold",
+                description="Compósitos de largo regular por dominio de estimación (3.3).",
+            )
+            for name in COMPOSITE_TABLES
+        ),
+        dg.AssetSpec(
+            COMPOSITE_STATS_TABLE,
+            deps=_COMPOSITE_DEPS,
+            group_name="gold",
+            description="Estadística por soporte (muestras y cada largo), dominio y ley (3.3).",
+        ),
+        dg.AssetSpec(
+            COMPOSITE_BALANCE_TABLE,
+            deps=_COMPOSITE_DEPS,
+            group_name="gold",
+            description="Balance de metal de muestras y compósitos (3.3).",
+        ),
+        dg.AssetSpec(
+            "composites_report",
+            deps=_COMPOSITE_DEPS,
+            group_name="reports",
+            description="Reporte de compósitos (reports/compositos.md).",
+        ),
+    ],
+    check_specs=[
+        dg.AssetCheckSpec("conserva_metal", asset=COMPOSITE_BALANCE_TABLE, blocking=True),
+    ],
+)
+def composites(paths: ProjectPaths) -> Iterator[dg.MaterializeResult | dg.AssetCheckResult]:
+    """Compósitos por dominio, su estadística y el balance de metal (tarea 3.3)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_composites(paths.root_path())
+    for name, table in zip(COMPOSITE_TABLES, result.tables.values(), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(table),
+                "estimables": int(table["estimable"].sum()),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    for name, table in (
+        (COMPOSITE_STATS_TABLE, result.stats),
+        (COMPOSITE_BALANCE_TABLE, result.balance),
+    ):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(table),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    worst = float(result.balance["relative_error"].max()) if len(result.balance) else 0.0
+    yield dg.AssetCheckResult(
+        asset_key=COMPOSITE_BALANCE_TABLE,
+        check_name="conserva_metal",
+        passed=worst <= MAX_RELATIVE_ERROR,
+        metadata={"error_relativo_maximo": dg.MetadataValue.float(worst)},
+    )
+    out = reports / COMPOSITES_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="composites_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -476,4 +564,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     viewer_data,
     domain_validation,
     domain_solids,
+    composites,
 ]
