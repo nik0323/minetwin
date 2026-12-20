@@ -1,0 +1,13 @@
+# Compósitos por dominio de estimación (tarea 3.3, PLAN §5.2 y §6 M3).
+# Esquema: minetwin.config.CompositesConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-20-compositos-design.md
+# Dominios: los de estimación de configs/domains.yaml. Elementos, censurados y topes: EDA
+# (configs/eda.yaml y la tabla gold grade_caps).
+
+# [SUPUESTO: 2 m = moda del largo de muestra (PLAN M3) como principal; 4 y 6 m para evaluar el
+#  efecto de soporte, como pide el plan.]
+lengths_m: [2.0, 4.0, 6.0]
+default_length_m: 2.0
+# [SUPUESTO: un compósito con menos de la mitad de su largo ensayado en Au no representa su
+#  soporte; se conserva, pero con estimable = false.]
+min_coverage: 0.5

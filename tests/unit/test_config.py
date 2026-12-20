@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from minetwin.config import (
     ProjectConfig,
     find_project_root,
+    load_composites_config,
     load_contrast_config,
     load_domains_config,
     load_eda_config,
@@ -413,3 +414,43 @@ def test_invalid_solids_config_is_rejected(tmp_path: Path, old: str, new: str) -
 def test_repository_solids_yaml_is_valid() -> None:
     root = find_project_root(Path(__file__).parent)
     assert load_solids_config(root / "configs" / "solids.yaml").folds >= 2
+
+
+COMPOSITES_YAML = """\
+lengths_m: [2.0, 4.0, 6.0]
+default_length_m: 2.0
+min_coverage: 0.5
+"""
+
+
+def test_load_composites_config(tmp_path: Path) -> None:
+    path = tmp_path / "composites.yaml"
+    path.write_text(COMPOSITES_YAML, encoding="utf-8")
+    cfg = load_composites_config(path)
+    assert cfg.lengths_m == (2.0, 4.0, 6.0)
+    assert cfg.table_name(4.0) == "composites_4m"
+    assert cfg.table_name(2.5) == "composites_2.5m"
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("lengths_m: [2.0, 4.0, 6.0]", "lengths_m: []"),
+        ("lengths_m: [2.0, 4.0, 6.0]", "lengths_m: [2.0, 0.0]"),
+        ("lengths_m: [2.0, 4.0, 6.0]", "lengths_m: [2.0, 2.0]"),
+        ("default_length_m: 2.0", "default_length_m: 3.0"),  # debe estar en lengths_m
+        ("min_coverage: 0.5", "min_coverage: 1.5"),
+        ("min_coverage: 0.5", "min_coverage: 0.5\nextra: 1"),
+    ],
+)
+def test_invalid_composites_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    path = tmp_path / "composites.yaml"
+    path.write_text(COMPOSITES_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_composites_config(path)
+
+
+def test_repository_composites_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_composites_config(root / "configs" / "composites.yaml")
+    assert cfg.default_length_m in cfg.lengths_m
