@@ -7,6 +7,8 @@ geoestadística, simulación, optimización de pit y ML, con prácticas de ingen
 
 ![Visor 3D de sondajes: trazas coloreadas por ley de Au](docs/img/visor-3d.png)
 
+![Sólidos de dominio BX, MB y QDP modelados entre sondajes (tarea 3.2)](docs/img/visor-solidos.png)
+
 ## Quickstart
 
 Requisitos: [uv](https://docs.astral.sh/uv/), GNU Make y Docker (con Compose v2).
