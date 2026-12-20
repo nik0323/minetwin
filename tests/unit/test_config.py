@@ -481,6 +481,8 @@ def test_repository_variography_yaml_is_valid() -> None:
         ("selection_max_lag_m: 100.0", "selection_max_lag_m: 300.0"),
         ("angle_tolerance_deg: 22.5", "angle_tolerance_deg: 95.0"),
         ("min_samples: 300", "min_samples: 300\nextra: 1"),
+        ("sill_band: [0.8, 1.2]", "sill_band: [1.1, 1.2]"),  # el mínimo debe ser ≤ 1
+        ("sill_band: [0.8, 1.2]", "sill_band: [0.8, 0.9]"),  # el máximo debe ser ≥ 1
     ],
 )
 def test_invalid_variography_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:

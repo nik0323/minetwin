@@ -67,7 +67,7 @@ def config() -> VariographyConfig:
 
 
 def test_build_variography_models_domains_with_enough_samples() -> None:
-    results = build_variography(composites(), config())
+    results = build_variography(composites(), config(), 7)
     assert [(r.domain, r.variable) for r in results] == [
         ("A", "au_ppb_cap"),
         ("A", "au_ppb_cap_ns"),
@@ -76,14 +76,14 @@ def test_build_variography_models_domains_with_enough_samples() -> None:
     # La ley cambia solo hacia el este: la dirección mayor es la norte (0°), en las dos variables.
     assert ns.model.azimuth_deg == 0.0
     assert grade.model.azimuth_deg == ns.model.azimuth_deg
-    assert grade.model.total_sill == pytest.approx(grade.variance)
+    assert 0.8 * grade.variance - 1e-9 <= grade.model.total_sill <= 1.2 * grade.variance + 1e-9
     assert set(grade.experimental["direction"]) == {"omni", "mayor", "menor", "vertical", "sondaje"}
     assert 0 <= fit_error(ns) < 1  # campo sinusoidal: efecto agujero que la esférica no sigue
 
 
 def test_tables_and_report() -> None:
-    results = build_variography(composites(), config())
-    experimental, maps, models = tables(results)
+    results = build_variography(composites(), config(), 7)
+    experimental, maps, models, _ = tables(results)
     assert list(experimental.columns[:3]) == ["domain", "variable", "direction"]
     assert list(maps.columns[:2]) == ["domain", "variable"]
     model = VariogramModel.from_dict(json.loads(models["model_json"].iloc[0]))
@@ -96,7 +96,7 @@ def test_tables_and_report() -> None:
 
 
 def test_fit_error_without_classes_is_nan() -> None:
-    result = build_variography(composites(), config())[0]
+    result = build_variography(composites(), config(), 7)[0]
     empty = DomainVariography(
         result.domain,
         result.variable,
@@ -130,9 +130,9 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_without_modelable_domains_tables_are_empty_with_columns() -> None:
     few = composites()
-    results = build_variography(few[few["domain"] == "B"], config())
+    results = build_variography(few[few["domain"] == "B"], config(), 7)
     assert results == []
-    experimental, maps, models = tables(results)
+    experimental, maps, models, _ = tables(results)
     assert experimental.empty
     assert "gamma" in experimental.columns
     assert list(models.columns[:2]) == ["domain", "variable"]
@@ -141,7 +141,7 @@ def test_without_modelable_domains_tables_are_empty_with_columns() -> None:
 
 
 def test_review_notes_flag_ranges_at_the_limit_and_poor_fits() -> None:
-    result = build_variography(composites(), config())[1]
+    result = build_variography(composites(), config(), 7)[1]
     capped = VariogramModel(
         result.model.nugget,
         (Structure(result.variance - result.model.nugget, 300.0, 300.0, 300.0),),
@@ -171,4 +171,42 @@ def test_review_notes_flag_ranges_at_the_limit_and_poor_fits() -> None:
         VariogramModel(0.1, (Structure(0.9, 50.0, 40.0, 20.0),), 0.0),
         result.azimuth_scores,
     )
-    assert review_notes([quiet], config()) == ["- Sin avisos."]
+    relaxed = config().model_copy(update={"min_direction_classes": 0})
+    assert review_notes([quiet], relaxed) == ["- Sin avisos."]
+    noisy = DomainVariography(
+        result.domain,
+        "au_ppb_cap_ns",
+        result.n,
+        1.0,
+        result.experimental.iloc[0:0],
+        result.variogram_map,
+        VariogramModel(0.0, (Structure(1.0, 10.0, 10.0, 10.0),), 0.0),
+        result.azimuth_scores,
+        tied_fraction=0.6,
+    )
+    text = " ".join(review_notes([noisy], config()))
+    assert "dirección menor, vertical con menos de 3 clases" in text
+    assert "pepita en la cota (0)" in text
+    assert "alcance mínimo (10 m)" in text
+    assert "60 % de los compósitos" in text
+
+
+def test_tables_include_the_azimuth_search_and_run_settings() -> None:
+    results = build_variography(composites(), config(), 7)
+    _, _, models, azimuths = tables(results, 30)
+    assert set(azimuths["variable"]) == {"au_ppb_cap_ns"}  # la ley usa el azimut de los scores
+    assert len(azimuths) == 12  # cada 15° de 0 a 165
+    assert (models["min_pairs"] == 30).all()
+    assert models["sill_ratio"].between(0.8 - 1e-9, 1.2 + 1e-9).all()
+    assert (models["tied_fraction"] < 0.1).all()  # leyes continuas en el fixture
+
+
+def test_normal_scores_are_despiked_with_a_per_domain_seed() -> None:
+    tied = composites()
+    tied.loc[tied.index[:200], "au_ppb_cap"] = 2.5  # la mitad de A en el límite de detección
+    first = build_variography(tied, config(), 7)
+    again = build_variography(tied, config(), 7)
+    ns = first[1]
+    assert ns.tied_fraction == pytest.approx(0.5)
+    assert ns.variance == pytest.approx(1.0, abs=0.05)  # sin despiking quedaría bajo 0.8
+    assert ns.model == again[1].model  # misma semilla, mismo resultado

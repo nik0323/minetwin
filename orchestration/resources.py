@@ -13,11 +13,13 @@ from minetwin.config import (
     IngestConfig,
     ProjectConfig,
     SilverConfig,
+    VariographyConfig,
     find_project_root,
     load_eda_config,
     load_ingest_config,
     load_project_config,
     load_silver_config,
+    load_variography_config,
 )
 
 
@@ -50,6 +52,10 @@ class ProjectPaths(dg.ConfigurableResource):
     def eda(self) -> EdaConfig:
         """`configs/eda.yaml`."""
         return load_eda_config(self.root_path() / "configs" / "eda.yaml")
+
+    def variography(self) -> VariographyConfig:
+        """`configs/variography.yaml`."""
+        return load_variography_config(self.root_path() / "configs" / "variography.yaml")
 
     def layer(self, name: DataLayer) -> Path:
         """Ruta absoluta de una capa de datos (`raw`, `bronze`, `silver`, …)."""

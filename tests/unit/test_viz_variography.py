@@ -13,6 +13,7 @@ from minetwin.viz.variography import (
     model_of,
     variogram_figure,
     variogram_map_figure,
+    variography_stamp,
 )
 from tests.unit.test_variography_io import composites, config
 
@@ -20,7 +21,7 @@ from tests.unit.test_variography_io import composites, config
 @pytest.fixture(scope="module")
 def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
     folder = tmp_path_factory.mktemp("gold")
-    experimental, maps, models = tables(build_variography(composites(), config()))
+    experimental, maps, models, _ = tables(build_variography(composites(), config(), 7))
     experimental.to_parquet(folder / "variogram_experimental.parquet")
     maps.to_parquet(folder / "variogram_maps.parquet")
     models.to_parquet(folder / "variogram_models.parquet")
@@ -79,6 +80,19 @@ def test_downhole_and_map_figures(gold: Path) -> None:
     vmap = variogram_map_figure(data["maps"], model, "A", "au_ppb_cap_ns")
     heat = vmap.data[0]
     assert heat.type == "heatmap"
-    assert heat.zmax == pytest.approx(float(np.nanquantile(np.asarray(heat.z, float), 0.95)))
+    z = np.asarray(heat.z, float)
+    assert heat.zmax == pytest.approx(float(np.nanquantile(z, 0.95)))
+    assert heat.zmin == pytest.approx(float(np.nanquantile(z, 0.05)))
     assert vmap.data[1].name == "Dirección mayor (0°)"
     assert vmap.layout.yaxis.scaleanchor == "x"
+
+
+def test_variography_stamp_and_map_filter(gold: Path, tmp_path: Path) -> None:
+    assert variography_stamp(tmp_path) == 0.0
+    assert variography_stamp(gold) > 0
+    data = load_variography(gold)
+    model = model_of(data["models"], "A", "au_ppb_cap_ns")
+    full = variogram_map_figure(data["maps"], model, "A", "au_ppb_cap_ns")
+    strict = variogram_map_figure(data["maps"], model, "A", "au_ppb_cap_ns", min_pairs=10**9)
+    assert np.isfinite(np.asarray(full.data[0].z, float)).any()
+    assert len(strict.data[0].x) == 0  # ninguna celda tiene tantos pares

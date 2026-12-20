@@ -95,6 +95,7 @@ VARIOGRAPHY_KEYS = {
         "variogram_experimental",
         "variogram_maps",
         "variogram_models",
+        "variogram_azimuths",
         "variography_report",
     )
 }

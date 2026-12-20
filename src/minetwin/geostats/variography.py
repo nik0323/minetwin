@@ -24,11 +24,17 @@ IntArray = NDArray[np.int64]
 EXPERIMENTAL_COLUMNS: Final = ("lag", "lag_center_m", "mean_distance_m", "gamma", "n_pairs")
 
 
-def normal_scores(values: FloatArray) -> FloatArray:
-    """Transformación normal por rangos (empates promediados).
+def normal_scores(values: FloatArray, rng: np.random.Generator | None = None) -> FloatArray:
+    """Transformación normal por rangos.
+
+    Con muchos datos empatados (p. ej. leyes en el límite de detección) los rangos promediados
+    juntan todo el empate en un solo puntaje y la varianza de los puntajes queda bajo 1. Con
+    `rng`, los empates se desarman al azar (*despiking* aleatorio): los puntajes son una normal
+    estándar completa.
 
     Args:
         values: datos (NaN = sin dato, se conserva).
+        rng: generador para desempatar; `None` = empates promediados.
 
     Returns:
         `Φ⁻¹((rango − ½) / n)` para cada dato válido (adimensional).
@@ -37,9 +43,31 @@ def normal_scores(values: FloatArray) -> FloatArray:
     valid = ~np.isnan(values)
     n = int(valid.sum())
     if n:
-        ranks = rankdata(values[valid], method="average")
+        data = values[valid]
+        if rng is None:
+            ranks = rankdata(data, method="average")
+        else:
+            order = np.lexsort((rng.random(n), data))
+            ranks = np.empty(n)
+            ranks[order] = np.arange(1, n + 1)
         out[valid] = norm.ppf((ranks - 0.5) / n)
     return out
+
+
+def tied_fraction(values: FloatArray) -> float:
+    """Fracción de los datos que comparte el valor más repetido (p. ej. el límite de detección).
+
+    Args:
+        values: datos (NaN se ignora).
+
+    Returns:
+        Fracción (0–1); 0 sin datos.
+    """
+    data = values[~np.isnan(values)]
+    if not len(data):
+        return 0.0
+    _, counts = np.unique(data, return_counts=True)
+    return float(counts.max()) / len(data)
 
 
 def unit_vector(azimuth_deg: float, dip_deg: float) -> FloatArray:
@@ -170,6 +198,7 @@ def experimental_variogram(
     lag_m: float,
     max_lag_m: float,
     mask: NDArray[np.bool_] | None = None,
+    centered: bool = False,
 ) -> pd.DataFrame:
     """Semivariograma experimental de Matheron por clases de distancia.
 
@@ -179,18 +208,22 @@ def experimental_variogram(
         lag_m: ancho de clase (m).
         max_lag_m: distancia máxima (m); las clases son `[k·lag, (k+1)·lag)`.
         mask: pares a usar (`direction_mask`); `None` = todos (omnidireccional).
+        centered: clases centradas en `k·lag` (`[k·lag − lag/2, k·lag + lag/2)`, como GSLIB);
+            sirve cuando las distancias caen justo en múltiplos de `lag` (muestras regulares).
 
     Returns:
         Una fila por clase (`EXPERIMENTAL_COLUMNS`): índice, centro (m), distancia media (m),
         γ (unidad de los datos al cuadrado; NaN sin pares) y número de pares.
     """
     n_lags = round(max_lag_m / lag_m)
-    keep = pairs.distance < max_lag_m
+    shift = 0.5 if centered else 0.0
+    # Los pares de distancia 0 (puntos coincidentes) no son una separación: no entran.
+    keep = (pairs.distance < max_lag_m - shift * lag_m) & (pairs.distance > 0)
     if mask is not None:
         keep &= mask
     distance = pairs.distance[keep]
     sq = (values[pairs.j[keep]] - values[pairs.i[keep]]) ** 2
-    lag = np.minimum((distance / lag_m).astype(np.int64), n_lags - 1)
+    lag = np.minimum((distance / lag_m + shift).astype(np.int64), n_lags - 1)
     count = np.bincount(lag, minlength=n_lags)
     total = np.bincount(lag, weights=sq, minlength=n_lags)
     dist_sum = np.bincount(lag, weights=distance, minlength=n_lags)
@@ -200,7 +233,7 @@ def experimental_variogram(
     return pd.DataFrame(
         {
             "lag": np.arange(n_lags),
-            "lag_center_m": (np.arange(n_lags) + 0.5) * lag_m,
+            "lag_center_m": (np.arange(n_lags) + 0.5 - shift) * lag_m,
             "mean_distance_m": mean_distance,
             "gamma": gamma,
             "n_pairs": count.astype(np.int64),
@@ -225,13 +258,17 @@ def downhole_variogram(
         max_lag_m: distancia máxima (m).
 
     Returns:
-        Igual que `experimental_variogram`.
+        Igual que `experimental_variogram`, con clases centradas en `k·lag`.
     """
     _, code = np.unique(holes, return_inverse=True)
     # Cada sondaje en su propio tramo de una recta: los de sondajes distintos quedan lejos.
     offset = code * (depths.max(initial=0.0) + 10 * max_lag_m + 1.0)
     line = np.column_stack([depths + offset, np.zeros(len(depths)), np.zeros(len(depths))])
-    return experimental_variogram(values, find_pairs(line, max_lag_m), lag_m, max_lag_m)
+    # Muestras regulares: clases centradas, así los vecinos a un compósito no se reparten
+    # entre dos clases.
+    return experimental_variogram(
+        values, find_pairs(line, max_lag_m), lag_m, max_lag_m, centered=True
+    )
 
 
 def variogram_map(
@@ -425,6 +462,11 @@ RANGE_LIMIT_FACTOR: Final = 1.5
 """Alcance máximo como múltiplo de la distancia máxima de los pares: más allá no hay datos."""
 
 
+def useful_classes(frame: pd.DataFrame, min_pairs: int) -> int:
+    """Clases de un variograma experimental con γ y al menos `min_pairs` pares."""
+    return int(((frame["n_pairs"] >= min_pairs) & frame["gamma"].notna()).sum())
+
+
 def fit_model(
     experimental: Mapping[str, pd.DataFrame],
     directions: Mapping[str, FloatArray],
@@ -435,14 +477,19 @@ def fit_model(
     lag_m: float,
     max_lag_m: float,
     n_structures: int = 2,
+    sill_band: tuple[float, float] = (0.8, 1.2),
+    min_classes: int = 3,
 ) -> VariogramModel:
     """Ajusta estructuras esféricas anisótropas a variogramas en tres direcciones principales.
 
     Mínimos cuadrados ponderados con pesos de Cressie (`√N(h) / γ_modelo(h)`), con la pepita
-    fija y la **meseta total igual a la varianza** (las mesetas parciales reparten
-    `varianza − pepita`). Por estructura se ajustan el alcance mayor, la razón menor / mayor
-    (≤ 1: la dirección mayor es la de más continuidad) y el alcance vertical; los alcances van de
-    `lag_m` a `RANGE_LIMIT_FACTOR · max_lag_m`. Se prueban varios puntos de partida.
+    fija y la **meseta total** dentro de `sill_band` veces la varianza (la varianza de la muestra
+    no es la del dominio: el experimental puede estabilizarse algo por debajo o por encima). Por
+    estructura se ajustan el alcance mayor, la razón menor / mayor (≤ 1: la dirección mayor es la
+    de más continuidad) y el alcance vertical; los alcances van de `lag_m` a
+    `RANGE_LIMIT_FACTOR · max_lag_m`. Si la dirección menor o la vertical tienen menos de
+    `min_classes` clases útiles, su alcance no se puede ajustar: se iguala al mayor (isotropía en
+    ese eje). Se prueban varios puntos de partida y se descartan las estructuras sin meseta.
 
     Args:
         experimental: dirección (`mayor`, `menor`, `vertical`) → variograma experimental.
@@ -454,6 +501,8 @@ def fit_model(
         lag_m: ancho de clase (m), alcance mínimo.
         max_lag_m: distancia máxima de los pares (m).
         n_structures: número de estructuras esféricas.
+        sill_band: meseta total mínima y máxima, como múltiplos de la varianza.
+        min_classes: clases útiles mínimas para ajustar el alcance de una dirección.
 
     Returns:
         Modelo ajustado, con las estructuras de menor a mayor alcance mayor.
@@ -469,58 +518,60 @@ def fit_model(
     h = np.vstack(vectors)
     g = np.concatenate(gammas)
     w = np.concatenate(weights)
+    tie_minor = useful_classes(experimental["menor"], min_pairs) < min_classes
+    tie_vertical = useful_classes(experimental["vertical"], min_pairs) < min_classes
     nugget = min(max(nugget, 0.0), variance)
-    partial = max(variance - nugget, 0.0)
+    low_sill = max(sill_band[0] * variance - nugget, 0.0)
+    high_sill = max(sill_band[1] * variance - nugget, low_sill + 1e-12)
     top = RANGE_LIMIT_FACTOR * max_lag_m
     min_ratio = min(lag_m / top, 1.0)
 
     def model_of(p: FloatArray) -> VariogramModel:
-        # Parámetros: n−1 fracciones (reparto de la meseta, por "ruptura de palo") y, por
-        # estructura, alcance mayor, razón menor/mayor y alcance vertical.
-        left, sills = partial, []
+        # Parámetros: meseta parcial total, n−1 fracciones (reparto por "ruptura de palo") y,
+        # por estructura, alcance mayor, razón menor/mayor y alcance vertical.
+        left, sills = p[0], []
         for k in range(n_structures - 1):
-            sills.append(left * p[k])
+            sills.append(left * p[1 + k])
             left -= sills[-1]
         sills.append(left)
-        base = n_structures - 1
-        structures = tuple(
-            Structure(
-                sills[k],
-                p[base + 3 * k],
-                max(p[base + 3 * k] * p[base + 3 * k + 1], lag_m),
-                p[base + 3 * k + 2],
-            )
-            for k in range(n_structures)
-        )
-        return VariogramModel(nugget, structures, azimuth_deg)
+        base = n_structures
+        structures = []
+        for k in range(n_structures):
+            major = p[base + 3 * k]
+            minor = major if tie_minor else max(major * p[base + 3 * k + 1], lag_m)
+            vertical = major if tie_vertical else p[base + 3 * k + 2]
+            structures.append(Structure(sills[k], major, minor, vertical))
+        return VariogramModel(nugget, tuple(structures), azimuth_deg)
 
     def residual(p: FloatArray) -> FloatArray:
         fitted = variogram_value(model_of(p), h)
         floor = 1e-3 * max(variance, 1e-12)
         return np.asarray(w * (g - fitted) / np.maximum(fitted, floor), dtype=np.float64)
 
-    lower = [0.0] * (n_structures - 1) + [lag_m, min_ratio, lag_m] * n_structures
-    upper = [1.0] * (n_structures - 1) + [top, 1.0, top] * n_structures
+    lower = [low_sill] + [0.0] * (n_structures - 1) + [lag_m, min_ratio, lag_m] * n_structures
+    upper = [high_sill] + [1.0] * (n_structures - 1) + [top, 1.0, top] * n_structures
 
     def start(first: float, vertical: float) -> FloatArray:
         """Punto de partida: alcances crecientes por estructura, el vertical como fracción."""
-        values: list[float] = [1.0 / (n_structures - k) for k in range(n_structures - 1)]
+        values: list[float] = [max(variance - nugget, low_sill)]
+        values += [1.0 / (n_structures - k) for k in range(n_structures - 1)]
         for k in range(n_structures):
             reach = max_lag_m * (first + (1 - first) * k / max(n_structures - 1, 1))
             values += [reach, 0.7, reach * vertical]
         return np.clip(values, np.array(lower) + 1e-9, np.array(upper) - 1e-9)
 
-    if len(g) < 3 * n_structures + n_structures - 1:  # pocos datos para ajustar
-        return model_of(start(1 / n_structures, 0.5))
-    # Varios puntos de partida: el ajuste no lineal tiene mínimos locales.
-    fits = [
-        least_squares(residual, start(first, vertical), bounds=(lower, upper))
-        for first in (0.15, 0.5)
-        for vertical in (1.0, 0.5, 0.2)
-    ]
-    best = min(fits, key=lambda f: float(f.cost))
-    model = model_of(best.x)
-    ordered = tuple(sorted(model.structures, key=lambda s: s.range_major_m))
+    if len(g) < 3 * n_structures + n_structures:  # pocos datos para ajustar
+        model = model_of(start(1 / n_structures, 0.5))
+    else:
+        # Varios puntos de partida: el ajuste no lineal tiene mínimos locales.
+        fits = [
+            least_squares(residual, start(first, vertical), bounds=(lower, upper))
+            for first in (0.15, 0.5)
+            for vertical in (1.0, 0.5, 0.2)
+        ]
+        model = model_of(min(fits, key=lambda f: float(f.cost)).x)
+    kept = [s for s in model.structures if s.sill > 1e-6 * max(variance, 1e-12)]
+    ordered = tuple(sorted(kept, key=lambda s: s.range_major_m))
     return VariogramModel(nugget, ordered, azimuth_deg)
 
 

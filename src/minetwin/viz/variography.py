@@ -34,7 +34,21 @@ DIRECTION_STYLE: Final = {
 Y_CEILING_FACTOR: Final = 1.6
 """Tope del eje γ del variograma direccional, como múltiplo de la varianza."""
 MAP_COLOR_QUANTILE: Final = 0.95
-"""Cuantil de γ que satura la escala de color del mapa (las celdas extremas no lavan el resto)."""
+"""La escala de color del mapa va del cuantil 5 % al 95 % de γ: las celdas extremas no lavan el
+resto y el contraste muestra la anisotropía."""
+
+
+def variography_stamp(gold_dir: Path) -> float:
+    """Marca de versión de la variografía para la caché de la web.
+
+    Args:
+        gold_dir: `data/03_gold/`.
+
+    Returns:
+        Fecha de modificación de `variogram_models.parquet` (s desde la época); 0 si no existe.
+    """
+    path = gold_dir / f"{MODELS_TABLE}.parquet"
+    return path.stat().st_mtime if path.is_file() else 0.0
 
 
 def load_variography(gold_dir: Path) -> dict[str, pd.DataFrame]:
@@ -231,7 +245,7 @@ def downhole_figure(
 
 
 def variogram_map_figure(
-    maps: pd.DataFrame, model: VariogramModel, domain: str, variable: str
+    maps: pd.DataFrame, model: VariogramModel, domain: str, variable: str, min_pairs: int = 1
 ) -> go.Figure:
     """Mapa de variograma horizontal con la dirección mayor del modelo.
 
@@ -240,12 +254,15 @@ def variogram_map_figure(
         model: modelo ajustado (azimut mayor).
         domain: código del dominio.
         variable: variable.
+        min_pairs: celdas con menos pares quedan en blanco (γ poco confiable).
 
     Returns:
-        Figura Plotly: celdas coloreadas por γ (escala secuencial de un tono) y la recta de la
-        dirección mayor.
+        Figura Plotly: celdas coloreadas por γ (escala secuencial de gris roca a oro, la de la
+        ley) y la recta de la dirección mayor.
     """
-    frame = maps[(maps["domain"] == domain) & (maps["variable"] == variable)]
+    frame = maps[
+        (maps["domain"] == domain) & (maps["variable"] == variable) & (maps["n_pairs"] >= min_pairs)
+    ]
     xs = np.sort(frame["hx_m"].unique())
     ys = np.sort(frame["hy_m"].unique())
     grid = (
@@ -260,6 +277,11 @@ def variogram_map_figure(
         .to_numpy()
     )
     reach = float(max(np.abs(xs).max(initial=1.0), np.abs(ys).max(initial=1.0)))
+    finite = grid[np.isfinite(grid)] if grid.size else np.empty(0)
+    low, high = (0.0, 1.0)
+    if finite.size:
+        low = float(np.quantile(finite, 1 - MAP_COLOR_QUANTILE))
+        high = float(np.quantile(finite, MAP_COLOR_QUANTILE))
     u = unit_vector(model.azimuth_deg, 0.0)
     fig = go.Figure(
         go.Heatmap(
@@ -268,10 +290,8 @@ def variogram_map_figure(
             z=grid,
             customdata=counts,
             colorscale=grade_colorscale(),
-            zmin=0.0,
-            zmax=float(np.nanquantile(grid, MAP_COLOR_QUANTILE))
-            if np.isfinite(grid).any()
-            else 1.0,
+            zmin=low,
+            zmax=high,
             colorbar={"title": {"text": "γ", "font": {"color": PENCIL}}, "thickness": 12},
             hovertemplate=(
                 "Este %{x:.0f} m · Norte %{y:.0f} m<br>γ = %{z:.3~g}<br>"

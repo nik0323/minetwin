@@ -22,15 +22,22 @@ downhole_lag_m: 2.0
 downhole_max_lag_m: 40.0
 
 directions:
-  # [SUPUESTO: tolerancias habituales de GSLIB: mitad del paso angular y bandas que no
-  #  mezclan sondajes de plataformas vecinas.]
+  # [SUPUESTO: ±22.5° (tolerancia habitual de GSLIB para direcciones principales; los
+  #  variogramas cada 15° se solapan) y bandas que no mezclan sondajes de plataformas vecinas.
+  #  La dirección vertical usa la banda horizontal en sus dos ejes perpendiculares.]
   azimuth_step_deg: 15.0
   angle_tolerance_deg: 22.5
   bandwidth_horizontal_m: 40.0
   bandwidth_vertical_m: 20.0
-  # [SUPUESTO: la dirección mayor es la de menor γ medio (normalizado por la varianza) en las
-  #  clases hasta 100 m.]
+  # [SUPUESTO: la dirección mayor es la de menor γ medio en las clases hasta 100 m.]
   selection_max_lag_m: 100.0
 
 # [SUPUESTO: mapa de variograma horizontal con celdas de 20 m (pares a ±22.5° de la horizontal).]
 map_cell_m: 20.0
+
+# [SUPUESTO: la varianza de la muestra no es la del dominio (muestreo agrupado): la meseta
+#  total del modelo puede quedar entre 0.8 y 1.2 veces la varianza.]
+sill_band: [0.8, 1.2]
+# [SUPUESTO: con menos de 3 clases útiles el alcance de una dirección no se puede ajustar; se
+#  iguala al de la dirección mayor y el reporte lo avisa.]
+min_direction_classes: 3

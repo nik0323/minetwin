@@ -31,7 +31,7 @@ from minetwin.viz.drillholes3d import (
     focus_bounds,
 )
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
-from minetwin.viz.variography import load_variography
+from minetwin.viz.variography import load_variography, variography_stamp
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
 
 DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
@@ -132,9 +132,15 @@ def domain_tables(root: str) -> dict[str, pd.DataFrame]:
     return load_domain_tables(gold)
 
 
-@st.cache_data(show_spinner="Cargando variogramas…")
-def variography_tables(root: str) -> dict[str, pd.DataFrame]:
-    """Tablas de la variografía, en caché por raíz del proyecto."""
+def variography_version(root: str) -> float:
+    """Versión de la variografía en disco: cambia al correr `make variography`."""
+    return variography_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando variogramas…")
+def variography_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Tablas de la variografía, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
     return load_variography(_gold(root))
 
 
