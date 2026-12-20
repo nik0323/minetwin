@@ -16,6 +16,7 @@ from minetwin.config import (
     load_project_config,
     load_silver_config,
     load_solids_config,
+    load_variography_config,
 )
 from minetwin.geology.domains import load_domain_mapping
 
@@ -456,3 +457,37 @@ def test_repository_composites_yaml_is_valid() -> None:
     root = find_project_root(Path(__file__).parent)
     cfg = load_composites_config(root / "configs" / "composites.yaml")
     assert cfg.default_length_m in cfg.lengths_m
+
+
+def _variography_yaml(root: Path) -> str:
+    return (root / "configs" / "variography.yaml").read_text(encoding="utf-8")
+
+
+def test_repository_variography_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_variography_config(root / "configs" / "variography.yaml")
+    assert cfg.variable == "au_ppb_cap"
+    assert cfg.normal_score_variable == "au_ppb_cap_ns"
+    assert cfg.directions.azimuth_step_deg == 15.0
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("max_lag_m: 200.0", "max_lag_m: 205.0"),  # no es múltiplo de lag_m
+        ("max_lag_m: 200.0", "max_lag_m: 10.0"),  # una sola clase
+        ("downhole_max_lag_m: 40.0", "downhole_max_lag_m: 41.0"),
+        ("azimuth_step_deg: 15.0", "azimuth_step_deg: 25.0"),  # no divide 180
+        ("selection_max_lag_m: 100.0", "selection_max_lag_m: 300.0"),
+        ("angle_tolerance_deg: 22.5", "angle_tolerance_deg: 95.0"),
+        ("min_samples: 300", "min_samples: 300\nextra: 1"),
+    ],
+)
+def test_invalid_variography_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    root = find_project_root(Path(__file__).parent)
+    text = _variography_yaml(root)
+    assert old in text
+    path = tmp_path / "variography.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_variography_config(path)

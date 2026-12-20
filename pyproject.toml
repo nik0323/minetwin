@@ -121,6 +121,11 @@ disallow_any_generics = false
 module = ["plotly", "plotly.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# scikit-gstat (solo en tests, para validar la variografía propia) no publica tipos.
+module = ["skgstat", "skgstat.*"]
+ignore_missing_imports = true
+
 # --- pytest ---------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
