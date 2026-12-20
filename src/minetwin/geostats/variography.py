@@ -421,6 +421,10 @@ def fit_nugget(downhole: pd.DataFrame, variance: float, min_pairs: int) -> float
     return float(fit.x[0])
 
 
+RANGE_LIMIT_FACTOR: Final = 1.5
+"""Alcance máximo como múltiplo de la distancia máxima de los pares: más allá no hay datos."""
+
+
 def fit_model(
     experimental: Mapping[str, pd.DataFrame],
     directions: Mapping[str, FloatArray],
@@ -435,8 +439,10 @@ def fit_model(
     """Ajusta estructuras esféricas anisótropas a variogramas en tres direcciones principales.
 
     Mínimos cuadrados ponderados con pesos de Cressie (`√N(h) / γ_modelo(h)`), con la pepita
-    fija. Los alcances de cada estructura en las direcciones `mayor`, `menor` y `vertical` son
-    los parámetros; las mesetas parciales se ajustan sin pasar de dos veces la varianza.
+    fija y la **meseta total igual a la varianza** (las mesetas parciales reparten
+    `varianza − pepita`). Por estructura se ajustan el alcance mayor, la razón menor / mayor
+    (≤ 1: la dirección mayor es la de más continuidad) y el alcance vertical; los alcances van de
+    `lag_m` a `RANGE_LIMIT_FACTOR · max_lag_m`. Se prueban varios puntos de partida.
 
     Args:
         experimental: dirección (`mayor`, `menor`, `vertical`) → variograma experimental.
@@ -446,7 +452,7 @@ def fit_model(
         azimuth_deg: azimut del eje mayor (°).
         min_pairs: pares mínimos por clase.
         lag_m: ancho de clase (m), alcance mínimo.
-        max_lag_m: distancia máxima (m).
+        max_lag_m: distancia máxima de los pares (m).
         n_structures: número de estructuras esféricas.
 
     Returns:
@@ -463,31 +469,48 @@ def fit_model(
     h = np.vstack(vectors)
     g = np.concatenate(gammas)
     w = np.concatenate(weights)
-    partial = max(variance - nugget, 1e-12)
+    nugget = min(max(nugget, 0.0), variance)
+    partial = max(variance - nugget, 0.0)
+    top = RANGE_LIMIT_FACTOR * max_lag_m
+    min_ratio = min(lag_m / top, 1.0)
 
     def model_of(p: FloatArray) -> VariogramModel:
+        # Parámetros: n−1 fracciones (reparto de la meseta, por "ruptura de palo") y, por
+        # estructura, alcance mayor, razón menor/mayor y alcance vertical.
+        left, sills = partial, []
+        for k in range(n_structures - 1):
+            sills.append(left * p[k])
+            left -= sills[-1]
+        sills.append(left)
+        base = n_structures - 1
         structures = tuple(
-            Structure(p[4 * k], p[4 * k + 1], p[4 * k + 2], p[4 * k + 3])
+            Structure(
+                sills[k],
+                p[base + 3 * k],
+                max(p[base + 3 * k] * p[base + 3 * k + 1], lag_m),
+                p[base + 3 * k + 2],
+            )
             for k in range(n_structures)
         )
         return VariogramModel(nugget, structures, azimuth_deg)
 
     def residual(p: FloatArray) -> FloatArray:
         fitted = variogram_value(model_of(p), h)
-        return w * (g - fitted) / np.maximum(fitted, 1e-3 * partial)
+        floor = 1e-3 * max(variance, 1e-12)
+        return np.asarray(w * (g - fitted) / np.maximum(fitted, floor), dtype=np.float64)
 
-    lower = [0.0, lag_m, lag_m, lag_m] * n_structures
-    upper = [2 * partial, 3 * max_lag_m, 3 * max_lag_m, 3 * max_lag_m] * n_structures
+    lower = [0.0] * (n_structures - 1) + [lag_m, min_ratio, lag_m] * n_structures
+    upper = [1.0] * (n_structures - 1) + [top, 1.0, top] * n_structures
 
     def start(first: float, vertical: float) -> FloatArray:
         """Punto de partida: alcances crecientes por estructura, el vertical como fracción."""
-        values: list[float] = []
+        values: list[float] = [1.0 / (n_structures - k) for k in range(n_structures - 1)]
         for k in range(n_structures):
             reach = max_lag_m * (first + (1 - first) * k / max(n_structures - 1, 1))
-            values += [partial / n_structures, reach, reach, reach * vertical]
-        return np.clip(values, lower, np.array(upper) - 1e-9)
+            values += [reach, 0.7, reach * vertical]
+        return np.clip(values, np.array(lower) + 1e-9, np.array(upper) - 1e-9)
 
-    if len(g) < 4 * n_structures:  # pocos datos: modelo de una meseta con alcances iniciales
+    if len(g) < 3 * n_structures + n_structures - 1:  # pocos datos para ajustar
         return model_of(start(1 / n_structures, 0.5))
     # Varios puntos de partida: el ajuste no lineal tiene mínimos locales.
     fits = [

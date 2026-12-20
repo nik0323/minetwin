@@ -14,11 +14,13 @@ import streamlit as st
 
 from minetwin.config import (
     DomainsConfig,
+    VariographyConfig,
     find_project_root,
     load_contrast_config,
     load_domains_config,
     load_project_config,
     load_silver_config,
+    load_variography_config,
 )
 from minetwin.viz.domains import load_domain_tables
 from minetwin.viz.drillholes3d import (
@@ -29,6 +31,7 @@ from minetwin.viz.drillholes3d import (
     focus_bounds,
 )
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
+from minetwin.viz.variography import load_variography
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
 
 DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
@@ -127,6 +130,18 @@ def domain_tables(root: str) -> dict[str, pd.DataFrame]:
     base = Path(root)
     gold = load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
     return load_domain_tables(gold)
+
+
+@st.cache_data(show_spinner="Cargando variogramas…")
+def variography_tables(root: str) -> dict[str, pd.DataFrame]:
+    """Tablas de la variografía, en caché por raíz del proyecto."""
+    return load_variography(_gold(root))
+
+
+@st.cache_data
+def variography_config(root: str) -> VariographyConfig:
+    """`configs/variography.yaml`."""
+    return load_variography_config(Path(root) / "configs" / "variography.yaml")
 
 
 @st.cache_data

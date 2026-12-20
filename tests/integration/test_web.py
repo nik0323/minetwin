@@ -11,16 +11,21 @@ from streamlit.testing.v1 import AppTest
 
 from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
+from minetwin.geostats.variography_io import build_variography
+from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
 from tests.unit.test_domain_validation import _merged as domain_merged
+from tests.unit.test_variography_io import composites as variography_composites
+from tests.unit.test_variography_io import config as variography_config
 from tests.unit.test_viewer_data import _gold
 from tests.unit.test_viz_solids import tetra
 
 ROOT = find_project_root(Path(__file__).parent)
 APP = ROOT / "web" / "app.py"
+VARIOGRAPHY = build_variography(variography_composites(), variography_config())
 DISCLAIMER = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
 
 
@@ -29,7 +34,13 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     configs = tmp_path / "configs"
     configs.mkdir()
-    for name in ("project.yaml", "silver.yaml", "contrast.yaml", "domains.yaml"):
+    for name in (
+        "project.yaml",
+        "silver.yaml",
+        "contrast.yaml",
+        "domains.yaml",
+        "variography.yaml",
+    ):
         shutil.copy(ROOT / "configs" / name, configs / name)
     (configs / "domain_mapping.csv").write_text(
         "description,rock_type,domain,domain_code,domain_group\n"
@@ -47,6 +58,12 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         TABLES, (result.contacts, result.profiles, result.classes, result.stats), strict=True
     ):
         write_parquet_atomic(table, gold / f"{name}.parquet")
+    for name, frame in zip(
+        ("variogram_experimental", "variogram_maps", "variogram_models"),
+        variography_tables(VARIOGRAPHY),
+        strict=True,
+    ):
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
     monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
     st.cache_data.clear()
     st.cache_resource.clear()
@@ -145,6 +162,26 @@ def test_domains_page_renders(project: Path) -> None:
     app.segmented_control(key="level").set_value("Litológico").run()
     assert not app.exception
     assert "Duro." in _html(app)  # Breccia|Marble, el par con más contactos
+
+
+def test_variography_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/variografia.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Variografía"
+    assert len(app.get("plotly_chart")) == 3
+    assert DISCLAIMER in _main_html(app)
+    assert "compósitos" in _html(app)
+    app.segmented_control(key="variable").set_value("Ley con tope").run()
+    assert not app.exception
+    assert "pepita" in _html(app)
+
+
+def test_variography_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "variogram_models.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/variografia.py").run()
+    assert "make variography" in app.error[0].value
 
 
 def test_project_page_renders(project: Path) -> None:
