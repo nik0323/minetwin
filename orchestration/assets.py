@@ -22,6 +22,8 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `composites_<L>m`, `composite_stats`, `composite_metal_balance`, `composites_report`:
   compósitos por dominio de estimación (3.3). `write_composites` no escribe nada si el metal no
   se conserva, y el check bloqueante `conserva_metal` cuelga del compósito principal.
+- `variogram_experimental`, `variogram_maps`, `variogram_models`, `variography_report`:
+  variografía por dominio sobre los compósitos principales (4.1).
 - `domain_solids`, `solids_report`: sólidos de dominio por modelamiento implícito, con sus VTK en
   `data/03_gold/solids/` (3.2).
 
@@ -52,6 +54,12 @@ from minetwin.geology.solids_io import SOLIDS_DIR, write_domain_solids
 from minetwin.geology.solids_io import TABLE as SOLIDS_TABLE
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
+from minetwin.geostats.variography_io import EXPERIMENTAL_TABLE as VARIOGRAM_EXPERIMENTAL
+from minetwin.geostats.variography_io import MAPS_TABLE as VARIOGRAM_MAPS
+from minetwin.geostats.variography_io import MODELS_TABLE as VARIOGRAM_MODELS
+from minetwin.geostats.variography_io import REPORT_NAME as VARIOGRAPHY_REPORT_NAME
+from minetwin.geostats.variography_io import tables as variography_tables
+from minetwin.geostats.variography_io import write_variography
 from minetwin.io.bronze import ingest_bronze
 from minetwin.io.manifest import read_manifest, verify_raw
 from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze
@@ -567,6 +575,50 @@ def composites(paths: ProjectPaths) -> Iterator[dg.MaterializeResult | dg.AssetC
     )
 
 
+_VARIOGRAM_TABLES = (VARIOGRAM_EXPERIMENTAL, VARIOGRAM_MAPS, VARIOGRAM_MODELS)
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=[COMPOSITE_DEFAULT_TABLE],
+                group_name="gold",
+                description="Variografía por dominio sobre los compósitos principales (4.1).",
+            )
+            for name in _VARIOGRAM_TABLES
+        ),
+        dg.AssetSpec(
+            "variography_report",
+            deps=[COMPOSITE_DEFAULT_TABLE],
+            group_name="reports",
+            description="Reporte de variografía (reports/variografia.md).",
+        ),
+    ]
+)
+def variography(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Variogramas experimentales, mapas y modelos por dominio (tarea 4.1)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    results = write_variography(paths.root_path())
+    for name, frame in zip(_VARIOGRAM_TABLES, variography_tables(results), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / VARIOGRAPHY_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="variography_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -581,4 +633,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     domain_validation,
     domain_solids,
     composites,
+    variography,
 ]

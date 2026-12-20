@@ -89,6 +89,15 @@ DOMAIN_KEYS = {
     )
 }
 SOLIDS_KEYS = {dg.AssetKey("domain_solids"), dg.AssetKey("solids_report")}
+VARIOGRAPHY_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "variogram_experimental",
+        "variogram_maps",
+        "variogram_models",
+        "variography_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -109,6 +118,7 @@ ALL_KEYS = (
     | DOMAIN_KEYS
     | SOLIDS_KEYS
     | COMPOSITE_KEYS
+    | VARIOGRAPHY_KEYS
 )
 
 

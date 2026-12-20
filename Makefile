@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer domains solids composites web pipeline
+	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer domains solids composites variography web pipeline
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -91,6 +91,9 @@ solids:  ## Sólidos de dominio (modelamiento implícito) → data/03_gold/solid
 
 composites:  ## Compósitos por dominio (2, 4 y 6 m) → data/03_gold/composites_<L>m + reports/compositos.md
 	uv run python -m minetwin.drillholes.compositing_io
+
+variography:  ## Variografía por dominio → data/03_gold/variogram_* + reports/variografia.md (requiere make composites)
+	uv run python -m minetwin.geostats.variography_io
 
 web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (requiere make viewer)
 	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
