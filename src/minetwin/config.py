@@ -511,6 +511,47 @@ class SolidsConfig(_FrozenModel):
         return self
 
 
+class CompositesConfig(_FrozenModel):
+    """Compósitos por dominio de estimación (`configs/composites.yaml`, tarea 3.3).
+
+    Attributes:
+        lengths_m: largos de compósito a generar (m, > 0, sin repetir).
+        default_length_m: largo principal, el que usa la Fase 4 (m); uno de `lengths_m`.
+        min_coverage: fracción mínima del compósito con ensayo de Au para usarlo en la
+            estimación (0–1).
+    """
+
+    lengths_m: tuple[float, ...] = Field(min_length=1)
+    default_length_m: float
+    min_coverage: float = Field(ge=0, le=1)
+
+    @field_validator("lengths_m")
+    @classmethod
+    def _positive_unique(cls, value: tuple[float, ...]) -> tuple[float, ...]:
+        if any(v <= 0 for v in value):
+            raise ValueError("los largos de compósito deben ser positivos")
+        if len(set(value)) != len(value):
+            raise ValueError("largos de compósito repetidos")
+        return value
+
+    @model_validator(mode="after")
+    def _default_is_listed(self) -> Self:
+        if self.default_length_m not in self.lengths_m:
+            raise ValueError("default_length_m debe estar en lengths_m")
+        return self
+
+    def table_name(self, length_m: float) -> str:
+        """Nombre de la tabla gold de un largo (`composites_2m`, `composites_2.5m`).
+
+        Args:
+            length_m: largo del compósito (m).
+
+        Returns:
+            Nombre de la tabla.
+        """
+        return f"composites_{length_m:g}m"
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -615,6 +656,18 @@ def load_solids_config(path: Path) -> SolidsConfig:
         Parámetros del modelamiento implícito, validados e inmutables.
     """
     return SolidsConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_composites_config(path: Path) -> CompositesConfig:
+    """Carga `configs/composites.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros de los compósitos, validados e inmutables.
+    """
+    return CompositesConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
