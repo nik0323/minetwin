@@ -18,6 +18,7 @@ from minetwin.geostats.variography import (
     normal_scores,
     rotation_axes,
     select_major_azimuth,
+    tied_fraction,
     unit_vector,
     variogram_map,
     variogram_value,
@@ -198,3 +199,110 @@ def test_select_major_azimuth_finds_the_continuous_direction() -> None:
     assert best == 0.0
     east = scores[scores["azimuth_deg"] == 90.0]["mean_gamma"].iloc[0]
     assert east > 0.1
+
+
+def test_normal_scores_break_ties_at_random_when_asked() -> None:
+    values = np.array([2.5] * 60 + list(np.linspace(10, 500, 40)))
+    averaged = normal_scores(values)
+    assert averaged[:60].std() == 0.0
+    assert averaged.std() < 0.85  # el empate encoge la varianza
+    rng = np.random.default_rng(1)
+    despiked = normal_scores(values, rng)
+    assert despiked.std() > 0.95
+    assert len(np.unique(despiked)) == len(values)
+    assert despiked[60:].min() > despiked[:60].max()  # el orden de los no empatados se respeta
+    np.testing.assert_array_equal(despiked, normal_scores(values, np.random.default_rng(1)))
+    assert tied_fraction(values) == pytest.approx(0.6)
+    assert tied_fraction(np.array([np.nan])) == 0.0
+
+
+def test_pairs_at_zero_distance_are_ignored() -> None:
+    points = np.array([[0.0, 0, 0], [0.0, 0, 0], [5.0, 0, 0]])
+    values = np.array([0.0, 10.0, 1.0])
+    out = experimental_variogram(values, find_pairs(points, 20.0), 10.0, 20.0)
+    assert out.loc[0, "n_pairs"] == 2  # los dos pares a 5 m; no el par coincidente
+
+
+def test_centered_classes_group_regular_spacing() -> None:
+    holes = np.array(["A"] * 5)
+    depths = np.array([1.0, 2.99, 5.01, 7.0, 9.0])  # espaciamiento ~2 m con ruido
+    out = downhole_variogram(holes, depths, np.arange(5.0), 2.0, 6.0)
+    assert out.loc[1, "lag_center_m"] == 2.0
+    assert out.loc[1, "n_pairs"] == 4  # los cuatro vecinos, aunque caigan a 1.99 o 2.02 m
+
+
+def _directions(azimuth: float) -> dict[str, np.ndarray]:
+    return {
+        "mayor": unit_vector(azimuth, 0),
+        "menor": unit_vector(azimuth + 90, 0),
+        "vertical": unit_vector(0, -90),
+    }
+
+
+def test_fit_model_keeps_the_sill_in_its_band_and_drops_empty_structures() -> None:
+    truth = VariogramModel(0.1, (Structure(0.6, 80.0, 60.0, 30.0),), 0.0)
+    lags = np.arange(5.0, 200.0, 10.0)
+    directions = _directions(0.0)
+    experimental = {
+        name: pd.DataFrame(
+            {
+                "mean_distance_m": lags,
+                "gamma": variogram_value(truth, lags[:, None] * u[None, :]),
+                "n_pairs": 1000,
+            }
+        )
+        for name, u in directions.items()
+    }
+    fitted = fit_model(experimental, directions, 0.1, 1.0, 0.0, 30, 10.0, 200.0)
+    # El experimental se estabiliza en 0.7 de la varianza: la meseta queda en el borde de la
+    # banda (0.8) en vez de forzarse a 1, y la estructura sobrante desaparece o es chica.
+    assert fitted.total_sill == pytest.approx(0.8, abs=0.01)
+    assert all(s.sill > 0 for s in fitted.structures)
+
+
+def test_fit_model_ties_directions_without_data_to_the_major_range() -> None:
+    truth = VariogramModel(0.0, (Structure(1.0, 90.0, 90.0, 90.0),), 0.0)
+    lags = np.arange(5.0, 200.0, 10.0)
+    directions = _directions(0.0)
+    full = pd.DataFrame(
+        {
+            "mean_distance_m": lags,
+            "gamma": variogram_value(truth, lags[:, None] * directions["mayor"][None, :]),
+            "n_pairs": 1000,
+        }
+    )
+    empty = full.assign(n_pairs=0)
+    fitted = fit_model(
+        {"mayor": full, "menor": empty, "vertical": empty.head(2)},
+        directions,
+        0.0,
+        1.0,
+        0.0,
+        30,
+        10.0,
+        200.0,
+    )
+    for s in fitted.structures:
+        assert s.range_minor_m == s.range_major_m
+        assert s.range_vertical_m == s.range_major_m
+
+
+@pytest.mark.parametrize("azimuth", [0.0, 37.0, 90.0, 158.0])
+def test_variogram_value_matches_gstools_for_horizontal_anisotropy(azimuth: float) -> None:
+    gstools = pytest.importorskip("gstools")
+    model = VariogramModel(
+        0.15, (Structure(0.35, 40.0, 25.0, 10.0), Structure(0.5, 160.0, 90.0, 45.0)), azimuth
+    )
+    h = np.random.default_rng(2).uniform(-200, 200, size=(500, 3))
+    reference = np.zeros(len(h))
+    for s in model.structures:
+        cov = gstools.Spherical(
+            dim=3,
+            var=s.sill,
+            len_scale=[s.range_major_m, s.range_minor_m, s.range_vertical_m],
+            # gstools: ángulo antihorario desde el este; aquí, azimut horario desde el norte.
+            angles=[np.radians(90.0 - azimuth), 0.0, 0.0],
+        )
+        reference += cov.vario_spatial(h.T)
+    reference += model.nugget
+    np.testing.assert_allclose(variogram_value(model, h), reference, atol=1e-10)

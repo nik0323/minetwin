@@ -594,6 +594,8 @@ class VariographyConfig(_FrozenModel):
         downhole_max_lag_m: distancia máxima a lo largo del sondaje (m).
         directions: búsqueda de direcciones.
         map_cell_m: celda del mapa de variograma horizontal (m).
+        sill_band: meseta total mínima y máxima del modelo, como múltiplos de la varianza.
+        min_direction_classes: clases útiles mínimas para ajustar el alcance de una dirección.
     """
 
     variable: str = Field(min_length=1)
@@ -605,9 +607,14 @@ class VariographyConfig(_FrozenModel):
     downhole_max_lag_m: float = Field(gt=0)
     directions: DirectionsConfig
     map_cell_m: float = Field(gt=0)
+    sill_band: tuple[float, float]
+    min_direction_classes: int = Field(ge=1)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
+        low, high = self.sill_band
+        if not 0 < low <= 1 <= high:
+            raise ValueError("sill_band debe cumplir 0 < mínimo ≤ 1 ≤ máximo")
         for name, lag in (("max_lag_m", "lag_m"), ("downhole_max_lag_m", "downhole_lag_m")):
             ratio = getattr(self, name) / getattr(self, lag)
             if ratio < 2 or abs(ratio - round(ratio)) > 1e-9:

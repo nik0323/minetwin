@@ -1,5 +1,6 @@
 """Prueba de humo de la web (Streamlit `AppTest`) sobre un proyecto temporal (tarea 2.6)."""
 
+import functools
 import json
 import shutil
 from pathlib import Path
@@ -11,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 
 from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
-from minetwin.geostats.variography_io import build_variography
+from minetwin.geostats.variography_io import DomainVariography, build_variography
 from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
@@ -25,7 +26,14 @@ from tests.unit.test_viz_solids import tetra
 
 ROOT = find_project_root(Path(__file__).parent)
 APP = ROOT / "web" / "app.py"
-VARIOGRAPHY = build_variography(variography_composites(), variography_config())
+
+
+@functools.cache
+def variography_results() -> list[DomainVariography]:
+    """Variografía del fixture, calculada una vez y solo si un test la usa."""
+    return build_variography(variography_composites(), variography_config(), 7)
+
+
 DISCLAIMER = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
 
 
@@ -59,8 +67,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     ):
         write_parquet_atomic(table, gold / f"{name}.parquet")
     for name, frame in zip(
-        ("variogram_experimental", "variogram_maps", "variogram_models"),
-        variography_tables(VARIOGRAPHY),
+        ("variogram_experimental", "variogram_maps", "variogram_models", "variogram_azimuths"),
+        variography_tables(variography_results()),
         strict=True,
     ):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
@@ -182,6 +190,16 @@ def test_variography_page_without_tables_explains_how_to_fix(project: Path) -> N
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/variografia.py").run()
     assert "make variography" in app.error[0].value
+
+
+def test_variography_page_with_no_models_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    models = pd.read_parquet(gold / "variogram_models.parquet")
+    models.iloc[0:0].to_parquet(gold / "variogram_models.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/variografia.py").run()
+    assert not app.exception
+    assert "Ningún dominio" in app.info[0].value
 
 
 def test_project_page_renders(project: Path) -> None:

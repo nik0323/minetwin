@@ -21,7 +21,7 @@ def _number(value: float, digits: int = 0) -> str:
 ui.apply_style()
 root = str(ui.project_root())
 try:
-    tables = ui.variography_tables(root)
+    tables = ui.variography_tables(root, ui.variography_version(root))
 except FileNotFoundError as exc:
     st.error(f"Faltan las tablas de variografía. {exc}")
     st.stop()
@@ -32,12 +32,19 @@ VARIABLES: Final = {
 }
 models = tables["models"]
 domains = sorted(models["domain"].unique())
+if not domains:
+    st.info(
+        f"Ningún dominio tiene {config.min_samples} compósitos estimables o más: no hay "
+        "variogramas que mostrar."
+    )
+    ui.page_footer()
+    st.stop()
 
 st.title("Variografía")
 st.html(
     '<p class="mt-lede">Cuánto se parecen dos leyes según la distancia y la dirección que las '
-    "separa. Los puntos son el variograma experimental de los compósitos de 2 m; las líneas, el "
-    "modelo ajustado que usará el kriging. Los puntos huecos tienen pocos pares y no entran al "
+    "separa. Los puntos son el variograma experimental de los compósitos; las líneas, el modelo "
+    "ajustado que usará el kriging. Los puntos huecos tienen pocos pares y no entran al "
     "ajuste.</p>"
 )
 left, right = st.columns([3, 2])
@@ -49,9 +56,10 @@ with right:
     )
 variable = VARIABLES[label or "Normal scores"]
 row = models[(models["domain"] == domain) & (models["variable"] == variable)].iloc[0]
+min_pairs = int(row["min_pairs"])  # el de la corrida, no el del YAML actual
 model = model_of(models, domain, variable)
 digits = 3 if variable.endswith("_ns") else 0
-at_limit = float(row["range_major_m"]) >= RANGE_LIMIT_FACTOR * config.max_lag_m - 1e-6
+at_limit = float(row["range_major_m"]) >= RANGE_LIMIT_FACTOR * config.max_lag_m * 0.999
 nugget_pct = 100 * model.nugget / model.total_sill if model.total_sill > 0 else 0.0
 ui.figures(
     [
@@ -78,7 +86,7 @@ st.html(
 )
 st.plotly_chart(
     variogram_figure(
-        tables["experimental"], model, float(row["variance"]), domain, variable, config.min_pairs
+        tables["experimental"], model, float(row["variance"]), domain, variable, min_pairs
     ),
     width="stretch",
     config={"displaylogo": False},
@@ -90,10 +98,11 @@ with map_col:
     st.subheader("Mapa horizontal")
     st.html(
         '<p class="mt-hole">γ por vector de separación en planta (pares casi horizontales). '
-        "Las celdas claras son de baja continuidad; la recta marca la dirección mayor.</p>"
+        "Las celdas claras son de baja continuidad; la recta marca la dirección mayor. Las "
+        f"celdas con menos de {min_pairs} pares quedan en blanco.</p>"
     )
     st.plotly_chart(
-        variogram_map_figure(tables["maps"], model, domain, variable),
+        variogram_map_figure(tables["maps"], model, domain, variable, min_pairs),
         width="stretch",
         config={"displaylogo": False},
         key="map",
@@ -101,8 +110,8 @@ with map_col:
 with hole_col:
     st.subheader("A lo largo del sondaje")
     st.html(
-        '<p class="mt-hole">Pares del mismo sondaje, cada 2 m: la escala más corta. Donde la '
-        "curva corta el eje vertical está la pepita.</p>"
+        f'<p class="mt-hole">Pares del mismo sondaje, cada {config.downhole_lag_m:g} m: la '
+        "escala más corta. Donde la curva corta el eje vertical está la pepita.</p>"
     )
     st.plotly_chart(
         downhole_figure(tables["experimental"], model, domain, variable),

@@ -54,10 +54,8 @@ from minetwin.geology.solids_io import SOLIDS_DIR, write_domain_solids
 from minetwin.geology.solids_io import TABLE as SOLIDS_TABLE
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
-from minetwin.geostats.variography_io import EXPERIMENTAL_TABLE as VARIOGRAM_EXPERIMENTAL
-from minetwin.geostats.variography_io import MAPS_TABLE as VARIOGRAM_MAPS
-from minetwin.geostats.variography_io import MODELS_TABLE as VARIOGRAM_MODELS
 from minetwin.geostats.variography_io import REPORT_NAME as VARIOGRAPHY_REPORT_NAME
+from minetwin.geostats.variography_io import TABLES as VARIOGRAM_TABLES
 from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.geostats.variography_io import write_variography
 from minetwin.io.bronze import ingest_bronze
@@ -575,9 +573,6 @@ def composites(paths: ProjectPaths) -> Iterator[dg.MaterializeResult | dg.AssetC
     )
 
 
-_VARIOGRAM_TABLES = (VARIOGRAM_EXPERIMENTAL, VARIOGRAM_MAPS, VARIOGRAM_MODELS)
-
-
 @dg.multi_asset(
     specs=[
         *(
@@ -587,7 +582,7 @@ _VARIOGRAM_TABLES = (VARIOGRAM_EXPERIMENTAL, VARIOGRAM_MAPS, VARIOGRAM_MODELS)
                 group_name="gold",
                 description="Variografía por dominio sobre los compósitos principales (4.1).",
             )
-            for name in _VARIOGRAM_TABLES
+            for name in VARIOGRAM_TABLES
         ),
         dg.AssetSpec(
             "variography_report",
@@ -601,7 +596,8 @@ def variography(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     """Variogramas experimentales, mapas y modelos por dominio (tarea 4.1)."""
     gold, reports = paths.layer("gold"), paths.layer("reports")
     results = write_variography(paths.root_path())
-    for name, frame in zip(_VARIOGRAM_TABLES, variography_tables(results), strict=True):
+    min_pairs = paths.variography().min_pairs
+    for name, frame in zip(VARIOGRAM_TABLES, variography_tables(results, min_pairs), strict=True):
         yield dg.MaterializeResult(
             asset_key=name,
             metadata={
