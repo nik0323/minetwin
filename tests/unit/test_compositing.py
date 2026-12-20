@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from minetwin.drillholes.compositing import (
     build_composites,
     cap_samples,
+    cumulative_metal_error,
     domain_runs,
     metal_balance,
 )
@@ -154,15 +155,26 @@ def random_hole(draw: st.DrawFn) -> pd.DataFrame:
     n = draw(st.integers(min_value=1, max_value=25))
     rows = []
     depth = 0.0
-    for i in range(n):
-        depth += draw(st.sampled_from([0.0, 0.0, 0.0, 1.5]))  # a veces un hueco
+    for _ in range(n):
+        # A veces un hueco que corta el tramo (1.5 m) o uno dentro de la tolerancia (0.0005 m).
+        depth += draw(st.sampled_from([0.0, 0.0, 0.0, 1.5, 0.0005]))
         length = draw(st.floats(min_value=0.1, max_value=7.0))
         domain = draw(st.sampled_from(["A", "B", "C", None]))
         value = draw(st.one_of(st.none(), st.floats(min_value=0.0, max_value=1e4)))
         rows.append(("H1", depth, depth + length, domain, value))
         depth += length
-        del i
-    return frame(rows)
+    out = frame(rows)
+    # Ensayos parciales: Ag falta en algunos intervalos con Au.
+    partial = draw(st.lists(st.booleans(), min_size=n, max_size=n))
+    out.loc[partial, ["ag_ppm", "ag_ppm_cap"]] = np.nan
+    # Muestras partidas: a veces un intervalo comparte la muestra del anterior.
+    shared = draw(st.lists(st.booleans(), min_size=n, max_size=n))
+    ids = list(out["sample_id"])
+    for i in range(1, n):
+        if shared[i] and ids[i] is not None:
+            ids[i] = ids[i - 1]
+    out["sample_id"] = ids
+    return out
 
 
 @settings(max_examples=150, deadline=None)
@@ -175,6 +187,8 @@ def test_property_metal_is_conserved_and_contacts_are_never_crossed(
     np.testing.assert_allclose(
         balance["metal_composites"], balance["metal_samples"], rtol=1e-9, atol=1e-6
     )
+    assert cumulative_metal_error(intervals, out, ELEMENTS) < 1e-9
+    assert (out["n_samples"] <= intervals["sample_id"].nunique()).all()
     # Cada compósito cae entero dentro de intervalos de su dominio, sin cruzar un contacto.
     logged = intervals[intervals["domain"].notna()]
     for comp in out.to_dict("records"):
@@ -184,7 +198,8 @@ def test_property_metal_is_conserved_and_contacts_are_never_crossed(
         covered = (
             inside["depth_to"].clip(upper=end) - inside["depth_from"].clip(lower=start)
         ).sum()
-        assert covered == pytest.approx(comp["length"])
+        # Sin huecos adentro, salvo los tolerados (≤ TOL entre intervalos).
+        assert covered == pytest.approx(comp["length"], abs=TOL * len(inside))
     # Largo regular: nunca más de 1.5 L; al menos 0.75 L si el tramo dio dos o más compósitos.
     assert (out["length"] < 1.5 * length_m + 1e-9).all()
     runs = out.groupby(["hole_id", "run_id"])["length"].transform("size")
@@ -197,3 +212,30 @@ def test_intervals_without_domain_give_no_composites() -> None:
     assert "estimable" in out.columns
     balance = metal_balance(frame([("H1", 0, 2, None, 1.0)]), out, ELEMENTS)
     assert balance.empty
+
+
+def test_n_samples_counts_a_sample_split_by_a_contact_once() -> None:
+    # Una muestra de 0–2 m partida en un contacto Marble|Carbonates: ambos son MB.
+    intervals = frame([("H1", 0, 1, "MB", 3.0), ("H1", 1, 2, "MB", 3.0), ("H1", 2, 4, "MB", 1.0)])
+    intervals["sample_id"] = ["S0", "S0", "S2"]
+    out = composites(intervals, length_m=4.0)
+    assert out["n_samples"].tolist() == [2]
+
+
+def test_short_composites_are_not_estimable_below_the_length_fraction() -> None:
+    intervals = frame([("H1", 0, 0.6, "A", 1.0), ("H1", 5, 7, "A", 1.0)])
+    out = build_composites(intervals, ELEMENTS, 2.0, 0.5, TOL, min_length_fraction=0.5)
+    assert out["length"].tolist() == pytest.approx([0.6, 2.0])
+    assert out["estimable"].tolist() == [False, True]
+
+
+def test_cumulative_metal_error_detects_metal_in_the_wrong_composite() -> None:
+    intervals = frame([("H1", 0, 2, "A", 1.0), ("H1", 2, 4, "A", 9.0), ("H1", 4, 6, "A", 5.0)])
+    out = composites(intervals, length_m=2.0)
+    assert cumulative_metal_error(intervals, out, ELEMENTS) < 1e-12
+    shifted = out.copy()
+    shifted[["au_ppb", "au_ppb_cap"]] = out[["au_ppb", "au_ppb_cap"]].iloc[[1, 0, 2]].to_numpy()
+    # El balance por dominio no lo ve (mismo total); el acumulado sí.
+    balance = metal_balance(intervals, shifted, ELEMENTS)
+    assert balance["relative_error"].max() < 1e-12
+    assert cumulative_metal_error(intervals, shifted, ELEMENTS) == pytest.approx(16 / 30)

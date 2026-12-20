@@ -420,6 +420,7 @@ COMPOSITES_YAML = """\
 lengths_m: [2.0, 4.0, 6.0]
 default_length_m: 2.0
 min_coverage: 0.5
+min_length_fraction: 0.5
 """
 
 
@@ -440,7 +441,8 @@ def test_load_composites_config(tmp_path: Path) -> None:
         ("lengths_m: [2.0, 4.0, 6.0]", "lengths_m: [2.0, 2.0]"),
         ("default_length_m: 2.0", "default_length_m: 3.0"),  # debe estar en lengths_m
         ("min_coverage: 0.5", "min_coverage: 1.5"),
-        ("min_coverage: 0.5", "min_coverage: 0.5\nextra: 1"),
+        ("min_length_fraction: 0.5", "min_length_fraction: -0.1"),
+        ("min_length_fraction: 0.5", "min_length_fraction: 0.5\nextra: 1"),
     ],
 )
 def test_invalid_composites_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:

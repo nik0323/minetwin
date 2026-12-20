@@ -20,8 +20,8 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `domain_contacts`, `contact_profiles`, `contact_classes`, `domain_grade_stats`,
   `domain_report`: validación de dominios y contactos duros/blandos (3.1).
 - `composites_<L>m`, `composite_stats`, `composite_metal_balance`, `composites_report`:
-  compósitos por dominio de estimación (3.3). El check bloqueante `conserva_metal` exige que el
-  metal de los compósitos sea el de las muestras.
+  compósitos por dominio de estimación (3.3). `write_composites` no escribe nada si el metal no
+  se conserva, y el check bloqueante `conserva_metal` cuelga del compósito principal.
 - `domain_solids`, `solids_report`: sólidos de dominio por modelamiento implícito, con sus VTK en
   `data/03_gold/solids/` (3.2).
 
@@ -36,7 +36,7 @@ from pandera.errors import SchemaErrors
 
 from minetwin.config import find_project_root, load_composites_config, load_ingest_config
 from minetwin.drillholes.compositing_io import BALANCE_TABLE as COMPOSITE_BALANCE_TABLE
-from minetwin.drillholes.compositing_io import MAX_RELATIVE_ERROR, write_composites
+from minetwin.drillholes.compositing_io import MAX_RELATIVE_ERROR, check_metal, write_composites
 from minetwin.drillholes.compositing_io import REPORT_NAME as COMPOSITES_REPORT_NAME
 from minetwin.drillholes.compositing_io import STATS_TABLE as COMPOSITE_STATS_TABLE
 from minetwin.drillholes.merged import MERGED_TABLE, write_intervals_merged
@@ -72,6 +72,7 @@ SILVER_KEYS: tuple[dg.AssetKey, ...] = tuple(dg.AssetKey(f"silver_{t}") for t in
 
 _COMPOSITES = load_composites_config(_DEFINITIONS_ROOT / "configs" / "composites.yaml")
 COMPOSITE_TABLES: tuple[str, ...] = tuple(_COMPOSITES.table_name(v) for v in _COMPOSITES.lengths_m)
+COMPOSITE_DEFAULT_TABLE: str = _COMPOSITES.table_name(_COMPOSITES.default_length_m)
 
 _RAW_CHECK = "coincide_con_manifiesto"
 
@@ -507,14 +508,24 @@ _COMPOSITE_DEPS = ["intervals_merged", "drillhole_traces", "grade_caps"]
         ),
     ],
     check_specs=[
-        dg.AssetCheckSpec("conserva_metal", asset=COMPOSITE_BALANCE_TABLE, blocking=True),
+        # Sobre el compósito principal, que es la entrada de la Fase 4: si no conserva el metal,
+        # `write_composites` falla antes de escribir y este check bloquea lo que venga después.
+        dg.AssetCheckSpec("conserva_metal", asset=COMPOSITE_DEFAULT_TABLE, blocking=True),
     ],
 )
 def composites(paths: ProjectPaths) -> Iterator[dg.MaterializeResult | dg.AssetCheckResult]:
     """Compósitos por dominio, su estadística y el balance de metal (tarea 3.3)."""
     gold, reports = paths.layer("gold"), paths.layer("reports")
+    config = load_composites_config(paths.root_path() / "configs" / "composites.yaml")
     result = write_composites(paths.root_path())
-    for name, table in zip(COMPOSITE_TABLES, result.tables.values(), strict=True):
+    names = {config.table_name(length): table for length, table in result.tables.items()}
+    if set(names) != set(COMPOSITE_TABLES):
+        raise ValueError(
+            f"los largos de configs/composites.yaml cambiaron ({sorted(names)}); recarga las "
+            "definiciones de Dagster"
+        )
+    for name in COMPOSITE_TABLES:
+        table = names[name]
         yield dg.MaterializeResult(
             asset_key=name,
             metadata={
@@ -523,23 +534,28 @@ def composites(paths: ProjectPaths) -> Iterator[dg.MaterializeResult | dg.AssetC
                 "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
             },
         )
-    for name, table in (
+    for name, frame in (
         (COMPOSITE_STATS_TABLE, result.stats),
         (COMPOSITE_BALANCE_TABLE, result.balance),
     ):
         yield dg.MaterializeResult(
             asset_key=name,
             metadata={
-                "filas": len(table),
+                "filas": len(frame),
                 "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
             },
         )
-    worst = float(result.balance["relative_error"].max()) if len(result.balance) else 0.0
+    worst = check_metal(result)
     yield dg.AssetCheckResult(
-        asset_key=COMPOSITE_BALANCE_TABLE,
+        asset_key=COMPOSITE_DEFAULT_TABLE,
         check_name="conserva_metal",
         passed=worst <= MAX_RELATIVE_ERROR,
-        metadata={"error_relativo_maximo": dg.MetadataValue.float(worst)},
+        metadata={
+            "error_relativo_maximo": dg.MetadataValue.float(worst),
+            "metal_fuera_por_falta_de_litologia": dg.MetadataValue.float(
+                result.excluded.get("au_ppb", 0.0)
+            ),
+        },
     )
     out = reports / COMPOSITES_REPORT_NAME
     yield dg.MaterializeResult(

@@ -18,9 +18,12 @@ from minetwin.drillholes.compositing_io import (
     REPORT_NAME,
     STATS_TABLE,
     CompositesResult,
+    MetalBalanceError,
     build_all_composites,
     build_composites_report,
+    check_metal,
     main,
+    mixed_cap_notes,
     prepare_samples,
 )
 
@@ -129,7 +132,9 @@ def test_report_has_counts_support_balance_and_disclaimer() -> None:
     assert "Ejercicio académico" in text
     assert "| 2 m | 12 |" in text
     assert "| BX |" in text
-    assert "Error relativo máximo" in text
+    assert "error relativo máximo" in text
+    assert "Metal acumulado" in text
+    assert "Ningún dominio de estimación mezcla topes" in text
     assert "composites_2m" in text
 
 
@@ -157,5 +162,66 @@ def test_report_marks_supports_without_estimable_composites() -> None:
     config = load_composites_config(ROOT / "configs" / "composites.yaml")
     result = build_all_composites(samples(), traces(), config, ELEMENTS, 0.001)
     stats = result.stats[~((result.stats["domain"] == "BX") & (result.stats["support"] == "6 m"))]
-    edited = CompositesResult(result.tables, stats, result.balance)
+    edited = CompositesResult(
+        result.tables, stats, result.balance, result.cumulative_error, result.excluded
+    )
     assert "—" in build_composites_report(edited, config, ELEMENTS)
+
+
+def test_check_metal_rejects_a_bad_balance() -> None:
+    config = load_composites_config(ROOT / "configs" / "composites.yaml")
+    result = build_all_composites(samples(), traces(), config, ELEMENTS, 0.001)
+    assert check_metal(result) < 1e-12
+    bad = CompositesResult(result.tables, result.stats, result.balance, 0.01, result.excluded)
+    with pytest.raises(MetalBalanceError, match="no conservan el metal"):
+        check_metal(bad)
+
+
+def test_excluded_metal_counts_intervals_without_lithology() -> None:
+    raw = merged()
+    raw.loc[raw.index[-1], "domain"] = None  # último metro de H2 (1200 ppb) sin litología
+    prepared = prepare_samples(
+        raw,
+        caps(),
+        load_eda_config(ROOT / "configs" / "eda.yaml"),
+        load_domains_config(ROOT / "configs" / "domains.yaml"),
+        5.0,
+    )
+    config = load_composites_config(ROOT / "configs" / "composites.yaml")
+    result = build_all_composites(prepared, traces(), config, ELEMENTS, 0.001)
+    total = prepared["au_ppb"].sum()  # intervalos de 1 m
+    assert result.excluded["au_ppb"] == pytest.approx(1200.0 / total)
+    assert result.excluded["ag_ppm"] > 0
+
+
+def test_mixed_cap_notes_list_groups_with_different_caps() -> None:
+    domains = load_domains_config(ROOT / "configs" / "domains.yaml")
+    table = pd.DataFrame(
+        {
+            "domain": ["Coarse-clastic", "Fine-clastic", "Marble", "Carbonates", "Breccia"],
+            "element": ["au_ppb"] * 5,
+            "cap_value": [1251.0, 15797.0, 3287.0, 3287.0, 12549.0],
+            "cap_effective": [True, True, True, True, True],
+        }
+    )
+    notes = mixed_cap_notes(table, domains, "au_ppb")
+    assert notes == ["- CL: Coarse-clastic 1 251, Fine-clastic 15 797."]
+
+
+def test_main_writes_nothing_when_metal_is_not_conserved(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    for name in ("project.yaml", "composites.yaml", "eda.yaml", "domains.yaml", "silver.yaml"):
+        shutil.copy(ROOT / "configs" / name, configs / name)
+    gold = tmp_path / "data" / "03_gold"
+    gold.mkdir(parents=True)
+    merged().to_parquet(gold / "intervals_merged.parquet")
+    traces().to_parquet(gold / "drillhole_traces.parquet")
+    caps().to_parquet(gold / "grade_caps.parquet")
+    monkeypatch.setattr("minetwin.drillholes.compositing_io.cumulative_metal_error", lambda *_: 0.5)
+    assert main(["--root", str(tmp_path)]) == 2
+    assert "no conservan el metal" in capsys.readouterr().err
+    assert not (gold / "composites_2m.parquet").exists()
