@@ -19,6 +19,8 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `viewer_segments`, `viewer_collars`: tablas del visor 3D de la web (2.6).
 - `domain_contacts`, `contact_profiles`, `contact_classes`, `domain_grade_stats`,
   `domain_report`: validación de dominios y contactos duros/blandos (3.1).
+- `domain_solids`, `solids_report`: sólidos de dominio por modelamiento implícito, con sus VTK en
+  `data/03_gold/solids/` (3.2).
 
 Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
@@ -38,6 +40,9 @@ from minetwin.geology.domain_validation import REPORT_NAME as DOMAINS_REPORT_NAM
 from minetwin.geology.domain_validation import TABLES as DOMAIN_TABLES
 from minetwin.geology.domain_validation import write_domain_validation
 from minetwin.geology.domains import load_domain_mapping
+from minetwin.geology.solids_io import REPORT_NAME as SOLIDS_REPORT_NAME
+from minetwin.geology.solids_io import SOLIDS_DIR, write_domain_solids
+from minetwin.geology.solids_io import TABLE as SOLIDS_TABLE
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
 from minetwin.io.bronze import ingest_bronze
@@ -419,6 +424,45 @@ def domain_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+@dg.multi_asset(
+    specs=[
+        dg.AssetSpec(
+            SOLIDS_TABLE,
+            deps=["intervals_merged"],
+            group_name="gold",
+            description="Sólidos de dominio (RBF de distancia con signo) y su validación (3.2).",
+        ),
+        dg.AssetSpec(
+            "solids_report",
+            deps=["intervals_merged"],
+            group_name="reports",
+            description="Reporte de sólidos de dominio (reports/solidos.md).",
+        ),
+    ]
+)
+def domain_solids(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Sólidos de dominio por modelamiento implícito y export VTK (tarea 3.2)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_domain_solids(paths.root_path())
+    yield dg.MaterializeResult(
+        asset_key=SOLIDS_TABLE,
+        metadata={
+            "filas": len(result.summary),
+            "acierto_por_sondajes": dg.MetadataValue.float(result.overall["cv_accuracy"]),
+            "ruta": dg.MetadataValue.path(str(gold / f"{SOLIDS_TABLE}.parquet")),
+            "vtk": dg.MetadataValue.path(str(gold / SOLIDS_DIR)),
+        },
+    )
+    out = reports / SOLIDS_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="solids_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -431,4 +475,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     public_contrast,
     viewer_data,
     domain_validation,
+    domain_solids,
 ]

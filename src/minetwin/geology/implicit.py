@@ -266,7 +266,9 @@ class SolidsResult:
         summary: una fila por dominio (`SUMMARY_COLUMNS`): volumen (m³) y celdas de la
             partición, tamaño de la malla, muestras y metros, y acierto ponderado por largo con
             validación por sondajes (modelo y vecino más cercano; NaN sin muestras).
-        overall: aciertos globales (fracción), volumen modelado (m³) y celdas modeladas.
+        overall: aciertos globales (fracción; NaN con un solo sondaje), grupos de validación
+            usados (`folds`, a lo sumo uno por sondaje; 0 = sin validación), volumen modelado (m³)
+            y celdas modeladas.
         grid: grilla usada.
     """
 
@@ -307,9 +309,16 @@ def build_solids(
     winner = np.where(mask, fields.argmin(axis=1), -1)
 
     holes = np.asarray(samples["hole_id"].astype(str), dtype=np.str_)
-    rbf, nn = cross_validate(points, distances, holes, config, seed)
+    folds = min(config.folds, len(np.unique(holes)))
     truth = np.array([list(domains).index(d) for d in samples["domain"].astype(str)])
     length = (samples["depth_to"] - samples["depth_from"]).to_numpy(dtype=np.float64)
+    if folds >= 2:
+        cv_config = config.model_copy(update={"folds": folds})
+        rbf, nn = cross_validate(points, distances, holes, cv_config, seed)
+        scored = np.ones(len(truth), dtype=bool)
+    else:  # un solo sondaje: no hay con qué validar
+        rbf = nn = np.full(len(truth), -1, dtype=np.int64)
+        scored = np.zeros(len(truth), dtype=bool)
     cell_volume = config.cell_m**3
 
     meshes: dict[str, TriangleMesh] = {}
@@ -329,14 +338,15 @@ def build_solids(
                 mesh.n_faces,
                 int(mine.sum()),
                 float(length[mine].sum()),
-                _weighted_hits(rbf[mine] == j, length[mine]),
-                _weighted_hits(nn[mine] == j, length[mine]),
+                _weighted_hits(rbf[mine] == j, length[mine] * scored[mine]),
+                _weighted_hits(nn[mine] == j, length[mine] * scored[mine]),
             )
         )
     summary = pd.DataFrame(rows, columns=list(SUMMARY_COLUMNS))
     overall = {
-        "cv_accuracy": _weighted_hits(rbf == truth, length),
-        "nn_accuracy": _weighted_hits(nn == truth, length),
+        "cv_accuracy": _weighted_hits(rbf == truth, length * scored),
+        "nn_accuracy": _weighted_hits(nn == truth, length * scored),
+        "folds": float(folds if folds >= 2 else 0),
         "modelled_m3": float(mask.sum()) * cell_volume,
         "cells": float(mask.sum()),
     }
