@@ -14,6 +14,7 @@ from minetwin.config import (
     load_ingest_config,
     load_project_config,
     load_silver_config,
+    load_solids_config,
 )
 from minetwin.geology.domains import load_domain_mapping
 
@@ -363,3 +364,48 @@ def test_repository_domains_yaml_covers_every_lithological_domain() -> None:
     cfg = load_domains_config(root / "configs" / "domains.yaml")
     mapping = load_domain_mapping(root / "configs" / "domain_mapping.csv")
     assert set(cfg.estimation_domain_of()) == set(mapping["domain"])
+
+
+SOLIDS_YAML = """\
+cell_m: 20.0
+cap_m: 30.0
+mask_m: 60.0
+kernel: linear
+neighbors: 48
+smoothing: 1.0
+folds: 5
+"""
+
+
+def test_load_solids_config(tmp_path: Path) -> None:
+    path = tmp_path / "solids.yaml"
+    path.write_text(SOLIDS_YAML, encoding="utf-8")
+    cfg = load_solids_config(path)
+    assert cfg.cell_m == 20.0
+    assert cfg.kernel == "linear"
+    assert cfg.folds == 5
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("cell_m: 20.0", "cell_m: 0"),
+        ("cap_m: 30.0", "cap_m: -1"),
+        ("mask_m: 60.0", "mask_m: 10.0"),  # el volumen modelado debe cubrir al menos una celda
+        ("kernel: linear", "kernel: gaussian"),  # núcleos con escala no se aceptan
+        ("neighbors: 48", "neighbors: 2"),
+        ("smoothing: 1.0", "smoothing: -0.5"),
+        ("folds: 5", "folds: 1"),
+        ("folds: 5", "folds: 5\nextra: 1"),
+    ],
+)
+def test_invalid_solids_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    path = tmp_path / "solids.yaml"
+    path.write_text(SOLIDS_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_solids_config(path)
+
+
+def test_repository_solids_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    assert load_solids_config(root / "configs" / "solids.yaml").folds >= 2
