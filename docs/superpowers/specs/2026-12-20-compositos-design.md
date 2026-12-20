@@ -20,8 +20,9 @@ dominio o que cambien el metal total.
   Ningún compósito cruza un contacto (test de propiedades con hypothesis).
 - **Método "mejor ajuste":** un tramo de largo `T` se divide en `n = max(1, round(T / L))`
   compósitos iguales de largo `T / n`. No quedan residuos que descartar ni que pegar al compósito
-  anterior: todo el metal entra y el largo de cada compósito queda en `[2L/3, 2L)` (o menos si el
-  tramo es más corto que `L`). Es la opción "best fit" de Leapfrog / Datamine.
+  anterior: todo el metal entra y el largo de cada compósito es menor que `1.5 L`, y al menos
+  `0.75 L` cuando el tramo da dos o más compósitos (un tramo corto da un solo compósito, de su
+  largo). Es la opción "best fit" de Leapfrog / Datamine.
 - **Ley:** promedio ponderado por el largo ensayado de cada intervalo dentro del compósito. Au
   censurado = `factor · DL` (igual que la EDA). Elementos: los de `configs/eda.yaml`.
 - **Topes:** se aplican a las muestras antes de componer, con los topes efectivos por dominio
