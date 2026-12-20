@@ -6,9 +6,10 @@
 ## Posición actual
 - **Fase activa:** 4 — Geoestadística núcleo (`docs/PLAN_MAESTRO.md` §10, §6 M4–M5).
 - **Tarea activa:** 4.1 — Variografía propia + validación contra scikit-gstat; página de
-  variografía. Falta el diseño corto. Entrada: `composites_2m` (estimables).
-- Fase 3 cerrada en la rama `feat/3.3-compositos` (3.3; PR pendiente de merge). 3.2 integrada en
-  `master` por fast-forward (PR #16, 20439bf), CI verde.
+  variografía. Diseño en `docs/superpowers/specs/2026-12-20-variografia-design.md`; rama
+  `feat/4.1-variografia`. Entrada: `composites_2m` (estimables).
+- Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
+  CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
 - Fase 2 cerrada: PR #13 (2.5) y #14 (2.6) integrados en `master` (01f6246), CI verde.
 
