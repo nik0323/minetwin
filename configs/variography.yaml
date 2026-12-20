@@ -1,0 +1,36 @@
+# Variografía por dominio de estimación (tarea 4.1, PLAN §6 M4).
+# Esquema: minetwin.config.VariographyConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-20-variografia-design.md
+# Datos: compósitos estimables del largo principal (configs/composites.yaml).
+
+# Variable de ley (columna de composites_<L>m). Se modela tal cual (kriging, 4.2) y en normal
+# scores (SGS, Fase 5), con el nombre `<variable>_ns`.
+variable: au_ppb_cap
+
+# [SUPUESTO: con menos de 300 compósitos las clases de 10 m a 200 m quedan con pocos pares.]
+min_samples: 300
+
+# [SUPUESTO: 10 m = 5 compósitos; 200 m cubre el espaciamiento entre plataformas (P90 ~100 m) y
+#  deja ~20 millones de pares en MB, el dominio más grande.]
+lag_m: 10.0
+max_lag_m: 200.0
+# [SUPUESTO: clases con menos pares no entran al ajuste ni a la elección de la dirección mayor.]
+min_pairs: 30
+
+# Variograma a lo largo del sondaje (pepita). [SUPUESTO: clases de un compósito hasta 40 m.]
+downhole_lag_m: 2.0
+downhole_max_lag_m: 40.0
+
+directions:
+  # [SUPUESTO: tolerancias habituales de GSLIB: mitad del paso angular y bandas que no
+  #  mezclan sondajes de plataformas vecinas.]
+  azimuth_step_deg: 15.0
+  angle_tolerance_deg: 22.5
+  bandwidth_horizontal_m: 40.0
+  bandwidth_vertical_m: 20.0
+  # [SUPUESTO: la dirección mayor es la de menor γ medio (normalizado por la varianza) en las
+  #  clases hasta 100 m.]
+  selection_max_lag_m: 100.0
+
+# [SUPUESTO: mapa de variograma horizontal con celdas de 20 m (pares a ±22.5° de la horizontal).]
+map_cell_m: 20.0

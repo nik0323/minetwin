@@ -555,6 +555,73 @@ class CompositesConfig(_FrozenModel):
         return f"composites_{length_m:g}m"
 
 
+class DirectionsConfig(_FrozenModel):
+    """Búsqueda de direcciones del variograma (tarea 4.1).
+
+    Attributes:
+        azimuth_step_deg: paso de azimut de los variogramas horizontales (°, divide 180).
+        angle_tolerance_deg: tolerancia angular a cada lado de la dirección (°, 0–90).
+        bandwidth_horizontal_m: ancho de banda horizontal (m).
+        bandwidth_vertical_m: ancho de banda vertical (m).
+        selection_max_lag_m: distancia máxima de las clases que eligen la dirección mayor (m).
+    """
+
+    azimuth_step_deg: float = Field(gt=0, le=90)
+    angle_tolerance_deg: float = Field(gt=0, le=90)
+    bandwidth_horizontal_m: float = Field(gt=0)
+    bandwidth_vertical_m: float = Field(gt=0)
+    selection_max_lag_m: float = Field(gt=0)
+
+    @field_validator("azimuth_step_deg")
+    @classmethod
+    def _divides_half_turn(cls, value: float) -> float:
+        steps = 180.0 / value
+        if abs(steps - round(steps)) > 1e-9:
+            raise ValueError("azimuth_step_deg debe dividir 180°")
+        return value
+
+
+class VariographyConfig(_FrozenModel):
+    """Variografía por dominio de estimación (`configs/variography.yaml`, tarea 4.1).
+
+    Attributes:
+        variable: columna de ley de los compósitos (con unidad, p. ej. `au_ppb_cap`).
+        min_samples: compósitos mínimos de un dominio para modelarlo.
+        lag_m: ancho de las clases de distancia (m).
+        max_lag_m: distancia máxima de los pares (m); múltiplo de `lag_m`.
+        min_pairs: pares mínimos de una clase para usarla en el ajuste.
+        downhole_lag_m: ancho de clase del variograma a lo largo del sondaje (m).
+        downhole_max_lag_m: distancia máxima a lo largo del sondaje (m).
+        directions: búsqueda de direcciones.
+        map_cell_m: celda del mapa de variograma horizontal (m).
+    """
+
+    variable: str = Field(min_length=1)
+    min_samples: int = Field(ge=10)
+    lag_m: float = Field(gt=0)
+    max_lag_m: float = Field(gt=0)
+    min_pairs: int = Field(ge=1)
+    downhole_lag_m: float = Field(gt=0)
+    downhole_max_lag_m: float = Field(gt=0)
+    directions: DirectionsConfig
+    map_cell_m: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        for name, lag in (("max_lag_m", "lag_m"), ("downhole_max_lag_m", "downhole_lag_m")):
+            ratio = getattr(self, name) / getattr(self, lag)
+            if ratio < 2 or abs(ratio - round(ratio)) > 1e-9:
+                raise ValueError(f"{name} debe ser un múltiplo (≥ 2) de {lag}")
+        if self.directions.selection_max_lag_m > self.max_lag_m:
+            raise ValueError("selection_max_lag_m no puede superar max_lag_m")
+        return self
+
+    @property
+    def normal_score_variable(self) -> str:
+        """Nombre de la variable en normal scores (`<variable>_ns`)."""
+        return f"{self.variable}_ns"
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -671,6 +738,18 @@ def load_composites_config(path: Path) -> CompositesConfig:
         Parámetros de los compósitos, validados e inmutables.
     """
     return CompositesConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_variography_config(path: Path) -> VariographyConfig:
+    """Carga `configs/variography.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros de la variografía, validados e inmutables.
+    """
+    return VariographyConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

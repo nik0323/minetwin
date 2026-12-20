@@ -1,0 +1,548 @@
+"""Variografía propia: experimental direccional, a lo largo del sondaje, mapas y ajuste (4.1).
+
+PLAN §6 M4 y ADR-011. Diseño en `docs/superpowers/specs/2026-12-20-variografia-design.md`.
+
+Convenciones: azimut en grados horario desde el norte (+y); inclinación (dip) en grados, negativa
+hacia abajo; coordenadas x = este, y = norte, z = cota (m). El semivariograma es el de Matheron,
+`γ(h) = Σ (z_i − z_j)² / (2 N(h))`, por clases `[k·lag, (k+1)·lag)`.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+import numpy as np
+import pandas as pd
+from numpy.typing import NDArray
+from scipy.optimize import least_squares
+from scipy.spatial import KDTree
+from scipy.stats import norm, rankdata
+
+FloatArray = NDArray[np.float64]
+IntArray = NDArray[np.int64]
+
+EXPERIMENTAL_COLUMNS: Final = ("lag", "lag_center_m", "mean_distance_m", "gamma", "n_pairs")
+
+
+def normal_scores(values: FloatArray) -> FloatArray:
+    """Transformación normal por rangos (empates promediados).
+
+    Args:
+        values: datos (NaN = sin dato, se conserva).
+
+    Returns:
+        `Φ⁻¹((rango − ½) / n)` para cada dato válido (adimensional).
+    """
+    out = np.full(len(values), np.nan)
+    valid = ~np.isnan(values)
+    n = int(valid.sum())
+    if n:
+        ranks = rankdata(values[valid], method="average")
+        out[valid] = norm.ppf((ranks - 0.5) / n)
+    return out
+
+
+def unit_vector(azimuth_deg: float, dip_deg: float) -> FloatArray:
+    """Vector unitario (x este, y norte, z arriba) de un azimut y una inclinación.
+
+    Args:
+        azimuth_deg: azimut (°, horario desde el norte).
+        dip_deg: inclinación (°, negativa hacia abajo).
+
+    Returns:
+        Vector `(3,)`.
+    """
+    a, d = np.radians(azimuth_deg), np.radians(dip_deg)
+    return np.array([np.sin(a) * np.cos(d), np.cos(a) * np.cos(d), np.sin(d)])
+
+
+def rotation_axes(azimuth_deg: float, dip_deg: float = 0.0, rake_deg: float = 0.0) -> FloatArray:
+    """Ejes principales de una anisotropía (filas: mayor, menor, tercero), convención GSLIB.
+
+    El eje mayor apunta según azimut e inclinación; el menor es horizontal y perpendicular (antes
+    del cabeceo); el cabeceo (rake) gira el menor y el tercero alrededor del mayor.
+
+    Args:
+        azimuth_deg: azimut del eje mayor (°).
+        dip_deg: inclinación del eje mayor (°, negativa hacia abajo).
+        rake_deg: cabeceo (°).
+
+    Returns:
+        Matriz ortonormal `(3, 3)`.
+    """
+    a = np.radians(azimuth_deg)
+    major = unit_vector(azimuth_deg, dip_deg)
+    minor0 = np.array([np.cos(a), -np.sin(a), 0.0])
+    third0 = np.cross(major, minor0)
+    r = np.radians(rake_deg)
+    minor = np.cos(r) * minor0 + np.sin(r) * third0
+    third = -np.sin(r) * minor0 + np.cos(r) * third0
+    return np.vstack([major, minor, third])
+
+
+@dataclass(frozen=True)
+class Pairs:
+    """Pares de datos a menos de una distancia.
+
+    Attributes:
+        i: índice del primer dato de cada par.
+        j: índice del segundo dato.
+        h: vector de separación `x_j − x_i` `(n, 3)` (m).
+        distance: largo de `h` (m).
+    """
+
+    i: IntArray
+    j: IntArray
+    h: FloatArray
+    distance: FloatArray
+
+
+def find_pairs(points: FloatArray, max_lag_m: float) -> Pairs:
+    """Pares de puntos a menos de `max_lag_m` (cada par una vez).
+
+    Args:
+        points: coordenadas `(n, 3)` (m).
+        max_lag_m: distancia máxima (m).
+
+    Returns:
+        Pares con su vector y distancia.
+    """
+    found = KDTree(points).query_pairs(max_lag_m, output_type="ndarray")
+    i = found[:, 0].astype(np.int64)
+    j = found[:, 1].astype(np.int64)
+    h = points[j] - points[i]
+    return Pairs(i, j, h, np.linalg.norm(h, axis=1))
+
+
+@dataclass(frozen=True)
+class Direction:
+    """Dirección de un variograma experimental, con sus tolerancias (al estilo GSLIB).
+
+    Attributes:
+        name: rótulo (p. ej. `mayor`).
+        azimuth_deg: azimut (°).
+        dip_deg: inclinación (°, negativa hacia abajo).
+        tolerance_deg: tolerancia angular a cada lado (°).
+        bandwidth_horizontal_m: desvío máximo horizontal respecto de la dirección (m).
+        bandwidth_vertical_m: desvío máximo vertical respecto de la dirección (m).
+    """
+
+    name: str
+    azimuth_deg: float
+    dip_deg: float
+    tolerance_deg: float
+    bandwidth_horizontal_m: float
+    bandwidth_vertical_m: float
+
+
+def direction_mask(pairs: Pairs, direction: Direction) -> NDArray[np.bool_]:
+    """Pares que caen en una dirección (en cualquiera de los dos sentidos).
+
+    Un par entra si el ángulo entre `h` y la dirección no supera la tolerancia y su desvío
+    perpendicular, medido sobre el eje menor (horizontal) y el tercero (vertical) de la
+    dirección, no supera los anchos de banda.
+
+    Args:
+        pairs: salida de `find_pairs`.
+        direction: dirección y tolerancias.
+
+    Returns:
+        Máscara booleana por par.
+    """
+    axes = rotation_axes(direction.azimuth_deg, direction.dip_deg)
+    along = pairs.h @ axes[0]
+    cos_angle = np.abs(along) / np.maximum(pairs.distance, 1e-12)
+    within_angle = cos_angle >= np.cos(np.radians(direction.tolerance_deg)) - 1e-12
+    side = np.abs(pairs.h @ axes[1])
+    up = np.abs(pairs.h @ axes[2])
+    mask: NDArray[np.bool_] = (
+        within_angle
+        & (side <= direction.bandwidth_horizontal_m)
+        & (up <= direction.bandwidth_vertical_m)
+        & (pairs.distance > 0)
+    )
+    return mask
+
+
+def experimental_variogram(
+    values: FloatArray,
+    pairs: Pairs,
+    lag_m: float,
+    max_lag_m: float,
+    mask: NDArray[np.bool_] | None = None,
+) -> pd.DataFrame:
+    """Semivariograma experimental de Matheron por clases de distancia.
+
+    Args:
+        values: dato de cada punto (sin NaN).
+        pairs: pares (`find_pairs`).
+        lag_m: ancho de clase (m).
+        max_lag_m: distancia máxima (m); las clases son `[k·lag, (k+1)·lag)`.
+        mask: pares a usar (`direction_mask`); `None` = todos (omnidireccional).
+
+    Returns:
+        Una fila por clase (`EXPERIMENTAL_COLUMNS`): índice, centro (m), distancia media (m),
+        γ (unidad de los datos al cuadrado; NaN sin pares) y número de pares.
+    """
+    n_lags = round(max_lag_m / lag_m)
+    keep = pairs.distance < max_lag_m
+    if mask is not None:
+        keep &= mask
+    distance = pairs.distance[keep]
+    sq = (values[pairs.j[keep]] - values[pairs.i[keep]]) ** 2
+    lag = np.minimum((distance / lag_m).astype(np.int64), n_lags - 1)
+    count = np.bincount(lag, minlength=n_lags)
+    total = np.bincount(lag, weights=sq, minlength=n_lags)
+    dist_sum = np.bincount(lag, weights=distance, minlength=n_lags)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        gamma = np.where(count > 0, total / (2 * count), np.nan)
+        mean_distance = np.where(count > 0, dist_sum / count, np.nan)
+    return pd.DataFrame(
+        {
+            "lag": np.arange(n_lags),
+            "lag_center_m": (np.arange(n_lags) + 0.5) * lag_m,
+            "mean_distance_m": mean_distance,
+            "gamma": gamma,
+            "n_pairs": count.astype(np.int64),
+        }
+    )
+
+
+def downhole_variogram(
+    holes: NDArray[np.str_],
+    depths: FloatArray,
+    values: FloatArray,
+    lag_m: float,
+    max_lag_m: float,
+) -> pd.DataFrame:
+    """Variograma a lo largo del sondaje: solo pares del mismo sondaje, distancia en profundidad.
+
+    Args:
+        holes: sondaje de cada dato.
+        depths: profundidad del punto medio de cada dato (m).
+        values: dato (sin NaN).
+        lag_m: ancho de clase (m).
+        max_lag_m: distancia máxima (m).
+
+    Returns:
+        Igual que `experimental_variogram`.
+    """
+    _, code = np.unique(holes, return_inverse=True)
+    # Cada sondaje en su propio tramo de una recta: los de sondajes distintos quedan lejos.
+    offset = code * (depths.max(initial=0.0) + 10 * max_lag_m + 1.0)
+    line = np.column_stack([depths + offset, np.zeros(len(depths)), np.zeros(len(depths))])
+    return experimental_variogram(values, find_pairs(line, max_lag_m), lag_m, max_lag_m)
+
+
+def variogram_map(
+    values: FloatArray, pairs: Pairs, cell_m: float, max_lag_m: float, dip_tolerance_deg: float
+) -> pd.DataFrame:
+    """Mapa de variograma horizontal: γ por celda del vector de separación en planta.
+
+    Solo entran los pares casi horizontales (inclinación del vector dentro de la tolerancia).
+    Cada par se cuenta en `h` y en `−h`, así que el mapa es simétrico.
+
+    Args:
+        values: dato de cada punto (sin NaN).
+        pairs: pares (`find_pairs`).
+        cell_m: lado de la celda (m).
+        max_lag_m: medio lado del mapa (m).
+        dip_tolerance_deg: inclinación máxima del vector de separación (°).
+
+    Returns:
+        `hx_m`, `hy_m` (centro de celda, m), `gamma` y `n_pairs`, solo celdas con pares.
+    """
+    horizontal = np.hypot(pairs.h[:, 0], pairs.h[:, 1])
+    flat = np.abs(pairs.h[:, 2]) <= np.tan(np.radians(dip_tolerance_deg)) * horizontal
+    keep = flat & (np.abs(pairs.h[:, 0]) < max_lag_m) & (np.abs(pairs.h[:, 1]) < max_lag_m)
+    hx = np.concatenate([pairs.h[keep, 0], -pairs.h[keep, 0]])
+    hy = np.concatenate([pairs.h[keep, 1], -pairs.h[keep, 1]])
+    sq = np.tile((values[pairs.j[keep]] - values[pairs.i[keep]]) ** 2, 2)
+    n_side = int(np.ceil(max_lag_m / cell_m))
+    ix = np.floor(hx / cell_m).astype(np.int64) + n_side
+    iy = np.floor(hy / cell_m).astype(np.int64) + n_side
+    width = 2 * n_side
+    cell = ix * width + iy
+    count = np.bincount(cell, minlength=width * width)
+    total = np.bincount(cell, weights=sq, minlength=width * width)
+    used = np.flatnonzero(count)
+    centre = (np.arange(width) - n_side + 0.5) * cell_m
+    return pd.DataFrame(
+        {
+            "hx_m": centre[used // width],
+            "hy_m": centre[used % width],
+            "gamma": total[used] / (2 * count[used]),
+            "n_pairs": count[used].astype(np.int64),
+        }
+    )
+
+
+@dataclass(frozen=True)
+class Structure:
+    """Estructura esférica anisótropa.
+
+    Attributes:
+        sill: meseta parcial (unidad de los datos al cuadrado).
+        range_major_m: alcance en el eje mayor (m).
+        range_minor_m: alcance en el eje menor (m).
+        range_vertical_m: alcance en el tercer eje (m).
+    """
+
+    sill: float
+    range_major_m: float
+    range_minor_m: float
+    range_vertical_m: float
+
+
+@dataclass(frozen=True)
+class VariogramModel:
+    """Modelo anidado: pepita + estructuras esféricas con una misma orientación.
+
+    Attributes:
+        nugget: efecto pepita (unidad de los datos al cuadrado).
+        structures: estructuras esféricas.
+        azimuth_deg: azimut del eje mayor (°).
+        dip_deg: inclinación del eje mayor (°).
+        rake_deg: cabeceo (°).
+    """
+
+    nugget: float
+    structures: tuple[Structure, ...] = field(default_factory=tuple)
+    azimuth_deg: float = 0.0
+    dip_deg: float = 0.0
+    rake_deg: float = 0.0
+
+    @property
+    def total_sill(self) -> float:
+        """Pepita + mesetas parciales."""
+        return self.nugget + sum(s.sill for s in self.structures)
+
+    def to_dict(self) -> dict[str, object]:
+        """Forma serializable (JSON) del modelo."""
+        return {
+            "nugget": self.nugget,
+            "azimuth_deg": self.azimuth_deg,
+            "dip_deg": self.dip_deg,
+            "rake_deg": self.rake_deg,
+            "structures": [
+                {
+                    "type": "spherical",
+                    "sill": s.sill,
+                    "range_major_m": s.range_major_m,
+                    "range_minor_m": s.range_minor_m,
+                    "range_vertical_m": s.range_vertical_m,
+                }
+                for s in self.structures
+            ],
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "VariogramModel":
+        """Reconstruye un modelo de `to_dict` (p. ej. leído de JSON).
+
+        Args:
+            data: diccionario de `to_dict`.
+
+        Returns:
+            El modelo.
+        """
+        structures = tuple(
+            Structure(
+                float(s["sill"]),
+                float(s["range_major_m"]),
+                float(s["range_minor_m"]),
+                float(s["range_vertical_m"]),
+            )
+            for s in data["structures"]
+        )
+        return cls(
+            float(data["nugget"]),
+            structures,
+            float(data["azimuth_deg"]),
+            float(data["dip_deg"]),
+            float(data["rake_deg"]),
+        )
+
+
+def spherical(r: FloatArray) -> FloatArray:
+    """Variograma esférico unitario en la distancia reducida `r = h / a`."""
+    r = np.minimum(r, 1.0)
+    return 1.5 * r - 0.5 * r**3
+
+
+def variogram_value(model: VariogramModel, h: FloatArray) -> FloatArray:
+    """γ del modelo en vectores de separación 3D.
+
+    Args:
+        model: modelo de variograma.
+        h: vectores `(n, 3)` (m).
+
+    Returns:
+        γ en cada vector (0 en `h = 0`; la pepita se suma para `|h| > 0`).
+    """
+    h = np.atleast_2d(h)
+    local = h @ rotation_axes(model.azimuth_deg, model.dip_deg, model.rake_deg).T
+    gamma = np.where(np.linalg.norm(h, axis=1) > 1e-12, model.nugget, 0.0)
+    for s in model.structures:
+        scale = np.array([s.range_major_m, s.range_minor_m, s.range_vertical_m])
+        r = np.linalg.norm(local / scale, axis=1)
+        gamma = gamma + s.sill * spherical(r)
+    return np.asarray(gamma, dtype=np.float64)
+
+
+def fit_nugget(downhole: pd.DataFrame, variance: float, min_pairs: int) -> float:
+    """Pepita del variograma a lo largo del sondaje: ajuste de pepita + una esférica.
+
+    Args:
+        downhole: salida de `downhole_variogram`.
+        variance: varianza de los datos (cota de la meseta).
+        min_pairs: pares mínimos por clase.
+
+    Returns:
+        Pepita (unidad de los datos al cuadrado), entre 0 y `variance`.
+    """
+    used = downhole[(downhole["n_pairs"] >= min_pairs) & downhole["gamma"].notna()]
+    if len(used) < 3:
+        return 0.0
+    h = used["mean_distance_m"].to_numpy(dtype=np.float64)
+    g = used["gamma"].to_numpy(dtype=np.float64)
+    w = np.sqrt(used["n_pairs"].to_numpy(dtype=np.float64))
+    top = 2 * max(variance, float(g.max()), 1e-12)
+
+    def residual(p: FloatArray) -> FloatArray:
+        nugget, sill, a = p
+        return np.asarray(w * (nugget + sill * spherical(h / a) - g) / top, dtype=np.float64)
+
+    start = np.array([min(float(g[0]), 0.5 * top), 0.5 * top, float(h.max())])
+    lower = [0.0, 0.0, float(h.min())]
+    upper = [variance if variance > 0 else top, top, 10 * float(h.max())]
+    start = np.clip(start, lower, np.array(upper) - 1e-9)
+    fit = least_squares(residual, start, bounds=(lower, upper))
+    return float(fit.x[0])
+
+
+def fit_model(
+    experimental: Mapping[str, pd.DataFrame],
+    directions: Mapping[str, FloatArray],
+    nugget: float,
+    variance: float,
+    azimuth_deg: float,
+    min_pairs: int,
+    lag_m: float,
+    max_lag_m: float,
+    n_structures: int = 2,
+) -> VariogramModel:
+    """Ajusta estructuras esféricas anisótropas a variogramas en tres direcciones principales.
+
+    Mínimos cuadrados ponderados con pesos de Cressie (`√N(h) / γ_modelo(h)`), con la pepita
+    fija. Los alcances de cada estructura en las direcciones `mayor`, `menor` y `vertical` son
+    los parámetros; las mesetas parciales se ajustan sin pasar de dos veces la varianza.
+
+    Args:
+        experimental: dirección (`mayor`, `menor`, `vertical`) → variograma experimental.
+        directions: dirección → vector unitario de la dirección.
+        nugget: pepita fija.
+        variance: varianza de los datos.
+        azimuth_deg: azimut del eje mayor (°).
+        min_pairs: pares mínimos por clase.
+        lag_m: ancho de clase (m), alcance mínimo.
+        max_lag_m: distancia máxima (m).
+        n_structures: número de estructuras esféricas.
+
+    Returns:
+        Modelo ajustado, con las estructuras de menor a mayor alcance mayor.
+    """
+    vectors, gammas, weights = [], [], []
+    for name in ("mayor", "menor", "vertical"):
+        frame = experimental[name]
+        used = frame[(frame["n_pairs"] >= min_pairs) & frame["gamma"].notna()]
+        distance = used["mean_distance_m"].to_numpy(dtype=np.float64)
+        vectors.append(distance[:, None] * directions[name][None, :])
+        gammas.append(used["gamma"].to_numpy(dtype=np.float64))
+        weights.append(np.sqrt(used["n_pairs"].to_numpy(dtype=np.float64)))
+    h = np.vstack(vectors)
+    g = np.concatenate(gammas)
+    w = np.concatenate(weights)
+    partial = max(variance - nugget, 1e-12)
+
+    def model_of(p: FloatArray) -> VariogramModel:
+        structures = tuple(
+            Structure(p[4 * k], p[4 * k + 1], p[4 * k + 2], p[4 * k + 3])
+            for k in range(n_structures)
+        )
+        return VariogramModel(nugget, structures, azimuth_deg)
+
+    def residual(p: FloatArray) -> FloatArray:
+        fitted = variogram_value(model_of(p), h)
+        return w * (g - fitted) / np.maximum(fitted, 1e-3 * partial)
+
+    lower = [0.0, lag_m, lag_m, lag_m] * n_structures
+    upper = [2 * partial, 3 * max_lag_m, 3 * max_lag_m, 3 * max_lag_m] * n_structures
+
+    def start(first: float, vertical: float) -> FloatArray:
+        """Punto de partida: alcances crecientes por estructura, el vertical como fracción."""
+        values: list[float] = []
+        for k in range(n_structures):
+            reach = max_lag_m * (first + (1 - first) * k / max(n_structures - 1, 1))
+            values += [partial / n_structures, reach, reach, reach * vertical]
+        return np.clip(values, lower, np.array(upper) - 1e-9)
+
+    if len(g) < 4 * n_structures:  # pocos datos: modelo de una meseta con alcances iniciales
+        return model_of(start(1 / n_structures, 0.5))
+    # Varios puntos de partida: el ajuste no lineal tiene mínimos locales.
+    fits = [
+        least_squares(residual, start(first, vertical), bounds=(lower, upper))
+        for first in (0.15, 0.5)
+        for vertical in (1.0, 0.5, 0.2)
+    ]
+    best = min(fits, key=lambda f: float(f.cost))
+    model = model_of(best.x)
+    ordered = tuple(sorted(model.structures, key=lambda s: s.range_major_m))
+    return VariogramModel(nugget, ordered, azimuth_deg)
+
+
+def select_major_azimuth(
+    values: FloatArray,
+    pairs: Pairs,
+    azimuths: Sequence[float],
+    template: Direction,
+    lag_m: float,
+    selection_max_lag_m: float,
+    min_pairs: int,
+) -> tuple[float, pd.DataFrame]:
+    """Azimut de mayor continuidad: el de menor γ medio en las primeras clases.
+
+    Args:
+        values: dato de cada punto.
+        pairs: pares.
+        azimuths: azimuts a probar (°, 0–180).
+        template: dirección horizontal con las tolerancias (se le cambia el azimut).
+        lag_m: ancho de clase (m).
+        selection_max_lag_m: distancia máxima de las clases que se promedian (m).
+        min_pairs: pares mínimos por clase.
+
+    Returns:
+        `(azimut, puntajes)`; los puntajes tienen `azimuth_deg`, `mean_gamma` y `n_pairs`.
+    """
+    rows = []
+    for azimuth in azimuths:
+        direction = Direction(
+            template.name,
+            azimuth,
+            0.0,
+            template.tolerance_deg,
+            template.bandwidth_horizontal_m,
+            template.bandwidth_vertical_m,
+        )
+        frame = experimental_variogram(
+            values, pairs, lag_m, selection_max_lag_m, direction_mask(pairs, direction)
+        )
+        used = frame[frame["n_pairs"] >= min_pairs]
+        mean_gamma = float(used["gamma"].mean()) if len(used) else np.nan
+        rows.append((float(azimuth), mean_gamma, int(frame["n_pairs"].sum())))
+    scores = pd.DataFrame(rows, columns=["azimuth_deg", "mean_gamma", "n_pairs"])
+    valid = scores.dropna(subset=["mean_gamma"])
+    azimuths_ok = valid["azimuth_deg"].to_numpy(dtype=np.float64)
+    gammas_ok = valid["mean_gamma"].to_numpy(dtype=np.float64)
+    best = float(azimuths_ok[np.argmin(gammas_ok)]) if len(valid) else 0.0
+    return best, scores
