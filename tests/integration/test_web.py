@@ -14,6 +14,8 @@ from minetwin.block_model.grid import blocks_from_cells
 from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
 from minetwin.geostats.kriging_io import estimate_domains
+from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
+from minetwin.geostats.validation_io import ValidationResult
 from minetwin.geostats.variography_io import DomainVariography, build_variography
 from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.io.parquet import write_parquet_atomic
@@ -26,6 +28,7 @@ from tests.unit.test_kriging_io import composites as kriging_composites
 from tests.unit.test_kriging_io import config as kriging_config
 from tests.unit.test_kriging_io import declustering as kriging_declustering
 from tests.unit.test_kriging_io import models as kriging_models
+from tests.unit.test_validation_io import result as checked_result
 from tests.unit.test_variography_io import composites as variography_composites
 from tests.unit.test_variography_io import config as variography_config
 from tests.unit.test_viewer_data import _gold
@@ -50,6 +53,12 @@ def estimation_results() -> tuple[pd.DataFrame, pd.DataFrame]:
     )
 
 
+@functools.cache
+def validation_result() -> ValidationResult:
+    """Validación del fixture de `test_validation_io`, calculada una vez."""
+    return checked_result()
+
+
 DISCLAIMER = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
 
 
@@ -65,6 +74,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "domains.yaml",
         "variography.yaml",
         "kriging.yaml",
+        "validation.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -94,6 +104,16 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_parquet_atomic(block_model, gold / "block_model.parquet")
     write_parquet_atomic(summary, gold / "block_model_summary.parquet")
     write_parquet_atomic(kriging_composites(), gold / "composites_2m.parquet")
+    checks = validation_result()
+    frames = (
+        checks.global_check,
+        checks.swaths,
+        checks.crossval,
+        checks.crossval_summary,
+        checks.qkna,
+    )
+    for name, frame in zip(VALIDATION_TABLES, frames, strict=True):
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
     monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
     st.cache_data.clear()
     st.cache_resource.clear()
@@ -256,6 +276,39 @@ def test_estimation_page_without_estimates_says_so(project: Path) -> None:
     app.switch_page("views/estimacion.py").run()
     assert not app.exception
     assert "Ningún dominio" in app.info[0].value
+
+
+def test_validation_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/validacion.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Validación"
+    assert len(app.get("plotly_chart")) == 3
+    assert DISCLAIMER in _main_html(app)
+    assert "vecino más cercano" in _html(app)
+    app.segmented_control(key="scheme").set_value("Plataforma").run()
+    assert not app.exception
+    for axis in ("Norte (Y)", "Cota (Z)"):
+        app.segmented_control(key="axis").set_value(axis).run()
+        assert not app.exception
+    assert "plataforma" in _html(app)
+
+
+def test_validation_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "validation_global.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/validacion.py").run()
+    assert "make validation" in app.error[0].value
+
+
+def test_validation_page_without_domains_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    table = pd.read_parquet(gold / "validation_global.parquet")
+    table.iloc[0:0].to_parquet(gold / "validation_global.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/validacion.py").run()
+    assert not app.exception
+    assert "nada que validar" in app.info[0].value
 
 
 def test_project_page_renders(project: Path) -> None:

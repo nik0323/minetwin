@@ -35,6 +35,7 @@ from minetwin.viz.drillholes3d import (
 )
 from minetwin.viz.estimation import estimation_stamp, load_estimation
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
+from minetwin.viz.validation import load_validation, validation_stamp
 from minetwin.viz.variography import load_variography, variography_stamp
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
 
@@ -172,6 +173,18 @@ def estimation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
     composites = load_composites_config(Path(root) / "configs" / "composites.yaml")
     table = composites.table_name(composites.default_length_m)
     return load_estimation(_gold(root), table, kriging_config(root).variable)
+
+
+def validation_version(root: str) -> float:
+    """Versión de la validación en disco: cambia al correr `make validation`."""
+    return validation_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando la validación…")
+def validation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Tablas de la validación del modelo, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    return load_validation(_gold(root))
 
 
 @st.cache_data
