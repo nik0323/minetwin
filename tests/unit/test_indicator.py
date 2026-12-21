@@ -1,0 +1,104 @@
+"""Pruebas del kriging de indicadores (`minetwin.geostats.indicator`)."""
+
+import numpy as np
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from hypothesis.extra.numpy import arrays
+
+from minetwin.geostats.indicator import (
+    class_means,
+    correct_order,
+    declustered_cdf,
+    etype,
+    ik_cutoffs,
+    indicators,
+    median_cutoff_index,
+    prob_above,
+    weighted_quantile,
+)
+
+PROBS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+
+
+def test_weighted_quantile_with_equal_weights_matches_the_midpoint_rule() -> None:
+    values = np.arange(1.0, 11.0)
+    q = weighted_quantile(values, np.ones(10), np.array([0.05, 0.5, 0.95]))
+    np.testing.assert_allclose(q, [1.0, 5.5, 10.0])
+    # Un peso grande arrastra el cuantil hacia su valor.
+    heavy = weighted_quantile(values, np.r_[np.ones(9), 100.0], np.array([0.5]))
+    assert heavy[0] > 9.5
+
+
+def test_cutoffs_are_declustered_deciles_without_ties() -> None:
+    values = np.linspace(0.0, 100.0, 1001)
+    cutoffs = ik_cutoffs(values, np.ones_like(values), PROBS, tie_fraction=0.1)
+    np.testing.assert_allclose(cutoffs, np.arange(10.0, 100.0, 10.0), atol=0.2)
+
+
+def test_cutoffs_start_at_the_tied_minimum_and_spread_over_the_rest() -> None:
+    # 60 % en el límite de detección (5) y el resto entre 10 y 100.
+    values = np.r_[np.full(600, 5.0), np.linspace(10.0, 100.0, 400)]
+    cutoffs = ik_cutoffs(values, np.ones_like(values), PROBS, tie_fraction=0.1)
+    assert cutoffs[0] == 5.0
+    assert len(cutoffs) == 9
+    assert np.all(np.diff(cutoffs) > 0)
+    assert cutoffs[1] > 10.0
+    # Sin tratar los empates, los cuantiles 0.1–0.5 colapsan en el mínimo: quedan menos de 7.
+    plain = ik_cutoffs(values, np.ones_like(values), PROBS, tie_fraction=0.99)
+    assert len(plain) < 7
+
+
+def test_indicators_and_declustered_cdf() -> None:
+    values = np.array([1.0, 2.0, 3.0, 4.0])
+    ind = indicators(values, np.array([1.5, 3.0]))
+    np.testing.assert_array_equal(ind, [[1, 1], [0, 1], [0, 1], [0, 0]])
+    cdf = declustered_cdf(values, np.array([1.0, 1.0, 1.0, 5.0]), np.array([1.5, 3.0]))
+    np.testing.assert_allclose(cdf, [1 / 8, 3 / 8])
+    assert median_cutoff_index(np.array([0.2, 0.45, 0.7])) == 1
+
+
+def test_correct_order_clips_and_averages_up_and_down_passes() -> None:
+    raw = np.array([[0.2, 0.5, 0.8], [0.4, 0.3, 1.2], [-0.1, 0.6, 0.5]])
+    fixed, changed = correct_order(raw)
+    np.testing.assert_allclose(fixed[0], raw[0])
+    np.testing.assert_allclose(fixed[1], [0.35, 0.35, 1.0])
+    np.testing.assert_allclose(fixed[2], [0.0, 0.55, 0.55])
+    np.testing.assert_array_equal(changed, [False, True, True])
+    nan = correct_order(np.full((1, 3), np.nan))[0]
+    assert np.isnan(nan).all()
+
+
+@settings(max_examples=60, deadline=None)
+@given(arrays(np.float64, (5, 6), elements=st.floats(-0.5, 1.5)))
+def test_corrected_cdfs_are_valid_distributions(raw: np.ndarray) -> None:
+    fixed, _ = correct_order(raw)
+    assert np.all(fixed >= 0)
+    assert np.all(fixed <= 1)
+    assert np.all(np.diff(fixed, axis=1) >= -1e-12)
+
+
+def test_class_means_and_etype() -> None:
+    values = np.array([1.0, 2.0, 5.0, 6.0, 20.0])
+    weights = np.array([1.0, 1.0, 1.0, 1.0, 2.0])
+    cutoffs = np.array([3.0, 10.0])
+    means = class_means(values, weights, cutoffs)
+    np.testing.assert_allclose(means, [1.5, 5.5, 20.0])
+    cdf = np.array([[0.0, 0.0], [1.0, 1.0], [0.5, 0.5]])
+    np.testing.assert_allclose(etype(cdf, means), [20.0, 1.5, 0.5 * 1.5 + 0.5 * 20.0])
+    # Una clase vacía toma el punto medio de sus límites.
+    sparse = class_means(np.array([1.0, 20.0]), np.ones(2), cutoffs)
+    np.testing.assert_allclose(sparse, [1.0, 6.5, 20.0])
+
+
+def test_prob_above_interpolates_the_cdf_between_cutoffs() -> None:
+    cdf = np.array([[0.2, 0.6], [0.0, 1.0]])
+    cutoffs = np.array([10.0, 20.0])
+    p = prob_above(cdf, cutoffs, 15.0, zmin=0.0, zmax=40.0)
+    np.testing.assert_allclose(p, [1 - 0.4, 1 - 0.5])
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, 5.0, 0.0, 40.0), [0.9, 1.0])
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, 30.0, 0.0, 40.0), [0.2, 0.0])
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, -1.0, 0.0, 40.0), [1.0, 1.0])
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, 99.0, 0.0, 40.0), [0.0, 0.0])
+    with pytest.raises(ValueError, match="creciente"):
+        prob_above(cdf, np.array([20.0, 10.0]), 15.0, 0.0, 40.0)

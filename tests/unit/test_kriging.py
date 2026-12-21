@@ -13,6 +13,7 @@ from minetwin.geostats.kriging import (
     discretization_offsets,
     find_candidates,
     krige,
+    krige_columns,
     search_radii,
 )
 from minetwin.geostats.variography import Structure, VariogramModel, variogram_value
@@ -181,6 +182,25 @@ def test_without_data_nothing_is_estimated() -> None:
     out = krige(empty, np.zeros(0), holes_of(0), POINT, ISO, POINT, WIDE, mean=0.0)
     assert out["n_samples"].iloc[0] == 0
     assert np.isnan(out["ok"].iloc[0])
+
+
+def test_krige_columns_share_the_weights_of_ordinary_kriging() -> None:
+    points, values = scattered(seed=13)
+    holes = holes_of(len(values))
+    targets = np.random.default_rng(14).uniform(-20, 20, size=(9, 3))
+    offsets = discretization_offsets((10.0, 10.0, 5.0), (3, 3, 2))
+    columns = np.column_stack([values, 2 * values + 1, (values > 0).astype(float)])
+    frame, estimates = krige_columns(points, columns, holes, targets, ISO, offsets, WIDE)
+    assert estimates.shape == (9, 3)
+    single = krige(points, values, holes, targets, ISO, offsets, WIDE, mean=0.0)
+    np.testing.assert_allclose(estimates[:, 0], single["ok"])
+    np.testing.assert_allclose(frame["ok"], single["ok"])
+    np.testing.assert_allclose(estimates[:, 1], 2 * single["ok"] + 1)  # pesos que suman 1
+    indicator = krige(points, columns[:, 2], holes, targets, ISO, offsets, WIDE, mean=0.0)
+    np.testing.assert_allclose(estimates[:, 2], indicator["ok"])
+    far = np.array([[5000.0, 0.0, 0.0]])
+    _, empty = krige_columns(points, columns, holes, far, ISO, offsets, WIDE)
+    assert np.isnan(empty).all()
 
 
 def test_batches_give_the_same_result() -> None:
