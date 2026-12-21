@@ -10,8 +10,10 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+from minetwin.block_model.grid import blocks_from_cells
 from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
+from minetwin.geostats.kriging_io import estimate_domains
 from minetwin.geostats.variography_io import DomainVariography, build_variography
 from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.io.parquet import write_parquet_atomic
@@ -19,6 +21,11 @@ from minetwin.io.vtk import write_vtk_polydata
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
 from tests.unit.test_domain_validation import _merged as domain_merged
+from tests.unit.test_kriging_io import cells as kriging_cells
+from tests.unit.test_kriging_io import composites as kriging_composites
+from tests.unit.test_kriging_io import config as kriging_config
+from tests.unit.test_kriging_io import declustering as kriging_declustering
+from tests.unit.test_kriging_io import models as kriging_models
 from tests.unit.test_variography_io import composites as variography_composites
 from tests.unit.test_variography_io import config as variography_config
 from tests.unit.test_viewer_data import _gold
@@ -32,6 +39,15 @@ APP = ROOT / "web" / "app.py"
 def variography_results() -> list[DomainVariography]:
     """Variografía del fixture, calculada una vez y solo si un test la usa."""
     return build_variography(variography_composites(), variography_config(), 7)
+
+
+@functools.cache
+def estimation_results() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Modelo de bloques del fixture de `test_kriging_io`, calculado una vez."""
+    _, blocks = blocks_from_cells(kriging_cells(), 20.0, (10.0, 10.0, 5.0))
+    return estimate_domains(
+        kriging_composites(), kriging_models(), blocks, kriging_config(), kriging_declustering()
+    )
 
 
 DISCLAIMER = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
@@ -48,6 +64,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "contrast.yaml",
         "domains.yaml",
         "variography.yaml",
+        "kriging.yaml",
+        "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
     (configs / "domain_mapping.csv").write_text(
@@ -72,6 +90,10 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         strict=True,
     ):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
+    block_model, summary = estimation_results()
+    write_parquet_atomic(block_model, gold / "block_model.parquet")
+    write_parquet_atomic(summary, gold / "block_model_summary.parquet")
+    write_parquet_atomic(kriging_composites(), gold / "composites_2m.parquet")
     monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
     st.cache_data.clear()
     st.cache_resource.clear()
@@ -198,6 +220,40 @@ def test_variography_page_with_no_models_says_so(project: Path) -> None:
     models.iloc[0:0].to_parquet(gold / "variogram_models.parquet")
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/variografia.py").run()
+    assert not app.exception
+    assert "Ningún dominio" in app.info[0].value
+
+
+def test_estimation_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/estimacion.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Estimación"
+    assert len(app.get("plotly_chart")) == 1
+    assert DISCLAIMER in _main_html(app)
+    assert "bloques estimados" in _html(app)
+    for view in ("Sección N-S", "Sección E-O"):
+        app.segmented_control(key="view").set_value(view).run()
+        assert not app.exception
+    for layer in ("Ley SK", "σ OK", "Eficiencia"):
+        app.segmented_control(key="layer").set_value(layer).run()
+        assert not app.exception
+    assert "extrapolado" in _html(app)
+
+
+def test_estimation_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "block_model.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/estimacion.py").run()
+    assert "make kriging" in app.error[0].value
+
+
+def test_estimation_page_without_estimates_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    summary = pd.read_parquet(gold / "block_model_summary.parquet")
+    summary.assign(estimated_blocks=0).to_parquet(gold / "block_model_summary.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/estimacion.py").run()
     assert not app.exception
     assert "Ningún dominio" in app.info[0].value
 

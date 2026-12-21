@@ -79,7 +79,7 @@ def models() -> pd.DataFrame:
 
 def cells() -> pd.DataFrame:
     """Celdas de 20 m: A sobre los sondajes (2 × 2 × 1) y una de B."""
-    index = [(ix, iy, 3) for ix in (1, 2) for iy in (1, 2)] + [(9, 0, 3)]
+    index = [(ix, iy, 3) for ix in (1, 2) for iy in (1, 2)] + [(10, 0, 3)]
     frame = pd.DataFrame(index, columns=["ix", "iy", "iz"])
     frame[["x", "y", "z"]] = frame[["ix", "iy", "iz"]].to_numpy() * 20.0 + np.array([0, 0, 20])
     frame["domain"] = ["A"] * 4 + ["B"]

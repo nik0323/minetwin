@@ -1,0 +1,96 @@
+"""Pruebas de las figuras del modelo de bloques (`minetwin.viz.estimation`)."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from minetwin.block_model.grid import blocks_from_cells
+from minetwin.geostats.kriging_io import estimate_domains
+from minetwin.viz.estimation import (
+    LAYERS,
+    VIEWS,
+    estimation_stamp,
+    grade_color,
+    layer_values,
+    load_estimation,
+    slice_figure,
+    slice_levels,
+)
+from tests.unit.test_kriging_io import cells, composites, config, declustering, models
+
+SIZE = (10.0, 10.0, 5.0)
+
+
+@pytest.fixture(scope="module")
+def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    folder = tmp_path_factory.mktemp("gold")
+    _, blocks = blocks_from_cells(cells(), 20.0, SIZE)
+    block_model, summary = estimate_domains(
+        composites(), models(), blocks, config(), declustering()
+    )
+    block_model.to_parquet(folder / "block_model.parquet")
+    summary.to_parquet(folder / "block_model_summary.parquet")
+    composites().to_parquet(folder / "composites_2m.parquet")
+    return folder
+
+
+def test_load_estimation_requires_tables_and_keeps_estimable_composites(
+    gold: Path, tmp_path: Path
+) -> None:
+    with pytest.raises(FileNotFoundError, match="make kriging"):
+        load_estimation(tmp_path, "composites_2m", "au_ppb_cap")
+    assert estimation_stamp(tmp_path) == 0.0
+    assert estimation_stamp(gold) > 0
+    data = load_estimation(gold, "composites_2m", "au_ppb_cap")
+    assert len(data["composites"]) == 510  # sin el no estimable ni el sin ley
+    assert data["composites"]["grade"].notna().all()
+
+
+def test_slice_levels_list_only_slices_with_estimates(gold: Path) -> None:
+    blocks = load_estimation(gold, "composites_2m", "au_ppb_cap")["blocks"]
+    plan = slice_levels(blocks, "plan")
+    assert list(plan.columns) == ["index", "coord", "estimated"]
+    assert len(plan) == 4  # 4 bloques de 5 m por celda de 20 m
+    assert plan["estimated"].sum() == 64
+    ns = slice_levels(blocks, "ns")
+    assert ns["index"].between(2, 5).all()  # B (índice 20–21) no tiene estimaciones
+
+
+def test_layer_values_convert_units(gold: Path) -> None:
+    blocks = load_estimation(gold, "composites_2m", "au_ppb_cap")["blocks"]
+    a = blocks[blocks["domain"] == "A"]
+    np.testing.assert_allclose(layer_values(a, "ok"), grade_color(a["au_ppb_ok"].to_numpy() / 1000))
+    np.testing.assert_allclose(layer_values(a, "std"), np.sqrt(a["au_ppb_ok_var"]) / 1000)
+    np.testing.assert_allclose(layer_values(a, "efficiency"), a["efficiency"])
+    np.testing.assert_allclose(grade_color(np.array([0.001, 50.0])), [-2.0, 1.0])
+
+
+@pytest.mark.parametrize("view", list(VIEWS))
+@pytest.mark.parametrize("layer", list(LAYERS))
+def test_slice_figure_draws_blocks_and_nearby_composites(gold: Path, view, layer) -> None:
+    data = load_estimation(gold, "composites_2m", "au_ppb_cap")
+    blocks = data["blocks"]
+    index = int(slice_levels(blocks, view)["index"].iloc[0])
+    fig = slice_figure(blocks, data["composites"], view, index, layer, SIZE)
+    heat, dots = fig.data
+    assert heat.type == "heatmap"
+    z = np.asarray(heat.z, dtype=float)
+    assert np.isfinite(z).all()  # encuadre ajustado a los bloques estimados del corte
+    assert dots.mode == "markers"
+    assert fig.layout.yaxis.scaleanchor == "x"
+    if view == "plan":
+        assert fig.layout.xaxis.title.text == "Este (m)"
+
+
+def test_slice_figure_filters_domains(gold: Path) -> None:
+    data = load_estimation(gold, "composites_2m", "au_ppb_cap")
+    blocks = data["blocks"]
+    fig = slice_figure(blocks, data["composites"], "plan", 15, "ok", SIZE, domains=["B"])
+    # B no tiene estimaciones: el encuadre es el de todo el modelo y solo se ve su sondaje.
+    assert not np.isfinite(np.asarray(fig.data[0].z, dtype=float)).any()
+    assert np.asarray(fig.data[0].z).shape == (6, 20)  # i de 2 a 21, j de 0 a 5
+    assert set(np.asarray(fig.data[1].x)) == {200.0}
+    only_a = slice_figure(blocks, data["composites"], "plan", 15, "ok", SIZE, domains=["A"])
+    assert np.asarray(only_a.data[0].z).shape == (4, 4)
+    assert 200.0 not in set(np.asarray(only_a.data[1].x))  # fuera del encuadre de A
