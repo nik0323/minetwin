@@ -1,0 +1,13 @@
+# Kriging de indicadores de la mediana por dominio (tarea 4.4, PLAN §6 M5).
+# Esquema: minetwin.config.IkConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-21-ik-design.md
+# Vecindario y discretización: configs/kriging.yaml. Variograma del indicador: maquinaria de la
+# 4.1 con configs/variography.yaml. Ley de corte: configs/contrast.yaml (cutoff_gpt).
+
+# [SUPUESTO: deciles de la distribución desagrupada (9 cortes; el PLAN pide al menos 7).]
+probabilities: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+# PLAN §6 M5: al menos 7 cortes distintos; con menos, el reporte avisa.
+min_cutoffs: 7
+# [SUPUESTO: si más de esta fracción de los datos (desagrupada) comparte el valor mínimo (límite
+#  de detección), ese valor es el primer corte y el resto se reparte sobre la parte no empatada.]
+tie_fraction: 0.1

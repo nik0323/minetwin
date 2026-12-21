@@ -5,6 +5,7 @@ Todo parámetro que no se deriva de datos reales vive en `configs/*.yaml` y se m
 """
 
 import re
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
 from typing import Literal, Self
 
@@ -770,6 +771,29 @@ class ValidationConfig(_FrozenModel):
     qkna: QknaConfig
 
 
+class IkConfig(_FrozenModel):
+    """Kriging de indicadores de la mediana (`configs/ik.yaml`, tarea 4.4).
+
+    Attributes:
+        probabilities: probabilidades (desagrupadas) de los cortes, crecientes en (0, 1).
+        min_cutoffs: cortes distintos mínimos.
+        tie_fraction: fracción empatada en el mínimo desde la que el mínimo es el primer corte.
+    """
+
+    probabilities: tuple[float, ...] = Field(min_length=2)
+    min_cutoffs: int = Field(ge=2)
+    tie_fraction: float = Field(gt=0, lt=1)
+
+    @model_validator(mode="after")
+    def _increasing(self) -> Self:
+        p = self.probabilities
+        if not all(0 < a < b < 1 for a, b in pairwise(p)):
+            raise ValueError("probabilities debe ser creciente y estar en (0, 1)")
+        if self.min_cutoffs > len(p):
+            raise ValueError("min_cutoffs no puede superar la cantidad de probabilidades")
+        return self
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -900,6 +924,18 @@ def load_validation_config(path: Path) -> ValidationConfig:
         Parámetros de la validación del modelo, validados e inmutables.
     """
     return ValidationConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_ik_config(path: Path) -> IkConfig:
+    """Carga `configs/ik.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros del kriging de indicadores, validados e inmutables.
+    """
+    return IkConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

@@ -191,8 +191,14 @@ def _krige_kernel(
     max_per_octant: int,
     max_per_hole: int,
     out: FloatArray,
+    extra: FloatArray,
+    extra_out: FloatArray,
 ) -> None:
-    """Selección de vecinos y sistemas OK / SK por objetivo; escribe `out[t, :]`."""
+    """Selección de vecinos y sistemas OK / SK por objetivo; escribe `out[t, :]`.
+
+    `extra` `(n, m)` son columnas adicionales que se estiman con los mismos pesos OK
+    (`extra_out[t, :]`, NaN donde no se estima).
+    """
     n_disc = offsets.shape[0]
     for t in numba.prange(targets.shape[0]):
         cx, cy, cz = targets[t, 0], targets[t, 1], targets[t, 2]
@@ -238,6 +244,8 @@ def _krige_kernel(
         out[t, 6] = n_holes
         for col in (0, 1, 2, 3, 7, 8, 9, 10):
             out[t, col] = np.nan
+        for col in range(extra.shape[1]):
+            extra_out[t, col] = np.nan
         if n < min_samples or n == 0:
             continue
         distance = 0.0
@@ -296,6 +304,11 @@ def _krige_kernel(
             sk += w_sk[j] * (z - mean)
             ok_reduction += w_ok[j] * b_ok[j]
             sk_reduction += w_sk[j] * b_ok[j]
+        for col in range(extra.shape[1]):
+            acc_extra = 0.0
+            for j in range(n):
+                acc_extra += w_ok[j] * extra[chosen[j], col]
+            extra_out[t, col] = acc_extra
         mu = w_ok[n]
         ok_var = cvv - ok_reduction - mu
         out[t, 0] = ok
@@ -338,8 +351,67 @@ def krige(
         Una fila por objetivo con `KRIGING_COLUMNS`; sin vecinos suficientes o con sistema
         singular, estimaciones y diagnósticos en NaN (los conteos se guardan igual).
     """
+    frame, _ = _krige(
+        data,
+        values,
+        np.zeros((len(values), 0)),
+        holes,
+        targets,
+        model,
+        offsets,
+        search,
+        mean,
+        batch,
+    )
+    return frame
+
+
+def krige_columns(
+    data: FloatArray,
+    columns: FloatArray,
+    holes: IntArray,
+    targets: FloatArray,
+    model: VariogramModel,
+    offsets: FloatArray,
+    search: SearchConfig,
+    batch: int = 20000,
+) -> tuple[pd.DataFrame, FloatArray]:
+    """Kriging ordinario de varias columnas con los mismos pesos (p. ej. indicadores del IK).
+
+    Args:
+        data: coordenadas de los datos `(n, 3)` (m, m, msnm).
+        columns: valores `(n, m)`; la primera columna también va a `KRIGING_COLUMNS`.
+        holes: código entero del sondaje de cada dato `(n,)`.
+        targets: centros de los bloques `(t, 3)` (m, m, msnm).
+        model: modelo de variograma común.
+        offsets: puntos de discretización relativos al centro `(d, 3)` (m).
+        search: vecindario de búsqueda.
+        batch: objetivos por lote de búsqueda.
+
+    Returns:
+        `(diagnósticos, estimaciones)`: la tabla de `krige` para la primera columna (media del
+        SK 0) y las estimaciones OK `(t, m)` de todas (NaN donde no se estima).
+    """
+    columns = np.ascontiguousarray(np.atleast_2d(columns.T).T, dtype=np.float64)
+    return _krige(data, columns[:, 0], columns, holes, targets, model, offsets, search, 0.0, batch)
+
+
+def _krige(
+    data: FloatArray,
+    values: FloatArray,
+    extra: FloatArray,
+    holes: IntArray,
+    targets: FloatArray,
+    model: VariogramModel,
+    offsets: FloatArray,
+    search: SearchConfig,
+    mean: float,
+    batch: int,
+) -> tuple[pd.DataFrame, FloatArray]:
+    """Núcleo común de `krige` y `krige_columns`."""
     data = np.ascontiguousarray(data, dtype=np.float64)
     values = np.ascontiguousarray(values, dtype=np.float64)
+    extra = np.ascontiguousarray(extra, dtype=np.float64)
     holes = np.ascontiguousarray(holes, dtype=np.int64)
     targets = np.ascontiguousarray(np.atleast_2d(targets), dtype=np.float64)
     offsets = np.ascontiguousarray(np.atleast_2d(offsets), dtype=np.float64)
@@ -352,10 +424,12 @@ def krige(
     radii = search_radii(model, search.max_radius_m)
     cvv = block_variance(model, offsets)
     out = np.empty((len(targets), _N_OUT), dtype=np.float64)
+    extra_out = np.empty((len(targets), extra.shape[1]), dtype=np.float64)
     for start in range(0, len(targets), batch):
         chunk = targets[start : start + batch]
         idx, _ = find_candidates(data, chunk, model, radii, search.candidates)
         part = np.empty((len(chunk), _N_OUT), dtype=np.float64)
+        part_extra = np.empty((len(chunk), extra.shape[1]), dtype=np.float64)
         _krige_kernel(
             data,
             values,
@@ -375,9 +449,12 @@ def krige(
             search.max_per_octant,
             search.max_per_hole,
             part,
+            extra,
+            part_extra,
         )
         out[start : start + len(chunk)] = part
+        extra_out[start : start + len(chunk)] = part_extra
     frame = pd.DataFrame(out, columns=list(KRIGING_COLUMNS))
     for column in ("n_samples", "n_octants", "n_holes"):
         frame[column] = frame[column].astype(np.int64)
-    return frame
+    return frame, extra_out

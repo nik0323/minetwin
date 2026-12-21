@@ -12,6 +12,7 @@ from minetwin.config import (
     load_contrast_config,
     load_domains_config,
     load_eda_config,
+    load_ik_config,
     load_ingest_config,
     load_kriging_config,
     load_project_config,
@@ -564,3 +565,29 @@ def test_invalid_validation_config_is_rejected(tmp_path: Path, old: str, new: st
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_validation_config(path)
+
+
+def test_repository_ik_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_ik_config(root / "configs" / "ik.yaml")
+    assert len(cfg.probabilities) == 9
+    assert cfg.min_cutoffs == 7
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("probabilities: [0.1, 0.2,", "probabilities: [0.3, 0.2,"),  # no creciente
+        ("0.8, 0.9]", "0.8, 1.0]"),  # fuera de (0, 1)
+        ("min_cutoffs: 7", "min_cutoffs: 10"),
+        ("tie_fraction: 0.1", "tie_fraction: 0.0"),
+    ],
+)
+def test_invalid_ik_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    root = find_project_root(Path(__file__).parent)
+    text = (root / "configs" / "ik.yaml").read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "ik.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_ik_config(path)
