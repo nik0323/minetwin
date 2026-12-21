@@ -13,6 +13,7 @@ from minetwin.config import (
     load_domains_config,
     load_eda_config,
     load_ingest_config,
+    load_kriging_config,
     load_project_config,
     load_silver_config,
     load_solids_config,
@@ -493,3 +494,38 @@ def test_invalid_variography_config_is_rejected(tmp_path: Path, old: str, new: s
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_variography_config(path)
+
+
+def _kriging_yaml(root: Path) -> str:
+    return (root / "configs" / "kriging.yaml").read_text(encoding="utf-8")
+
+
+def test_repository_kriging_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_kriging_config(root / "configs" / "kriging.yaml")
+    assert cfg.variable == "au_ppb_cap"
+    assert cfg.block_size_m == (10.0, 10.0, 5.0)
+    assert cfg.discretization == (3, 3, 2)
+    assert cfg.search.max_samples == 24
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("min_samples: 4", "min_samples: 30"),  # más que el máximo
+        ("max_per_octant: 4", "max_per_octant: 0"),
+        ("candidates: 96", "candidates: 10"),  # menos que el máximo
+        ("block_size_m: [10.0, 10.0, 5.0]", "block_size_m: [10.0, 0.0, 5.0]"),
+        ("discretization: [3, 3, 2]", "discretization: [3, 0, 2]"),
+        ("max_radius_m: 200.0", "max_radius_m: -1.0"),
+        ("batch_blocks: 20000", "batch_blocks: 20000\nextra: 1"),
+    ],
+)
+def test_invalid_kriging_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    root = find_project_root(Path(__file__).parent)
+    text = _kriging_yaml(root)
+    assert old in text
+    path = tmp_path / "kriging.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_kriging_config(path)
