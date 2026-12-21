@@ -49,8 +49,8 @@ from minetwin.geology.domain_validation import REPORT_NAME as DOMAINS_REPORT_NAM
 from minetwin.geology.domain_validation import TABLES as DOMAIN_TABLES
 from minetwin.geology.domain_validation import write_domain_validation
 from minetwin.geology.domains import load_domain_mapping
+from minetwin.geology.solids_io import CELLS_TABLE, SOLIDS_DIR, write_domain_solids
 from minetwin.geology.solids_io import REPORT_NAME as SOLIDS_REPORT_NAME
-from minetwin.geology.solids_io import SOLIDS_DIR, write_domain_solids
 from minetwin.geology.solids_io import TABLE as SOLIDS_TABLE
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
@@ -450,6 +450,12 @@ def domain_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
             description="Sólidos de dominio (RBF de distancia con signo) y su validación (3.2).",
         ),
         dg.AssetSpec(
+            CELLS_TABLE,
+            deps=["intervals_merged"],
+            group_name="gold",
+            description="Partición en celdas de los sólidos: dominio de cada celda (3.2).",
+        ),
+        dg.AssetSpec(
             "solids_report",
             deps=["intervals_merged"],
             group_name="reports",
@@ -468,6 +474,13 @@ def domain_solids(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
             "acierto_por_sondajes": dg.MetadataValue.float(result.overall["cv_accuracy"]),
             "ruta": dg.MetadataValue.path(str(gold / f"{SOLIDS_TABLE}.parquet")),
             "vtk": dg.MetadataValue.path(str(gold / SOLIDS_DIR)),
+        },
+    )
+    yield dg.MaterializeResult(
+        asset_key=CELLS_TABLE,
+        metadata={
+            "filas": len(result.cells),
+            "ruta": dg.MetadataValue.path(str(gold / f"{CELLS_TABLE}.parquet")),
         },
     )
     out = reports / SOLIDS_REPORT_NAME

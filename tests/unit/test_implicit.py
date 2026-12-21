@@ -227,6 +227,25 @@ def test_build_solids_splits_the_volume_between_domains() -> None:
     assert vertices[:, 2].max() <= points[:, 2].max() + CONFIG.mask_m + CONFIG.cell_m
 
 
+def test_build_solids_returns_the_partition_cells() -> None:
+    samples, points = layered_samples()
+    samples[["x_mid", "y_mid", "z_mid"]] = points
+    result = build_solids(samples, ["A", "B", "C"], CONFIG, seed=1)
+    cells = result.cells
+    assert list(cells.columns) == ["ix", "iy", "iz", "x", "y", "z", "domain"]
+    assert len(cells) == result.overall["cells"]
+    counts = cells["domain"].value_counts()
+    summary = result.summary.set_index("domain")
+    assert counts["A"] == summary.loc["A", "cells"]
+    assert counts["B"] == summary.loc["B", "cells"]
+    assert "C" not in counts
+    # El centro de cada celda sale de sus índices y de la grilla.
+    grid = result.grid
+    expected = grid.origin + grid.cell_m * cells[["ix", "iy", "iz"]].to_numpy()
+    np.testing.assert_allclose(cells[["x", "y", "z"]].to_numpy(), expected)
+    assert not cells.duplicated(["ix", "iy", "iz"]).any()
+
+
 def test_build_solids_with_few_holes_uses_fewer_folds_or_skips_validation() -> None:
     samples, points = layered_samples()
     samples[["x_mid", "y_mid", "z_mid"]] = points

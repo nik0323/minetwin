@@ -9,6 +9,7 @@ import pytest
 from minetwin.config import DomainsConfig, SolidsConfig, load_domains_config
 from minetwin.geology.implicit import SolidsResult, build_solids
 from minetwin.geology.solids_io import (
+    CELLS_TABLE,
     REPORT_NAME,
     SOLIDS_DIR,
     TABLE,
@@ -133,6 +134,9 @@ def test_main_writes_table_vtk_and_report(
     assert bx.n_faces == int(table.loc[table["domain"] == "BX", "faces"].iloc[0])
     assert not (gold / SOLIDS_DIR / "SK.vtk").exists()  # sin muestras, sin archivo
     assert (tmp_path / "reports" / REPORT_NAME).is_file()
+    cells = pd.read_parquet(gold / f"{CELLS_TABLE}.parquet")
+    assert len(cells) == int(table["cells"].sum())
+    assert set(cells["domain"]) <= set(table["domain"])
 
 
 def test_report_says_when_there_is_no_validation() -> None:

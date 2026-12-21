@@ -88,7 +88,11 @@ DOMAIN_KEYS = {
         "domain_report",
     )
 }
-SOLIDS_KEYS = {dg.AssetKey("domain_solids"), dg.AssetKey("solids_report")}
+SOLIDS_KEYS = {
+    dg.AssetKey("domain_solids"),
+    dg.AssetKey("domain_cells"),
+    dg.AssetKey("solids_report"),
+}
 VARIOGRAPHY_KEYS = {
     dg.AssetKey(name)
     for name in (

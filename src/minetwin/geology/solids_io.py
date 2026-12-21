@@ -7,6 +7,8 @@ dominios de estimación (`configs/domains.yaml`). Modelo: `minetwin.geology.impl
 - `data/03_gold/solids/<DOM>.vtk`: un sólido cerrado por dominio (VTK legacy, m y msnm).
 - gold `domain_solids`: volumen, tamaño de malla, muestras y aciertos de la validación por
   plataformas.
+- gold `domain_cells`: la partición en celdas (índices, centro y dominio de cada celda modelada),
+  que el modelo de bloques (4.2) usa para asignar el dominio de cada bloque.
 - `reports/solidos.md`.
 """
 
@@ -35,6 +37,7 @@ from minetwin.io.vtk import write_vtk_polydata
 from minetwin.utils.seeds import derive_seed
 
 TABLE: Final = "domain_solids"
+CELLS_TABLE: Final = "domain_cells"
 SOLIDS_DIR: Final = "solids"
 REPORT_NAME: Final = "solidos.md"
 DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
@@ -201,6 +204,7 @@ def write_domain_solids(root: Path) -> SolidsResult:
                 mesh, folder / f"{domain}.vtk", f"minetwin solido de dominio {domain}"
             )
     write_parquet_atomic(result.summary, gold / f"{TABLE}.parquet")
+    write_parquet_atomic(result.cells, gold / f"{CELLS_TABLE}.parquet")
     reports = project.paths.resolve("reports", root)
     reports.mkdir(parents=True, exist_ok=True)
     (reports / REPORT_NAME).write_text(
