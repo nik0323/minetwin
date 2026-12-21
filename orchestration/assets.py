@@ -24,8 +24,10 @@ hash, rutas). Dagster registra además la duración de cada paso.
   se conserva, y el check bloqueante `conserva_metal` cuelga del compósito principal.
 - `variogram_experimental`, `variogram_maps`, `variogram_models`, `variography_report`:
   variografía por dominio sobre los compósitos principales (4.1).
-- `domain_solids`, `solids_report`: sólidos de dominio por modelamiento implícito, con sus VTK en
-  `data/03_gold/solids/` (3.2).
+- `block_model`, `block_model_summary`, `kriging_report`: modelo de bloques por kriging
+  ordinario y simple (4.2).
+- `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
+  implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
 Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
@@ -54,6 +56,8 @@ from minetwin.geology.solids_io import REPORT_NAME as SOLIDS_REPORT_NAME
 from minetwin.geology.solids_io import TABLE as SOLIDS_TABLE
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
+from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE, write_kriging
+from minetwin.geostats.kriging_io import REPORT_NAME as KRIGING_REPORT_NAME
 from minetwin.geostats.variography_io import REPORT_NAME as VARIOGRAPHY_REPORT_NAME
 from minetwin.geostats.variography_io import TABLES as VARIOGRAM_TABLES
 from minetwin.geostats.variography_io import tables as variography_tables
@@ -628,6 +632,60 @@ def variography(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_KRIGING_DEPS = [COMPOSITE_DEFAULT_TABLE, "variogram_models", CELLS_TABLE]
+
+
+@dg.multi_asset(
+    specs=[
+        dg.AssetSpec(
+            BLOCK_TABLE,
+            deps=_KRIGING_DEPS,
+            group_name="gold",
+            description="Modelo de bloques: kriging ordinario y simple por dominio (4.2).",
+        ),
+        dg.AssetSpec(
+            SUMMARY_TABLE,
+            deps=_KRIGING_DEPS,
+            group_name="gold",
+            description="Resumen del modelo de bloques por dominio (4.2).",
+        ),
+        dg.AssetSpec(
+            "kriging_report",
+            deps=_KRIGING_DEPS,
+            group_name="reports",
+            description="Reporte de la estimación (reports/estimacion.md).",
+        ),
+    ]
+)
+def block_model(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Grilla de bloques y estimación por OK y SK (tarea 4.2)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    blocks, summary = write_kriging(paths.root_path())
+    yield dg.MaterializeResult(
+        asset_key=BLOCK_TABLE,
+        metadata={
+            "filas": len(blocks),
+            "estimados": int(summary["estimated_blocks"].sum()),
+            "ruta": dg.MetadataValue.path(str(gold / f"{BLOCK_TABLE}.parquet")),
+        },
+    )
+    yield dg.MaterializeResult(
+        asset_key=SUMMARY_TABLE,
+        metadata={
+            "filas": len(summary),
+            "ruta": dg.MetadataValue.path(str(gold / f"{SUMMARY_TABLE}.parquet")),
+        },
+    )
+    out = reports / KRIGING_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="kriging_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -643,4 +701,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     domain_solids,
     composites,
     variography,
+    block_model,
 ]
