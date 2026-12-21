@@ -20,7 +20,7 @@
   pytest + cobertura ≥ 85 %), esqueleto `src/minetwin/` con los 15 subpaquetes de §4, `tests/{unit,integration,property,fixtures}`,
   `Makefile` (`install`, `lint`, `format`, `typecheck`, `test`, `check`, `clean`), pre-commit (ruff, mypy, bloqueo de `data/`),
   CI en `.github/workflows/ci.yml`. `make check` verde en local y en CI
-  (repo privado `nik0323/minetwin`, PR #1).
+  (repo `nik0323/minetwin`, PR #1; público desde 2026-12-21).
 - 2026-12-13: **tarea 0.2 cerrada** (rama `feat/0.2-config`). `minetwin.config` (`ProjectConfig` inmutable, sin claves
   desconocidas, rutas relativas validadas, `find_project_root`), `configs/project.yaml` (semilla `[SUPUESTO]`, `crs: null`),
   `minetwin.utils.seeds` (`derive_seed`, `make_rng` con `SeedSequence`, `set_global_seeds`) y `minetwin.utils.logging`
