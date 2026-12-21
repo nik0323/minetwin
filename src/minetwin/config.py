@@ -705,6 +705,71 @@ class KrigingConfig(_FrozenModel):
     batch_blocks: int = Field(ge=1)
 
 
+class SwathsConfig(_FrozenModel):
+    """Franjas de los swath plots (tarea 4.3).
+
+    Attributes:
+        width_horizontal_m: ancho de las franjas en X e Y (m).
+        width_vertical_m: ancho de las franjas en Z (m).
+        min_blocks: bloques estimados mínimos para informar una franja.
+    """
+
+    width_horizontal_m: float = Field(gt=0)
+    width_vertical_m: float = Field(gt=0)
+    min_blocks: int = Field(ge=1)
+
+
+class CrossvalConfig(_FrozenModel):
+    """Validación cruzada agrupada (tarea 4.3).
+
+    Attributes:
+        schemes: grupos que se dejan fuera: `hole` (sondaje) y/o `pad` (plataforma).
+        pad_m: distancia máxima entre collares de una plataforma (m).
+        z_variance_band: varianza aceptable del error estandarizado (mínimo, máximo).
+    """
+
+    schemes: tuple[Literal["hole", "pad"], ...] = Field(min_length=1)
+    pad_m: float = Field(ge=0)
+    z_variance_band: tuple[PositiveFloat, PositiveFloat]
+
+    @model_validator(mode="after")
+    def _band(self) -> Self:
+        low, high = self.z_variance_band
+        if not low < 1 < high:
+            raise ValueError("z_variance_band debe cumplir mínimo < 1 < máximo")
+        return self
+
+
+class QknaConfig(_FrozenModel):
+    """Análisis cuantitativo del vecindario de kriging (QKNA, tarea 4.3).
+
+    Attributes:
+        blocks_per_domain: bloques al azar por dominio.
+        max_samples: máximos de muestras a comparar.
+        slope_threshold: pendiente de regresión mínima de un bloque bien estimado.
+    """
+
+    blocks_per_domain: int = Field(ge=1)
+    max_samples: tuple[PositiveInt, ...] = Field(min_length=1)
+    slope_threshold: float = Field(gt=0, le=1)
+
+
+class ValidationConfig(_FrozenModel):
+    """Validación del modelo de bloques (`configs/validation.yaml`, tarea 4.3).
+
+    Attributes:
+        global_tolerance: diferencia relativa OK / vecino más cercano sobre la que se avisa.
+        swaths: franjas de los swath plots.
+        crossval: validación cruzada agrupada.
+        qkna: análisis del vecindario.
+    """
+
+    global_tolerance: float = Field(gt=0, lt=1)
+    swaths: SwathsConfig
+    crossval: CrossvalConfig
+    qkna: QknaConfig
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -823,6 +888,18 @@ def load_kriging_config(path: Path) -> KrigingConfig:
         Parámetros del modelo de bloques y del kriging, validados e inmutables.
     """
     return KrigingConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_validation_config(path: Path) -> ValidationConfig:
+    """Carga `configs/validation.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros de la validación del modelo, validados e inmutables.
+    """
+    return ValidationConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

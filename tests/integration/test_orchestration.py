@@ -106,6 +106,17 @@ VARIOGRAPHY_KEYS = {
 KRIGING_KEYS = {
     dg.AssetKey(name) for name in ("block_model", "block_model_summary", "kriging_report")
 }
+VALIDATION_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "validation_global",
+        "validation_swaths",
+        "validation_crossval",
+        "validation_crossval_summary",
+        "validation_qkna",
+        "validation_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -128,6 +139,7 @@ ALL_KEYS = (
     | COMPOSITE_KEYS
     | VARIOGRAPHY_KEYS
     | KRIGING_KEYS
+    | VALIDATION_KEYS
 )
 
 
