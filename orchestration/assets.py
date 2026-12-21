@@ -26,6 +26,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
   variografía por dominio sobre los compósitos principales (4.1).
 - `block_model`, `block_model_summary`, `kriging_report`: modelo de bloques por kriging
   ordinario y simple (4.2).
+- `validation_*`, `validation_report`: validación del modelo de bloques (4.3).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -58,6 +59,9 @@ from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
 from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE, write_kriging
 from minetwin.geostats.kriging_io import REPORT_NAME as KRIGING_REPORT_NAME
+from minetwin.geostats.validation_io import REPORT_NAME as VALIDATION_REPORT_NAME
+from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
+from minetwin.geostats.validation_io import write_validation
 from minetwin.geostats.variography_io import REPORT_NAME as VARIOGRAPHY_REPORT_NAME
 from minetwin.geostats.variography_io import TABLES as VARIOGRAM_TABLES
 from minetwin.geostats.variography_io import tables as variography_tables
@@ -686,6 +690,57 @@ def block_model(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_VALIDATION_DEPS = [BLOCK_TABLE, SUMMARY_TABLE, COMPOSITE_DEFAULT_TABLE, "variogram_models"]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_VALIDATION_DEPS,
+                group_name="gold",
+                description="Validación del modelo de bloques (4.3).",
+            )
+            for name in VALIDATION_TABLES
+        ),
+        dg.AssetSpec(
+            "validation_report",
+            deps=_VALIDATION_DEPS,
+            group_name="reports",
+            description="Reporte de validación del modelo (reports/validation.md).",
+        ),
+    ]
+)
+def model_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Global, NN check, swaths, validación cruzada por sondaje y plataforma y QKNA (4.3)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_validation(paths.root_path())
+    frames = (
+        result.global_check,
+        result.swaths,
+        result.crossval,
+        result.crossval_summary,
+        result.qkna,
+    )
+    for name, frame in zip(VALIDATION_TABLES, frames, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / VALIDATION_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="validation_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -702,4 +757,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     composites,
     variography,
     block_model,
+    model_validation,
 ]

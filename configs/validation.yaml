@@ -1,0 +1,34 @@
+# Validación del modelo de bloques (tarea 4.3, PLAN §6 M5: puntos 1–4 y 6).
+# Esquema: minetwin.config.ValidationConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-21-validacion-modelo-design.md
+# Entrada: gold `block_model` (4.2), compósitos del largo principal y `variogram_models`.
+
+# [SUPUESTO: diferencia relativa OK / vecino más cercano sobre la que se avisa (±5 %, umbral
+#  habitual de la validación global).]
+global_tolerance: 0.05
+
+swaths:
+  # [SUPUESTO: franjas de 50 m en planta (~medio espaciamiento entre plataformas) y 10 m en cota
+  #  (dos bancos de 5 m).]
+  width_horizontal_m: 50.0
+  width_vertical_m: 10.0
+  # [SUPUESTO: franjas con menos bloques estimados no se informan (medias inestables).]
+  min_blocks: 20
+
+crossval:
+  # LOHO del PLAN y, más exigente, dejando fuera la plataforma completa (sondajes en abanico).
+  schemes: [hole, pad]
+  # [SUPUESTO: igual que la validación de los sólidos (configs/solids.yaml): collares a 15 m o
+  #  menos son la misma plataforma.]
+  pad_m: 15.0
+  # [SUPUESTO: la varianza del error estandarizado debería ser ~1; fuera de esta banda el modelo
+  #  sobrestima (< 0.5) o subestima (> 2) la incertidumbre.]
+  z_variance_band: [0.5, 2.0]
+
+qkna:
+  # [SUPUESTO: 2 000 bloques por dominio, al azar con semilla, bastan para medias estables.]
+  blocks_per_domain: 2000
+  # [SUPUESTO: de vecindarios chicos a grandes alrededor del de la 4.2 (24).]
+  max_samples: [8, 12, 16, 24, 32, 48]
+  # [SUPUESTO: pendiente mínima habitual para un bloque bien estimado.]
+  slope_threshold: 0.8

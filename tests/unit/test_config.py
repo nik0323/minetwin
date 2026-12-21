@@ -17,6 +17,7 @@ from minetwin.config import (
     load_project_config,
     load_silver_config,
     load_solids_config,
+    load_validation_config,
     load_variography_config,
 )
 from minetwin.geology.domains import load_domain_mapping
@@ -529,3 +530,37 @@ def test_invalid_kriging_config_is_rejected(tmp_path: Path, old: str, new: str) 
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_kriging_config(path)
+
+
+def _validation_yaml(root: Path) -> str:
+    return (root / "configs" / "validation.yaml").read_text(encoding="utf-8")
+
+
+def test_repository_validation_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_validation_config(root / "configs" / "validation.yaml")
+    assert cfg.crossval.schemes == ("hole", "pad")
+    assert 24 in cfg.qkna.max_samples
+    assert cfg.swaths.width_vertical_m == 10.0
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("global_tolerance: 0.05", "global_tolerance: 0.0"),
+        ("schemes: [hole, pad]", "schemes: [hole, random]"),  # nada de validación aleatoria
+        ("schemes: [hole, pad]", "schemes: []"),
+        ("max_samples: [8, 12, 16, 24, 32, 48]", "max_samples: [0, 12]"),
+        ("slope_threshold: 0.8", "slope_threshold: 1.5"),
+        ("z_variance_band: [0.5, 2.0]", "z_variance_band: [1.2, 2.0]"),
+        ("min_blocks: 20", "min_blocks: 20\n  extra: 1"),
+    ],
+)
+def test_invalid_validation_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    root = find_project_root(Path(__file__).parent)
+    text = _validation_yaml(root)
+    assert old in text
+    path = tmp_path / "validation.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_validation_config(path)
