@@ -160,7 +160,9 @@ def build_ik(
             n_offsets=declustering.n_offsets,
             anisotropy_z=declustering.anisotropy_z,
         )
-        cutoffs = ik_cutoffs(values, weights, config.probabilities, config.tie_fraction)
+        cutoffs = ik_cutoffs(
+            values, weights, config.probabilities, config.tie_fraction, config.min_gap
+        )
         ind = indicators(values, cutoffs)
         cdf_data = declustered_cdf(values, weights, cutoffs)
         median = median_cutoff_index(cdf_data)
@@ -250,6 +252,11 @@ def _n(value: float, digits: int = 0) -> str:
     return f"{value:,.{digits}f}".replace(",", " ")
 
 
+def _cut(value: float) -> str:
+    """Corte con decimales en las leyes bajas (bajo 10, cerca del límite de detección)."""
+    return _n(value, 2) if value < 10 else _n(value)
+
+
 def review_notes(result: IkResult, config: IkConfig) -> list[str]:
     """Avisos del IK por dominio.
 
@@ -293,7 +300,7 @@ def build_ik_report(result: IkResult, config: IkConfig, cutoff_ppb: float) -> st
     for domain, rows in result.cutoffs.groupby("domain", sort=True):
         inner = rows[rows["cutoff"].notna()]
         values = ", ".join(
-            (f"**{_n(float(c))}**" if bool(m) else _n(float(c)))
+            (f"**{_cut(float(c))}**" if bool(m) else _cut(float(c)))
             for c, m in zip(inner["cutoff"], inner["median"], strict=True)
         )
         cut_lines.append(f"- {domain}: {values}")
@@ -313,13 +320,15 @@ def build_ik_report(result: IkResult, config: IkConfig, cutoff_ppb: float) -> st
         "IK de la mediana con código propio: por dominio, cortes en los cuantiles desagrupados "
         f"({probs}); si más de {100 * config.tie_fraction:.0f} % de los datos comparte el "
         "mínimo (límite de detección), ese valor es el primer corte y los demás se reparten "
-        "sobre el resto. Un solo variograma, el del indicador del corte más cercano a la "
-        "mediana (ajuste de la 4.1, dirección mayor de los normal scores); con él, OK de bloque "
-        "de todos los indicadores con los mismos pesos y el vecindario de la 4.2. Relaciones de "
-        "orden corregidas como en GSLIB (recorte a [0, 1] y promedio de las correcciones hacia "
-        "arriba y hacia abajo). E-type con las medias desagrupadas de cada clase. Probabilidad "
-        f"de superar la ley de corte del proyecto ({_n(cutoff_ppb)} en la unidad de la ley) "
-        "interpolando la distribución entre cortes.",
+        "sobre el resto; los cortes son valores de los datos separados al menos "
+        f"{100 * config.min_gap:.0f} %. Un solo variograma, el del indicador del corte más "
+        "cercano a la mediana (ajuste de la 4.1, dirección mayor de los normal scores); con "
+        "él, OK de bloque de todos los indicadores con los mismos pesos y el vecindario de la "
+        "4.2. Relaciones de orden corregidas como en GSLIB (recorte a [0, 1] y promedio de las "
+        "correcciones hacia arriba y hacia abajo); con pesos comunes solo las rompen los pesos "
+        "negativos. E-type con las medias desagrupadas de cada clase. Probabilidad de superar "
+        f"la ley de corte del proyecto ({_n(cutoff_ppb)} en la unidad de la ley) interpolando "
+        "la distribución entre cortes.",
         "## Cortes\n\nEn negrita, el corte de la mediana (el del variograma).\n\n"
         + ("\n".join(cut_lines) or "- Sin dominios."),
         "## Resumen por dominio\n\n"

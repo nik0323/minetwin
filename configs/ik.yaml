@@ -11,3 +11,7 @@ min_cutoffs: 7
 # [SUPUESTO: si más de esta fracción de los datos (desagrupada) comparte el valor mínimo (límite
 #  de detección), ese valor es el primer corte y el resto se reparte sobre la parte no empatada.]
 tie_fraction: 0.1
+# [SUPUESTO: dos cortes a menos de 5 % uno del otro son el mismo corte; los compósitos promedian
+#  muestras en el límite de detección y dan valores que difieren en decimales (2.50 / 2.51).
+#  También define el empate en el mínimo: valores hasta 5 % sobre él.]
+min_gap: 0.05

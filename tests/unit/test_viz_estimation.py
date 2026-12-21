@@ -8,8 +8,10 @@ import pytest
 from minetwin.block_model.grid import blocks_from_cells
 from minetwin.geostats.kriging_io import estimate_domains
 from minetwin.viz.estimation import (
+    IK_LAYERS,
     LAYERS,
     VIEWS,
+    available_layers,
     estimation_stamp,
     grade_color,
     layer_values,
@@ -17,6 +19,7 @@ from minetwin.viz.estimation import (
     slice_figure,
     slice_levels,
 )
+from tests.unit.test_ik_io import run as ik_run
 from tests.unit.test_kriging_io import cells, composites, config, declustering, models
 
 SIZE = (10.0, 10.0, 5.0)
@@ -32,6 +35,7 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
     block_model.to_parquet(folder / "block_model.parquet")
     summary.to_parquet(folder / "block_model_summary.parquet")
     composites().to_parquet(folder / "composites_2m.parquet")
+    ik_run().blocks.to_parquet(folder / "block_model_ik.parquet")
     return folder
 
 
@@ -45,6 +49,20 @@ def test_load_estimation_requires_tables_and_keeps_estimable_composites(
     data = load_estimation(gold, "composites_2m", "au_ppb_cap")
     assert len(data["composites"]) == 510  # sin el no estimable ni el sin ley
     assert data["composites"]["grade"].notna().all()
+
+
+def test_ik_layers_appear_only_with_the_ik_table(gold: Path, tmp_path: Path) -> None:
+    data = load_estimation(gold, "composites_2m", "au_ppb_cap")
+    assert available_layers(data["blocks"]) == list(LAYERS)
+    a = data["blocks"][data["blocks"]["domain"] == "A"]
+    np.testing.assert_allclose(
+        layer_values(a, "etype"), grade_color(a["au_ppb_ik_etype"].to_numpy() / 1000)
+    )
+    np.testing.assert_allclose(layer_values(a, "prob"), a["prob_above_cutoff"])
+    for name in ("block_model", "block_model_summary", "composites_2m"):
+        (tmp_path / f"{name}.parquet").write_bytes((gold / f"{name}.parquet").read_bytes())
+    plain = load_estimation(tmp_path, "composites_2m", "au_ppb_cap")["blocks"]
+    assert not set(IK_LAYERS) & set(available_layers(plain))
 
 
 def test_slice_levels_list_only_slices_with_estimates(gold: Path) -> None:

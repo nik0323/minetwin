@@ -5,7 +5,15 @@ from typing import Final
 import streamlit as st
 import ui
 
-from minetwin.viz.estimation import LAYERS, VIEWS, Layer, View, slice_figure, slice_levels
+from minetwin.viz.estimation import (
+    LAYERS,
+    VIEWS,
+    Layer,
+    View,
+    available_layers,
+    slice_figure,
+    slice_levels,
+)
 
 
 def _number(value: float, digits: int = 0) -> str:
@@ -55,7 +63,7 @@ ui.figures(
 )
 
 VIEW_LABELS: Final = {spec.label: key for key, spec in VIEWS.items()}
-LAYER_LABELS: Final = {label: key for key, label in LAYERS.items()}
+LAYER_LABELS: Final = {LAYERS[key]: key for key in available_layers(blocks)}
 domains = list(estimated["domain"])
 c1, c2 = st.columns([2, 3])
 with c1:
@@ -85,6 +93,10 @@ notes = {
     "std": "σ OK: desviación estándar del kriging ordinario (g/t); más clara = más incertidumbre.",
     "efficiency": "Eficiencia de kriging: azul = bloque bien informado; rojo = extrapolado "
     "(eficiencia negativa).",
+    "etype": "E-type del kriging de indicadores: ley esperada de la distribución local de "
+    "cada bloque, menos sensible a las leyes extremas que el OK.",
+    "prob": f"Probabilidad de que el bloque supere la ley de corte del proyecto "
+    f"({ui.cutoff_gpt(root):g} g/t), según el kriging de indicadores.",
 }
 st.html(f'<p class="mt-hole">{notes[layer]}</p>')
 st.plotly_chart(

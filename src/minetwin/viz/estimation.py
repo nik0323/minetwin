@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+from minetwin.geostats.ik_io import BLOCK_TABLE as IK_TABLE
 from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE
 from minetwin.viz.theme import (
     AU_RANGE_GPT,
@@ -26,7 +27,7 @@ from minetwin.viz.theme import (
 )
 
 View = Literal["plan", "ns", "ew"]
-Layer = Literal["ok", "sk", "std", "efficiency"]
+Layer = Literal["ok", "sk", "std", "efficiency", "etype", "prob"]
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,12 @@ LAYERS: Final[dict[Layer, str]] = {
     "sk": "Ley SK",
     "std": "σ OK",
     "efficiency": "Eficiencia",
+    "etype": "E-type IK",
+    "prob": "P(Au > corte)",
 }
+IK_LAYERS: Final[tuple[Layer, ...]] = ("etype", "prob")
+"""Capas del kriging de indicadores (4.4): solo si existe `block_model_ik`."""
+GRADE_LAYERS: Final[tuple[Layer, ...]] = ("ok", "sk", "etype")
 STD_COLORSCALE: Final = (
     (0.0, "#26323A"),
     (0.35, "#2A5B8C"),
@@ -100,7 +106,8 @@ def load_estimation(
         variable: columna de ley de los compósitos (p. ej. `au_ppb_cap`).
 
     Returns:
-        `blocks`, `summary` y `composites` (estimables con ley; columna `grade`).
+        `blocks` (con el E-type y la probabilidad sobre el corte del IK si existe
+        `block_model_ik`), `summary` y `composites` (estimables con ley; columna `grade`).
 
     Raises:
         FileNotFoundError: si falta alguna tabla.
@@ -112,8 +119,14 @@ def load_estimation(
         raise FileNotFoundError(f"faltan {missing} en {gold_dir}: corre `make kriging`")
     composites = pd.read_parquet(paths["composites"])
     usable = composites[composites["estimable"] & composites[variable].notna()]
+    blocks = pd.read_parquet(paths["blocks"])
+    ik_path = gold_dir / f"{IK_TABLE}.parquet"
+    if ik_path.is_file():  # capas del IK (4.4), opcionales
+        ik = pd.read_parquet(ik_path)
+        keep = ["i", "j", "k", *[c for c in ik.columns if c.endswith("_ik_etype")]]
+        blocks = blocks.merge(ik[[*keep, "prob_above_cutoff"]], on=["i", "j", "k"], how="left")
     return {
-        "blocks": pd.read_parquet(paths["blocks"]),
+        "blocks": blocks,
         "summary": pd.read_parquet(paths["summary"]),
         "composites": usable[list(COMPOSITE_COLUMNS)].assign(grade=usable[variable]),
     }
@@ -145,6 +158,12 @@ def _grade_column(blocks: pd.DataFrame, method: str) -> str:
     return matches[0]
 
 
+def available_layers(blocks: pd.DataFrame) -> list[Layer]:
+    """Capas que se pueden mostrar: las del IK solo si el modelo las trae."""
+    has_ik = "prob_above_cutoff" in blocks.columns
+    return [layer for layer in LAYERS if has_ik or layer not in IK_LAYERS]
+
+
 def layer_values(blocks: pd.DataFrame, layer: Layer) -> np.ndarray:
     """Valores a colorear de una capa.
 
@@ -153,9 +172,15 @@ def layer_values(blocks: pd.DataFrame, layer: Layer) -> np.ndarray:
         layer: capa.
 
     Returns:
-        Ley en log10 de g/t recortada a `AU_RANGE_GPT` (`ok`, `sk`), desviación estándar del OK
-        en g/t (`std`) o eficiencia (`efficiency`).
+        Ley en log10 de g/t recortada a `AU_RANGE_GPT` (`ok`, `sk`, `etype`), desviación
+        estándar del OK en g/t (`std`), eficiencia (`efficiency`) o probabilidad de superar la
+        ley de corte (`prob`).
     """
+    if layer == "etype":
+        column = next(c for c in blocks.columns if c.endswith("_ik_etype"))
+        return grade_color(blocks[column].to_numpy(dtype=np.float64) / 1000.0)
+    if layer == "prob":
+        return blocks["prob_above_cutoff"].to_numpy(dtype=np.float64)
     if layer in ("ok", "sk"):
         gpt = blocks[_grade_column(blocks, layer)].to_numpy(dtype=np.float64) / 1000.0
         return grade_color(gpt)
@@ -178,19 +203,23 @@ def _colorbar(layer: Layer) -> dict[str, object]:
         "tickfont": {"color": PENCIL},
         "title": {"side": "right", "font": {"color": PENCIL}},
     }
-    if layer in ("ok", "sk"):
+    if layer in GRADE_LAYERS:
         base["tickvals"] = [float(np.log10(t)) for t in GRADE_TICKS_GPT]
         base["ticktext"] = [f"{t:g}" for t in GRADE_TICKS_GPT]
         base["title"] = {"text": "Au (g/t)", "side": "right", "font": {"color": PENCIL}}
     elif layer == "std":
         base["title"] = {"text": "σ OK (g/t)", "side": "right", "font": {"color": PENCIL}}
+    elif layer == "prob":
+        base["title"] = {"text": "P(Au > corte)", "side": "right", "font": {"color": PENCIL}}
     else:
         base["title"] = {"text": "Eficiencia", "side": "right", "font": {"color": PENCIL}}
     return base
 
 
 def _scale(layer: Layer, values: np.ndarray) -> dict[str, object]:
-    if layer in ("ok", "sk"):
+    if layer == "prob":
+        return {"colorscale": [list(p) for p in STD_COLORSCALE], "zmin": 0.0, "zmax": 1.0}
+    if layer in GRADE_LAYERS:
         low, high = AU_RANGE_GPT
         return {
             "colorscale": grade_colorscale(),
