@@ -5,9 +5,9 @@
 
 ## Posición actual
 - **Fase activa:** 4 — Geoestadística núcleo (`docs/PLAN_MAESTRO.md` §10, §6 M4–M5).
-- **Tarea activa:** 4.3 — Validación del modelo (global, swaths, NN, LOHO, QKNA) →
-  `reports/validation.md`. Falta el diseño corto. Entrada: `block_model` (4.2, rama
-  `feat/4.2-kriging`, PR pendiente de merge). La 4.1 está integrada (PR #18).
+- **Tarea activa:** 4.4 — IK (≥ 7 cortes, PLAN §6 M5). Falta el diseño corto. Entradas:
+  compósitos y la grilla de la 4.2. Ramas apiladas sin integrar: `feat/4.2-kriging` (PR #19) y
+  `feat/4.3-validacion` (PR #20, sobre la 4.2). La 4.1 está integrada (PR #18).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
   CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
@@ -411,6 +411,31 @@
   - Pendientes para la 4.3: revisar el vecindario con QKNA; decidir si se recorta el modelo a
     los bloques con eficiencia baja o se deja a la clasificación; bordes blandos (la 3.1 halló
     duro solo BX | MB).
+
+- 2026-12-21: **tarea 4.3 cerrada** (rama `feat/4.3-validacion`, sobre la 4.2; diseño en
+  `docs/superpowers/specs/2026-12-21-validacion-modelo-design.md`). `configs/validation.yaml`
+  (`ValidationConfig`, todo `[SUPUESTO]`), `minetwin.geostats.validation` (vecino más cercano,
+  swaths, validación cruzada agrupada, métricas, QKNA; todo con el `krige` de la 4.2) y
+  `validation_io` (gold `validation_global`, `validation_swaths`, `validation_crossval`,
+  `validation_crossval_summary`, `validation_qkna`, `reports/validation.md`, `make validation`
+  ~25 s, assets Dagster). Validación cruzada dejando fuera el sondaje (LOHO del PLAN) y la
+  plataforma (más exigente). Página web "Validación" (swaths X/Y/Z, dispersión estimado vs real
+  log-log, curvas del QKNA con escala fija); captura `docs/img/validacion.png`. 803 tests,
+  cobertura 100 %; `make pipeline` RUN_SUCCESS.
+- **Resultados de la 4.3:**
+  - NN check: OK / NN BX +3.9 %, CL +2.9 %, MB +6.3 %, QDP −20.9 %, SK −10.0 %. Razón de
+    varianzas OK / NN 0.20–0.51 (el OK suaviza). QDP y SK quedan bajo el NN: revisar (QDP tiene
+    60 % de compósitos en el límite de detección y su modelo de ley ajustó mal en la 4.1).
+  - Validación cruzada (sondaje / plataforma): pendientes 0.14–0.65 (sesgo condicional en todos
+    los dominios; peor dejando fuera la plataforma); varianza del error estandarizado 1.1–1.5
+    (la varianza OK subestima un poco el error). CL: solo 308 de 605 compósitos estimables sin su
+    sondaje, correlación ~0 y varianza z 0.01 (modelo de CL sin pepita, alcance 300 m: el más
+    débil de la 4.1).
+  - QKNA: la eficiencia y la pendiente quedan planas desde 16–24 muestras en todos los
+    dominios; el vecindario de 24 se justifica. El sesgo condicional viene de los datos (pepita
+    alta, leyes extremas), no del vecindario.
+  - Pendientes: revisar QDP y SK frente al NN; rehacer el modelo de CL a mano; considerar bordes
+    blandos y restringir leyes extremas en la búsqueda (Fase 4/6).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
