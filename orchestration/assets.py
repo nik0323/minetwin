@@ -27,6 +27,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `block_model`, `block_model_summary`, `kriging_report`: modelo de bloques por kriging
   ordinario y simple (4.2).
 - `validation_*`, `validation_report`: validación del modelo de bloques (4.3).
+- `ik_*`, `block_model_ik`, `ik_report`: kriging de indicadores de la mediana (4.4).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -57,6 +58,9 @@ from minetwin.geology.solids_io import REPORT_NAME as SOLIDS_REPORT_NAME
 from minetwin.geology.solids_io import TABLE as SOLIDS_TABLE
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
+from minetwin.geostats.ik_io import REPORT_NAME as IK_REPORT_NAME
+from minetwin.geostats.ik_io import TABLES as IK_TABLES
+from minetwin.geostats.ik_io import write_ik
 from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE, write_kriging
 from minetwin.geostats.kriging_io import REPORT_NAME as KRIGING_REPORT_NAME
 from minetwin.geostats.validation_io import REPORT_NAME as VALIDATION_REPORT_NAME
@@ -741,6 +745,51 @@ def model_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_IK_DEPS = [BLOCK_TABLE, COMPOSITE_DEFAULT_TABLE, "variogram_models"]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_IK_DEPS,
+                group_name="gold",
+                description="Kriging de indicadores de la mediana (4.4).",
+            )
+            for name in IK_TABLES
+        ),
+        dg.AssetSpec(
+            "ik_report",
+            deps=_IK_DEPS,
+            group_name="reports",
+            description="Reporte del kriging de indicadores (reports/ik.md).",
+        ),
+    ]
+)
+def indicator_kriging(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Cortes, variograma del indicador de la mediana, IK de bloque y E-type (tarea 4.4)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_ik(paths.root_path())
+    frames = (result.cutoffs, result.variograms, result.blocks, result.summary)
+    for name, frame in zip(IK_TABLES, frames, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / IK_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="ik_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -758,4 +807,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     variography,
     block_model,
     model_validation,
+    indicator_kriging,
 ]
