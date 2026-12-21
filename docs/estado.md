@@ -1,13 +1,13 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-20
+> Última actualización: 2026-12-21
 
 ## Posición actual
 - **Fase activa:** 4 — Geoestadística núcleo (`docs/PLAN_MAESTRO.md` §10, §6 M4–M5).
-- **Tarea activa:** 4.2 — Grilla de bloques; OK y SK (numba); validación contra
-  pykrige/gstools. Falta el diseño corto. Entrada: `composites_2m` y `variogram_models` (4.1, en
-  la rama `feat/4.1-variografia`, PR pendiente de merge).
+- **Tarea activa:** 4.3 — Validación del modelo (global, swaths, NN, LOHO, QKNA) →
+  `reports/validation.md`. Falta el diseño corto. Entrada: `block_model` (4.2, rama
+  `feat/4.2-kriging`, PR pendiente de merge). La 4.1 está integrada (PR #18).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
   CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
@@ -378,6 +378,39 @@
     textos de configuración y reporte, web sin modelos y caché sin versión.
   - Menores diferidos: rotación 3D con inclinación o cabeceo no validada contra librería
     (gstools usa otra convención de ángulos); umbral de pares por clase absoluto (30).
+
+- 2026-12-21: **tarea 4.2 cerrada** (rama `feat/4.2-kriging`; diseño en
+  `docs/superpowers/specs/2026-12-21-kriging-design.md`). La 3.2 guarda ahora la partición en
+  celdas (gold `domain_cells`). `configs/kriging.yaml` (`KrigingConfig`, todo `[SUPUESTO]`),
+  `minetwin.block_model.grid` (bloques de 10 × 10 × 5 m que dividen las celdas de 20 m y heredan
+  su dominio), `minetwin.geostats.kriging` (OK y SK de bloque, discretización 3 × 3 × 2, búsqueda
+  por elipsoide con octantes, máximo por sondaje y total; núcleo numba `parallel`; eficiencia y
+  pendiente de regresión por bloque), `minetwin.geostats.kriging_io` (gold `block_model`,
+  `block_model_summary`, `reports/estimacion.md`, `make kriging`, assets Dagster),
+  `minetwin.viz.estimation` y página web "Estimación" (plantas y secciones con compósitos encima;
+  capas ley OK / SK, σ OK y eficiencia). Validación: OK puntual = pykrige; OK y SK con
+  anisotropía = gstools; el núcleo compilado coincide con el de Python (en la suite corre sin
+  compilar, `NUMBA_DISABLE_JIT=1` en `tests/conftest.py`, para la cobertura). Dependencias:
+  numba (ya venía como transitiva) y pykrige (dev). 772 tests, cobertura 100 %;
+  `make pipeline` RUN_SUCCESS; captura en `docs/img/estimacion.png`.
+- **Resultados de la 4.2** (`au_ppb_cap`, bordes duros):
+  - 761 278 de 767 232 bloques estimados (381 Mm³); NR sin modelo de variograma (2 112 bloques
+    sin ley). `make kriging` tarda ~1 min.
+  - Media OK por dominio (ppb): BX 999, CL 119, MB 170, QDP 31, SK 322. Coinciden con la media
+    del vecino más cercano por bloque (BX 961, QDP 39, SK 357, MB 160, CL 115): no es sesgo del
+    kriging. Difieren de la media desagrupada (QDP −53 %, CL +53 %, SK +58 %) porque los bloques
+    cubren todo el sólido (hasta 60 m de las muestras; ~80 % de los bloques a más de 20 m de un
+    compósito) y los compósitos se agrupan donde hay ley.
+  - Eficiencia media negativa en BX (−0.02), QDP (−0.25) y SK (−0.23): positiva cerca de los
+    datos (0.3–0.6 a < 20 m) y negativa al extrapolar. Pendiente media 0.36–0.86. Insumos para el
+    QKNA (4.3) y la clasificación (Fase 6).
+  - Estimaciones negativas (pesos negativos junto a leyes extremas): pocas decenas a ~120 bloques
+    por dominio; se dejan como salen y el reporte las cuenta.
+  - 35 % de los bloques estimados está en la línea de sondajes de 2008 (08QPD, 08QDR) que avanza
+    ~4 km al norte: la planta de la web es alargada en N-S.
+  - Pendientes para la 4.3: revisar el vecindario con QKNA; decidir si se recorta el modelo a
+    los bloques con eficiencia baja o se deja a la clasificación; bordes blandos (la 3.1 halló
+    duro solo BX | MB).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
