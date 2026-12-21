@@ -778,11 +778,13 @@ class IkConfig(_FrozenModel):
         probabilities: probabilidades (desagrupadas) de los cortes, crecientes en (0, 1).
         min_cutoffs: cortes distintos mínimos.
         tie_fraction: fracción empatada en el mínimo desde la que el mínimo es el primer corte.
+        min_gap: separación relativa mínima entre cortes consecutivos (y tolerancia del empate).
     """
 
     probabilities: tuple[float, ...] = Field(min_length=2)
     min_cutoffs: int = Field(ge=2)
     tie_fraction: float = Field(gt=0, lt=1)
+    min_gap: float = Field(ge=0, lt=1)
 
     @model_validator(mode="after")
     def _increasing(self) -> Self:

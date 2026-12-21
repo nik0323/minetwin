@@ -44,9 +44,31 @@ def test_cutoffs_start_at_the_tied_minimum_and_spread_over_the_rest() -> None:
     assert len(cutoffs) == 9
     assert np.all(np.diff(cutoffs) > 0)
     assert cutoffs[1] > 10.0
-    # Sin tratar los empates, los cuantiles 0.1–0.5 colapsan en el mínimo: quedan menos de 7.
+    # Sin tratar los empates, los cortes se amontonan justo sobre el mínimo.
     plain = ik_cutoffs(values, np.ones_like(values), PROBS, tie_fraction=0.99)
-    assert len(plain) < 7
+    assert plain[2] < cutoffs[2]
+
+
+def test_cutoffs_are_separated_by_the_minimum_gap() -> None:
+    # Promedios de muestras en el límite de detección: 2.50, 2.501, 2.51… cuentan como empate.
+    rng = np.random.default_rng(0)
+    near_dl = 2.5 + rng.uniform(0, 0.05, 600)
+    values = np.r_[near_dl, np.linspace(10.0, 100.0, 400)]
+    cutoffs = ik_cutoffs(values, np.ones_like(values), PROBS, tie_fraction=0.1, min_gap=0.05)
+    assert cutoffs[0] < 2.51
+    assert np.all(cutoffs[1:] / cutoffs[:-1] > 1.05)
+    assert cutoffs[1] >= 10.0  # el segundo corte ya sale de la parte no empatada
+    loose = ik_cutoffs(values, np.ones_like(values), PROBS, tie_fraction=0.1)
+    assert loose[1] < 2.6  # sin separación, el mínimo exacto no se lleva todo el empate
+
+
+def test_cutoffs_skip_repeated_values_and_never_use_the_maximum() -> None:
+    # Leyes redondeadas: solo 6 valores distintos, muy repetidos.
+    values = np.repeat([1.0, 2.0, 3.0, 5.0, 8.0, 13.0], [50, 30, 10, 5, 3, 2])
+    cutoffs = ik_cutoffs(values, np.ones_like(values), PROBS, tie_fraction=0.9)
+    assert np.all(np.diff(cutoffs) > 0)
+    assert 13.0 not in cutoffs
+    np.testing.assert_allclose(cutoffs, [1.0, 2.0, 3.0, 5.0, 8.0])
 
 
 def test_indicators_and_declustered_cdf() -> None:

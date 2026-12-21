@@ -13,6 +13,7 @@ from streamlit.testing.v1 import AppTest
 from minetwin.block_model.grid import blocks_from_cells
 from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
+from minetwin.geostats.ik_io import IkResult
 from minetwin.geostats.kriging_io import estimate_domains
 from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
 from minetwin.geostats.validation_io import ValidationResult
@@ -23,6 +24,7 @@ from minetwin.io.vtk import write_vtk_polydata
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
 from tests.unit.test_domain_validation import _merged as domain_merged
+from tests.unit.test_ik_io import run as ik_run
 from tests.unit.test_kriging_io import cells as kriging_cells
 from tests.unit.test_kriging_io import composites as kriging_composites
 from tests.unit.test_kriging_io import config as kriging_config
@@ -54,6 +56,12 @@ def estimation_results() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 @functools.cache
+def ik_result() -> IkResult:
+    """IK del fixture de `test_ik_io`, calculado una vez."""
+    return ik_run()
+
+
+@functools.cache
 def validation_result() -> ValidationResult:
     """Validación del fixture de `test_validation_io`, calculada una vez."""
     return checked_result()
@@ -75,6 +83,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "variography.yaml",
         "kriging.yaml",
         "validation.yaml",
+        "ik.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -104,6 +113,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_parquet_atomic(block_model, gold / "block_model.parquet")
     write_parquet_atomic(summary, gold / "block_model_summary.parquet")
     write_parquet_atomic(kriging_composites(), gold / "composites_2m.parquet")
+    write_parquet_atomic(ik_result().blocks, gold / "block_model_ik.parquet")
     checks = validation_result()
     frames = (
         checks.global_check,
@@ -255,10 +265,10 @@ def test_estimation_page_renders_and_switches(project: Path) -> None:
     for view in ("Sección N-S", "Sección E-O"):
         app.segmented_control(key="view").set_value(view).run()
         assert not app.exception
-    for layer in ("Ley SK", "σ OK", "Eficiencia"):
+    for layer in ("Ley SK", "σ OK", "Eficiencia", "E-type IK", "P(Au > corte)"):
         app.segmented_control(key="layer").set_value(layer).run()
         assert not app.exception
-    assert "extrapolado" in _html(app)
+    assert "ley de corte del proyecto" in _html(app)
 
 
 def test_estimation_page_without_tables_explains_how_to_fix(project: Path) -> None:

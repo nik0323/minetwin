@@ -32,35 +32,58 @@ def weighted_quantile(values: FloatArray, weights: FloatArray, probs: FloatArray
 
 
 def ik_cutoffs(
-    values: FloatArray, weights: FloatArray, probabilities: Sequence[float], tie_fraction: float
+    values: FloatArray,
+    weights: FloatArray,
+    probabilities: Sequence[float],
+    tie_fraction: float,
+    min_gap: float = 0.0,
 ) -> FloatArray:
-    """Cortes del IK: cuantiles desagrupados, con tratamiento de un mínimo muy repetido.
+    """Cortes del IK: valores de los datos en las probabilidades desagrupadas, sin repetir.
 
-    Si la fracción (ponderada) de datos iguales al mínimo supera `tie_fraction` y la primera
-    probabilidad, el mínimo es el primer corte y los demás se reparten a intervalos iguales sobre
-    la parte no empatada de la distribución.
+    Para cada probabilidad objetivo se toma el primer valor distinto de los datos (mayor que el
+    corte anterior) cuya probabilidad acumulada desagrupada la alcanza; así los empates (límite
+    de detección, redondeo del laboratorio) no colapsan cortes. Si la fracción desagrupada de
+    datos iguales al mínimo supera `tie_fraction` y la primera probabilidad, el mínimo es el
+    primer corte y los demás objetivos se reparten a intervalos iguales sobre la parte no
+    empatada. El máximo de los datos nunca es corte (su indicador sería siempre 1). Cortes
+    consecutivos quedan separados al menos `min_gap` (relativo), que también fija qué cuenta
+    como empatado con el mínimo.
 
     Args:
         values: leyes del dominio.
         weights: pesos de desagrupamiento.
         probabilities: probabilidades crecientes de los cortes.
         tie_fraction: fracción empatada en el mínimo desde la que se aplica el tratamiento.
+        min_gap: separación relativa mínima entre cortes (adimensional, p. ej. 0.05 = 5 %).
 
     Returns:
-        Cortes distintos y crecientes (unidad de la ley); pueden ser menos que las probabilidades
-        si la distribución tiene más empates.
+        Cortes distintos y crecientes (unidad de la ley); menos que las probabilidades solo si
+        no hay suficientes valores distintos.
     """
     probs = np.asarray(probabilities, dtype=np.float64)
-    low = float(values.min())
-    tied = float(weights[values <= low].sum() / weights.sum())
+    unique = np.unique(values)
+    cdf = declustered_cdf(values, weights, unique)
+    low = float(unique[0])
+    tied = float(cdf[unique <= _above(low, min_gap)].max())
+    chosen: list[float] = []
     if tied > max(tie_fraction, probs[0]):
         k = len(probs)
-        spread = tied + (1 - tied) * np.arange(1, k) / k
-        rest = weighted_quantile(values, weights, spread)
-        cutoffs = np.r_[low, rest[rest > low]]
+        targets = tied + (1 - tied) * np.arange(1, k) / k
+        chosen.append(low)
     else:
-        cutoffs = weighted_quantile(values, weights, probs)
-    return np.unique(cutoffs)
+        targets = probs
+    for target in targets:
+        floor = _above(chosen[-1], min_gap) if chosen else -np.inf
+        candidates = np.flatnonzero((cdf >= target - 1e-12) & (unique > floor) & (cdf < 1))
+        if candidates.size == 0:
+            break
+        chosen.append(float(unique[candidates[0]]))
+    return np.asarray(chosen, dtype=np.float64)
+
+
+def _above(value: float, gap: float) -> float:
+    """Límite bajo el cual un valor cuenta como igual a `value` (separación relativa `gap`)."""
+    return value + gap * abs(value)
 
 
 def indicators(values: FloatArray, cutoffs: FloatArray) -> FloatArray:
