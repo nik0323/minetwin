@@ -1,0 +1,340 @@
+"""Figuras del modelo de bloques (tarea 4.2): plantas y secciones con los compósitos encima.
+
+Usan las tablas gold de `minetwin.geostats.kriging_io` y el sistema visual de
+`minetwin.viz.theme`: la ley con la escala de oro en log10 (g/t), la desviación estándar del OK
+con una rampa secuencial de un solo tono (azul) y la eficiencia de kriging con una divergente
+rojo ↔ azul con el gris neutro en 0.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Final, Literal
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE
+from minetwin.viz.theme import (
+    AU_RANGE_GPT,
+    BASALT,
+    LOGSHEET,
+    PENCIL,
+    grade_colorscale,
+    plotly_template,
+)
+
+View = Literal["plan", "ns", "ew"]
+Layer = Literal["ok", "sk", "std", "efficiency"]
+
+
+@dataclass(frozen=True)
+class ViewSpec:
+    """Orientación de un corte.
+
+    Attributes:
+        label: rótulo en español.
+        fixed: columna de índice constante en el corte (`i`, `j` o `k`).
+        fixed_coord: coordenada constante (`x`, `y` o `z`).
+        horizontal: coordenada del eje horizontal de la figura.
+        vertical: coordenada del eje vertical de la figura.
+    """
+
+    label: str
+    fixed: str
+    fixed_coord: str
+    horizontal: str
+    vertical: str
+
+
+VIEWS: Final[dict[View, ViewSpec]] = {
+    "plan": ViewSpec("Planta", "k", "z", "x", "y"),
+    "ns": ViewSpec("Sección N-S", "i", "x", "y", "z"),
+    "ew": ViewSpec("Sección E-O", "j", "y", "x", "z"),
+}
+AXIS_TITLES: Final = {"x": "Este (m)", "y": "Norte (m)", "z": "Cota (msnm)"}
+COMPOSITE_COORDS: Final = {"x": "x_mid", "y": "y_mid", "z": "z_mid"}
+LAYERS: Final[dict[Layer, str]] = {
+    "ok": "Ley OK",
+    "sk": "Ley SK",
+    "std": "σ OK",
+    "efficiency": "Eficiencia",
+}
+STD_COLORSCALE: Final = (
+    (0.0, "#26323A"),
+    (0.35, "#2A5B8C"),
+    (0.7, "#338CED"),
+    (1.0, "#A9D0FA"),
+)
+"""Rampa secuencial de un tono (azul de la paleta categórica, slot 1) para la desviación estándar:
+oscura (se funde con el fondo) donde la incertidumbre es baja."""
+EFFICIENCY_COLORSCALE: Final = ((0.0, "#EB6263"), (0.5, "#383838"), (1.0, "#338CED"))
+"""Divergente rojo ↔ azul con gris neutro en 0: negativa (extrapolación) en rojo."""
+EFFICIENCY_RANGE: Final = (-1.0, 1.0)
+GRADE_TICKS_GPT: Final = (0.01, 0.1, 1.0, 10.0)
+COMPOSITE_COLUMNS: Final = ("hole_id", "depth_from", "domain", "x_mid", "y_mid", "z_mid")
+
+
+def estimation_stamp(gold_dir: Path) -> float:
+    """Marca de versión del modelo de bloques para la caché de la web.
+
+    Args:
+        gold_dir: `data/03_gold/`.
+
+    Returns:
+        Fecha de modificación de `block_model.parquet` (s desde la época); 0 si no existe.
+    """
+    path = gold_dir / f"{BLOCK_TABLE}.parquet"
+    return path.stat().st_mtime if path.is_file() else 0.0
+
+
+def load_estimation(
+    gold_dir: Path, composites_table: str, variable: str
+) -> dict[str, pd.DataFrame]:
+    """Lee el modelo de bloques, su resumen y los compósitos estimables.
+
+    Args:
+        gold_dir: `data/03_gold/`.
+        composites_table: tabla de compósitos del largo principal (p. ej. `composites_2m`).
+        variable: columna de ley de los compósitos (p. ej. `au_ppb_cap`).
+
+    Returns:
+        `blocks`, `summary` y `composites` (estimables con ley; columna `grade`).
+
+    Raises:
+        FileNotFoundError: si falta alguna tabla.
+    """
+    names = {"blocks": BLOCK_TABLE, "summary": SUMMARY_TABLE, "composites": composites_table}
+    paths = {key: gold_dir / f"{name}.parquet" for key, name in names.items()}
+    missing = [p.name for p in paths.values() if not p.is_file()]
+    if missing:
+        raise FileNotFoundError(f"faltan {missing} en {gold_dir}: corre `make kriging`")
+    composites = pd.read_parquet(paths["composites"])
+    usable = composites[composites["estimable"] & composites[variable].notna()]
+    return {
+        "blocks": pd.read_parquet(paths["blocks"]),
+        "summary": pd.read_parquet(paths["summary"]),
+        "composites": usable[list(COMPOSITE_COLUMNS)].assign(grade=usable[variable]),
+    }
+
+
+def slice_levels(blocks: pd.DataFrame, view: View) -> pd.DataFrame:
+    """Cortes disponibles de una vista: índice, coordenada y bloques estimados.
+
+    Args:
+        blocks: tabla `block_model`.
+        view: orientación.
+
+    Returns:
+        `index`, `coord` (m o msnm) y `estimated`, ordenados por índice; solo cortes con
+        bloques estimados.
+    """
+    spec = VIEWS[view]
+    grade = _grade_column(blocks, "ok")
+    estimated = blocks[blocks[grade].notna()]
+    grouped = estimated.groupby(spec.fixed).agg(
+        coord=(spec.fixed_coord, "first"), estimated=(grade, "size")
+    )
+    return grouped.reset_index().rename(columns={spec.fixed: "index"})
+
+
+def _grade_column(blocks: pd.DataFrame, method: str) -> str:
+    """Columna de ley de un método (`au_ppb_ok`, ...): la que termina en `_<método>`."""
+    matches = [c for c in blocks.columns if c.endswith(f"_{method}") and not c.endswith("_var")]
+    return matches[0]
+
+
+def layer_values(blocks: pd.DataFrame, layer: Layer) -> np.ndarray:
+    """Valores a colorear de una capa.
+
+    Args:
+        blocks: bloques (`block_model`).
+        layer: capa.
+
+    Returns:
+        Ley en log10 de g/t recortada a `AU_RANGE_GPT` (`ok`, `sk`), desviación estándar del OK
+        en g/t (`std`) o eficiencia (`efficiency`).
+    """
+    if layer in ("ok", "sk"):
+        gpt = blocks[_grade_column(blocks, layer)].to_numpy(dtype=np.float64) / 1000.0
+        return grade_color(gpt)
+    if layer == "std":
+        var = blocks[_grade_column(blocks, "ok") + "_var"].to_numpy(dtype=np.float64)
+        return np.asarray(np.sqrt(np.clip(var, 0.0, None)) / 1000.0, dtype=np.float64)
+    return blocks["efficiency"].to_numpy(dtype=np.float64)
+
+
+def grade_color(gpt: np.ndarray) -> np.ndarray:
+    """log10 de la ley (g/t) recortada a `AU_RANGE_GPT` (NaN se conserva)."""
+    low, high = AU_RANGE_GPT
+    return np.asarray(np.log10(np.clip(gpt, low, high)), dtype=np.float64)
+
+
+def _colorbar(layer: Layer) -> dict[str, object]:
+    base: dict[str, object] = {
+        "thickness": 12,
+        "outlinewidth": 0,
+        "tickfont": {"color": PENCIL},
+        "title": {"side": "right", "font": {"color": PENCIL}},
+    }
+    if layer in ("ok", "sk"):
+        base["tickvals"] = [float(np.log10(t)) for t in GRADE_TICKS_GPT]
+        base["ticktext"] = [f"{t:g}" for t in GRADE_TICKS_GPT]
+        base["title"] = {"text": "Au (g/t)", "side": "right", "font": {"color": PENCIL}}
+    elif layer == "std":
+        base["title"] = {"text": "σ OK (g/t)", "side": "right", "font": {"color": PENCIL}}
+    else:
+        base["title"] = {"text": "Eficiencia", "side": "right", "font": {"color": PENCIL}}
+    return base
+
+
+def _scale(layer: Layer, values: np.ndarray) -> dict[str, object]:
+    if layer in ("ok", "sk"):
+        low, high = AU_RANGE_GPT
+        return {
+            "colorscale": grade_colorscale(),
+            "zmin": float(np.log10(low)),
+            "zmax": float(np.log10(high)),
+        }
+    if layer == "std":
+        finite = values[np.isfinite(values)]
+        top = float(np.quantile(finite, 0.98)) if finite.size else 1.0
+        return {"colorscale": [list(p) for p in STD_COLORSCALE], "zmin": 0.0, "zmax": top}
+    low, high = EFFICIENCY_RANGE
+    return {"colorscale": [list(p) for p in EFFICIENCY_COLORSCALE], "zmin": low, "zmax": high}
+
+
+def slice_figure(
+    blocks: pd.DataFrame,
+    composites: pd.DataFrame,
+    view: View,
+    index: int,
+    layer: Layer,
+    block_size_m: Sequence[float],
+    domains: Sequence[str] | None = None,
+    height: int = 620,
+) -> go.Figure:
+    """Planta o sección del modelo de bloques con los compósitos de la franja encima.
+
+    Args:
+        blocks: tabla `block_model`.
+        composites: compósitos de `load_estimation` (columna `grade` en ppb).
+        view: orientación del corte.
+        index: índice del corte (`k` en planta, `i` en N-S, `j` en E-O).
+        layer: capa a colorear.
+        block_size_m: tamaño del bloque en x, y, z (m).
+        domains: dominios a mostrar (`None` = todos).
+        height: alto de la figura (px).
+
+    Returns:
+        Figura con un mapa de calor de los bloques (NaN = sin bloque o sin estimar), encuadrado
+        en la extensión de los bloques estimados mostrados en el corte, y los compósitos de la
+        franja (a menos de medio bloque del plano) dentro del encuadre.
+    """
+    spec = VIEWS[view]
+    size = dict(zip("xyz", map(float, block_size_m), strict=True))
+    index_of = {"x": "i", "y": "j", "z": "k"}
+    shown = blocks if domains is None else blocks[blocks["domain"].isin(list(domains))]
+    origin = {
+        axis: float(blocks[axis].iloc[0] - blocks[index_of[axis]].iloc[0] * size[axis])
+        for axis in "xyz"
+    }
+    h_idx, v_idx = index_of[spec.horizontal], index_of[spec.vertical]
+    # Encuadre: la extensión de los bloques estimados mostrados en este corte (un sondaje aislado
+    # a kilómetros no debe estirar todos los cortes); sin estimados, la de todo el modelo.
+    framed = shown[(shown[spec.fixed] == index) & shown[_grade_column(shown, "ok")].notna()]
+    if framed.empty:
+        framed = blocks
+    h_range = np.arange(framed[h_idx].min(), framed[h_idx].max() + 1)
+    v_range = np.arange(framed[v_idx].min(), framed[v_idx].max() + 1)
+    plane = shown[
+        (shown[spec.fixed] == index)
+        & shown[h_idx].between(h_range[0], h_range[-1])
+        & shown[v_idx].between(v_range[0], v_range[-1])
+    ]
+    grid = np.full((len(v_range), len(h_range)), np.nan)
+    gpt = np.full_like(grid, np.nan)
+    count = np.full_like(grid, np.nan)
+    dom = np.full(grid.shape, "", dtype=object)
+    rows = plane[v_idx].to_numpy() - v_range[0]
+    cols = plane[h_idx].to_numpy() - h_range[0]
+    values = layer_values(plane, layer)
+    grid[rows, cols] = values
+    gpt[rows, cols] = plane[_grade_column(plane, "ok")].to_numpy(dtype=np.float64) / 1000.0
+    count[rows, cols] = plane["n_samples"].to_numpy(dtype=np.float64)
+    dom[rows, cols] = plane["domain"].to_numpy(dtype=object)
+    h_coord = origin[spec.horizontal] + h_range * size[spec.horizontal]
+    v_coord = origin[spec.vertical] + v_range * size[spec.vertical]
+    # Valores redondeados: la figura viaja como JSON al navegador (cientos de miles de celdas).
+    grid = np.round(grid, 3)
+    custom = np.dstack([np.round(gpt, 3), count, dom])
+    fig = go.Figure(
+        go.Heatmap(
+            x=h_coord,
+            y=v_coord,
+            z=grid,
+            customdata=custom,
+            colorbar=_colorbar(layer),
+            hoverongaps=False,
+            hovertemplate=(
+                f"{AXIS_TITLES[spec.horizontal]}: %{{x:,.0f}}<br>"
+                f"{AXIS_TITLES[spec.vertical]}: %{{y:,.0f}}<br>"
+                "Dominio: %{customdata[2]}<br>Au OK: %{customdata[0]:.2f} g/t<br>"
+                "Compósitos usados: %{customdata[1]:.0f}<extra></extra>"
+            ),
+            name="Bloques",
+            **_scale(layer, grid),
+        )
+    )
+    fixed_coord = origin[spec.fixed_coord] + index * size[spec.fixed_coord]
+    near = composites[
+        (composites[COMPOSITE_COORDS[spec.fixed_coord]] - fixed_coord).abs()
+        <= size[spec.fixed_coord] / 2
+    ]
+    if domains is not None:
+        near = near[near["domain"].isin(list(domains))]
+    for axis, coord in ((spec.horizontal, h_coord), (spec.vertical, v_coord)):
+        half = size[axis] / 2
+        near = near[near[COMPOSITE_COORDS[axis]].between(coord[0] - half, coord[-1] + half)]
+    grade_scale = _scale("ok", np.array([]))
+    fig.add_trace(
+        go.Scatter(
+            x=near[COMPOSITE_COORDS[spec.horizontal]],
+            y=near[COMPOSITE_COORDS[spec.vertical]],
+            mode="markers",
+            name="Compósitos",
+            marker={
+                "size": 8,
+                "color": grade_color(near["grade"].to_numpy(dtype=np.float64) / 1000.0),
+                "colorscale": grade_scale["colorscale"],
+                "cmin": grade_scale["zmin"],
+                "cmax": grade_scale["zmax"],
+                "line": {"color": BASALT, "width": 2},
+            },
+            customdata=np.column_stack(
+                [near["hole_id"], near["depth_from"], near["grade"] / 1000.0]
+            )
+            if len(near)
+            else None,
+            hovertemplate=(
+                "Sondaje %{customdata[0]} a %{customdata[1]:.0f} m<br>"
+                "Au compósito: %{customdata[2]:.2f} g/t<extra></extra>"
+            ),
+        )
+    )
+    fig.update_layout(
+        template=plotly_template(),
+        height=height,
+        showlegend=False,
+        margin={"l": 64, "r": 8, "t": 8, "b": 48},
+        xaxis={"title": {"text": AXIS_TITLES[spec.horizontal]}, "tickformat": ",d"},
+        yaxis={
+            "title": {"text": AXIS_TITLES[spec.vertical]},
+            "tickformat": ",d",
+            "scaleanchor": "x",
+            "scaleratio": 1,
+        },
+        font={"color": LOGSHEET},
+    )
+    return fig

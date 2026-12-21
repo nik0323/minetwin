@@ -14,10 +14,13 @@ import streamlit as st
 
 from minetwin.config import (
     DomainsConfig,
+    KrigingConfig,
     VariographyConfig,
     find_project_root,
+    load_composites_config,
     load_contrast_config,
     load_domains_config,
+    load_kriging_config,
     load_project_config,
     load_silver_config,
     load_variography_config,
@@ -30,6 +33,7 @@ from minetwin.viz.drillholes3d import (
     filter_segments,
     focus_bounds,
 )
+from minetwin.viz.estimation import estimation_stamp, load_estimation
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
 from minetwin.viz.variography import load_variography, variography_stamp
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
@@ -148,6 +152,26 @@ def variography_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
 def variography_config(root: str) -> VariographyConfig:
     """`configs/variography.yaml`."""
     return load_variography_config(Path(root) / "configs" / "variography.yaml")
+
+
+def estimation_version(root: str) -> float:
+    """Versión del modelo de bloques en disco: cambia al correr `make kriging`."""
+    return estimation_stamp(_gold(root))
+
+
+@st.cache_data
+def kriging_config(root: str) -> KrigingConfig:
+    """`configs/kriging.yaml`."""
+    return load_kriging_config(Path(root) / "configs" / "kriging.yaml")
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando el modelo de bloques…")
+def estimation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Modelo de bloques, resumen y compósitos, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    composites = load_composites_config(Path(root) / "configs" / "composites.yaml")
+    table = composites.table_name(composites.default_length_m)
+    return load_estimation(_gold(root), table, kriging_config(root).variable)
 
 
 @st.cache_data
