@@ -125,6 +125,11 @@ module = ["plotly", "plotly.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+# numba y pykrige (este solo en tests, para validar el kriging propio) no publican tipos.
+module = ["numba", "numba.*", "pykrige", "pykrige.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # scikit-gstat (solo en tests, para validar la variografía propia) no publica tipos.
 module = ["skgstat", "skgstat.*"]
 ignore_missing_imports = true

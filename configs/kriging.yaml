@@ -1,0 +1,33 @@
+# Modelo de bloques y kriging ordinario / simple por dominio (tarea 4.2, PLAN §6 M5).
+# Esquema: minetwin.config.KrigingConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-21-kriging-design.md
+# Datos: compósitos estimables del largo principal y modelos de `variogram_models` (4.1).
+
+# Variable estimada: columna de los compósitos con un modelo en `variogram_models`.
+variable: au_ppb_cap
+
+# [SUPUESTO: 10 × 10 × 5 m (PLAN §6 M5): un cuarto del espaciamiento típico entre sondajes
+#  cercanos en planta y bancos de 5 m. Debe dividir la celda de 20 m de los sólidos
+#  (configs/solids.yaml), que da el dominio de cada bloque.]
+block_size_m: [10.0, 10.0, 5.0]
+# Puntos de discretización por eje (PLAN §6 M5: 3 × 3 × 2).
+discretization: [3, 3, 2]
+
+search:
+  # [SUPUESTO: elipsoide con los alcances de la estructura más larga, recortados a la distancia
+  #  máxima de la variografía (200 m): varios alcances quedaron en el tope del ajuste (300 m).]
+  max_radius_m: 200.0
+  # [SUPUESTO: vecindario habitual para kriging de bloques; la 4.3 lo revisa con el QKNA.]
+  min_samples: 4
+  max_samples: 24
+  # [SUPUESTO: octantes: a lo sumo 4 por octante para no estimar con un solo lado del bloque.]
+  max_per_octant: 4
+  # [SUPUESTO: 6 compósitos de 2 m = 12 m de un sondaje; obliga a usar al menos 4 sondajes
+  #  cuando se llena el vecindario.]
+  max_per_hole: 6
+  # [SUPUESTO: candidatos más cercanos (en distancia anisótropa) entre los que se eligen los
+  #  octantes; 4 × el máximo deja margen cuando un sondaje cruza cerca del bloque.]
+  candidates: 96
+
+# [SUPUESTO: bloques por lote de búsqueda (memoria de los candidatos: lote × candidatos).]
+batch_blocks: 20000

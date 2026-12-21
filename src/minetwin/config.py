@@ -9,7 +9,15 @@ from pathlib import Path, PurePosixPath
 from typing import Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveFloat,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 LogFormat = Literal["console", "json"]
@@ -651,6 +659,52 @@ def _read_yaml_mapping(path: Path) -> dict[str, object]:
     return content
 
 
+class SearchConfig(_FrozenModel):
+    """Vecindario de búsqueda del kriging (tarea 4.2).
+
+    Attributes:
+        max_radius_m: radio máximo del elipsoide de búsqueda en cualquier eje (m).
+        min_samples: compósitos mínimos para estimar un bloque.
+        max_samples: compósitos máximos por bloque.
+        max_per_octant: compósitos máximos por octante del elipsoide.
+        max_per_hole: compósitos máximos de un mismo sondaje.
+        candidates: candidatos más cercanos (distancia anisótropa) entre los que se elige.
+    """
+
+    max_radius_m: float = Field(gt=0)
+    min_samples: int = Field(ge=1)
+    max_samples: int = Field(ge=1)
+    max_per_octant: int = Field(ge=1)
+    max_per_hole: int = Field(ge=1)
+    candidates: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.min_samples > self.max_samples:
+            raise ValueError("min_samples no puede superar max_samples")
+        if self.candidates < self.max_samples:
+            raise ValueError("candidates debe ser al menos max_samples")
+        return self
+
+
+class KrigingConfig(_FrozenModel):
+    """Modelo de bloques y kriging ordinario / simple (`configs/kriging.yaml`, tarea 4.2).
+
+    Attributes:
+        variable: columna de ley de los compósitos con modelo en `variogram_models`.
+        block_size_m: tamaño del bloque en x, y, z (m).
+        discretization: puntos de discretización del bloque por eje.
+        search: vecindario de búsqueda.
+        batch_blocks: bloques por lote de búsqueda.
+    """
+
+    variable: str = Field(min_length=1)
+    block_size_m: tuple[PositiveFloat, PositiveFloat, PositiveFloat]
+    discretization: tuple[PositiveInt, PositiveInt, PositiveInt]
+    search: SearchConfig
+    batch_blocks: int = Field(ge=1)
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -757,6 +811,18 @@ def load_variography_config(path: Path) -> VariographyConfig:
         Parámetros de la variografía, validados e inmutables.
     """
     return VariographyConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_kriging_config(path: Path) -> KrigingConfig:
+    """Carga `configs/kriging.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros del modelo de bloques y del kriging, validados e inmutables.
+    """
+    return KrigingConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
