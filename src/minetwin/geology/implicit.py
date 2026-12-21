@@ -15,7 +15,7 @@ Método (diseño en `docs/superpowers/specs/2026-12-20-solidos-dominio-design.md
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 import numpy as np
@@ -42,6 +42,9 @@ SUMMARY_COLUMNS: Final = (
     "cv_accuracy",
     "nn_accuracy",
 )
+
+CELL_COLUMNS: Final = ("ix", "iy", "iz", "x", "y", "z", "domain")
+"""Columnas de la partición en celdas (`SolidsResult.cells`, tabla gold `domain_cells`)."""
 
 _MIN_SAMPLES: Final = 4
 """Mínimo de muestras de la RBF con polinomio de grado 1 en 3D (núcleos `linear`, `cubic`, ...)."""
@@ -343,12 +346,15 @@ class SolidsResult:
             (`pads`), grupos de validación usados (`folds`, a lo sumo uno por plataforma;
             0 = sin validación), volumen modelado (m³) y celdas modeladas.
         grid: grilla usada.
+        cells: partición de la grilla, una fila por celda modelada (`CELL_COLUMNS`): índices
+            en x, y, z, centro (m, m, msnm) y dominio ganador.
     """
 
     meshes: dict[str, TriangleMesh]
     summary: pd.DataFrame
     overall: dict[str, float]
     grid: Grid
+    cells: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=list(CELL_COLUMNS)))
 
 
 def _weighted_hits(hit: NDArray[np.bool_], weight: FloatArray) -> float:
@@ -432,4 +438,9 @@ def build_solids(
         "modelled_m3": float(mask.sum()) * cell_volume,
         "cells": float(mask.sum()),
     }
-    return SolidsResult(meshes, summary, overall, grid)
+    modelled = np.flatnonzero(winner >= 0)
+    index = np.stack(np.unravel_index(modelled, grid.shape), axis=1)
+    partition = pd.DataFrame(index, columns=["ix", "iy", "iz"]).astype(np.int64)
+    partition[["x", "y", "z"]] = centres[modelled]
+    partition["domain"] = np.asarray(domains, dtype=object)[winner[modelled]]
+    return SolidsResult(meshes, summary, overall, grid, partition)

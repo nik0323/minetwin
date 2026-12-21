@@ -7,6 +7,7 @@ requires-python = ">=3.12,<3.13"
 authors = [{ name = "Nicolás Santana" }]
 dependencies = [
     "duckdb>=2.0.1",
+    "numba>=0.68.1",
     "numpy>=2.5.5",
     "openpyxl>=3.1",
     "pandas>=3.1.2",
@@ -27,6 +28,7 @@ dev = [
     "pandas-stubs>=3.1.2.261202",
     "pre-commit>=4.0",
     "pyarrow-stubs>=20.0.0.20261214",
+    "pykrige>=1.7.3",
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.17.7",
