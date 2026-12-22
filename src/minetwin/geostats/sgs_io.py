@@ -39,6 +39,8 @@ from minetwin.config import (
 from minetwin.geostats.declustering import cell_declustering_weights
 from minetwin.geostats.kriging_io import COORDS, declustered_mean, domain_models, grade_prefix
 from minetwin.geostats.sgs import (
+    NodeGrid,
+    NormalScoreTable,
     back_transform,
     block_average,
     node_grid,
@@ -95,6 +97,73 @@ class SgsResult:
     block_stats: pd.DataFrame
     realizations: pd.DataFrame
     summary: pd.DataFrame
+
+
+@dataclass(frozen=True)
+class DomainSetup:
+    """Preparación de la SGS de un dominio.
+
+    Attributes:
+        nodes: grilla de nodos de los bloques estimados.
+        known: nodos con dato reubicado.
+        fixed: normal score del dato de cada nodo con dato.
+        table: tabla de la transformación inversa.
+        declustered_mean: media desagrupada de las leyes (unidad de la ley).
+        data_used: datos reubicados en nodos.
+    """
+
+    nodes: NodeGrid
+    known: np.ndarray
+    fixed: np.ndarray
+    table: NormalScoreTable
+    declustered_mean: float
+    data_used: int
+
+
+def prepare_domain(
+    data: pd.DataFrame,
+    blocks: pd.DataFrame,
+    variable: str,
+    kriging: KrigingConfig,
+    config: SgsConfig,
+    declustering: DeclusteringConfig,
+    rng: np.random.Generator,
+) -> DomainSetup:
+    """Normal scores desagrupados, nodos y reubicación de datos de un dominio.
+
+    Args:
+        data: compósitos estimables del dominio (coordenadas, tramos y la variable).
+        blocks: bloques estimados del dominio (`i`, `j`, `k`, `x`, `y`, `z`).
+        variable: columna de ley.
+        kriging: `configs/kriging.yaml` (tamaño del bloque).
+        config: `configs/sgs.yaml`.
+        declustering: desagrupamiento de `configs/eda.yaml`.
+        rng: generador (desempate de los normal scores).
+
+    Returns:
+        Lo necesario para simular el dominio.
+    """
+    xyz = data[list(COORDS)].to_numpy(dtype=np.float64)
+    grades = data[variable].to_numpy(dtype=np.float64)
+    dmean, cell = declustered_mean(data, variable, declustering)
+    weights = cell_declustering_weights(
+        xyz,
+        (data["depth_to"] - data["depth_from"]).to_numpy(dtype=np.float64),
+        cell,
+        n_offsets=declustering.n_offsets,
+        anisotropy_z=declustering.anisotropy_z,
+    )
+    y, table = normal_score_transform(
+        grades, weights, rng, config.lower_tail, float(grades.max()) * config.upper_tail_factor
+    )
+    nodes = node_grid(
+        blocks[["i", "j", "k"]].to_numpy(dtype=np.int64),
+        blocks[["x", "y", "z"]].to_numpy(dtype=np.float64),
+        kriging.block_size_m,
+        config.nodes_per_block,
+    )
+    known, fixed, used = relocate_data(nodes, xyz, y)
+    return DomainSetup(nodes, known, fixed, table, dmean, used)
 
 
 def block_statistics(values: np.ndarray, cutoff: float) -> pd.DataFrame:
@@ -164,26 +233,9 @@ def build_sgs(
             continue
         model = ns_models[name]
         rng = np.random.default_rng(derive_seed(seed, "sgs", name))
-        xyz = data[list(COORDS)].to_numpy(dtype=np.float64)
-        grades = data[variable].to_numpy(dtype=np.float64)
-        dmean, cell = declustered_mean(data, variable, declustering)
-        weights = cell_declustering_weights(
-            xyz,
-            (data["depth_to"] - data["depth_from"]).to_numpy(dtype=np.float64),
-            cell,
-            n_offsets=declustering.n_offsets,
-            anisotropy_z=declustering.anisotropy_z,
-        )
-        y, table = normal_score_transform(
-            grades, weights, rng, config.lower_tail, float(grades.max()) * config.upper_tail_factor
-        )
-        nodes = node_grid(
-            mine[["i", "j", "k"]].to_numpy(dtype=np.int64),
-            mine[["x", "y", "z"]].to_numpy(dtype=np.float64),
-            kriging.block_size_m,
-            config.nodes_per_block,
-        )
-        known, fixed, used = relocate_data(nodes, xyz, y)
+        setup = prepare_domain(data, mine, variable, kriging, config, declustering, rng)
+        nodes, known, fixed, table = setup.nodes, setup.known, setup.fixed, setup.table
+        dmean, used = setup.declustered_mean, setup.data_used
         rows = blocks.index.get_indexer(mine.index)
         for start in range(0, n_real, config.batch_realizations):
             size = min(config.batch_realizations, n_real - start)

@@ -796,6 +796,31 @@ class IkConfig(_FrozenModel):
         return self
 
 
+class SgsValidationConfig(_FrozenModel):
+    """Validación de las realizaciones SGS (tarea 5.2).
+
+    Attributes:
+        realizations: realizaciones que se vuelven a simular a soporte de nodo.
+        sample_nodes: nodos al azar por dominio para los variogramas.
+        max_abs_mean: |media| máxima aceptable de los normal scores simulados.
+        variance_band: varianza aceptable de los normal scores simulados (mínimo, máximo).
+        max_variogram_error: error medio de reproducción del variograma (fracción de la meseta).
+    """
+
+    realizations: int = Field(ge=1)
+    sample_nodes: int = Field(ge=10)
+    max_abs_mean: float = Field(gt=0)
+    variance_band: tuple[PositiveFloat, PositiveFloat]
+    max_variogram_error: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _band(self) -> Self:
+        low, high = self.variance_band
+        if not low < 1 < high:
+            raise ValueError("variance_band debe cumplir mínimo < 1 < máximo")
+        return self
+
+
 class SgsConfig(_FrozenModel):
     """Simulación gaussiana secuencial (`configs/sgs.yaml`, tarea 5.1).
 
@@ -807,6 +832,7 @@ class SgsConfig(_FrozenModel):
         batch_realizations: realizaciones por lote.
         lower_tail: ley de la cola inferior de la transformación inversa (unidad de la ley).
         upper_tail_factor: cola superior como múltiplo del máximo de los datos (≥ 1).
+        validation: validación de las realizaciones (5.2).
     """
 
     realizations: int = Field(ge=1)
@@ -816,6 +842,7 @@ class SgsConfig(_FrozenModel):
     batch_realizations: int = Field(ge=1)
     lower_tail: float = Field(ge=0)
     upper_tail_factor: float = Field(ge=1)
+    validation: SgsValidationConfig
 
 
 def load_project_config(path: Path) -> ProjectConfig:

@@ -19,3 +19,15 @@ batch_realizations: 16
 #  llega a 1.2 veces el máximo con tope, sin inventar leyes extremas.]
 lower_tail: 0.0
 upper_tail_factor: 1.2
+
+# Validación de las realizaciones (tarea 5.2): se vuelve a simular a soporte de nodo.
+validation:
+  # [SUPUESTO: 10 realizaciones bastan para ver la dispersión entre realizaciones.]
+  realizations: 10
+  # [SUPUESTO: nodos al azar por dominio para los variogramas (los pares de todos no caben).]
+  sample_nodes: 20000
+  # [SUPUESTO: tolerancias de la reproducción del histograma de normal scores.]
+  max_abs_mean: 0.1
+  variance_band: [0.8, 1.2]
+  # [SUPUESTO: error medio de reproducción del variograma, relativo a la meseta.]
+  max_variogram_error: 0.15

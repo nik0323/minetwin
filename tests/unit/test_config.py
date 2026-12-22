@@ -599,6 +599,7 @@ def test_repository_sgs_yaml_is_valid() -> None:
     cfg = load_sgs_config(root / "configs" / "sgs.yaml")
     assert cfg.realizations == 100
     assert cfg.nodes_per_block == (2, 2, 1)
+    assert cfg.validation.realizations == 10
 
 
 @pytest.mark.parametrize(
@@ -608,6 +609,8 @@ def test_repository_sgs_yaml_is_valid() -> None:
         ("nodes_per_block: [2, 2, 1]", "nodes_per_block: [2, 0, 1]"),
         ("upper_tail_factor: 1.2", "upper_tail_factor: 0.9"),
         ("lower_tail: 0.0", "lower_tail: -1.0"),
+        ("variance_band: [0.8, 1.2]", "variance_band: [1.1, 1.2]"),
+        ("sample_nodes: 20000", "sample_nodes: 5"),
     ],
 )
 def test_invalid_sgs_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
