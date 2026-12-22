@@ -1,8 +1,8 @@
 # ADR-028: Realizaciones SGS en Zarr con dimensiones (bloque, realización)
-Fecha: 2026-12-21   Estado: aceptado (precisa ADR-006)
+Fecha: 2026-12-21   Estado: aceptado
 
 ## Contexto
-ADR-006 decidió guardar las realizaciones en un `xarray.Dataset` con dimensiones
+Precisa ADR-006. Ese ADR decidió guardar las realizaciones en un `xarray.Dataset` con dimensiones
 `x, y, z, realization` en Zarr. El modelo de bloques real es ralo: 767 mil bloques en una grilla
 de 216 × 618 × 224 (30 millones de celdas, 2.5 % ocupado); los dominios llenan entre el 1 % y el
 3 % de su caja. Un cubo denso con 100 realizaciones serían 3 000 millones de celdas casi vacías.
