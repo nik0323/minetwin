@@ -11,7 +11,8 @@ classification:
   # Confianza del error relativo del panel (regla habitual: 90 %).
   confidence: 0.90
   measured:
-    # [SUPUESTO: malla de ~25 m para Medido.]
+    # [SUPUESTO: 25 m de distancia media a 3 sondajes ≈ malla cuadrada de ~38 m (en una malla
+    #  regular esa distancia media es 0.66 veces el lado).]
     max_spacing_m: 25.0
     min_holes: 3
     # [SUPUESTO: panel de un trimestre, ~0.54 Mt a ~2.2 Mt/año.]
@@ -19,7 +20,7 @@ classification:
     # Regla habitual: ±15 % al 90 % por trimestre.
     max_error: 0.15
   indicated:
-    # [SUPUESTO: malla de ~50 m para Indicado.]
+    # [SUPUESTO: ≈ malla cuadrada de ~75 m.]
     max_spacing_m: 50.0
     min_holes: 3
     # [SUPUESTO: panel de un año, ~2.2 Mt.]

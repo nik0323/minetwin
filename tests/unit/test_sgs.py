@@ -17,6 +17,7 @@ from minetwin.geostats.sgs import (
     relocate_data,
     search_template,
     simulate,
+    unit_sill,
 )
 from minetwin.geostats.variography import Structure, VariogramModel
 
@@ -153,10 +154,34 @@ def test_unconditional_simulation_and_singular_fallback() -> None:
     known = np.zeros(len(xyz), dtype=bool)
     out = simulate(nodes, known, np.zeros(len(xyz)), MODEL, 5, 8, 500, 200.0, rng_of(4))
     assert np.isfinite(out).all()
-    # Sin pepita ni estructura la matriz es singular: se simula sin condicionar (varianza 0).
-    flat = VariogramModel(0.0, (Structure(0.0, 30.0, 30.0, 15.0),))
-    out = simulate(nodes, known, np.zeros(len(xyz)), flat, 2, 8, 500, 200.0, rng_of(5))
-    assert np.allclose(out, 0.0)
+    # Con alcances enormes todas las covarianzas son 1: el sistema es singular y el nodo se
+    # simula sin condicionar, con la varianza completa.
+    flat = VariogramModel(0.0, (Structure(1.0, 1e30, 1e30, 1e30),))
+    out = simulate(nodes, known, np.zeros(len(xyz)), flat, 400, 8, 500, 200.0, rng_of(5))
+    assert np.isfinite(out).all()
+    assert float(out[:, -1].std()) > 0.5
+
+
+def test_unit_sill_keeps_proportions_and_ranges() -> None:
+    model = VariogramModel(0.2, (Structure(0.6, 30.0, 20.0, 10.0),), 45.0)
+    unit = unit_sill(model)
+    assert unit.total_sill == pytest.approx(1.0)
+    assert unit.nugget == pytest.approx(0.25)
+    assert unit.structures[0].range_major_m == 30.0
+    assert unit.azimuth_deg == 45.0
+    with pytest.raises(ValueError, match="meseta"):
+        unit_sill(VariogramModel(0.0))
+
+
+@pytest.mark.parametrize("sill", [0.8, 1.2])
+def test_simulated_scores_have_unit_variance_whatever_the_fitted_sill(sill: float) -> None:
+    """La transformación inversa supone N(0, 1); el ajuste de la 4.1 deja la meseta en 0.8–1.2."""
+    ijk, xyz = small_blocks(12, 12, 1)
+    nodes = node_grid(ijk, xyz, (10.0, 10.0, 5.0), (1, 1, 1))
+    model = VariogramModel(0.3 * sill, (Structure(0.7 * sill, 15.0, 15.0, 15.0),))
+    known = np.zeros(len(xyz), dtype=bool)
+    out = simulate(nodes, known, np.zeros(len(xyz)), model, 200, 8, 500, 200.0, rng_of(9))
+    assert float(out.var()) == pytest.approx(1.0, abs=0.04)
 
 
 def rng_of(seed: int) -> np.random.Generator:

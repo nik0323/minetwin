@@ -17,7 +17,9 @@ curvas tonelaje-ley con bandas.
 - **Por dominio, bordes duros**, en los dominios con modelo de variograma (como el OK).
 - **Normal scores desagrupados** (pesos por celdas como en la IK) con desempate al azar; tabla
   inversa con colas lineales hasta 0 ppb abajo y 1.2 × el máximo arriba `[SUPUESTO]`. Variograma:
-  el de normal scores de la 4.1 (`au_ppb_cap_ns`).
+  el de normal scores de la 4.1 (`au_ppb_cap_ns`), **reescalado a meseta 1**: la transformación
+  inversa supone varianza 1 y el ajuste de la 4.1 deja la meseta entre 0.8 y 1.2 (corrección hecha
+  en la 5.3 tras la revisión independiente).
 - **Nodos:** 2 × 2 × 1 por bloque de 10 × 10 × 5 m (nodos de 5 × 5 × 5 m) `[SUPUESTO]`; el valor del
   bloque es el promedio de sus 4 nodos ya transformados a ley (cambio de soporte del PLAN).
 - **Reubicación de datos** en el nodo que los contiene (como `sgsim`): los nodos con dato quedan

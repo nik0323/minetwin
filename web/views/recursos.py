@@ -97,7 +97,8 @@ ui.figures(
 st.subheader("Curvas tonelaje-ley")
 st.html(
     '<p class="mt-hole">La línea vertical es la ley de corte elegida. El kriging (OK) suaviza los '
-    "extremos: por eso sus toneladas y su ley se separan de las de la simulación.</p>"
+    "extremos y promedia los datos de alrededor; la simulación parte de la distribución de todo el "
+    "dominio. Por dominio pueden diferir bastante aunque el total se parezca.</p>"
 )
 KEYS: Final = (
     (f"background:{SGS_BAND};height:12px", "Simulación P10–P90"),

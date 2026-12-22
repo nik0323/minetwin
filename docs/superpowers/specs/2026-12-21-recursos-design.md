@@ -26,6 +26,8 @@ razonables de extracción", así que esto es un inventario clasificado, no un re
     cláusula publicada en lawinsider.com/clause/resource-classification, y Parker y Dohm, FINEX
     2014, para el intervalo al 90 %).
     Paneles de 100 × 100 × 20 m y 200 × 200 × 20 m: un trimestre y un año a ~2.2 Mt/año `[SUPUESTO]`.
+    El error de un bloque es la mediana de 8 grillas corridas medio panel (con una sola, qué queda
+    Medido dependía del origen; revisión independiente). Medido exige cumplir también Indicado.
   - Inferido: a ≤ 50 m del sondaje más cercano `[SUPUESTO]`; más lejos, *Sin clasificar*.
   - El reporte muestra cuántos bloques pasan cada criterio por separado y la sensibilidad a la
     tolerancia (15 / 20 / 30 %), para que se vea qué limita la clasificación.

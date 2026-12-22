@@ -1,15 +1,16 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-21
+> Última actualización: 2026-12-22
 
 ## Posición actual
-- **Fase activa:** 5 — Simulación e incertidumbre (`docs/PLAN_MAESTRO.md` §10, §6 M5).
-- **Tarea activa:** 5.3 — Clasificación de recursos; curvas tonelaje-ley con bandas (PLAN §6 M6).
-  Falta el diseño corto. Entradas: `block_model` (OK, eficiencia, pendiente), las realizaciones
-  SGS (`block_model_sgs.zarr`) y densidades referenciales `[SUPUESTO]` (no hay dato; decisión del
-  usuario del 2026-12-16). DoD de la Fase 5: P10/P50/P90 y probabilidad > ley de corte en visor y
-  panel. La 5.1 está integrada (PR #23 → 1b7d0e0); la 5.2 va en `feat/5.2-validacion-sgs`.
+- **Fase activa:** 6 — Geometalurgia, economía y optimización (`docs/PLAN_MAESTRO.md` §10, §6
+  M7–M8).
+- **Tarea activa:** 6.1 — Modelo de recuperación paramétrico + penalidad por As. Falta el diseño
+  corto. Entradas: `block_model`, `block_model_sgs.zarr`, `block_class`; el As no está estimado
+  en bloques (hay `as_ppm_cap` en los compósitos).
+- **Fase 5 cerrada** (2026-12-22): 5.1 y 5.2 en `master` (PR #23, #24); la 5.3 va en
+  `feat/5.3-recursos`.
 - **Fase 4 cerrada** (2026-12-21): 4.2–4.4 integradas en `master` por fast-forward (PR #19, #20,
   #21 → e88cd48); el cierre (bloques en el visor 3D) entró con el PR #22 (f353acb).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
@@ -458,10 +459,10 @@
     cortes) por el límite de detección y por compósitos que promedian muestras en el límite
     (2.500 / 2.507 / 2.56 ppb). Ahora son valores de los datos separados al menos 5 % (`min_gap`)
     y, con el mínimo empatado (> 10 %), el resto se reparte sobre la parte no empatada.
-  - E-type frente a OK (ppb): BX 1 019 / 999, CL 138 / 119, MB 177 / 170, QDP 32 / 31,
-    SK 295 / 322. Volumen sobre 0.5 g/t (Mm³, IK frente a OK): BX 20.4 / 27.0, MB 26.4 / 22.2,
-    SK 2.5 / 4.1, CL 2.4 / 0.5, QDP 0.7 / 0.4: el OK suavizado reparte distinto el volumen
-    sobre el corte.
+  - E-type frente a OK en los mismos bloques (ppb): BX 1 019 / 999, CL 138 / 119, MB 177 / 170,
+    QDP 32 / 31, SK 295 / 342. Volumen sobre 0.5 g/t (Mm³, IK frente a OK): BX 20.4 / 27.0,
+    MB 24.8 / 22.1, SK 2.3 / 4.1, CL 0.7 / 0.5, QDP 0.6 / 0.4. (Cifras corregidas en la 5.3: la
+    interpolación lineal de la última clase inflaba la probabilidad, 3.4 veces en CL.)
   - Relaciones de orden: 0 % de bloques corregidos (con pesos comunes solo las romperían los
     pesos negativos).
   - Algunos bloques que el OK estima quedan sin IK (SK 39 282 frente a 42 555): el variograma
@@ -475,8 +476,8 @@
   celdas de 20 m de los sólidos (ley media de los bloques estimados) y el visor 3D tiene un
   control "Modelo de bloques (OK)" (oculto / ≥ 0.3 / 0.5 / 1 / 3 g/t; ~6 800 celdas a 0.5 g/t).
   Captura `docs/img/visor-bloques.png`. 837 tests, cobertura 100 %.
-  - Pendiente de proceso: la memoria pide un revisor independiente al cerrar cada tarea; en la
-    4.2–4.4 no se corrió (se integraron a pedido del usuario el 2026-12-21).
+  - Pendiente de proceso (saldado en la 5.3): en la 4.2–5.2 no se corrió el revisor independiente
+    al cerrar; la revisión conjunta se hizo el 2026-12-22.
 
 - 2026-12-21: **tarea 5.1 cerrada** (rama `feat/5.1-sgs`; diseño en
   `docs/superpowers/specs/2026-12-21-sgs-design.md`; ADR-028: Zarr con dimensiones
@@ -495,7 +496,8 @@
     `_solve` aparte, `make kriging` bajó de ~65 s a ~21 s y la SGS corre 16 realizaciones en el
     tiempo de una.
 - **Resultados de la 5.1** (media SGS frente a desagrupada y OK, ppb; rango P10–P90 de la media
-  del dominio entre realizaciones): BX 1 052 (1 019 / 999; 986–1 117), CL 87 (78 / 119; 74–101),
+  del dominio entre realizaciones; **superados por la corrección de la 5.3**, ver más abajo):
+  BX 1 052 (1 019 / 999; 986–1 117), CL 87 (78 / 119; 74–101),
   MB 158 (175 / 170; 153–162), QDP 53 (66 / 31; 49–56), SK 229 (204 / 322; 214–245).
   - Se fija en nodos ~40 % de los compósitos: con nodos de 5 m y compósitos de 2 m varios caen en
     el mismo (gana el más cercano) y, además, entre 20 y 26 % de los de BX, QDP y SK caía fuera
@@ -516,24 +518,55 @@
   frente a N(0, 1) o a los datos desagrupados); captura `docs/img/sgs-variograma.png`.
   890 tests, cobertura 100 %; `make pipeline` RUN_SUCCESS.
 - **Resultados de la 5.2** (normal scores a soporte de nodo; media / varianza; error del
-  variograma como fracción de la meseta): BX +0.08 / 0.92 / 0.047, CL +0.08 / 0.95 / 0.065,
+  variograma como fracción de la meseta; **superados por la corrección de la 5.3**): BX +0.08 / 0.92 / 0.047, CL +0.08 / 0.95 / 0.065,
   MB +0.00 / 0.90 / 0.052, QDP −0.12 / 0.99 / 0.070, SK +0.08 / 0.97 / 0.053. El variograma se
   reproduce bien en todos los dominios (error < 7 %); la varianza queda algo bajo 1 (0.90–0.99) y
   la media de QDP algo bajo 0 (único aviso). En ley, el P90 simulado de MB y QDP queda bajo el de
   los datos (456 / 517 y 72 / 107 ppb): la cola alta queda bajo la desagrupada. (La causa que se anotó
   primero, la reubicación de datos, se probó en la 5.3 y no era: ver más abajo.)
 
-- 2026-12-21: **corrección de la SGS** (rama `feat/5.3-recursos`, antes de las curvas
-  tonelaje-ley). Los compósitos de un dominio que caen en celdas que el sólido asignó a otro
-  (BX 25 %, QDP 26 %, SK 20 %, CL 7 %, MB 4 %) no condicionaban la simulación, aunque el kriging
-  sí los usa. Ahora agregan un nodo propio (`NodeGrid.block` = −1): condicionan, no se simulan ni
-  se promedian. Nodos con dato: BX 2 229 → 3 205, QDP 1 191 → 1 722, SK 951 → 1 277.
-  - Efecto chico: medias SGS (ppb) BX 1 052 → 1 047, CL 87 → 87, MB 158 → 158, QDP 53 → 53,
-    SK 229 → 238; el P90 de QDP y MB no cambia (71 y 456 ppb). La cola baja no venía de ahí.
-  - Lectura que sí cuadra: los bloques cubren zonas más pobres que la distribución
-    desagrupada. La media SGS queda entre la del vecino más cercano y la desagrupada en CL
-    (115 / 87 / 78), QDP (39 / 53 / 66) y SK (357 / 238 / 204), y en MB iguala a la del vecino más
-    cercano (160 / 158 / 175). BX queda algo sobre las dos (961 / 1 047 / 1 019).
+- 2026-12-22: **tarea 5.3 cerrada** (rama `feat/5.3-recursos`; diseño en
+  `docs/superpowers/specs/2026-12-21-recursos-design.md`). `configs/densities.yaml` y
+  `configs/resources.yaml` (todo `[SUPUESTO]`), `minetwin.block_model.resources` (distancia a los
+  sondajes, error de panel, categorías, curvas tonelaje-ley) y `resources_io` (gold
+  `block_class`, `grade_tonnage`, `grade_tonnage_summary`, `probability_tonnage`,
+  `reports/recursos.md`, `make resources`, assets Dagster). Web: página "Recursos" (toneladas, ley
+  y onzas P10/P50/P90, curvas con bandas, certeza de superar el corte), capa "Categoría" en
+  Estimación y, en el visor 3D, elección de la propiedad de los bloques (OK, P10, P50, P90,
+  probabilidad, categoría). Con esto se cumple el DoD de la Fase 5. Capturas
+  `docs/img/recursos.png` y `docs/img/visor-probabilidad.png`. @@TESTS@@
+- **Resultados de la 5.3** (sobre 0.5 g/t, bloques clasificados, P50 y P10–P90):
+  - 104.9 Mt (102.3–107.3) a 1.61 g/t (1.57–1.67), 5 436 koz (5 205–5 757). OK: 114.5 Mt a
+    1.34 g/t, 4 943 koz. Fuera quedan 30 Mt sin clasificar (a más de 50 m de un sondaje) y 5 954
+    bloques sin simular.
+  - **Medido e Indicado: cero.** Con la regla habitual (±15 % al 90 % de confianza en la ley de un
+    trimestre / un año) ningún bloque pasa: lo limita el error de los paneles, no la distancia
+    (5 % y 24 % del tonelaje la cumplen). Con ±30 % habría 4.5 y 11.9 Mt. No se movió el umbral.
+  - La banda (±5 % en onzas) mide solo la ley; la densidad supuesta (±10 %) ya pesa más.
+  - Las onzas del OK caen fuera de la banda de la SGS en los cinco dominios (BX 3 279 frente a
+    3 554–4 086; SK 376 frente a 249–293). Para la Fase 6 conviene llevar las dos estimaciones.
+- **Correcciones a tareas anteriores hechas en la 5.3** (revisión independiente de la 4.2 a la 5.3,
+  que no se había corrido, y comprobaciones propias; todas con test):
+  - **SGS con meseta ≠ 1** (la que mueve los números): el variograma de normal scores de la 4.1
+    queda con meseta 0.81 (BX) a 1.12 (CL) y la transformación inversa supone varianza 1. Ahora se
+    reescala (`unit_sill`). Onzas clasificadas 4 955 → 5 436 koz (+10 %).
+  - **Datos fuera de los bloques:** los compósitos que el sólido dejó en otro dominio (BX 25 %,
+    QDP 26 %, SK 20 %) no condicionaban la SGS; ahora sí (`NodeGrid.block` = −1). Efecto chico.
+  - **Paneles:** Medido e Indicado dependían del origen de la grilla (eran 2 paneles y 1 panel,
+    al borde del umbral). El error es ahora la mediana de 8 grillas y Medido exige Indicado.
+  - **IK:** la cola de P(Z > corte) (arriba) y la comparación con el OK en bloques distintos.
+  - **Kriging:** 300 bloques recalculados desde cero por el revisor dan lo mismo (≤ 4e-13).
+  - **Web:** la caché no veía cambios de IK, SGS ni categorías; textos que atribuían toda la
+    diferencia OK / SGS al suavizado.
+- **SGS vigente** (media / desagrupada / vecino más cercano, ppb): BX 1 158 / 1 019 / 961, CL
+  66 / 78 / 115, MB 169 / 175 / 160, QDP 48 / 66 / 39, SK 240 / 204 / 357. Varianza ns 0.83–1.01;
+  error del variograma 4.8–6.9 %. Avisos: BX y CL salen del rango entre las dos referencias y la
+  media ns de QDP es −0.12.
+  - BX +14 % no es un error de código: el kriging simple de los mismos normal scores implica
+    1 140 ppb y la inversa de N(0, 1) devuelve la media desagrupada. Los sondajes ricos corren la
+    media ns ~+0.07 y la asimetría lo amplifica. Es una sensibilidad mayor que la banda.
+  - La cola baja de MB que se anotó en la 5.2 venía de la meseta (P90 456 → 494; datos 517). La de
+    QDP no (66 / 107): sus bloques están en zonas más pobres que la distribución desagrupada.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):

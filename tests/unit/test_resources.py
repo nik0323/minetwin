@@ -13,6 +13,7 @@ from minetwin.block_model.resources import (
     classify,
     grade_tonnage,
     hole_distances,
+    moving_panel_error,
     panel_codes,
     panel_error,
 )
@@ -64,6 +65,28 @@ def test_panel_error_is_the_relative_half_width_of_the_interval() -> None:
     assert np.isinf(zero).all()  # sin ley media no hay error relativo
 
 
+def test_moving_panel_error_does_not_depend_on_the_grid_origin() -> None:
+    rng = np.random.default_rng(1)
+    ijk = np.stack(np.meshgrid(np.arange(40), np.arange(40), [0], indexing="ij"), -1).reshape(-1, 3)
+    values = rng.lognormal(0, 1, (len(ijk), 60))
+    tonnes = np.ones(len(ijk))
+    size, panel = (10.0, 10.0, 5.0), (100.0, 100.0, 20.0)
+    here = moving_panel_error(values, tonnes, ijk, size, panel, 0.9)
+    # Correr el modelo medio panel no cambia el error de ningún bloque.
+    there = moving_panel_error(values, tonnes, ijk + np.array([5, 5, 2]), size, panel, 0.9)
+    np.testing.assert_allclose(here, there)
+    fixed = panel_error(values, tonnes, panel_codes(ijk, size, panel), 0.9)
+    moved = panel_error(values, tonnes, panel_codes(ijk + np.array([5, 5, 2]), size, panel), 0.9)
+    assert not np.allclose(fixed, moved)  # con una sola grilla sí cambia
+
+
+def test_grade_tonnage_rejects_missing_grades() -> None:
+    with pytest.raises(ValueError, match="sin valor"):
+        grade_tonnage(
+            np.array([[np.nan]]), np.ones(1), np.zeros(1, dtype=np.int64), 1, np.array([0.0, 1.0])
+        )
+
+
 def test_classify_requires_every_criterion() -> None:
     c = classification()
     spacing = np.array([20.0, 20.0, 20.0, 40.0, 40.0, 80.0, 80.0])
@@ -73,6 +96,11 @@ def test_classify_requires_every_criterion() -> None:
     year = np.array([0.05, 0.05, 0.10, 0.10, 0.40, 0.9, 0.9])
     out = classify(spacing, nearest, holes, quarter, year, c)
     names = [CATEGORIES[k] for k in out]
+    # Un trimestre dentro del ±15 % no basta si el año no lo está.
+    only_quarter = classify(
+        spacing[:1], nearest[:1], holes[:1], np.array([0.1]), np.array([0.4]), c
+    )
+    assert CATEGORIES[only_quarter[0]] == "Inferido"
     assert names == [
         "Medido",
         "Inferido",  # solo 2 sondajes: ni Medido ni Indicado

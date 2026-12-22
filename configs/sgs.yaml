@@ -31,3 +31,6 @@ validation:
   variance_band: [0.8, 1.2]
   # [SUPUESTO: error medio de reproducción del variograma, relativo a la meseta.]
   max_variogram_error: 0.15
+  # [SUPUESTO: la ley media simulada debería quedar entre la del vecino más cercano (mismo
+  #  volumen) y la desagrupada (referencia de la SGS), con 10 % de holgura.]
+  max_mean_deviation: 0.10
