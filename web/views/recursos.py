@@ -33,6 +33,10 @@ except FileNotFoundError as exc:
     st.error(f"Faltan las tablas de recursos. {exc}")
     st.stop()
 summary = tables["summary"]
+if summary.empty:
+    st.info("No hay bloques simulados: ningún dominio tiene variograma y muestras suficientes.")
+    ui.page_footer()
+    st.stop()
 project_cutoff = ui.cutoff_gpt(root)
 
 st.title("Recursos")
