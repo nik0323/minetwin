@@ -496,7 +496,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 028); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 029); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.

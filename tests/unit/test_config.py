@@ -16,6 +16,7 @@ from minetwin.config import (
     load_ingest_config,
     load_kriging_config,
     load_project_config,
+    load_sgs_config,
     load_silver_config,
     load_solids_config,
     load_validation_config,
@@ -591,3 +592,29 @@ def test_invalid_ik_config_is_rejected(tmp_path: Path, old: str, new: str) -> No
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_ik_config(path)
+
+
+def test_repository_sgs_yaml_is_valid() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_sgs_config(root / "configs" / "sgs.yaml")
+    assert cfg.realizations == 100
+    assert cfg.nodes_per_block == (2, 2, 1)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("realizations: 100", "realizations: 0"),
+        ("nodes_per_block: [2, 2, 1]", "nodes_per_block: [2, 0, 1]"),
+        ("upper_tail_factor: 1.2", "upper_tail_factor: 0.9"),
+        ("lower_tail: 0.0", "lower_tail: -1.0"),
+    ],
+)
+def test_invalid_sgs_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    root = find_project_root(Path(__file__).parent)
+    text = (root / "configs" / "sgs.yaml").read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "sgs.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_sgs_config(path)

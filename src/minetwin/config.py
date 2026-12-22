@@ -796,6 +796,28 @@ class IkConfig(_FrozenModel):
         return self
 
 
+class SgsConfig(_FrozenModel):
+    """Simulación gaussiana secuencial (`configs/sgs.yaml`, tarea 5.1).
+
+    Attributes:
+        realizations: cantidad de realizaciones.
+        nodes_per_block: nodos de simulación por bloque en x, y, z.
+        max_neighbors: nodos conocidos máximos por kriging.
+        max_offsets: desplazamientos máximos de la plantilla de búsqueda.
+        batch_realizations: realizaciones por lote.
+        lower_tail: ley de la cola inferior de la transformación inversa (unidad de la ley).
+        upper_tail_factor: cola superior como múltiplo del máximo de los datos (≥ 1).
+    """
+
+    realizations: int = Field(ge=1)
+    nodes_per_block: tuple[PositiveInt, PositiveInt, PositiveInt]
+    max_neighbors: int = Field(ge=1)
+    max_offsets: int = Field(ge=1)
+    batch_realizations: int = Field(ge=1)
+    lower_tail: float = Field(ge=0)
+    upper_tail_factor: float = Field(ge=1)
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -938,6 +960,18 @@ def load_ik_config(path: Path) -> IkConfig:
         Parámetros del kriging de indicadores, validados e inmutables.
     """
     return IkConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_sgs_config(path: Path) -> SgsConfig:
+    """Carga `configs/sgs.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros de la simulación, validados e inmutables.
+    """
+    return SgsConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

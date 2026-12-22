@@ -1,0 +1,21 @@
+# Simulación gaussiana secuencial por dominio (tarea 5.1, PLAN §6 M5).
+# Esquema: minetwin.config.SgsConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-21-sgs-design.md. Almacenamiento: ADR-028.
+# Variograma: `au_ppb_cap_ns` de variogram_models (4.1). Radio de búsqueda: configs/kriging.yaml.
+
+# [SUPUESTO: el PLAN pide ≥ 50 y 100 si el cómputo lo permite: ~5 min en total con 16 hilos.]
+realizations: 100
+# [SUPUESTO: nodos de 5 × 5 × 5 m (2 × 2 × 1 por bloque de 10 × 10 × 5 m); el bloque es el promedio
+#  de sus nodos (cambio de soporte del PLAN).]
+nodes_per_block: [2, 2, 1]
+# [SUPUESTO: vecindario habitual de sgsim (datos reubicados + nodos simulados).]
+max_neighbors: 16
+# [SUPUESTO: desplazamientos más cercanos de la plantilla de búsqueda; más allá el aporte es
+#  marginal y el costo crece con el cubo del radio.]
+max_offsets: 20000
+# [SUPUESTO: realizaciones por lote (memoria: lote × nodos × 4 bytes; MB tiene 1.9 M de nodos).]
+batch_realizations: 16
+# Colas de la transformación inversa (lineales). [SUPUESTO: la ley no baja de 0; la cola alta
+#  llega a 1.2 veces el máximo con tope, sin inventar leyes extremas.]
+lower_tail: 0.0
+upper_tail_factor: 1.2
