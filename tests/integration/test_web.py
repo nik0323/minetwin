@@ -16,6 +16,7 @@ from minetwin.geology.domain_validation import TABLES, build_domain_validation
 from minetwin.geostats.ik_io import IkResult
 from minetwin.geostats.kriging_io import estimate_domains
 from minetwin.geostats.sgs_io import SgsResult
+from minetwin.geostats.sgs_validation_io import TABLES as SGS_VALIDATION_TABLES
 from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
 from minetwin.geostats.validation_io import ValidationResult
 from minetwin.geostats.variography_io import DomainVariography, build_variography
@@ -32,6 +33,7 @@ from tests.unit.test_kriging_io import config as kriging_config
 from tests.unit.test_kriging_io import declustering as kriging_declustering
 from tests.unit.test_kriging_io import models as kriging_models
 from tests.unit.test_sgs_io import run as sgs_run
+from tests.unit.test_sgs_validation_io import run as sgs_validation_run
 from tests.unit.test_validation_io import result as checked_result
 from tests.unit.test_variography_io import composites as variography_composites
 from tests.unit.test_variography_io import config as variography_config
@@ -124,6 +126,13 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_parquet_atomic(kriging_composites(), gold / "composites_2m.parquet")
     write_parquet_atomic(ik_result().blocks, gold / "block_model_ik.parquet")
     write_parquet_atomic(sgs_result().block_stats, gold / "block_model_sgs_summary.parquet")
+    simulated = sgs_validation_run()
+    for name, frame in zip(
+        SGS_VALIDATION_TABLES,
+        (simulated.histogram, simulated.variogram, simulated.summary),
+        strict=True,
+    ):
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
     checks = validation_result()
     frames = (
         checks.global_check,
@@ -359,6 +368,35 @@ def test_validation_page_without_domains_says_so(project: Path) -> None:
     app.switch_page("views/validacion.py").run()
     assert not app.exception
     assert "nada que validar" in app.info[0].value
+
+
+def test_simulation_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/simulacion.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Simulación"
+    assert len(app.get("plotly_chart")) == 2
+    assert DISCLAIMER in _main_html(app)
+    app.segmented_control(key="space").set_value("Ley (g/t)").run()
+    assert not app.exception
+    assert "variograma" in _html(app)
+
+
+def test_simulation_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "sgs_validation_summary.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/simulacion.py").run()
+    assert "make sgs-validation" in app.error[0].value
+
+
+def test_simulation_page_without_domains_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    table = pd.read_parquet(gold / "sgs_validation_summary.parquet")
+    table.iloc[0:0].to_parquet(gold / "sgs_validation_summary.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/simulacion.py").run()
+    assert not app.exception
+    assert "No hay dominios simulados" in app.info[0].value
 
 
 def test_project_page_renders(project: Path) -> None:

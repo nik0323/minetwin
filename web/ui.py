@@ -36,6 +36,7 @@ from minetwin.viz.drillholes3d import (
     focus_bounds,
 )
 from minetwin.viz.estimation import estimation_stamp, load_estimation
+from minetwin.viz.simulation import load_simulation, simulation_stamp
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
 from minetwin.viz.validation import load_validation, validation_stamp
 from minetwin.viz.variography import load_variography, variography_stamp
@@ -201,6 +202,18 @@ def validation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
     """Tablas de la validación del modelo, en caché por raíz y versión."""
     del version  # solo forma parte de la clave de la caché
     return load_validation(_gold(root))
+
+
+def simulation_version(root: str) -> float:
+    """Versión de la validación de la SGS en disco: cambia al correr `make sgs-validation`."""
+    return simulation_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando la validación de la simulación…")
+def simulation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Tablas de la validación de la SGS, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    return load_simulation(_gold(root))
 
 
 @st.cache_data
