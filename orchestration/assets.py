@@ -28,6 +28,8 @@ hash, rutas). Dagster registra además la duración de cada paso.
   ordinario y simple (4.2).
 - `validation_*`, `validation_report`: validación del modelo de bloques (4.3).
 - `ik_*`, `block_model_ik`, `ik_report`: kriging de indicadores de la mediana (4.4).
+- `block_model_sgs` (Zarr), `block_model_sgs_summary`, `sgs_realizations`, `sgs_summary`,
+  `sgs_report`: simulación gaussiana secuencial (5.1).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -63,6 +65,10 @@ from minetwin.geostats.ik_io import TABLES as IK_TABLES
 from minetwin.geostats.ik_io import write_ik
 from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE, write_kriging
 from minetwin.geostats.kriging_io import REPORT_NAME as KRIGING_REPORT_NAME
+from minetwin.geostats.sgs_io import REPORT_NAME as SGS_REPORT_NAME
+from minetwin.geostats.sgs_io import TABLES as SGS_TABLES
+from minetwin.geostats.sgs_io import ZARR_NAME as SGS_ZARR_NAME
+from minetwin.geostats.sgs_io import write_sgs
 from minetwin.geostats.validation_io import REPORT_NAME as VALIDATION_REPORT_NAME
 from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
 from minetwin.geostats.validation_io import write_validation
@@ -790,6 +796,64 @@ def indicator_kriging(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_SGS_DEPS = [BLOCK_TABLE, COMPOSITE_DEFAULT_TABLE, "variogram_models"]
+
+
+@dg.multi_asset(
+    specs=[
+        dg.AssetSpec(
+            "block_model_sgs",
+            deps=_SGS_DEPS,
+            group_name="gold",
+            description="Realizaciones SGS por bloque en Zarr (5.1, ADR-028).",
+        ),
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_SGS_DEPS,
+                group_name="gold",
+                description="Resúmenes de la simulación gaussiana secuencial (5.1).",
+            )
+            for name in SGS_TABLES
+        ),
+        dg.AssetSpec(
+            "sgs_report",
+            deps=_SGS_DEPS,
+            group_name="reports",
+            description="Reporte de la simulación (reports/sgs.md).",
+        ),
+    ]
+)
+def sequential_simulation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Normal scores, SGS multi-realización por dominio y estadísticos por bloque (tarea 5.1)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_sgs(paths.root_path())
+    yield dg.MaterializeResult(
+        asset_key="block_model_sgs",
+        metadata={
+            "realizaciones": int(result.values.shape[1]),
+            "ruta": dg.MetadataValue.path(str(gold / SGS_ZARR_NAME)),
+        },
+    )
+    frames = (result.block_stats, result.realizations, result.summary)
+    for name, frame in zip(SGS_TABLES, frames, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / SGS_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="sgs_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -808,4 +872,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     block_model,
     model_validation,
     indicator_kriging,
+    sequential_simulation,
 ]

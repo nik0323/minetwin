@@ -121,6 +121,16 @@ IK_KEYS = {
     dg.AssetKey(name)
     for name in ("ik_cutoffs", "ik_variograms", "block_model_ik", "ik_summary", "ik_report")
 }
+SGS_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "block_model_sgs",
+        "block_model_sgs_summary",
+        "sgs_realizations",
+        "sgs_summary",
+        "sgs_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -145,6 +155,7 @@ ALL_KEYS = (
     | KRIGING_KEYS
     | VALIDATION_KEYS
     | IK_KEYS
+    | SGS_KEYS
 )
 
 
