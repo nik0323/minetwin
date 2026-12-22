@@ -6,7 +6,8 @@ Esquema (como `sgsim` de GSLIB, con reubicación de datos en nodos):
 
 1. Normal scores desagrupados de las leyes del dominio y tabla de transformación inversa.
 2. Nodos de simulación en una grilla regular (los bloques del modelo, subdivididos); cada dato
-   se reubica en su nodo más cercano, que queda fijo con el valor del dato.
+   se reubica en el nodo que lo contiene, que queda fijo con su valor. Los datos del dominio que
+   caen fuera de sus bloques agregan un nodo propio: condicionan, pero no se promedian.
 3. Por realización, un camino aleatorio por los nodos sin dato. En cada nodo se buscan los
    nodos ya conocidos (datos o simulados) recorriendo una plantilla de desplazamientos ordenada
    por distancia anisótropa, hasta `max_neighbors`; kriging simple con media 0 y el variograma de
@@ -23,7 +24,6 @@ from typing import Final
 import numba
 import numpy as np
 from numpy.typing import NDArray
-from scipy.spatial import KDTree
 from scipy.stats import norm
 
 from minetwin.geostats.kriging import _covariance, _jit_parallel, _solve, search_radii
@@ -218,9 +218,11 @@ class NodeGrid:
     Attributes:
         ijk: índices enteros de cada nodo `(n, 3)` (desde 0 en la caja del dominio).
         xyz: centro de cada nodo `(n, 3)` (m, m, msnm).
-        block: bloque (fila del modelo) al que pertenece cada nodo `(n,)`.
-        grid: índice de nodo por celda de la caja, −1 fuera del dominio.
+        block: bloque (fila del modelo) al que pertenece cada nodo `(n,)`; −1 en los nodos que
+            solo llevan un dato fuera de los bloques (condicionan, no se simulan ni promedian).
+        grid: índice de nodo por celda de la caja, −1 sin nodo.
         node_size_m: tamaño del nodo (m).
+        corner: esquina mínima de la celda `(0, 0, 0)` de la caja (m, m, msnm).
     """
 
     ijk: IntArray
@@ -228,6 +230,7 @@ class NodeGrid:
     block: IntArray
     grid: NDArray[np.int32]
     node_size_m: FloatArray
+    corner: FloatArray
 
 
 def node_grid(
@@ -235,17 +238,24 @@ def node_grid(
     block_xyz: FloatArray,
     block_size_m: Sequence[float],
     nodes_per_block: Sequence[int],
+    data_xyz: FloatArray | None = None,
 ) -> NodeGrid:
     """Subdivide los bloques de un dominio en nodos de simulación.
+
+    Los sólidos no respetan todas las muestras: parte de los compósitos de un dominio cae en
+    celdas asignadas a otro. El kriging los usa igual; con `data_xyz` la SGS también, porque cada
+    uno agrega un nodo propio fuera de los bloques.
 
     Args:
         block_ijk: índices `(i, j, k)` de los bloques `(b, 3)`.
         block_xyz: centros de los bloques `(b, 3)` (m, m, msnm).
         block_size_m: tamaño del bloque (m).
         nodes_per_block: nodos por bloque en x, y, z.
+        data_xyz: coordenadas de los datos `(n, 3)` (m); `None` = solo los nodos de los bloques.
 
     Returns:
-        La grilla de nodos (los de un bloque son consecutivos).
+        La grilla de nodos: primero los de los bloques (los de un bloque son consecutivos) y
+        después los de los datos que caen fuera (`block` = −1).
     """
     size = np.asarray(block_size_m, dtype=np.float64)
     split = np.asarray(nodes_per_block, dtype=np.int64)
@@ -255,17 +265,35 @@ def node_grid(
     ijk = (block_ijk[:, None, :] * split + sub[None, :, :]).reshape(-1, 3)
     offset = (sub + 0.5) * node_size - size / 2
     xyz = (block_xyz[:, None, :] + offset[None, :, :]).reshape(-1, 3)
-    ijk = ijk - ijk.min(axis=0)
-    grid = np.full(tuple(int(v) for v in ijk.max(axis=0) + 1), -1, dtype=np.int32)
-    grid[ijk[:, 0], ijk[:, 1], ijk[:, 2]] = np.arange(len(ijk), dtype=np.int32)
     block = np.repeat(np.arange(len(block_ijk), dtype=np.int64), len(sub))
-    return NodeGrid(ijk.astype(np.int64), xyz, block, grid, node_size)
+    first = block_xyz[0] - size / 2 - block_ijk[0] * size  # esquina del nodo (0, 0, 0) global
+    low, high = ijk.min(axis=0), ijk.max(axis=0)
+    extra = np.zeros((0, 3), dtype=np.int64)
+    if data_xyz is not None and len(data_xyz):
+        extra = np.unique(np.floor((data_xyz - first) / node_size).astype(np.int64), axis=0)
+        low = np.minimum(low, extra.min(axis=0))
+        high = np.maximum(high, extra.max(axis=0))
+    grid = np.full(tuple(int(v) for v in high - low + 1), -1, dtype=np.int32)
+    ijk = ijk - low
+    grid[ijk[:, 0], ijk[:, 1], ijk[:, 2]] = np.arange(len(ijk), dtype=np.int32)
+    extra = extra - low
+    extra = extra[grid[extra[:, 0], extra[:, 1], extra[:, 2]] < 0]  # los que no tienen bloque
+    grid[extra[:, 0], extra[:, 1], extra[:, 2]] = len(ijk) + np.arange(len(extra), dtype=np.int32)
+    corner = first + low * node_size
+    return NodeGrid(
+        np.vstack([ijk, extra]).astype(np.int64),
+        np.vstack([xyz, corner + (extra + 0.5) * node_size]),
+        np.r_[block, np.full(len(extra), -1, dtype=np.int64)],
+        grid,
+        node_size,
+        corner,
+    )
 
 
 def relocate_data(
     nodes: NodeGrid, data_xyz: FloatArray, values: FloatArray
 ) -> tuple[NDArray[np.bool_], FloatArray, int]:
-    """Reubica cada dato en el nodo más cercano; si dos caen en el mismo, gana el más cercano.
+    """Reubica cada dato en el nodo que lo contiene; si dos caen en el mismo, gana el más cercano.
 
     Args:
         nodes: grilla de nodos.
@@ -278,17 +306,15 @@ def relocate_data(
     """
     known = np.zeros(len(nodes.xyz), dtype=bool)
     fixed = np.zeros(len(nodes.xyz))
-    if len(data_xyz) == 0:
-        return known, fixed, 0
-    found, nearest = KDTree(nodes.xyz).query(data_xyz)
-    distance = np.asarray(found, dtype=np.float64)
-    idx = np.asarray(nearest, dtype=np.int64)
-    reach = float(np.linalg.norm(nodes.node_size_m)) / 2
-    inside = distance <= reach + 1e-9
-    order = np.argsort(-distance[inside])  # el más cercano escribe al final y gana
-    target = idx[inside][order]
-    fixed[target] = values[inside][order]
-    known[target] = True
+    cell = np.floor((data_xyz - nodes.corner) / nodes.node_size_m).astype(np.int64)
+    inside = np.all((cell >= 0) & (cell < np.array(nodes.grid.shape)), axis=1)
+    idx = np.full(len(data_xyz), -1, dtype=np.int64)
+    idx[inside] = nodes.grid[cell[inside, 0], cell[inside, 1], cell[inside, 2]]
+    rows = np.flatnonzero(idx >= 0)
+    distance = np.linalg.norm(data_xyz[rows] - nodes.xyz[idx[rows]], axis=1)
+    rows = rows[np.argsort(-distance, kind="stable")]  # el más cercano escribe al final y gana
+    fixed[idx[rows]] = values[rows]
+    known[idx[rows]] = True
     return known, fixed, int(known.sum())
 
 
@@ -357,14 +383,16 @@ def block_average(node_values: NDArray[np.float32], block: IntArray, n_blocks: i
 
     Args:
         node_values: valores `(realizaciones, nodos)` (unidad de la ley).
-        block: bloque de cada nodo.
+        block: bloque de cada nodo (−1 = de ninguno; no se promedia).
         n_blocks: cantidad de bloques.
 
     Returns:
         Valores de bloque `(realizaciones, bloques)`.
     """
-    counts = np.bincount(block, minlength=n_blocks).astype(np.float64)
+    mine = block >= 0
+    owner = block[mine]
+    counts = np.bincount(owner, minlength=n_blocks).astype(np.float64)
     out = np.empty((node_values.shape[0], n_blocks))
     for r in range(node_values.shape[0]):
-        out[r] = np.bincount(block, weights=node_values[r], minlength=n_blocks) / counts
+        out[r] = np.bincount(owner, weights=node_values[r][mine], minlength=n_blocks) / counts
     return out
