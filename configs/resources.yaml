@@ -1,0 +1,35 @@
+# Clasificación de recursos y curvas tonelaje-ley (tarea 5.3, PLAN §6 M6).
+# Esquema: minetwin.config.ResourcesConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-21-recursos-design.md. Densidades: configs/densities.yaml.
+# Ley de corte del proyecto: configs/contrast.yaml (cutoff_gpt).
+
+classification:
+  # [SUPUESTO: distancia media a los 3 sondajes más cercanos, medida de espaciamiento habitual.]
+  neighbor_holes: 3
+  # [SUPUESTO: más lejos que esto un sondaje no cuenta como vecino.]
+  search_m: 150.0
+  # Confianza del error relativo del panel (regla habitual: 90 %).
+  confidence: 0.90
+  measured:
+    # [SUPUESTO: malla de ~25 m para Medido.]
+    max_spacing_m: 25.0
+    min_holes: 3
+    # [SUPUESTO: panel de un trimestre, ~0.54 Mt a ~2.2 Mt/año.]
+    panel_m: [100.0, 100.0, 20.0]
+    # Regla habitual: ±15 % al 90 % por trimestre.
+    max_error: 0.15
+  indicated:
+    # [SUPUESTO: malla de ~50 m para Indicado.]
+    max_spacing_m: 50.0
+    min_holes: 3
+    # [SUPUESTO: panel de un año, ~2.2 Mt.]
+    panel_m: [200.0, 200.0, 20.0]
+    # Regla habitual: ±15 % al 90 % por año.
+    max_error: 0.15
+  # [SUPUESTO: Inferido hasta la mitad del espaciamiento entre plataformas (P90 ~100 m).]
+  inferred_max_distance_m: 50.0
+  # Tolerancias alternativas del error, solo para la sensibilidad del reporte.
+  error_sensitivity: [0.15, 0.20, 0.30]
+
+# Leyes de corte de las curvas (g/t Au); deben incluir la ley de corte del proyecto.
+cutoffs_gpt: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0]

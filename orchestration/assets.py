@@ -31,6 +31,8 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `block_model_sgs` (Zarr), `block_model_sgs_summary`, `sgs_realizations`, `sgs_summary`,
   `sgs_report`: simulación gaussiana secuencial (5.1).
 - `sgs_validation_*`, `sgs_validation_report`: validación de las realizaciones (5.2).
+- `block_class`, `grade_tonnage`, `grade_tonnage_summary`, `probability_tonnage`,
+  `resources_report`: clasificación y curvas tonelaje-ley con bandas (5.3).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -43,6 +45,9 @@ from pathlib import Path
 import dagster as dg
 from pandera.errors import SchemaErrors
 
+from minetwin.block_model.resources_io import REPORT_NAME as RESOURCES_REPORT_NAME
+from minetwin.block_model.resources_io import TABLES as RESOURCES_TABLES
+from minetwin.block_model.resources_io import write_resources
 from minetwin.config import find_project_root, load_composites_config, load_ingest_config
 from minetwin.drillholes.compositing_io import BALANCE_TABLE as COMPOSITE_BALANCE_TABLE
 from minetwin.drillholes.compositing_io import MAX_RELATIVE_ERROR, check_metal, write_composites
@@ -903,6 +908,51 @@ def simulation_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]
     )
 
 
+_RESOURCES_DEPS = [BLOCK_TABLE, COMPOSITE_DEFAULT_TABLE, "block_model_sgs"]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_RESOURCES_DEPS,
+                group_name="gold",
+                description="Clasificación y curvas tonelaje-ley con bandas (5.3).",
+            )
+            for name in RESOURCES_TABLES
+        ),
+        dg.AssetSpec(
+            "resources_report",
+            deps=_RESOURCES_DEPS,
+            group_name="reports",
+            description="Reporte de recursos (reports/recursos.md).",
+        ),
+    ]
+)
+def mineral_resources(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Densidad, categoría y toneladas / ley / onzas por realización (tarea 5.3)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_resources(paths.root_path())
+    frames = (result.blocks, result.curves, result.summary, result.probability)
+    for name, frame in zip(RESOURCES_TABLES, frames, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / RESOURCES_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="resources_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -923,4 +973,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     indicator_kriging,
     sequential_simulation,
     simulation_validation,
+    mineral_resources,
 ]

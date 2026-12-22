@@ -1,0 +1,22 @@
+# Densidad seca in situ por dominio de estimación (t/m³). Tarea 5.3, PLAN §4 y §6 M6.
+# Esquema: minetwin.config.DensitiesConfig (claves desconocidas = error).
+# TODO ES [SUPUESTO]: el dataset no trae densidades (decisión del usuario del 2026-12-16: usar
+# valores referenciales). Reemplazar por mediciones si aparecen. Toneladas y onzas son
+# proporcionales a estos valores.
+densities:
+  # [SUPUESTO sin fuente: brecha de clastos mixtos (mármol, skarn, intrusivo, sedimentos); algo
+  #  bajo sus componentes por la porosidad de la matriz.]
+  BX: 2.65
+  # [SUPUESTO sin fuente verificada: skarn con granate y piroxeno, más denso que la caja.]
+  SK: 3.00
+  # [SUPUESTO: mármol 2.67–2.75 (tabla de densidades de rocas de LibreTexts, "Density of Rocks and
+  #  Soils").]
+  MB: 2.70
+  # [SUPUESTO: diorita cuarcífera 2.62–2.96, promedio 2.79 (Field Geologists' Manual).]
+  QDP: 2.79
+  # [SUPUESTO: arenisca ~2.46 y lutita ~2.35 (tablas de referencia de Rocscience).]
+  CL: 2.40
+  # [SUPUESTO sin fuente: litología no registrada; promedio de la corteza superior.]
+  NR: 2.65
+# [SUPUESTO: error posible de estas densidades, para la sensibilidad del reporte.]
+sensitivity: 0.10
