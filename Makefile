@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer domains solids composites variography kriging validation ik web pipeline
+	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer domains solids composites variography kriging validation ik sgs web pipeline
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -103,6 +103,9 @@ validation:  ## Validación del modelo de bloques → data/03_gold/validation_* 
 
 ik:  ## Kriging de indicadores de la mediana → data/03_gold/{ik_*,block_model_ik}.parquet + reports/ik.md (requiere make kriging)
 	uv run python -m minetwin.geostats.ik_io
+
+sgs:  ## SGS por dominio (100 realizaciones) → data/03_gold/block_model_sgs.zarr + resúmenes + reports/sgs.md (requiere make kriging)
+	uv run python -m minetwin.geostats.sgs_io
 
 web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (requiere make viewer)
 	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
