@@ -484,6 +484,10 @@ def build_resources_report(
         f"{' × '.join(f'{v:g}' for v in r.panel_m)} m."
         for name, r in (("Medido", c.measured), ("Indicado", c.indicated))
     )
+    ounces = total[total["category"] == "Clasificado"].to_dict("records")[0]
+    half = (float(ounces["ounces_p90"]) - float(ounces["ounces_p10"])) / 2
+    middle = float(ounces["ounces_p50"])
+    band = f"±{100 * half / middle:.0f} %" if middle > 0 else "sin material"
     swing = f"±{100 * densities.sensitivity:.0f} %"
 
     sections = [
@@ -512,11 +516,11 @@ def build_resources_report(
         + "\n".join(_statement(total)),
         "### Clasificado, por dominio\n\n" + STATEMENT_HEADER + "\n".join(_statement(by_domain)),
         "## Qué no incluye la banda\n\n"
-        "La banda P10–P90 mide solo la variabilidad de la ley entre realizaciones, con todo lo "
-        "demás fijo. Se angosta mucho al sumar cientos de miles de bloques, y **no** es la "
-        f"incertidumbre total del inventario: faltan la densidad ({swing} supuesto, más que la "
-        "banda del total), la forma de los sólidos (la validación por plataformas acierta el "
-        "dominio en ~60 % de los metros, reports/solidos.md), el variograma, la distribución "
+        f"La banda P10–P90 ({band} en las onzas del total clasificado) mide solo la variabilidad "
+        "de la ley entre realizaciones, con todo lo demás fijo, y se angosta mucho al sumar "
+        "cientos de miles de bloques. **No** es la incertidumbre total del inventario, que es "
+        f"mayor: faltan la densidad ({swing} supuesto), la forma de los sólidos (la validación "
+        "por plataformas está en reports/solidos.md), el variograma, la distribución "
         "desagrupada de referencia y la dependencia entre dominios.",
         "## Qué limita la clasificación\n\n"
         "Porcentaje del tonelaje (sin ley de corte) que cumple cada criterio por separado.\n\n"

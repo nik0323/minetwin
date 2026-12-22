@@ -158,11 +158,15 @@ def test_report_states_assumptions_bands_and_limits() -> None:
     assert "Ejercicio académico" in text
     assert "sin pit ni economía" in text
     assert "independientes" in text
-    assert "**no** es la incertidumbre total" in text
+    assert "**No** es la incertidumbre total" in text
     assert "| TOTAL | Clasificado |" in text
     assert "| Medido | " in text
     assert "±30 %" in text
     assert "±10 %" in text
+    assert "en las onzas del total clasificado" in text
+    config_5 = resources_config()
+    nothing = build_resources_report(run(), config_5, DENSITIES, 5.0)
+    assert "sin material en las onzas" in nothing  # sin bloques sobre el corte no hay banda
 
 
 def _project(tmp_path: Path) -> Path:

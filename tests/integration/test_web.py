@@ -32,6 +32,7 @@ from tests.unit.test_kriging_io import composites as kriging_composites
 from tests.unit.test_kriging_io import config as kriging_config
 from tests.unit.test_kriging_io import declustering as kriging_declustering
 from tests.unit.test_kriging_io import models as kriging_models
+from tests.unit.test_resources_io import run as resources_run
 from tests.unit.test_sgs_io import run as sgs_run
 from tests.unit.test_sgs_validation_io import run as sgs_validation_run
 from tests.unit.test_validation_io import result as checked_result
@@ -95,6 +96,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "validation.yaml",
         "ik.yaml",
         "solids.yaml",
+        "resources.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -126,6 +128,10 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_parquet_atomic(kriging_composites(), gold / "composites_2m.parquet")
     write_parquet_atomic(ik_result().blocks, gold / "block_model_ik.parquet")
     write_parquet_atomic(sgs_result().block_stats, gold / "block_model_sgs_summary.parquet")
+    resources = resources_run()
+    write_parquet_atomic(resources.blocks, gold / "block_class.parquet")
+    write_parquet_atomic(resources.summary, gold / "grade_tonnage_summary.parquet")
+    write_parquet_atomic(resources.probability, gold / "probability_tonnage.parquet")
     simulated = sgs_validation_run()
     for name, frame in zip(
         SGS_VALIDATION_TABLES,
@@ -240,16 +246,27 @@ def test_viewer_draws_the_block_model_on_demand(project: Path) -> None:
     app = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not app.exception
     assert not any(n.startswith("Bloques") for n in _scene_names(app))  # oculto por defecto
-    app.select_slider(key="blocks").set_value(0.3).run()
+    app.selectbox(key="blocks").set_value("Ley OK").run()
+    app.select_slider(key="block_grade").set_value(0.3).run()
     assert not app.exception
     assert "Bloques OK ≥ 0.3 g/t" in _scene_names(app)
+    app.selectbox(key="blocks").set_value("Ley P90 (SGS)").run()
+    assert "Bloques P90 ≥ 0.3 g/t" in _scene_names(app)
+    app.selectbox(key="blocks").set_value("P(Au > corte)").run()
+    app.select_slider(key="block_probability").set_value(0.1).run()
+    assert not app.exception
+    assert "Bloques con P(Au > corte) ≥ 10 %" in _scene_names(app)
+    app.selectbox(key="blocks").set_value("Categoría").run()
+    app.select_slider(key="block_grade").set_value(0.0).run()
+    assert not app.exception
+    assert any(n.endswith("(OK ≥ 0 g/t)") for n in _scene_names(app))
 
 
 def test_viewer_without_block_model_has_no_block_control(project: Path) -> None:
     (project / "data" / "03_gold" / "block_model.parquet").unlink()
     app = AppTest.from_file(str(APP), default_timeout=60).run()
     assert not app.exception
-    assert all(s.key != "blocks" for s in app.select_slider)
+    assert all(s.key != "blocks" for s in app.selectbox)
 
 
 def test_domains_page_renders(project: Path) -> None:
@@ -314,10 +331,11 @@ def test_estimation_page_renders_and_switches(project: Path) -> None:
         "SGS P50",
         "SGS P90 − P10",
         "SGS P(Au > corte)",
+        "Categoría",
     ):
         app.selectbox(key="layer").set_value(layer).run()
         assert not app.exception
-    assert "Fracción de realizaciones" in _html(app)
+    assert "más claro = más confianza" in _html(app)
 
 
 def test_estimation_page_without_tables_explains_how_to_fix(project: Path) -> None:
@@ -397,6 +415,30 @@ def test_simulation_page_without_domains_says_so(project: Path) -> None:
     app.switch_page("views/simulacion.py").run()
     assert not app.exception
     assert "No hay dominios simulados" in app.info[0].value
+
+
+def test_resources_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/recursos.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Recursos"
+    assert len(app.get("plotly_chart")) == 4
+    assert DISCLAIMER in app.warning[0].value  # etiqueta obligatoria (PLAN §6 M6), arriba
+    assert DISCLAIMER in _main_html(app)
+    assert "P10–P90" in _html(app)
+    app.select_slider(key="cutoff").set_value(5.0).run()
+    assert not app.exception
+    assert "sin material sobre el corte" in _html(app)
+    app.pills(key="domain").set_value("A").run()
+    app.segmented_control(key="category").set_value("Medido + Indicado").run()
+    assert not app.exception
+
+
+def test_resources_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "grade_tonnage_summary.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/recursos.py").run()
+    assert "make resources" in app.error[0].value
 
 
 def test_project_page_renders(project: Path) -> None:

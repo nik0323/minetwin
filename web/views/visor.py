@@ -5,6 +5,7 @@ from typing import Final
 import streamlit as st
 import ui
 
+from minetwin.viz.block_model3d import BLOCK_LAYERS, BlockLayer
 from minetwin.viz.drillholes3d import (
     ColorBy,
     ViewerFilter,
@@ -16,7 +17,9 @@ from minetwin.viz.drillholes3d import (
 from minetwin.viz.solids import solids_help
 
 GRADE_STEPS: Final = (0.0, 0.1, 0.3, 0.5, 1.0, 3.0, 10.0)
-BLOCK_STEPS: Final = (None, 0.3, 0.5, 1.0, 3.0)
+BLOCK_GRADES: Final = (0.0, 0.3, 0.5, 1.0, 3.0)
+BLOCK_PROBABILITIES: Final = (0.1, 0.3, 0.5, 0.7, 0.9)
+HIDDEN: Final = "Oculto"
 COLOR_MODES: Final[dict[str, ColorBy]] = {"Ley de Au": "au", "Dominio": "domain"}
 FRAMES: Final = ("Núcleo", "Todo")
 
@@ -73,19 +76,37 @@ with st.sidebar:
         if available_solids
         else []
     )
-    block_cutoff = (
-        st.select_slider(
-            "Modelo de bloques (OK)",
-            options=BLOCK_STEPS,
-            value=None,
-            format_func=lambda v: "oculto" if v is None else f"≥ {v:g} g/t",
+    block_layer: BlockLayer | None = None
+    block_threshold = 0.0
+    if block_layers := ui.block_layers(root, blocks_version):
+        block_labels = {BLOCK_LAYERS[key]: key for key in block_layers}
+        chosen_label = st.selectbox(
+            "Modelo de bloques",
+            [HIDDEN, *block_labels],
             key="blocks",
-            help="Celdas de 20 m cuya ley media OK (bloques de la tarea 4.2) alcanza el corte. "
-            "Es solo visual: medias y volúmenes salen de los bloques.",
+            help="Celdas de 20 m con la media de sus bloques de 10 × 10 × 5 m. Es solo visual: "
+            "toneladas y leyes salen de los bloques. P10, P50 y P90 son percentiles entre las "
+            "realizaciones de la simulación.",
         )
-        if blocks_version
-        else None
-    )
+        block_layer = block_labels.get(chosen_label)
+        if block_layer == "sgs_prob":
+            block_threshold = st.select_slider(
+                f"Probabilidad mínima de superar {cutoff:g} g/t",
+                options=BLOCK_PROBABILITIES,
+                value=0.5,
+                format_func=lambda v: f"{100 * v:.0f} %",
+                key="block_probability",
+            )
+        elif block_layer is not None:
+            block_threshold = st.select_slider(
+                "Ley OK mínima de los bloques"
+                if block_layer == "category"
+                else "Ley mínima de los bloques",
+                options=BLOCK_GRADES,
+                value=0.5,
+                format_func=lambda v: "todas" if v == 0 else f"{v:g} g/t",
+                key="block_grade",
+            )
     min_au = st.select_slider(
         "Ley mínima de Au",
         options=GRADE_STEPS,
@@ -110,7 +131,8 @@ st.html(
     f'<p class="mt-lede">{len(data.collars)} sondajes de un proyecto aurífero con firma Au-Ag-As, '
     "desurveyados por curvatura mínima. Gira la escena con el mouse, acerca con la rueda y pasa "
     "sobre un tramo para ver su ley, profundidad y dominio. Los sólidos muestran los dominios de "
-    "estimación modelados entre sondajes y el modelo de bloques, la ley estimada por kriging.</p>"
+    "estimación modelados entre sondajes; el modelo de bloques, la ley estimada y su "
+    "incertidumbre.</p>"
 )
 
 figure = ui.scene_figure(
@@ -122,7 +144,8 @@ figure = ui.scene_figure(
     frame != FRAMES[1],
     tuple(d for d in available_solids if d in (solid_choice or ())),
     solids_version,
-    None if block_cutoff is None else float(block_cutoff),
+    block_layer,
+    float(block_threshold),
     blocks_version,
 )
 st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="scene")

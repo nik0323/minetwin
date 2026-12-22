@@ -15,6 +15,7 @@ import streamlit as st
 from minetwin.config import (
     DomainsConfig,
     KrigingConfig,
+    ResourcesConfig,
     VariographyConfig,
     find_project_root,
     load_composites_config,
@@ -22,11 +23,17 @@ from minetwin.config import (
     load_domains_config,
     load_kriging_config,
     load_project_config,
+    load_resources_config,
     load_silver_config,
     load_solids_config,
     load_variography_config,
 )
-from minetwin.viz.block_model3d import block_trace, parent_cells
+from minetwin.viz.block_model3d import (
+    BlockLayer,
+    available_block_layers,
+    block_traces,
+    parent_cells,
+)
 from minetwin.viz.domains import load_domain_tables
 from minetwin.viz.drillholes3d import (
     ColorBy,
@@ -36,6 +43,7 @@ from minetwin.viz.drillholes3d import (
     focus_bounds,
 )
 from minetwin.viz.estimation import estimation_stamp, load_estimation
+from minetwin.viz.resources import load_resources, resources_stamp
 from minetwin.viz.simulation import load_simulation, simulation_stamp
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
 from minetwin.viz.validation import load_validation, validation_stamp
@@ -115,7 +123,8 @@ def scene_figure(
     focus: bool,
     solid_domains: tuple[str, ...] = (),
     solids_version: float = 0.0,
-    block_cutoff_gpt: float | None = None,
+    block_layer: BlockLayer | None = None,
+    block_threshold: float = 0.0,
     blocks_version: float = 0.0,
 ) -> go.Figure:
     """Escena 3D en caché por filtros y sólidos (no se copia: la figura no se modifica después)."""
@@ -129,8 +138,9 @@ def scene_figure(
     bounds = focus_bounds(data.collars, data.traces) if focus else None
     colors = estimation_colors(domains_config(root), data.colors)
     layers = solid_traces(solids(root, solids_version), solid_domains, colors)
-    if block_cutoff_gpt is not None:
-        layers = [*layers, block_trace(block_cells(root, blocks_version), block_cutoff_gpt)]
+    if block_layer is not None:
+        cells = block_cells(root, blocks_version)
+        layers = [*layers, *block_traces(cells, block_layer, block_threshold)]
     return drillhole_figure(
         selected, data.traces, data.collars, color_by, data.colors, bounds, layers
     )
@@ -164,7 +174,7 @@ def variography_config(root: str) -> VariographyConfig:
 
 @st.cache_data(max_entries=2, show_spinner="Agrupando el modelo de bloques…")
 def block_cells(root: str, version: float) -> pd.DataFrame:
-    """Bloques OK agrupados en las celdas de los sólidos, para el visor 3D (caché por versión)."""
+    """Bloques agrupados en las celdas de los sólidos, para el visor 3D (caché por versión)."""
     base = Path(root)
     cell_m = load_solids_config(base / "configs" / "solids.yaml").cell_m
     size = kriging_config(root).block_size_m
@@ -172,8 +182,13 @@ def block_cells(root: str, version: float) -> pd.DataFrame:
     return parent_cells(estimation_tables(root, version)["blocks"], factor)
 
 
+def block_layers(root: str, version: float) -> list[BlockLayer]:
+    """Propiedades de los bloques disponibles para el visor (vacío sin modelo de bloques)."""
+    return available_block_layers(estimation_tables(root, version)["blocks"]) if version else []
+
+
 def estimation_version(root: str) -> float:
-    """Versión del modelo de bloques en disco: cambia al correr `make kriging`."""
+    """Versión del modelo de bloques y sus capas (IK, SGS, categorías) en disco."""
     return estimation_stamp(_gold(root))
 
 
@@ -214,6 +229,24 @@ def simulation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
     """Tablas de la validación de la SGS, en caché por raíz y versión."""
     del version  # solo forma parte de la clave de la caché
     return load_simulation(_gold(root))
+
+
+@st.cache_data
+def resources_config(root: str) -> ResourcesConfig:
+    """`configs/resources.yaml`."""
+    return load_resources_config(Path(root) / "configs" / "resources.yaml")
+
+
+def resources_version(root: str) -> float:
+    """Versión de los recursos en disco: cambia al correr `make resources`."""
+    return resources_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando recursos…")
+def resources_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Curvas tonelaje-ley y tonelaje por certeza, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    return load_resources(_gold(root))
 
 
 @st.cache_data
