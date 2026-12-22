@@ -15,21 +15,24 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+from minetwin.block_model.resources_io import CLASS_TABLE
 from minetwin.geostats.ik_io import BLOCK_TABLE as IK_TABLE
 from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE
 from minetwin.geostats.sgs_io import BLOCK_TABLE as SGS_TABLE
 from minetwin.viz.theme import (
     AU_RANGE_GPT,
     BASALT,
+    CATEGORY_COLORS,
     LOGSHEET,
     PENCIL,
+    SEQUENTIAL_COLORSCALE,
     grade_colorscale,
     plotly_template,
 )
 
 View = Literal["plan", "ns", "ew"]
 Layer = Literal[
-    "ok", "sk", "std", "efficiency", "etype", "prob", "sgs_p50", "sgs_range", "sgs_prob"
+    "ok", "sk", "std", "efficiency", "etype", "prob", "sgs_p50", "sgs_range", "sgs_prob", "category"
 ]
 
 
@@ -69,21 +72,16 @@ LAYERS: Final[dict[Layer, str]] = {
     "sgs_p50": "SGS P50",
     "sgs_range": "SGS P90 − P10",
     "sgs_prob": "SGS P(Au > corte)",
+    "category": "Categoría",
 }
 IK_LAYERS: Final[tuple[Layer, ...]] = ("etype", "prob")
 """Capas del kriging de indicadores (4.4): solo si existe `block_model_ik`."""
 SGS_LAYERS: Final[tuple[Layer, ...]] = ("sgs_p50", "sgs_range", "sgs_prob")
 """Capas de la simulación (5.1): solo si existe `block_model_sgs_summary`."""
+CLASS_LAYERS: Final[tuple[Layer, ...]] = ("category",)
+"""Capas de la clasificación (5.3): solo si existe `block_class`."""
 GRADE_LAYERS: Final[tuple[Layer, ...]] = ("ok", "sk", "etype", "sgs_p50")
 PROBABILITY_LAYERS: Final[tuple[Layer, ...]] = ("prob", "sgs_prob")
-STD_COLORSCALE: Final = (
-    (0.0, "#26323A"),
-    (0.35, "#2A5B8C"),
-    (0.7, "#338CED"),
-    (1.0, "#A9D0FA"),
-)
-"""Rampa secuencial de un tono (azul de la paleta categórica, slot 1) para la desviación estándar:
-oscura (se funde con el fondo) donde la incertidumbre es baja."""
 EFFICIENCY_COLORSCALE: Final = ((0.0, "#EB6263"), (0.5, "#383838"), (1.0, "#338CED"))
 """Divergente rojo ↔ azul con gris neutro en 0: negativa (extrapolación) en rojo."""
 EFFICIENCY_RANGE: Final = (-1.0, 1.0)
@@ -92,16 +90,19 @@ COMPOSITE_COLUMNS: Final = ("hole_id", "depth_from", "domain", "x_mid", "y_mid",
 
 
 def estimation_stamp(gold_dir: Path) -> float:
-    """Marca de versión del modelo de bloques para la caché de la web.
+    """Marca de versión del modelo de bloques y de sus capas opcionales, para la caché de la web.
 
     Args:
         gold_dir: `data/03_gold/`.
 
     Returns:
-        Fecha de modificación de `block_model.parquet` (s desde la época); 0 si no existe.
+        Fecha de modificación más reciente entre `block_model`, IK, SGS y clasificación (s desde
+        la época); 0 si no existe `block_model.parquet`.
     """
-    path = gold_dir / f"{BLOCK_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
+    paths = [gold_dir / f"{t}.parquet" for t in (BLOCK_TABLE, IK_TABLE, SGS_TABLE, CLASS_TABLE)]
+    if not paths[0].is_file():
+        return 0.0
+    return max(path.stat().st_mtime for path in paths if path.is_file())
 
 
 def load_estimation(
@@ -117,7 +118,8 @@ def load_estimation(
     Returns:
         `blocks` (con el E-type y la probabilidad sobre el corte del IK si existe
         `block_model_ik`, y P10 / P50 / P90 y probabilidad de la SGS con prefijo `sgs_` si existe
-        `block_model_sgs_summary`), `summary` y `composites` (estimables con ley; `grade`).
+        `block_model_sgs_summary`, y la categoría si existe `block_class`), `summary` y
+        `composites` (estimables con ley; `grade`).
 
     Raises:
         FileNotFoundError: si falta alguna tabla.
@@ -147,6 +149,10 @@ def load_estimation(
             }
         )
         blocks = blocks.merge(sgs, on=["i", "j", "k"], how="left")
+    class_path = gold_dir / f"{CLASS_TABLE}.parquet"
+    if class_path.is_file():  # categoría de recursos (5.3), opcional
+        category = pd.read_parquet(class_path, columns=["i", "j", "k", "category"])
+        blocks = blocks.merge(category, on=["i", "j", "k"], how="left")
     return {
         "blocks": blocks,
         "summary": pd.read_parquet(paths["summary"]),
@@ -181,14 +187,16 @@ def _grade_column(blocks: pd.DataFrame, method: str) -> str:
 
 
 def available_layers(blocks: pd.DataFrame) -> list[Layer]:
-    """Capas que se pueden mostrar: las del IK solo si el modelo las trae."""
-    has_ik = "prob_above_cutoff" in blocks.columns
-    has_sgs = "sgs_p50" in blocks.columns
-    return [
-        layer
-        for layer in LAYERS
-        if (has_ik or layer not in IK_LAYERS) and (has_sgs or layer not in SGS_LAYERS)
-    ]
+    """Capas que se pueden mostrar: las opcionales (IK, SGS, categoría) solo si están."""
+    hidden: set[Layer] = set()
+    for column, layers in (
+        ("prob_above_cutoff", IK_LAYERS),
+        ("sgs_p50", SGS_LAYERS),
+        ("category", CLASS_LAYERS),
+    ):
+        if column not in blocks.columns:
+            hidden |= set(layers)
+    return [layer for layer in LAYERS if layer not in hidden]
 
 
 def layer_values(blocks: pd.DataFrame, layer: Layer) -> np.ndarray:
@@ -202,8 +210,12 @@ def layer_values(blocks: pd.DataFrame, layer: Layer) -> np.ndarray:
         Ley en log10 de g/t recortada a `AU_RANGE_GPT` (`ok`, `sk`, `etype`), desviación
         estándar del OK en g/t (`std`), eficiencia (`efficiency`) o probabilidad de superar la
         ley de corte (`prob`); P50 de la SGS como ley, su rango P90 − P10 en g/t y su
-        probabilidad sobre la ley de corte (`sgs_*`).
+        probabilidad sobre la ley de corte (`sgs_*`); o el índice de la categoría en
+        `CATEGORY_COLORS` (`category`).
     """
+    if layer == "category":
+        codes = {name: float(k) for k, name in enumerate(CATEGORY_COLORS)}
+        return blocks["category"].map(codes).to_numpy(dtype=np.float64)
     if layer == "etype":
         column = next(c for c in blocks.columns if c.endswith("_ik_etype"))
         return grade_color(blocks[column].to_numpy(dtype=np.float64) / 1000.0)
@@ -238,7 +250,11 @@ def _colorbar(layer: Layer) -> dict[str, object]:
         "tickfont": {"color": PENCIL},
         "title": {"side": "right", "font": {"color": PENCIL}},
     }
-    if layer in GRADE_LAYERS:
+    if layer == "category":
+        base["tickvals"] = list(range(len(CATEGORY_COLORS)))
+        base["ticktext"] = list(CATEGORY_COLORS)
+        base["title"] = {"text": "", "side": "right"}
+    elif layer in GRADE_LAYERS:
         base["tickvals"] = [float(np.log10(t)) for t in GRADE_TICKS_GPT]
         base["ticktext"] = [f"{t:g}" for t in GRADE_TICKS_GPT]
         base["title"] = {"text": "Au (g/t)", "side": "right", "font": {"color": PENCIL}}
@@ -254,8 +270,16 @@ def _colorbar(layer: Layer) -> dict[str, object]:
 
 
 def _scale(layer: Layer, values: np.ndarray) -> dict[str, object]:
+    if layer == "category":  # un tramo plano por categoría
+        n = len(CATEGORY_COLORS)
+        steps = [
+            [edge / n, color]
+            for k, color in enumerate(CATEGORY_COLORS.values())
+            for edge in (k, k + 1)
+        ]
+        return {"colorscale": steps, "zmin": -0.5, "zmax": n - 0.5}
     if layer in PROBABILITY_LAYERS:
-        return {"colorscale": [list(p) for p in STD_COLORSCALE], "zmin": 0.0, "zmax": 1.0}
+        return {"colorscale": [list(p) for p in SEQUENTIAL_COLORSCALE], "zmin": 0.0, "zmax": 1.0}
     if layer in GRADE_LAYERS:
         low, high = AU_RANGE_GPT
         return {
@@ -266,7 +290,7 @@ def _scale(layer: Layer, values: np.ndarray) -> dict[str, object]:
     if layer in ("std", "sgs_range"):
         finite = values[np.isfinite(values)]
         top = float(np.quantile(finite, 0.98)) if finite.size else 1.0
-        return {"colorscale": [list(p) for p in STD_COLORSCALE], "zmin": 0.0, "zmax": top}
+        return {"colorscale": [list(p) for p in SEQUENTIAL_COLORSCALE], "zmin": 0.0, "zmax": top}
     low, high = EFFICIENCY_RANGE
     return {"colorscale": [list(p) for p in EFFICIENCY_COLORSCALE], "zmin": low, "zmax": high}
 

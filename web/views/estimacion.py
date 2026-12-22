@@ -100,6 +100,8 @@ notes = {
     "sgs_p50": "Mediana de las realizaciones de la simulación gaussiana secuencial.",
     "sgs_range": "Ancho de la incertidumbre del bloque entre realizaciones (P90 − P10, g/t): más "
     "claro = más incierto.",
+    "category": "Categoría por distancia a los sondajes, sondajes usados e incertidumbre de la "
+    "simulación; más claro = más confianza. Criterios en la página Recursos.",
     "sgs_prob": f"Fracción de realizaciones en que el bloque supera la ley de corte "
     f"({ui.cutoff_gpt(root):g} g/t).",
 }

@@ -48,6 +48,23 @@ DOMAIN_PALETTE: Final = (
 """Paleta categórica de referencia (pasos de modo oscuro), en orden fijo."""
 
 
+SEQUENTIAL_COLORSCALE: Final = (
+    (0.0, "#26323A"),
+    (0.35, "#2A5B8C"),
+    (0.7, "#338CED"),
+    (1.0, "#A9D0FA"),
+)
+"""Rampa secuencial de un tono (azul de la paleta categórica, slot 1): lo bajo se funde con el
+fondo. Para desviaciones, rangos y probabilidades."""
+CATEGORY_COLORS: Final = {
+    "Medido": "#BFDCFB",
+    "Indicado": "#338CED",
+    "Inferido": "#2B5F93",
+    "Sin clasificar": "#3F4A4F",
+}
+"""Categorías de recursos: rampa ordenada de un tono (azul), más clara = más confianza."""
+
+
 def grade_colorscale() -> list[tuple[float, str]]:
     """Escala de color de la ley de Au para Plotly (posiciones 0–1 equiespaciadas).
 

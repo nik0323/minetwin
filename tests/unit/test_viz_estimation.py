@@ -1,5 +1,6 @@
 """Pruebas de las figuras del modelo de bloques (`minetwin.viz.estimation`)."""
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -20,8 +21,10 @@ from minetwin.viz.estimation import (
     slice_figure,
     slice_levels,
 )
+from minetwin.viz.theme import CATEGORY_COLORS
 from tests.unit.test_ik_io import run as ik_run
 from tests.unit.test_kriging_io import cells, composites, config, declustering, models
+from tests.unit.test_resources_io import run as resources_run
 from tests.unit.test_sgs_io import run as sgs_run
 
 SIZE = (10.0, 10.0, 5.0)
@@ -39,6 +42,7 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
     composites().to_parquet(folder / "composites_2m.parquet")
     ik_run().blocks.to_parquet(folder / "block_model_ik.parquet")
     sgs_run().block_stats.to_parquet(folder / "block_model_sgs_summary.parquet")
+    resources_run().blocks.to_parquet(folder / "block_class.parquet")
     return folder
 
 
@@ -73,6 +77,27 @@ def test_ik_layers_appear_only_with_the_ik_table(gold: Path, tmp_path: Path) -> 
     np.testing.assert_allclose(
         layer_values(a, "sgs_p50"), grade_color(a["sgs_p50"].to_numpy() / 1000)
     )
+
+
+def test_category_layer_uses_one_flat_color_per_category(gold: Path) -> None:
+    data = load_estimation(gold, "composites_2m", "au_ppb_cap")
+    a = data["blocks"][data["blocks"]["domain"] == "A"]
+    codes = layer_values(a, "category")
+    names = list(CATEGORY_COLORS)
+    assert [names[int(c)] for c in codes] == list(a["category"])
+    index = int(slice_levels(data["blocks"], "plan")["index"].iloc[0])
+    fig = slice_figure(data["blocks"], data["composites"], "plan", index, "category", SIZE)
+    assert list(fig.data[0].colorbar.ticktext) == names
+    assert fig.data[0].zmin == -0.5
+    assert len(fig.data[0].colorscale) == 2 * len(names)
+
+
+def test_stamp_changes_when_an_optional_layer_is_rebuilt(gold: Path, tmp_path: Path) -> None:
+    for name in ("block_model", "block_class"):
+        (tmp_path / f"{name}.parquet").write_bytes((gold / f"{name}.parquet").read_bytes())
+    before = estimation_stamp(tmp_path)
+    os.utime(tmp_path / "block_class.parquet", (before + 60, before + 60))
+    assert estimation_stamp(tmp_path) == pytest.approx(before + 60)
 
 
 def test_slice_levels_list_only_slices_with_estimates(gold: Path) -> None:

@@ -4,7 +4,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from minetwin.viz.block_model3d import block_trace, parent_cells
+from minetwin.viz.block_model3d import (
+    BLOCK_LAYERS,
+    available_block_layers,
+    block_traces,
+    parent_cells,
+)
+from minetwin.viz.theme import CATEGORY_COLORS
 
 
 def blocks() -> pd.DataFrame:
@@ -22,23 +28,76 @@ def blocks() -> pd.DataFrame:
     return frame
 
 
+def full_blocks() -> pd.DataFrame:
+    """Los mismos bloques con las propiedades de la SGS y la categoría."""
+    frame = blocks()
+    grade = frame["au_ppb_ok"]
+    category = np.where(frame["domain"] == "A", "Indicado", "Inferido").astype(object)
+    category[:3] = "Medido"  # minoría dentro de la celda A
+    return frame.assign(
+        sgs_p10=grade * 0.5,
+        sgs_p50=grade * 0.9,
+        sgs_p90=grade * 2,
+        sgs_prob_above_cutoff=np.where(frame["domain"] == "A", 0.8, 0.1),
+        category=category,
+    )
+
+
 def test_parent_cells_average_the_estimated_blocks() -> None:
     cells = parent_cells(blocks(), (2, 2, 4))
-    assert list(cells.columns) == ["x", "y", "z", "domain", "au_gpt", "blocks"]
+    assert list(cells.columns) == ["x", "y", "z", "domain", "blocks", "ok"]
     assert len(cells) == 2
     a = cells[cells["domain"] == "A"].iloc[0]
     assert a["blocks"] == 15  # uno sin estimar
-    assert a["au_gpt"] == pytest.approx((14 * 2000.0 + 1000.0) / 15 / 1000)
+    assert a["ok"] == pytest.approx((14 * 2000.0 + 1000.0) / 15 / 1000)
     assert a["x"] == pytest.approx(5.0)
     assert a["z"] == pytest.approx(7.5)
 
 
-def test_block_trace_keeps_cells_at_or_above_the_cutoff() -> None:
-    cells = parent_cells(blocks(), (2, 2, 4))
-    trace = block_trace(cells, cutoff_gpt=0.5)
+def test_layers_follow_the_available_columns() -> None:
+    assert available_block_layers(blocks()) == ["ok"]
+    assert available_block_layers(full_blocks()) == list(BLOCK_LAYERS)
+
+
+def test_parent_cells_carry_uncertainty_and_the_most_frequent_category() -> None:
+    cells = parent_cells(full_blocks(), (2, 2, 4)).set_index("domain")
+    assert cells.loc["A", "category"] == "Indicado"
+    assert cells.loc["B", "category"] == "Inferido"
+    assert cells.loc["A", "sgs_prob"] == pytest.approx(0.8)
+    np.testing.assert_allclose(cells["sgs_p10"], cells["ok"] * 0.5)
+    np.testing.assert_allclose(cells["sgs_p90"], cells["ok"] * 2)
+
+
+def test_grade_traces_keep_cells_at_or_above_the_threshold() -> None:
+    cells = parent_cells(full_blocks(), (2, 2, 4))
+    (trace,) = block_traces(cells, "ok", 0.5)
     assert trace.type == "scatter3d"
     assert len(trace.x) == 1
     assert trace.marker.symbol == "square"
-    assert "≥ 0.5 g/t" in trace.name
-    none = block_trace(cells, cutoff_gpt=50.0)
-    assert len(none.x) == 0
+    assert trace.name == "Bloques OK ≥ 0.5 g/t"
+    assert "P90 %{customdata[4]:.2f}" in trace.hovertemplate
+    assert len(trace.customdata[0]) == 7
+    (p10,) = block_traces(cells, "sgs_p10", 1.5)
+    assert p10.name == "Bloques P10 ≥ 1.5 g/t"
+    assert len(p10.x) == 0  # el P10 de la celda rica es ~1 g/t
+    assert len(block_traces(cells, "sgs_p90", 1.5)[0].x) == 1
+
+
+def test_probability_and_category_traces() -> None:
+    cells = parent_cells(full_blocks(), (2, 2, 4))
+    (prob,) = block_traces(cells, "sgs_prob", 0.5)
+    assert len(prob.x) == 1
+    assert "50 %" in prob.name
+    assert prob.marker.cmax == 1.0
+    everything = block_traces(cells, "category", 0.0)
+    assert [t.marker.color for t in everything] == [
+        CATEGORY_COLORS["Indicado"],
+        CATEGORY_COLORS["Inferido"],
+    ]
+    assert len(block_traces(cells, "category", 0.5)) == 1
+
+
+def test_hover_only_mentions_available_properties() -> None:
+    (trace,) = block_traces(parent_cells(blocks(), (2, 2, 4)), "ok", 0.0)
+    assert "P10" not in trace.hovertemplate
+    assert len(trace.customdata[0]) == 2
