@@ -429,6 +429,7 @@ def test_resources_page_renders_and_switches(project: Path) -> None:
     app.select_slider(key="cutoff").set_value(5.0).run()
     assert not app.exception
     assert "sin material sobre el corte" in _html(app)
+    assert "Ningún bloque sobre el corte llega a Medido ni a Indicado" in _html(app)
     app.pills(key="domain").set_value("A").run()
     app.segmented_control(key="category").set_value("Medido + Indicado").run()
     assert not app.exception

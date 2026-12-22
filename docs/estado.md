@@ -534,7 +534,9 @@
   y onzas P10/P50/P90, curvas con bandas, certeza de superar el corte), capa "Categoría" en
   Estimación y, en el visor 3D, elección de la propiedad de los bloques (OK, P10, P50, P90,
   probabilidad, categoría). Con esto se cumple el DoD de la Fase 5. Capturas
-  `docs/img/recursos.png` y `docs/img/visor-probabilidad.png`. @@TESTS@@
+  `docs/img/recursos.png` y `docs/img/visor-probabilidad.png`. 947 tests,
+  cobertura 100 %; `make pipeline` RUN_SUCCESS (ahora con 2 pasos a la vez como máximo: con más,
+  IK y SGS juntas dejaban ~1 GB libre en un equipo de 16 GB).
 - **Resultados de la 5.3** (sobre 0.5 g/t, bloques clasificados, P50 y P10–P90):
   - 104.9 Mt (102.3–107.3) a 1.61 g/t (1.57–1.67), 5 436 koz (5 205–5 757). OK: 114.5 Mt a
     1.34 g/t, 4 943 koz. Fuera quedan 30 Mt sin clasificar (a más de 50 m de un sondaje) y 5 954

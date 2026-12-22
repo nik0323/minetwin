@@ -138,6 +138,13 @@ st.html(
     f"{indicated.min_holes} sondajes y ±{100 * indicated.max_error:.0f} % en un año. Inferido "
     f"llega a {criteria.inferred_max_distance_m:g} m del sondaje más cercano.</p>"
 )
+empty = [n for n in ("Medido", "Indicado") if float(rows[n]["tonnes_mean"]) == 0]
+if empty:
+    st.html(
+        f'<p class="mt-hole"><strong>Ningún bloque sobre el corte llega a {" ni a ".join(empty)}'
+        "</strong> con estos criterios. El reporte muestra cuál los limita y qué pasaría con más "
+        "tolerancia.</p>"
+    )
 table = pd.DataFrame(
     [
         {"category": name}
@@ -153,6 +160,7 @@ formats = {"tonnes": ("Mt", "%.1f"), "grade_gpt": ("g/t", "%.2f"), "ounces": ("k
 st.dataframe(
     table,
     hide_index=True,
+    placeholder="—",
     width="stretch",
     column_config={"category": "Categoría"}
     | {
