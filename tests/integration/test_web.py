@@ -434,6 +434,16 @@ def test_resources_page_renders_and_switches(project: Path) -> None:
     assert not app.exception
 
 
+def test_resources_page_without_simulated_blocks_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    table = pd.read_parquet(gold / "grade_tonnage_summary.parquet")
+    table.iloc[0:0].to_parquet(gold / "grade_tonnage_summary.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/recursos.py").run()
+    assert not app.exception
+    assert "No hay bloques simulados" in app.info[0].value
+
+
 def test_resources_page_without_tables_explains_how_to_fix(project: Path) -> None:
     (project / "data" / "03_gold" / "grade_tonnage_summary.parquet").unlink()
     app = AppTest.from_file(str(APP), default_timeout=60)

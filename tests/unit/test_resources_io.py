@@ -178,13 +178,30 @@ def test_blocks_without_simulation_are_reported_apart() -> None:
     assert "16 bloques del modelo" in text
 
 
+def test_without_simulated_blocks_tables_are_empty_with_columns() -> None:
+    """Un proyecto sin variogramas no rompe el pipeline: igual que kriging, IK y SGS."""
+    out = build_resources(
+        block_model(),
+        np.full_like(sgs_run().values, np.nan),
+        composites(),
+        config(),
+        DENSITIES,
+        resources_config(),
+        CUTOFF_GPT,
+    )
+    assert out.blocks.empty
+    assert list(out.blocks.columns) == list(CLASS_COLUMNS)
+    assert list(out.summary.columns) == list(SUMMARY_COLUMNS)
+    assert out.excluded["blocks"].sum() == len(block_model())
+    text = build_resources_report(out, resources_config(), DENSITIES, CUTOFF_GPT)
+    assert "No hay bloques simulados" in text
+
+
 def test_build_resources_rejects_inconsistent_inputs() -> None:
     blocks, sims = block_model(), sgs_run().values
     args = (composites(), config(), DENSITIES, resources_config(), CUTOFF_GPT)
     with pytest.raises(ValueError, match="no corresponden"):
         build_resources(blocks, sims[:-1], *args)
-    with pytest.raises(ValueError, match="no hay bloques"):
-        build_resources(blocks, np.full_like(sims, np.nan), *args)
     stale = blocks.assign(au_ppb_ok=blocks["au_ppb_ok"].where(blocks.index > 0))
     with pytest.raises(ValueError, match="sin kriging"):
         build_resources(stale, sims, *args)
@@ -238,6 +255,20 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
         assert (gold / f"{name}.parquet").is_file()
     assert len(pd.read_parquet(gold / "block_class.parquet")) == 64
     assert (tmp_path / "reports" / REPORT_NAME).is_file()
+
+
+def test_main_without_simulated_blocks_still_writes_everything(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gold = _project(tmp_path)
+    block_model().to_parquet(gold / "block_model.parquet")
+    composites().to_parquet(gold / "composites_2m.parquet")
+    nothing = replace(sgs_run(), values=np.full_like(sgs_run().values, np.nan))
+    write_zarr(to_dataset(nothing, "au_ppb_sgs"), gold / ZARR_NAME)
+    assert main(["--root", str(tmp_path)]) == 0
+    assert "sin bloques simulados" in capsys.readouterr().out
+    for name in TABLES:
+        assert pd.read_parquet(gold / f"{name}.parquet").empty
 
 
 def test_main_rejects_realizations_of_another_model(

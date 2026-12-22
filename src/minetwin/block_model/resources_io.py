@@ -169,17 +169,15 @@ def build_resources(
         cutoff_gpt: ley de corte del proyecto (g/t), para la sensibilidad.
 
     Returns:
-        Tablas de recursos.
+        Tablas de recursos; sin bloques simulados, vacías con sus columnas (salvo `excluded`).
 
     Raises:
-        ValueError: si las realizaciones no corresponden a los bloques, no hay bloques simulados,
-            alguno no tiene kriging o falta la densidad de un dominio.
+        ValueError: si las realizaciones no corresponden a los bloques, alguno simulado no tiene
+            kriging o falta la densidad de un dominio.
     """
     if len(simulated) != len(blocks):
         raise ValueError("las realizaciones no corresponden a block_model: corre `make sgs`")
     done = np.isfinite(simulated).all(axis=1)
-    if not done.any():
-        raise ValueError("no hay bloques simulados: corre `make sgs`")
     names = blocks["domain"].astype(str)
     missing = sorted(set(names) - set(densities.densities))
     if missing:
@@ -188,6 +186,13 @@ def build_resources(
     if blocks.loc[done, ok_column].isna().any():
         raise ValueError("hay bloques simulados sin kriging: corre `make sgs` tras `make kriging`")
     block_m3 = float(np.prod(kriging.block_size_m))
+    excluded = names[~done].value_counts().sort_index().rename("blocks").reset_index()
+    excluded["tonnes"] = [
+        n * block_m3 * densities.densities[d]
+        for d, n in zip(excluded["domain"], excluded["blocks"], strict=True)
+    ]
+    if not done.any():
+        return _empty(excluded)
     b = blocks[done].reset_index(drop=True)
     values = simulated[done]
     domains = sorted(names[done].unique())
@@ -225,12 +230,7 @@ def build_resources(
     n_cat = len(CATEGORIES)
     groups = domain_code * n_cat + category
     n_groups = len(domains) * n_cat
-    gpt = values.astype(np.float64) / 1000.0
-    excluded = names[~done].value_counts().sort_index().rename("blocks").reset_index()
-    excluded["tonnes"] = [
-        n * block_m3 * densities.densities[d]
-        for d, n in zip(excluded["domain"], excluded["blocks"], strict=True)
-    ]
+    gpt = values / np.float32(1000)  # float32: 100 realizaciones de ~760 mil bloques
     curves, summary = _tables(
         domains,
         cutoffs,
@@ -255,6 +255,19 @@ def build_resources(
         _probability(domains, groups, tonnes, (gpt >= cutoff_gpt).mean(axis=1)),
         _criteria(spacing, holes, errors, tonnes, config),
         _sensitivity(spacing, nearest, holes, errors, tonnes, gpt, cutoff_gpt, config),
+        excluded,
+    )
+
+
+def _empty(excluded: pd.DataFrame) -> ResourcesResult:
+    """Resultado sin bloques simulados (p. ej. ningún dominio con variograma)."""
+    return ResourcesResult(
+        pd.DataFrame(columns=list(CLASS_COLUMNS)),
+        pd.DataFrame(columns=list(CURVES_COLUMNS)),
+        pd.DataFrame(columns=list(SUMMARY_COLUMNS)),
+        pd.DataFrame(columns=list(PROBABILITY_COLUMNS)),
+        pd.DataFrame(columns=["category", "criterion", "fraction"]),
+        pd.DataFrame(columns=["max_error", "category", "tonnes"]),
         excluded,
     )
 
@@ -476,6 +489,12 @@ def build_resources_report(
     Returns:
         Texto de `reports/recursos.md`.
     """
+    if result.blocks.empty:
+        return (
+            "# Clasificación y curvas tonelaje-ley (tarea 5.3)\n\n"
+            f"> {DISCLAIMER}.\n\n"
+            "No hay bloques simulados: ningún dominio tiene variograma y muestras suficientes.\n"
+        )
     c = config.classification
     at_cutoff = result.summary[np.isclose(result.summary["cutoff_gpt"], cutoff_gpt)]
     total = at_cutoff[at_cutoff["domain"] == TOTAL]
@@ -658,6 +677,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    if result.blocks.empty:
+        print(f"recursos: sin bloques simulados; reporte en reports/{REPORT_NAME}")
+        return 0
     share = result.blocks.groupby("category")["tonnes"].sum() / result.blocks["tonnes"].sum()
     listed = ", ".join(f"{c} {100 * float(share.get(c, 0.0)):.1f} %" for c in CATEGORIES)
     print(f"recursos: {listed} del tonelaje; reporte en reports/{REPORT_NAME}")

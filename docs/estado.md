@@ -546,7 +546,7 @@
   - Las onzas del OK caen fuera de la banda de la SGS en los cinco dominios (BX 3 279 frente a
     3 554–4 086; SK 376 frente a 249–293). Para la Fase 6 conviene llevar las dos estimaciones.
 - **Correcciones a tareas anteriores hechas en la 5.3** (revisión independiente de la 4.2 a la 5.3,
-  que no se había corrido, y comprobaciones propias; todas con test):
+  que no se había corrido, y comprobaciones propias; las que cambian números, con test):
   - **SGS con meseta ≠ 1** (la que mueve los números): el variograma de normal scores de la 4.1
     queda con meseta 0.81 (BX) a 1.12 (CL) y la transformación inversa supone varianza 1. Ahora se
     reescala (`unit_sill`). Onzas clasificadas 4 955 → 5 436 koz (+10 %).
