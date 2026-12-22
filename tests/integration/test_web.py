@@ -84,6 +84,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "kriging.yaml",
         "validation.yaml",
         "ik.yaml",
+        "solids.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -210,6 +211,27 @@ def test_viewer_draws_domain_solids(project: Path) -> None:
     assert _scene_meshes(app) == ["Sólido BX", "Sólido MB"]
     app.pills(key="solids").set_value([]).run()
     assert not app.exception
+
+
+def _scene_names(app: AppTest) -> list[str]:
+    spec = json.loads(app.get("plotly_chart")[0].proto.spec)
+    return [str(t.get("name", "")) for t in spec["data"]]
+
+
+def test_viewer_draws_the_block_model_on_demand(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not app.exception
+    assert not any(n.startswith("Bloques") for n in _scene_names(app))  # oculto por defecto
+    app.select_slider(key="blocks").set_value(0.3).run()
+    assert not app.exception
+    assert "Bloques OK ≥ 0.3 g/t" in _scene_names(app)
+
+
+def test_viewer_without_block_model_has_no_block_control(project: Path) -> None:
+    (project / "data" / "03_gold" / "block_model.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not app.exception
+    assert all(s.key != "blocks" for s in app.select_slider)
 
 
 def test_domains_page_renders(project: Path) -> None:

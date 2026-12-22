@@ -16,6 +16,7 @@ from minetwin.viz.drillholes3d import (
 from minetwin.viz.solids import solids_help
 
 GRADE_STEPS: Final = (0.0, 0.1, 0.3, 0.5, 1.0, 3.0, 10.0)
+BLOCK_STEPS: Final = (None, 0.3, 0.5, 1.0, 3.0)
 COLOR_MODES: Final[dict[str, ColorBy]] = {"Ley de Au": "au", "Dominio": "domain"}
 FRAMES: Final = ("Núcleo", "Todo")
 
@@ -34,6 +35,7 @@ except FileNotFoundError as exc:
 cutoff = ui.cutoff_gpt(root)
 solids_version = ui.solids_version(root)
 available_solids = list(ui.solids(root, solids_version))
+blocks_version = ui.estimation_version(root)  # 0 si no hay modelo de bloques (`make kriging`)
 
 with st.sidebar:
     mode = st.segmented_control("Colorear por", list(COLOR_MODES), default="Ley de Au", key="mode")
@@ -71,6 +73,19 @@ with st.sidebar:
         if available_solids
         else []
     )
+    block_cutoff = (
+        st.select_slider(
+            "Modelo de bloques (OK)",
+            options=BLOCK_STEPS,
+            value=None,
+            format_func=lambda v: "oculto" if v is None else f"≥ {v:g} g/t",
+            key="blocks",
+            help="Celdas de 20 m cuya ley media OK (bloques de la tarea 4.2) alcanza el corte. "
+            "Es solo visual: medias y volúmenes salen de los bloques.",
+        )
+        if blocks_version
+        else None
+    )
     min_au = st.select_slider(
         "Ley mínima de Au",
         options=GRADE_STEPS,
@@ -95,7 +110,7 @@ st.html(
     f'<p class="mt-lede">{len(data.collars)} sondajes de un proyecto aurífero con firma Au-Ag-As, '
     "desurveyados por curvatura mínima. Gira la escena con el mouse, acerca con la rueda y pasa "
     "sobre un tramo para ver su ley, profundidad y dominio. Los sólidos muestran los dominios de "
-    "estimación modelados entre sondajes.</p>"
+    "estimación modelados entre sondajes y el modelo de bloques, la ley estimada por kriging.</p>"
 )
 
 figure = ui.scene_figure(
@@ -107,6 +122,8 @@ figure = ui.scene_figure(
     frame != FRAMES[1],
     tuple(d for d in available_solids if d in (solid_choice or ())),
     solids_version,
+    None if block_cutoff is None else float(block_cutoff),
+    blocks_version,
 )
 st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="scene")
 
