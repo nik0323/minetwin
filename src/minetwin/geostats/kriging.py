@@ -171,6 +171,20 @@ def _covariance(
     return total - gamma
 
 
+@_jit
+def _solve(a: FloatArray, b: FloatArray, out: FloatArray) -> bool:
+    """Resuelve `a x = b` en `out`; False si el sistema es singular.
+
+    El `try` vive aquí y no en los bucles `prange`: numba no paraleliza un bucle con más de una
+    salida, y una excepción capturada cuenta como salida.
+    """
+    try:
+        out[:] = np.linalg.solve(a, b)
+    except Exception:  # sistema singular (p. ej. datos duplicados)
+        return False
+    return True
+
+
 @_jit_parallel
 def _krige_kernel(
     data: FloatArray,
@@ -289,10 +303,9 @@ def _krige_kernel(
             a_ok[j, n] = 1.0
             a_ok[n, j] = 1.0
         b_ok[n] = 1.0
-        try:
-            w_ok = np.linalg.solve(a_ok, b_ok)
-            w_sk = np.linalg.solve(a_ok[:n, :n].copy(), b_ok[:n].copy())
-        except Exception:  # sistema singular (p. ej. datos duplicados)
+        w_ok = np.empty(n + 1)
+        w_sk = np.empty(n)
+        if not _solve(a_ok, b_ok, w_ok) or not _solve(a_ok[:n, :n].copy(), b_ok[:n].copy(), w_sk):
             continue
         ok = 0.0
         sk = mean

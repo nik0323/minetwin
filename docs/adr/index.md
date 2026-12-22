@@ -32,3 +32,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 025 | [Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256](025-datos-externos.md) | aceptado |
 | 026 | [Visor 3D v1 con Plotly en vez de stpyvista](026-visor-3d-plotly.md) | aceptado |
 | 027 | [Sólidos de dominio con RBF de distancia con signo, scipy + scikit-image y VTK propio](027-solidos-implicitos-vtk-propio.md) | aceptado |
+| 028 | [Realizaciones SGS en Zarr con dimensiones (bloque, realización)](028-zarr-bloque-realizacion.md) | aceptado |

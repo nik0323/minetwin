@@ -87,4 +87,5 @@ nav:
       - "025 Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256": adr/025-datos-externos.md
       - "026 Visor 3D v1 con Plotly en vez de stpyvista": adr/026-visor-3d-plotly.md
       - "027 Sólidos de dominio con RBF de distancia con signo, scipy + scikit-image y VTK propio": adr/027-solidos-implicitos-vtk-propio.md
+      - "028 Realizaciones SGS en Zarr con dimensiones (bloque, realización)": adr/028-zarr-bloque-realizacion.md
   - Referencia del código: referencia.md
