@@ -9,6 +9,7 @@ producción (un trimestre para Medido, un año para Indicado).
 """
 
 from collections.abc import Sequence
+from itertools import product
 from typing import Final
 
 import numpy as np
@@ -56,19 +57,26 @@ def hole_distances(
     return best
 
 
-def panel_codes(ijk: IntArray, block_size_m: Sequence[float], panel_m: Sequence[float]) -> IntArray:
-    """Panel de producción de cada bloque (grilla regular desde el índice 0).
+def panel_codes(
+    ijk: IntArray,
+    block_size_m: Sequence[float],
+    panel_m: Sequence[float],
+    shift: Sequence[float] = (0.0, 0.0, 0.0),
+) -> IntArray:
+    """Panel de producción de cada bloque en una grilla regular.
 
     Args:
         ijk: índices de los bloques `(b, 3)`.
         block_size_m: tamaño del bloque (m).
         panel_m: tamaño del panel (m).
+        shift: corrimiento del origen de la grilla de paneles, en fracción de panel.
 
     Returns:
         Código entero del panel de cada bloque, de 0 a paneles − 1.
     """
     size = np.asarray(block_size_m, dtype=np.float64)
-    panel = np.floor((ijk + 0.5) * size / np.asarray(panel_m, dtype=np.float64)).astype(np.int64)
+    position = (ijk + 0.5) * size / np.asarray(panel_m, dtype=np.float64)
+    panel = np.floor(position + np.asarray(shift, dtype=np.float64)).astype(np.int64)
     _, codes = np.unique(panel, axis=0, return_inverse=True)
     return np.asarray(codes, dtype=np.int64).reshape(-1)
 
@@ -107,6 +115,38 @@ def panel_error(
     return error[codes]
 
 
+def moving_panel_error(
+    values: NDArray[np.floating],
+    tonnes: FloatArray,
+    ijk: IntArray,
+    block_size_m: Sequence[float],
+    panel_m: Sequence[float],
+    confidence: float,
+) -> FloatArray:
+    """Error relativo del panel que no depende de dónde empieza la grilla de paneles.
+
+    Con una sola grilla, que un bloque pase o no el umbral depende del origen, que es
+    arbitrario. Se calcula el error con la grilla corrida 0 y medio panel en cada eje (8
+    orígenes) y cada bloque toma la mediana.
+
+    Args:
+        values: ley de los bloques `(b, realizaciones)`.
+        tonnes: toneladas de cada bloque `(b,)`.
+        ijk: índices de los bloques `(b, 3)`.
+        block_size_m: tamaño del bloque (m).
+        panel_m: tamaño del panel (m).
+        confidence: confianza del intervalo.
+
+    Returns:
+        Error relativo por bloque (fracción).
+    """
+    errors = [
+        panel_error(values, tonnes, panel_codes(ijk, block_size_m, panel_m, shift), confidence)
+        for shift in product((0.0, 0.5), repeat=3)
+    ]
+    return np.asarray(np.median(errors, axis=0), dtype=np.float64)
+
+
 def meets(
     spacing: FloatArray, holes: IntArray, error: FloatArray, category: CategoryConfig
 ) -> BoolArray:
@@ -137,7 +177,7 @@ def classify(
     error_indicated: FloatArray,
     config: ClassificationConfig,
 ) -> IntArray:
-    """Categoría de cada bloque.
+    """Categoría de cada bloque. Medido exige cumplir también los criterios de Indicado.
 
     Args:
         spacing: distancia media a los sondajes más cercanos (m; ∞ si faltan).
@@ -152,8 +192,10 @@ def classify(
     """
     out = np.full(len(spacing), CATEGORIES.index("Sin clasificar"), dtype=np.int64)
     out[nearest <= config.inferred_max_distance_m] = CATEGORIES.index("Inferido")
-    out[meets(spacing, holes, error_indicated, config.indicated)] = CATEGORIES.index("Indicado")
-    out[meets(spacing, holes, error_measured, config.measured)] = CATEGORIES.index("Medido")
+    indicated = meets(spacing, holes, error_indicated, config.indicated)
+    measured = meets(spacing, holes, error_measured, config.measured)
+    out[indicated] = CATEGORIES.index("Indicado")
+    out[measured & indicated] = CATEGORIES.index("Medido")
     return out
 
 
@@ -175,7 +217,12 @@ def grade_tonnage(
 
     Returns:
         `(toneladas, onzas)`, cada una `(grupos, cortes, realizaciones)`.
+
+    Raises:
+        ValueError: si hay leyes que no son finitas (contarían toneladas sin metal).
     """
+    if not np.isfinite(values).all():
+        raise ValueError("hay leyes sin valor: filtrar los bloques sin estimar")
     n_cut, n_real = len(cutoffs), values.shape[1]
     tons = np.empty((n_groups, n_cut, n_real))
     ounces = np.empty((n_groups, n_cut, n_real))

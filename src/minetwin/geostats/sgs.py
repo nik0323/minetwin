@@ -18,7 +18,7 @@ Las realizaciones son independientes: corren en paralelo (una por hilo).
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 import numba
@@ -34,6 +34,32 @@ IntArray = NDArray[np.int64]
 
 TAIL_Y: Final = 5.0
 """Normal score de los extremos de la tabla de transformación inversa (colas lineales)."""
+
+
+def unit_sill(model: VariogramModel) -> VariogramModel:
+    """Modelo reescalado a meseta total 1, con las mismas proporciones y alcances.
+
+    La SGS supone que los normal scores tienen varianza 1: la transformación inversa parte de
+    N(0, 1). El ajuste de la 4.1 deja la meseta entre 0.8 y 1.2 veces la varianza; usarla tal cual
+    comprime (o infla) la distribución simulada lejos de los datos.
+
+    Args:
+        model: variograma de normal scores.
+
+    Returns:
+        El modelo con pepita y mesetas divididas por la meseta total.
+
+    Raises:
+        ValueError: si la meseta total no es positiva.
+    """
+    total = model.total_sill
+    if total <= 0:
+        raise ValueError("el variograma de normal scores no tiene meseta")
+    return replace(
+        model,
+        nugget=model.nugget / total,
+        structures=tuple(replace(s, sill=s.sill / total) for s in model.structures),
+    )
 
 
 @dataclass(frozen=True)
@@ -335,7 +361,7 @@ def simulate(
         nodes: grilla de nodos.
         known: nodos con dato.
         fixed: normal score del dato en cada nodo con dato.
-        model: variograma de normal scores (meseta ~1).
+        model: variograma de normal scores; se usa reescalado a meseta 1 (`unit_sill`).
         realizations: cantidad de realizaciones.
         max_neighbors: nodos conocidos máximos por kriging.
         max_offsets: tamaño máximo de la plantilla de búsqueda.
@@ -345,6 +371,7 @@ def simulate(
     Returns:
         Normal scores `(realizaciones, nodos)`; los nodos con dato conservan su valor.
     """
+    model = unit_sill(model)
     free = np.flatnonzero(~known)
     paths = np.stack([rng.permutation(free) for _ in range(realizations)]).astype(np.int64)
     normals = rng.standard_normal(paths.shape)

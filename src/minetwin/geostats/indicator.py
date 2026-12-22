@@ -179,16 +179,24 @@ def etype(cdf: FloatArray, means: FloatArray) -> FloatArray:
 
 
 def prob_above(
-    cdf: FloatArray, cutoffs: FloatArray, threshold: float, zmin: float, zmax: float
+    cdf: FloatArray,
+    cutoffs: FloatArray,
+    threshold: float,
+    values: FloatArray,
+    weights: FloatArray,
 ) -> FloatArray:
-    """Probabilidad de superar una ley, interpolando linealmente la distribución local.
+    """Probabilidad de superar una ley según la distribución local de cada bloque.
+
+    Dentro de la clase que contiene la ley, la probabilidad se reparte como los datos
+    desagrupados de esa clase. Interpolar en línea recta la infla en la última: con leyes muy
+    asimétricas la clase llega hasta el máximo, pero casi todos sus datos están cerca del corte.
 
     Args:
         cdf: distribuciones corregidas `(t, K)`.
         cutoffs: cortes crecientes `(K,)`.
         threshold: ley (unidad de los cortes).
-        zmin: mínimo de los datos (`F = 0`).
-        zmax: máximo de los datos (`F = 1`).
+        values: leyes de los datos del dominio.
+        weights: pesos de desagrupamiento de los datos.
 
     Returns:
         `1 − F(threshold)` por fila.
@@ -198,13 +206,11 @@ def prob_above(
     """
     if np.any(np.diff(cutoffs) <= 0):
         raise ValueError("los cortes deben ser estrictamente crecientes")
-    x = np.r_[min(zmin, cutoffs[0]), cutoffs, max(zmax, cutoffs[-1])]
+    j = int(np.searchsorted(cutoffs, threshold, side="right"))  # cortes ≤ la ley
+    data = np.r_[0.0, declustered_cdf(values, weights, cutoffs), 1.0]
+    here = float(declustered_cdf(values, weights, np.array([threshold]))[0])
+    mass = data[j + 1] - data[j]
+    share = (here - data[j]) / mass if mass > 0 else 0.0
     padded = np.column_stack([np.zeros(len(cdf)), cdf, np.ones(len(cdf))])
-    if threshold <= x[0]:
-        return np.ones(len(cdf))
-    if threshold >= x[-1]:
-        return np.zeros(len(cdf))
-    j = int(np.searchsorted(x, threshold, side="right")) - 1
-    frac = (threshold - x[j]) / (x[j + 1] - x[j])
-    value = padded[:, j] + frac * (padded[:, j + 1] - padded[:, j])
+    value = padded[:, j] + share * (padded[:, j + 1] - padded[:, j])
     return np.asarray(1.0 - value, dtype=np.float64)

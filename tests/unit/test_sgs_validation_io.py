@@ -96,14 +96,32 @@ def test_summary_and_report() -> None:
 
 def test_report_flags_poor_reproduction() -> None:
     out = run()
-    bad = out.summary.assign(ns_mean=0.4, ns_variance=1.6, variogram_error=0.5)
+    bad = out.summary.assign(
+        ns_mean=0.4,
+        ns_variance=1.6,
+        variogram_error=0.5,
+        grade_mean_sim=out.summary["grade_mean_nn"],
+    )
     text = build_sgs_validation_report(
         SgsValidationResult(out.histogram, out.variogram, bad), validation_sgs_config()
     )
     assert "+0.40" in text
     assert "1.60" in text
     assert "0.50 de la meseta" in text
-    good = out.summary.assign(ns_mean=0.0, ns_variance=1.0, variogram_error=0.05)
+    assert "fuera del rango" not in text
+    good = out.summary.assign(
+        ns_mean=0.0,
+        ns_variance=1.0,
+        variogram_error=0.05,
+        grade_mean_sim=300.0,
+        grade_mean_nn=290.0,
+        grade_mean_data=320.0,
+    )
+    for shifted in (200.0, 400.0):  # bajo o sobre las dos referencias, con más de 10 %
+        off = good.assign(grade_mean_sim=shifted)
+        assert "fuera del rango" in build_sgs_validation_report(
+            SgsValidationResult(out.histogram, out.variogram, off), validation_sgs_config()
+        )
     quiet = build_sgs_validation_report(
         SgsValidationResult(out.histogram, out.variogram, good), validation_sgs_config()
     )

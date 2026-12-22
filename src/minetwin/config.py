@@ -805,6 +805,8 @@ class SgsValidationConfig(_FrozenModel):
         max_abs_mean: |media| máxima aceptable de los normal scores simulados.
         variance_band: varianza aceptable de los normal scores simulados (mínimo, máximo).
         max_variogram_error: error medio de reproducción del variograma (fracción de la meseta).
+        max_mean_deviation: cuánto puede salirse la ley media simulada del rango entre la media
+            del vecino más cercano y la desagrupada (fracción).
     """
 
     realizations: int = Field(ge=1)
@@ -812,6 +814,7 @@ class SgsValidationConfig(_FrozenModel):
     max_abs_mean: float = Field(gt=0)
     variance_band: tuple[PositiveFloat, PositiveFloat]
     max_variogram_error: float = Field(gt=0)
+    max_mean_deviation: float = Field(gt=0)
 
     @model_validator(mode="after")
     def _band(self) -> Self:

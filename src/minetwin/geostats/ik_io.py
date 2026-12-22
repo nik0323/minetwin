@@ -215,20 +215,20 @@ def build_ik(
         done = np.isfinite(raw).all(axis=1)
         cdf, changed = correct_order(raw)
         expected = etype(cdf, means)
-        above = prob_above(cdf, cutoffs, cutoff_ppb, float(values.min()), float(values.max()))
+        above = prob_above(cdf, cutoffs, cutoff_ppb, values, weights)
         rows = mine.index
         out.loc[rows, cdf_columns[: len(cutoffs)]] = cdf
         out.loc[rows, etype_column] = np.where(done, expected, np.nan)
         out.loc[rows, "prob_above_cutoff"] = np.where(done, above, np.nan)
         out.loc[rows, "order_corrected"] = changed & done
         correction = np.nan_to_num(np.abs(cdf - raw), nan=0.0).max(axis=1)
-        ok = mine[ok_column].to_numpy(dtype=np.float64)
+        ok = mine[ok_column].to_numpy(dtype=np.float64)[done]  # los mismos bloques que el IK
         summary_rows.append(
             {
                 "domain": name,
                 "cutoffs": len(cutoffs),
                 "blocks": int(done.sum()),
-                "ok_mean": float(ok.mean()),
+                "ok_mean": float(ok.mean()) if done.any() else np.nan,
                 "etype_mean": float(np.nanmean(np.where(done, expected, np.nan))),
                 "order_corrected": float((changed & done).sum() / max(int(done.sum()), 1)),
                 "mean_correction": float(correction[done].mean()) if done.any() else np.nan,
@@ -327,12 +327,13 @@ def build_ik_report(result: IkResult, config: IkConfig, cutoff_ppb: float) -> st
         "4.2. Relaciones de orden corregidas como en GSLIB (recorte a [0, 1] y promedio de las "
         "correcciones hacia arriba y hacia abajo); con pesos comunes solo las rompen los pesos "
         "negativos. E-type con las medias desagrupadas de cada clase. Probabilidad de superar "
-        f"la ley de corte del proyecto ({_n(cutoff_ppb)} en la unidad de la ley) interpolando "
-        "la distribución entre cortes.",
+        f"la ley de corte del proyecto ({_n(cutoff_ppb)} en la unidad de la ley): dentro "
+        "de la clase del corte se reparte como los datos desagrupados.",
         "## Cortes\n\nEn negrita, el corte de la mediana (el del variograma).\n\n"
         + ("\n".join(cut_lines) or "- Sin dominios."),
         "## Resumen por dominio\n\n"
-        "Volumen sobre la ley de corte: bloques con OK sobre el corte frente a "
+        "OK e IK comparados en los mismos bloques. Volumen sobre la ley de corte: bloques con "
+        "OK sobre el corte frente a "
         "Σ P(Z > corte) · volumen (el IK reparte la incertidumbre; el OK suavizado la "
         "esconde). Sin densidad hasta la Fase 6.\n\n"
         "| Dominio | Cortes | Bloques | Media OK | Media E-type | Orden corregido | "

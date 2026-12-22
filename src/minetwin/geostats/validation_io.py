@@ -320,7 +320,9 @@ def build_validation_report(
         "dominio; equivale a la media desagrupada sobre el mismo volumen. La validación cruzada "
         "estima cada compósito por OK puntual sin los datos de su sondaje (LOHO) o de su "
         f"plataforma (collares a {config.crossval.pad_m:g} m o menos), con el vecindario de la "
-        f"4.2. El QKNA recalcula el OK de {q.blocks_per_domain} bloques al azar por dominio con "
+        "4.2; el variograma y el tope de leyes se ajustaron con todos los datos, así que el error "
+        "real es algo mayor. El QKNA recalcula el OK de "
+        f"{q.blocks_per_domain} bloques al azar por dominio con "
         f"máximos de {', '.join(str(n) for n in q.max_samples)} muestras.",
         "## Global y vecino más cercano\n\n"
         "Leyes en la unidad de la variable. Diferencia = media OK / media NN − 1. Razón de "

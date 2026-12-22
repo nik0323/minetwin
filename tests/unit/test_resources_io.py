@@ -1,6 +1,7 @@
 """Pruebas de las tablas y el reporte de recursos (`minetwin.block_model.resources_io`)."""
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -139,6 +140,44 @@ def test_a_looser_error_tolerance_only_upgrades_blocks() -> None:
     np.testing.assert_allclose(pivot.sum(axis=1), pivot.sum(axis=1).iloc[0])
 
 
+def test_total_adds_the_same_realization_of_every_domain() -> None:
+    """Con dos dominios simulados, el TOTAL suma realización a realización, no percentiles."""
+    blocks = block_model()
+    sims = sgs_run().values.copy()
+    b = (blocks["domain"] == "B").to_numpy()
+    sims[b] = np.array([5000.0, 100.0, 5000.0, 100.0, 100.0], dtype=np.float32)
+    blocks.loc[b, "au_ppb_ok"] = 1000.0
+    out = build_resources(
+        blocks, sims, composites(), config(), DENSITIES, resources_config(), CUTOFF_GPT
+    )
+    at = out.curves[
+        (out.curves["category"] == "Clasificado") & (out.curves["cutoff_gpt"] == CUTOFF_GPT)
+    ]
+    tonnes = at.pivot(index="realization", columns="domain", values="tonnes")
+    np.testing.assert_allclose(tonnes["A"] + tonnes["B"], tonnes[TOTAL])
+    np.testing.assert_allclose(tonnes["B"], [24_000.0, 0.0, 24_000.0, 0.0, 0.0])  # 16 × 500 × 3
+    text = build_resources_report(out, resources_config(), DENSITIES, CUTOFF_GPT)
+    assert "| B | Clasificado |" in text
+
+
+def test_report_flags_domains_where_kriging_is_outside_the_band() -> None:
+    out = run()
+    inside = out.summary.assign(ounces_ok=out.summary["ounces_p50"])
+    outside = out.summary.assign(ounces_ok=10 * out.summary["ounces_p90"] + 1)
+    for summary, expected in ((inside, "caen dentro de la banda"), (outside, "**fuera**")):
+        text = build_resources_report(
+            replace(out, summary=summary), resources_config(), DENSITIES, CUTOFF_GPT
+        )
+        assert expected in text
+
+
+def test_blocks_without_simulation_are_reported_apart() -> None:
+    out = run()
+    assert out.excluded.to_dict("records") == [{"domain": "B", "blocks": 16, "tonnes": 24_000.0}]
+    text = build_resources_report(out, resources_config(), DENSITIES, CUTOFF_GPT)
+    assert "16 bloques del modelo" in text
+
+
 def test_build_resources_rejects_inconsistent_inputs() -> None:
     blocks, sims = block_model(), sgs_run().values
     args = (composites(), config(), DENSITIES, resources_config(), CUTOFF_GPT)
@@ -146,6 +185,9 @@ def test_build_resources_rejects_inconsistent_inputs() -> None:
         build_resources(blocks, sims[:-1], *args)
     with pytest.raises(ValueError, match="no hay bloques"):
         build_resources(blocks, np.full_like(sims, np.nan), *args)
+    stale = blocks.assign(au_ppb_ok=blocks["au_ppb_ok"].where(blocks.index > 0))
+    with pytest.raises(ValueError, match="sin kriging"):
+        build_resources(stale, sims, *args)
     only_b = DensitiesConfig(densities={"B": 3.0}, sensitivity=0.1)
     with pytest.raises(ValueError, match="densidad"):
         build_resources(

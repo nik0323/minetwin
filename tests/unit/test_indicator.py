@@ -113,14 +113,33 @@ def test_class_means_and_etype() -> None:
     np.testing.assert_allclose(sparse, [1.0, 6.5, 20.0])
 
 
-def test_prob_above_interpolates_the_cdf_between_cutoffs() -> None:
+def test_prob_above_splits_the_class_like_the_data() -> None:
     cdf = np.array([[0.2, 0.6], [0.0, 1.0]])
     cutoffs = np.array([10.0, 20.0])
-    p = prob_above(cdf, cutoffs, 15.0, zmin=0.0, zmax=40.0)
-    np.testing.assert_allclose(p, [1 - 0.4, 1 - 0.5])
-    np.testing.assert_allclose(prob_above(cdf, cutoffs, 5.0, 0.0, 40.0), [0.9, 1.0])
-    np.testing.assert_allclose(prob_above(cdf, cutoffs, 30.0, 0.0, 40.0), [0.2, 0.0])
-    np.testing.assert_allclose(prob_above(cdf, cutoffs, -1.0, 0.0, 40.0), [1.0, 1.0])
-    np.testing.assert_allclose(prob_above(cdf, cutoffs, 99.0, 0.0, 40.0), [0.0, 0.0])
+    values = np.array([5.0, 10.0, 12.0, 14.0, 18.0, 20.0, 21.0, 22.0, 23.0, 1000.0])
+    weights = np.ones(10)
+    # Entre 10 y 20 hay 4 datos (12, 14, 18, 20) y la mitad es ≤ 15: F = 0.2 + 0.5 · 0.4.
+    p = prob_above(cdf, cutoffs, 15.0, values, weights)
+    np.testing.assert_allclose(p, [0.6, 0.5])
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, 10.0, values, weights), [0.8, 1.0])
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, -1.0, values, weights), [1.0, 1.0])
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, 1000.0, values, weights), [0.0, 0.0])
     with pytest.raises(ValueError, match="creciente"):
-        prob_above(cdf, np.array([20.0, 10.0]), 15.0, 0.0, 40.0)
+        prob_above(cdf, np.array([20.0, 10.0]), 15.0, values, weights)
+
+
+def test_prob_above_does_not_inflate_a_long_upper_tail() -> None:
+    """La última clase llega al máximo, pero casi todos sus datos están cerca del corte."""
+    cdf, cutoffs = np.array([[0.6]]), np.array([20.0])
+    values = np.r_[np.full(6, 5.0), 21.0, 22.0, 23.0, 1000.0]
+    # Sobre 100 queda 1 de los 4 datos de la clase: 0.4 · 1/4. En línea recta daría ~0.37.
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, 100.0, values, np.ones(10)), [0.1])
+    # El desagrupamiento manda: si el dato extremo pesa el triple, 0.4 · 3/6.
+    heavy = np.r_[np.ones(9), 3.0]
+    np.testing.assert_allclose(prob_above(cdf, cutoffs, 100.0, values, heavy), [0.2])
+
+
+def test_prob_above_with_an_empty_class_stays_at_its_lower_bound() -> None:
+    cdf = np.array([[0.2, 0.6]])
+    p = prob_above(cdf, np.array([10.0, 20.0]), 15.0, np.array([5.0, 30.0]), np.ones(2))
+    np.testing.assert_allclose(p, [0.8])

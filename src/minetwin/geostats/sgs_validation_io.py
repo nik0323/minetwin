@@ -38,7 +38,7 @@ from minetwin.config import (
 from minetwin.geostats.declustering import cell_declustering_weights
 from minetwin.geostats.indicator import weighted_quantile
 from minetwin.geostats.kriging_io import COORDS, declustered_mean, domain_models, grade_prefix
-from minetwin.geostats.sgs import back_transform, simulate
+from minetwin.geostats.sgs import back_transform, simulate, unit_sill
 from minetwin.geostats.sgs_io import prepare_domain
 from minetwin.geostats.sgs_validation import (
     HISTOGRAM_COLUMNS,
@@ -48,6 +48,7 @@ from minetwin.geostats.sgs_validation import (
     reproduction_error,
     variogram_reproduction,
 )
+from minetwin.geostats.validation import nearest_values
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.utils.seeds import derive_seed
 
@@ -67,13 +68,15 @@ SUMMARY_COLUMNS: Final = (
     "ns_variance",
     "grade_mean_sim",
     "grade_mean_data",
+    "grade_mean_nn",
     "grade_p90_sim",
     "grade_p90_data",
     "variogram_error",
 )
 """Por dominio: nodos y realizaciones, media y varianza de los normal scores simulados (media
-entre realizaciones), media y P90 de las leyes simuladas y de los datos desagrupados (unidad de
-la ley) y error de reproducción del variograma (fracción de la meseta)."""
+entre realizaciones), media y P90 de las leyes simuladas y de los datos desagrupados, media del
+vecino más cercano de cada bloque (unidad de la ley) y error de reproducción del variograma
+(fracción de la meseta)."""
 DIRECTIONS: Final = ("mayor", "menor", "vertical")
 
 
@@ -133,7 +136,7 @@ def build_sgs_validation(
         data = usable[usable["domain"] == name]
         if name not in ns_models or data.empty:
             continue
-        model = ns_models[name]
+        model = unit_sill(ns_models[name])  # el que usa la simulación
         rng = np.random.default_rng(derive_seed(seed, "sgs-validation", name))
         setup = prepare_domain(data, mine, variable, kriging, config, declustering, rng)
         sims = simulate(
@@ -203,6 +206,13 @@ def build_sgs_validation(
                 "ns_variance": float(ns_stats["variance"].mean()),
                 "grade_mean_sim": float(grade_stats["mean"].mean()),
                 "grade_mean_data": mean,
+                "grade_mean_nn": float(
+                    nearest_values(
+                        data[list(COORDS)].to_numpy(dtype=np.float64),
+                        data_grades,
+                        mine[["x", "y", "z"]].to_numpy(dtype=np.float64),
+                    ).mean()
+                ),
                 "grade_p90_sim": float(grade_stats["p90"].mean()),
                 "grade_p90_data": float(quantiles[2]),
                 "variogram_error": reproduction_error(
@@ -252,6 +262,16 @@ def review_notes(result: SgsValidationResult, config: SgsConfig) -> list[str]:
             notes.append(
                 f"- {domain}: varianza de los normal scores simulados {variance:.2f} (≈ 1)."
             )
+        grade = float(r["grade_mean_sim"])
+        bounds = sorted((float(r["grade_mean_nn"]), float(r["grade_mean_data"])))
+        if grade < bounds[0] * (1 - v.max_mean_deviation) or grade > bounds[1] * (
+            1 + v.max_mean_deviation
+        ):
+            notes.append(
+                f"- {domain}: ley media simulada {_n(grade)} fuera del rango entre el vecino más "
+                f"cercano y los datos desagrupados ({_n(bounds[0])}–{_n(bounds[1])}, ±"
+                f"{100 * v.max_mean_deviation:.0f} %)."
+            )
         error = float(r["variogram_error"])
         if np.isfinite(error) and error > v.max_variogram_error:
             notes.append(
@@ -275,7 +295,8 @@ def build_sgs_validation_report(result: SgsValidationResult, config: SgsConfig) 
     rows = "\n".join(
         f"| {r['domain']} | {_n(float(r['nodes']))} | {float(r['ns_mean']):+.3f} | "
         f"{float(r['ns_variance']):.3f} | {_n(float(r['grade_mean_sim']))} | "
-        f"{_n(float(r['grade_mean_data']))} | {_n(float(r['grade_p90_sim']))} | "
+        f"{_n(float(r['grade_mean_data']))} | {_n(float(r['grade_mean_nn']))} | "
+        f"{_n(float(r['grade_p90_sim']))} | "
         f"{_n(float(r['grade_p90_data']))} | {float(r['variogram_error']):.3f} |"
         for r in result.summary.to_dict("records")
     )
@@ -289,16 +310,23 @@ def build_sgs_validation_report(result: SgsValidationResult, config: SgsConfig) 
         "P50 / P90 de los normal scores de todos los nodos frente a N(0, 1), y de las leyes "
         "frente a la distribución desagrupada de los compósitos. Variograma: en "
         f"{_n(v.sample_nodes)} nodos al azar por dominio, experimentales mayor, menor y "
-        "vertical con las clases y tolerancias de la 4.1, frente al modelo de normal scores y "
-        "al experimental de los datos. Error = Σ N |γ_sim − γ_modelo| / (Σ N · meseta).",
+        "vertical con las clases y tolerancias de la 4.1, frente al modelo de normal scores "
+        "(reescalado a meseta 1, como en la simulación) y al experimental de los datos. "
+        "Error = Σ N |γ_sim − γ_modelo| / (Σ N · meseta).",
         "## Resumen por dominio\n\n"
         "Normal scores: medias entre realizaciones (esperadas 0 y 1). Leyes en la unidad de la "
-        "variable: simuladas (media entre realizaciones) frente a los datos desagrupados.\n\n"
-        "| Dominio | Nodos | Media ns | Varianza ns | Media sim. | Media datos | P90 sim. | "
-        "P90 datos | Error variograma |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n" + rows,
+        "variable: simuladas (media entre realizaciones) frente a los datos desagrupados, la "
+        "distribución que la SGS toma como referencia, y al vecino más cercano de cada bloque, "
+        "que cubre el mismo volumen que el modelo.\n\n"
+        "| Dominio | Nodos | Media ns | Varianza ns | Media sim. | Media datos | Media vecino | "
+        "P90 sim. | P90 datos | Error variograma |\n"
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n" + rows,
         "## Avisos\n\nLa página **Simulación** de la web grafica la reproducción del variograma "
         "por dirección con la banda entre realizaciones.\n\n"
-        + "\n".join(review_notes(result, config)),
+        + "\n".join(review_notes(result, config))
+        + "\n\nUna media de normal scores algo distinta de 0 viene de los datos que condicionan "
+        "(sondajes concentrados en zonas ricas o pobres) y la asimetría de las leyes la amplifica: "
+        "un corrimiento chico puede mover la ley media más que la banda entre realizaciones.",
     ]
     return "\n\n".join(sections) + "\n"
 

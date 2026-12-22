@@ -30,8 +30,7 @@ from minetwin.block_model.resources import (
     grade_tonnage,
     hole_distances,
     meets,
-    panel_codes,
-    panel_error,
+    moving_panel_error,
 )
 from minetwin.config import (
     DensitiesConfig,
@@ -123,6 +122,7 @@ class ResourcesResult:
             la ley de corte del proyecto es al menos la indicada.
         criteria: bloques (fracción del tonelaje) que pasan cada criterio de Medido e Indicado.
         sensitivity: toneladas sobre la ley de corte por categoría según la tolerancia de error.
+        excluded: bloques del modelo sin simular (`domain`, `blocks`, `tonnes`): fuera de todo.
     """
 
     blocks: pd.DataFrame
@@ -131,6 +131,7 @@ class ResourcesResult:
     probability: pd.DataFrame
     criteria: pd.DataFrame
     sensitivity: pd.DataFrame
+    excluded: pd.DataFrame
 
 
 def _spacing(distances: np.ndarray) -> np.ndarray:
@@ -171,20 +172,25 @@ def build_resources(
         Tablas de recursos.
 
     Raises:
-        ValueError: si las realizaciones no corresponden a los bloques, no hay bloques simulados
-            o falta la densidad de un dominio.
+        ValueError: si las realizaciones no corresponden a los bloques, no hay bloques simulados,
+            alguno no tiene kriging o falta la densidad de un dominio.
     """
     if len(simulated) != len(blocks):
         raise ValueError("las realizaciones no corresponden a block_model: corre `make sgs`")
     done = np.isfinite(simulated).all(axis=1)
     if not done.any():
         raise ValueError("no hay bloques simulados: corre `make sgs`")
-    b = blocks[done].reset_index(drop=True)
-    values = simulated[done]
-    domains = sorted(b["domain"].astype(str).unique())
-    missing = [d for d in domains if d not in densities.densities]
+    names = blocks["domain"].astype(str)
+    missing = sorted(set(names) - set(densities.densities))
     if missing:
         raise ValueError(f"falta la densidad de {missing} en configs/densities.yaml")
+    ok_column = f"{grade_prefix(kriging.variable)}_ok"
+    if blocks.loc[done, ok_column].isna().any():
+        raise ValueError("hay bloques simulados sin kriging: corre `make sgs` tras `make kriging`")
+    block_m3 = float(np.prod(kriging.block_size_m))
+    b = blocks[done].reset_index(drop=True)
+    values = simulated[done]
+    domains = sorted(names[done].unique())
     c = config.classification
     variable = kriging.variable
     usable = composites[composites["estimable"] & composites[variable].notna()]
@@ -202,27 +208,29 @@ def build_resources(
             c.search_m,
         )
     density = np.array([densities.densities[d] for d in domains])[domain_code]
-    tonnes = density * float(np.prod(kriging.block_size_m))
+    tonnes = density * block_m3
     ijk = b[["i", "j", "k"]].to_numpy(dtype=np.int64)
     errors = {
-        name: panel_error(
-            values,
-            tonnes,
-            panel_codes(ijk, kriging.block_size_m, category.panel_m),
-            c.confidence,
+        name: moving_panel_error(
+            values, tonnes, ijk, kriging.block_size_m, rule.panel_m, c.confidence
         )
-        for name, category in (("measured", c.measured), ("indicated", c.indicated))
+        for name, rule in (("measured", c.measured), ("indicated", c.indicated))
     }
     spacing, nearest = _spacing(distances), distances[:, 0]
     holes = b["n_holes"].to_numpy(dtype=np.int64)
     category = classify(spacing, nearest, holes, errors["measured"], errors["indicated"], c)
 
-    ok_gpt = b[f"{grade_prefix(variable)}_ok"].to_numpy(dtype=np.float64)[:, None] / 1000.0
+    ok_gpt = b[ok_column].to_numpy(dtype=np.float64)[:, None] / 1000.0
     cutoffs = np.asarray(config.cutoffs_gpt, dtype=np.float64)
     n_cat = len(CATEGORIES)
     groups = domain_code * n_cat + category
     n_groups = len(domains) * n_cat
     gpt = values.astype(np.float64) / 1000.0
+    excluded = names[~done].value_counts().sort_index().rename("blocks").reset_index()
+    excluded["tonnes"] = [
+        n * block_m3 * densities.densities[d]
+        for d, n in zip(excluded["domain"], excluded["blocks"], strict=True)
+    ]
     curves, summary = _tables(
         domains,
         cutoffs,
@@ -247,6 +255,7 @@ def build_resources(
         _probability(domains, groups, tonnes, (gpt >= cutoff_gpt).mean(axis=1)),
         _criteria(spacing, holes, errors, tonnes, config),
         _sensitivity(spacing, nearest, holes, errors, tonnes, gpt, cutoff_gpt, config),
+        excluded,
     )
 
 
@@ -426,6 +435,24 @@ def _statement(summary: pd.DataFrame) -> list[str]:
     return rows
 
 
+def _kriging_note(by_domain: pd.DataFrame) -> str:
+    """Dominios donde las onzas del OK caen fuera de la banda de la SGS."""
+    outside = [
+        f"{r['domain']} (OK {_n(float(r['ounces_ok']) / 1e3)} koz; banda "
+        f"{_n(float(r['ounces_p10']) / 1e3)}–{_n(float(r['ounces_p90']) / 1e3)})"
+        for r in by_domain.to_dict("records")
+        if not float(r["ounces_p10"]) <= float(r["ounces_ok"]) <= float(r["ounces_p90"])
+    ]
+    if not outside:
+        return "Las onzas del OK caen dentro de la banda P10–P90 en todos los dominios."
+    return (
+        f"Las onzas del OK caen **fuera** de la banda P10–P90 en {', '.join(outside)}. No es solo "
+        "suavizado: el OK promedia los datos de alrededor y la SGS parte de la distribución "
+        "desagrupada del dominio, y esas dos referencias difieren. Que los totales se parezcan "
+        "no valida cada dominio."
+    )
+
+
 STATEMENT_HEADER: Final = (
     "| Dominio | Categoría | Mt P50 (P10–P90) | Au g/t P50 (P10–P90) | koz P50 (P10–P90) | "
     "Mt OK | Au g/t OK | koz OK |\n|---|---|---:|---:|---:|---:|---:|---:|\n"
@@ -478,7 +505,8 @@ def build_resources_report(
         for tolerance in c.error_sensitivity
     )
     rules = "\n".join(
-        f"- **{name}:** distancia media a los {c.neighbor_holes} sondajes más cercanos ≤ "
+        f"- **{name}:** distancia media a los {c.neighbor_holes} sondajes más cercanos con "
+        f"compósitos del dominio ≤ "
         f"{r.max_spacing_m:g} m, al menos {r.min_holes} sondajes en el kriging y error relativo "
         f"≤ ±{100 * r.max_error:.0f} % al {100 * c.confidence:.0f} % de confianza en paneles de "
         f"{' × '.join(f'{v:g}' for v in r.panel_m)} m."
@@ -503,10 +531,16 @@ def build_resources_report(
         "Categorías `[SUPUESTO]` (configs/resources.yaml); un bloque debe cumplir todos los "
         "criterios:\n\n"
         + rules
-        + f"\n- **Inferido:** a ≤ {c.inferred_max_distance_m:g} m del sondaje más cercano. Más "
-        "lejos, sin clasificar.\n\n"
+        + f"\n- **Inferido:** a ≤ {c.inferred_max_distance_m:g} m del sondaje más cercano con "
+        "compósitos del dominio. Más lejos, sin clasificar.\n\n"
+        "Medido exige cumplir también Indicado. El error de cada bloque es la mediana de 8 "
+        "grillas de paneles corridas medio panel, para que no dependa del origen.\n\n"
         "La regla del ±15 % al 90 % por trimestre (Medido) y por año (Indicado) es la habitual; "
         "los paneles suponen ~2.2 Mt/año.",
+        "Fuera de las tablas quedan "
+        f"{_n(float(result.excluded['blocks'].sum()))} bloques del modelo "
+        f"({_n(float(result.excluded['tonnes'].sum()) / 1e6, 1)} Mt) que no se pudieron simular "
+        "(sin variograma o sin muestras suficientes).",
         "## Densidades [SUPUESTO]\n\n| Dominio | t/m³ |\n|---|---:|\n"
         + density_rows
         + f"\n\nToneladas y onzas son proporcionales a la densidad: {swing} de error en ella "
@@ -514,7 +548,11 @@ def build_resources_report(
         f"## Inventario sobre {cutoff_gpt:g} g/t\n\n"
         + STATEMENT_HEADER
         + "\n".join(_statement(total)),
-        "### Clasificado, por dominio\n\n" + STATEMENT_HEADER + "\n".join(_statement(by_domain)),
+        "### Clasificado, por dominio\n\n"
+        + STATEMENT_HEADER
+        + "\n".join(_statement(by_domain))
+        + "\n\n"
+        + _kriging_note(by_domain),
         "## Qué no incluye la banda\n\n"
         f"La banda P10–P90 ({band} en las onzas del total clasificado) mide solo la variabilidad "
         "de la ley entre realizaciones, con todo lo demás fijo, y se angosta mucho al sumar "
