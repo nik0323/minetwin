@@ -9,8 +9,10 @@
 - **Tarea activa:** 6.1 — Modelo de recuperación paramétrico + penalidad por As. Falta el diseño
   corto. Entradas: `block_model`, `block_model_sgs.zarr`, `block_class`; el As no está estimado
   en bloques (hay `as_ppm_cap` en los compósitos).
-- **Fase 5 cerrada** (2026-12-22): 5.1 y 5.2 en `master` (PR #23, #24); la 5.3 va en
-  `feat/5.3-recursos`.
+- **Fase 5 cerrada** (2026-12-22): 5.1, 5.2 y 5.3 en `master` (PR #23, #24 y #25). Sin ramas ni PR
+  pendientes.
+- **Para la Fase 6:** llevar OK y SGS en paralelo (sus onzas difieren en los cinco dominios) y
+  revisar las densidades de BX y SK, que no tienen fuente.
 - **Fase 4 cerrada** (2026-12-21): 4.2–4.4 integradas en `master` por fast-forward (PR #19, #20,
   #21 → e88cd48); el cierre (bloques en el visor 3D) entró con el PR #22 (f353acb).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
