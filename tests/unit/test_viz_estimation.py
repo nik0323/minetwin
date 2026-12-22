@@ -10,6 +10,7 @@ from minetwin.geostats.kriging_io import estimate_domains
 from minetwin.viz.estimation import (
     IK_LAYERS,
     LAYERS,
+    SGS_LAYERS,
     VIEWS,
     available_layers,
     estimation_stamp,
@@ -21,6 +22,7 @@ from minetwin.viz.estimation import (
 )
 from tests.unit.test_ik_io import run as ik_run
 from tests.unit.test_kriging_io import cells, composites, config, declustering, models
+from tests.unit.test_sgs_io import run as sgs_run
 
 SIZE = (10.0, 10.0, 5.0)
 
@@ -36,6 +38,7 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
     summary.to_parquet(folder / "block_model_summary.parquet")
     composites().to_parquet(folder / "composites_2m.parquet")
     ik_run().blocks.to_parquet(folder / "block_model_ik.parquet")
+    sgs_run().block_stats.to_parquet(folder / "block_model_sgs_summary.parquet")
     return folder
 
 
@@ -63,6 +66,13 @@ def test_ik_layers_appear_only_with_the_ik_table(gold: Path, tmp_path: Path) -> 
         (tmp_path / f"{name}.parquet").write_bytes((gold / f"{name}.parquet").read_bytes())
     plain = load_estimation(tmp_path, "composites_2m", "au_ppb_cap")["blocks"]
     assert not set(IK_LAYERS) & set(available_layers(plain))
+    assert not set(SGS_LAYERS) & set(available_layers(plain))
+    span = (a["sgs_p90"] - a["sgs_p10"]).to_numpy() / 1000
+    np.testing.assert_allclose(layer_values(a, "sgs_range"), span)
+    np.testing.assert_allclose(layer_values(a, "sgs_prob"), a["sgs_prob_above_cutoff"])
+    np.testing.assert_allclose(
+        layer_values(a, "sgs_p50"), grade_color(a["sgs_p50"].to_numpy() / 1000)
+    )
 
 
 def test_slice_levels_list_only_slices_with_estimates(gold: Path) -> None:

@@ -17,6 +17,7 @@ import plotly.graph_objects as go
 
 from minetwin.geostats.ik_io import BLOCK_TABLE as IK_TABLE
 from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE
+from minetwin.geostats.sgs_io import BLOCK_TABLE as SGS_TABLE
 from minetwin.viz.theme import (
     AU_RANGE_GPT,
     BASALT,
@@ -27,7 +28,9 @@ from minetwin.viz.theme import (
 )
 
 View = Literal["plan", "ns", "ew"]
-Layer = Literal["ok", "sk", "std", "efficiency", "etype", "prob"]
+Layer = Literal[
+    "ok", "sk", "std", "efficiency", "etype", "prob", "sgs_p50", "sgs_range", "sgs_prob"
+]
 
 
 @dataclass(frozen=True)
@@ -63,10 +66,16 @@ LAYERS: Final[dict[Layer, str]] = {
     "efficiency": "Eficiencia",
     "etype": "E-type IK",
     "prob": "P(Au > corte)",
+    "sgs_p50": "SGS P50",
+    "sgs_range": "SGS P90 − P10",
+    "sgs_prob": "SGS P(Au > corte)",
 }
 IK_LAYERS: Final[tuple[Layer, ...]] = ("etype", "prob")
 """Capas del kriging de indicadores (4.4): solo si existe `block_model_ik`."""
-GRADE_LAYERS: Final[tuple[Layer, ...]] = ("ok", "sk", "etype")
+SGS_LAYERS: Final[tuple[Layer, ...]] = ("sgs_p50", "sgs_range", "sgs_prob")
+"""Capas de la simulación (5.1): solo si existe `block_model_sgs_summary`."""
+GRADE_LAYERS: Final[tuple[Layer, ...]] = ("ok", "sk", "etype", "sgs_p50")
+PROBABILITY_LAYERS: Final[tuple[Layer, ...]] = ("prob", "sgs_prob")
 STD_COLORSCALE: Final = (
     (0.0, "#26323A"),
     (0.35, "#2A5B8C"),
@@ -107,7 +116,8 @@ def load_estimation(
 
     Returns:
         `blocks` (con el E-type y la probabilidad sobre el corte del IK si existe
-        `block_model_ik`), `summary` y `composites` (estimables con ley; columna `grade`).
+        `block_model_ik`, y P10 / P50 / P90 y probabilidad de la SGS con prefijo `sgs_` si existe
+        `block_model_sgs_summary`), `summary` y `composites` (estimables con ley; `grade`).
 
     Raises:
         FileNotFoundError: si falta alguna tabla.
@@ -125,6 +135,18 @@ def load_estimation(
         ik = pd.read_parquet(ik_path)
         keep = ["i", "j", "k", *[c for c in ik.columns if c.endswith("_ik_etype")]]
         blocks = blocks.merge(ik[[*keep, "prob_above_cutoff"]], on=["i", "j", "k"], how="left")
+    sgs_path = gold_dir / f"{SGS_TABLE}.parquet"
+    if sgs_path.is_file():  # capas de la SGS (5.1), opcionales
+        sgs = pd.read_parquet(sgs_path)[["i", "j", "k", "p10", "p50", "p90", "prob_above_cutoff"]]
+        sgs = sgs.rename(
+            columns={
+                "p10": "sgs_p10",
+                "p50": "sgs_p50",
+                "p90": "sgs_p90",
+                "prob_above_cutoff": "sgs_prob_above_cutoff",
+            }
+        )
+        blocks = blocks.merge(sgs, on=["i", "j", "k"], how="left")
     return {
         "blocks": blocks,
         "summary": pd.read_parquet(paths["summary"]),
@@ -161,7 +183,12 @@ def _grade_column(blocks: pd.DataFrame, method: str) -> str:
 def available_layers(blocks: pd.DataFrame) -> list[Layer]:
     """Capas que se pueden mostrar: las del IK solo si el modelo las trae."""
     has_ik = "prob_above_cutoff" in blocks.columns
-    return [layer for layer in LAYERS if has_ik or layer not in IK_LAYERS]
+    has_sgs = "sgs_p50" in blocks.columns
+    return [
+        layer
+        for layer in LAYERS
+        if (has_ik or layer not in IK_LAYERS) and (has_sgs or layer not in SGS_LAYERS)
+    ]
 
 
 def layer_values(blocks: pd.DataFrame, layer: Layer) -> np.ndarray:
@@ -174,13 +201,21 @@ def layer_values(blocks: pd.DataFrame, layer: Layer) -> np.ndarray:
     Returns:
         Ley en log10 de g/t recortada a `AU_RANGE_GPT` (`ok`, `sk`, `etype`), desviación
         estándar del OK en g/t (`std`), eficiencia (`efficiency`) o probabilidad de superar la
-        ley de corte (`prob`).
+        ley de corte (`prob`); P50 de la SGS como ley, su rango P90 − P10 en g/t y su
+        probabilidad sobre la ley de corte (`sgs_*`).
     """
     if layer == "etype":
         column = next(c for c in blocks.columns if c.endswith("_ik_etype"))
         return grade_color(blocks[column].to_numpy(dtype=np.float64) / 1000.0)
     if layer == "prob":
         return blocks["prob_above_cutoff"].to_numpy(dtype=np.float64)
+    if layer == "sgs_p50":
+        return grade_color(blocks["sgs_p50"].to_numpy(dtype=np.float64) / 1000.0)
+    if layer == "sgs_range":
+        spread = blocks["sgs_p90"] - blocks["sgs_p10"]
+        return np.asarray(spread.to_numpy(dtype=np.float64) / 1000.0, dtype=np.float64)
+    if layer == "sgs_prob":
+        return blocks["sgs_prob_above_cutoff"].to_numpy(dtype=np.float64)
     if layer in ("ok", "sk"):
         gpt = blocks[_grade_column(blocks, layer)].to_numpy(dtype=np.float64) / 1000.0
         return grade_color(gpt)
@@ -209,15 +244,17 @@ def _colorbar(layer: Layer) -> dict[str, object]:
         base["title"] = {"text": "Au (g/t)", "side": "right", "font": {"color": PENCIL}}
     elif layer == "std":
         base["title"] = {"text": "σ OK (g/t)", "side": "right", "font": {"color": PENCIL}}
-    elif layer == "prob":
+    elif layer in PROBABILITY_LAYERS:
         base["title"] = {"text": "P(Au > corte)", "side": "right", "font": {"color": PENCIL}}
+    elif layer == "sgs_range":
+        base["title"] = {"text": "P90 − P10 (g/t)", "side": "right", "font": {"color": PENCIL}}
     else:
         base["title"] = {"text": "Eficiencia", "side": "right", "font": {"color": PENCIL}}
     return base
 
 
 def _scale(layer: Layer, values: np.ndarray) -> dict[str, object]:
-    if layer == "prob":
+    if layer in PROBABILITY_LAYERS:
         return {"colorscale": [list(p) for p in STD_COLORSCALE], "zmin": 0.0, "zmax": 1.0}
     if layer in GRADE_LAYERS:
         low, high = AU_RANGE_GPT
@@ -226,7 +263,7 @@ def _scale(layer: Layer, values: np.ndarray) -> dict[str, object]:
             "zmin": float(np.log10(low)),
             "zmax": float(np.log10(high)),
         }
-    if layer == "std":
+    if layer in ("std", "sgs_range"):
         finite = values[np.isfinite(values)]
         top = float(np.quantile(finite, 0.98)) if finite.size else 1.0
         return {"colorscale": [list(p) for p in STD_COLORSCALE], "zmin": 0.0, "zmax": top}

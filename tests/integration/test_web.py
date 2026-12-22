@@ -15,6 +15,7 @@ from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
 from minetwin.geostats.ik_io import IkResult
 from minetwin.geostats.kriging_io import estimate_domains
+from minetwin.geostats.sgs_io import SgsResult
 from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
 from minetwin.geostats.validation_io import ValidationResult
 from minetwin.geostats.variography_io import DomainVariography, build_variography
@@ -30,6 +31,7 @@ from tests.unit.test_kriging_io import composites as kriging_composites
 from tests.unit.test_kriging_io import config as kriging_config
 from tests.unit.test_kriging_io import declustering as kriging_declustering
 from tests.unit.test_kriging_io import models as kriging_models
+from tests.unit.test_sgs_io import run as sgs_run
 from tests.unit.test_validation_io import result as checked_result
 from tests.unit.test_variography_io import composites as variography_composites
 from tests.unit.test_variography_io import config as variography_config
@@ -53,6 +55,12 @@ def estimation_results() -> tuple[pd.DataFrame, pd.DataFrame]:
     return estimate_domains(
         kriging_composites(), kriging_models(), blocks, kriging_config(), kriging_declustering()
     )
+
+
+@functools.cache
+def sgs_result() -> SgsResult:
+    """SGS del fixture de `test_sgs_io`, calculada una vez."""
+    return sgs_run()
 
 
 @functools.cache
@@ -115,6 +123,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_parquet_atomic(summary, gold / "block_model_summary.parquet")
     write_parquet_atomic(kriging_composites(), gold / "composites_2m.parquet")
     write_parquet_atomic(ik_result().blocks, gold / "block_model_ik.parquet")
+    write_parquet_atomic(sgs_result().block_stats, gold / "block_model_sgs_summary.parquet")
     checks = validation_result()
     frames = (
         checks.global_check,
@@ -287,10 +296,19 @@ def test_estimation_page_renders_and_switches(project: Path) -> None:
     for view in ("Sección N-S", "Sección E-O"):
         app.segmented_control(key="view").set_value(view).run()
         assert not app.exception
-    for layer in ("Ley SK", "σ OK", "Eficiencia", "E-type IK", "P(Au > corte)"):
-        app.segmented_control(key="layer").set_value(layer).run()
+    for layer in (
+        "Ley SK",
+        "σ OK",
+        "Eficiencia",
+        "E-type IK",
+        "P(Au > corte)",
+        "SGS P50",
+        "SGS P90 − P10",
+        "SGS P(Au > corte)",
+    ):
+        app.selectbox(key="layer").set_value(layer).run()
         assert not app.exception
-    assert "ley de corte del proyecto" in _html(app)
+    assert "Fracción de realizaciones" in _html(app)
 
 
 def test_estimation_page_without_tables_explains_how_to_fix(project: Path) -> None:

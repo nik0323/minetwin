@@ -69,7 +69,7 @@ c1, c2 = st.columns([2, 3])
 with c1:
     view_label = st.segmented_control("Vista", list(VIEW_LABELS), default="Planta", key="view")
 with c2:
-    layer_label = st.segmented_control("Capa", list(LAYER_LABELS), default="Ley OK", key="layer")
+    layer_label = st.selectbox("Capa", list(LAYER_LABELS), index=0, key="layer")
 chosen = st.multiselect("Dominios", domains, default=domains, key="domains")
 view: View = VIEW_LABELS[view_label or "Planta"]
 layer: Layer = LAYER_LABELS[layer_label or "Ley OK"]
@@ -97,6 +97,11 @@ notes = {
     "cada bloque, menos sensible a las leyes extremas que el OK.",
     "prob": f"Probabilidad de que el bloque supere la ley de corte del proyecto "
     f"({ui.cutoff_gpt(root):g} g/t), según el kriging de indicadores.",
+    "sgs_p50": "Mediana de las realizaciones de la simulación gaussiana secuencial.",
+    "sgs_range": "Ancho de la incertidumbre del bloque entre realizaciones (P90 − P10, g/t): más "
+    "claro = más incierto.",
+    "sgs_prob": f"Fracción de realizaciones en que el bloque supera la ley de corte "
+    f"({ui.cutoff_gpt(root):g} g/t).",
 }
 st.html(f'<p class="mt-hole">{notes[layer]}</p>')
 st.plotly_chart(
