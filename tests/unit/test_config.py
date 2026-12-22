@@ -10,12 +10,14 @@ from minetwin.config import (
     find_project_root,
     load_composites_config,
     load_contrast_config,
+    load_densities_config,
     load_domains_config,
     load_eda_config,
     load_ik_config,
     load_ingest_config,
     load_kriging_config,
     load_project_config,
+    load_resources_config,
     load_sgs_config,
     load_silver_config,
     load_solids_config,
@@ -621,3 +623,43 @@ def test_invalid_sgs_config_is_rejected(tmp_path: Path, old: str, new: str) -> N
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_sgs_config(path)
+
+
+def test_densities_cover_every_estimation_domain() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_densities_config(root / "configs" / "densities.yaml")
+    domains = load_domains_config(root / "configs" / "domains.yaml")
+    assert set(cfg.densities) == set(domains.estimation_domains)
+
+
+def test_repository_resources_yaml_is_valid_and_has_the_project_cutoff() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_resources_config(root / "configs" / "resources.yaml")
+    assert load_contrast_config(root / "configs" / "contrast.yaml").cutoff_gpt in cfg.cutoffs_gpt
+    c = cfg.classification
+    assert c.measured.max_error == c.indicated.max_error == 0.15
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new"),
+    [
+        ("densities", "BX: 2.65", "BX: 0.5"),
+        ("densities", "sensitivity: 0.10", "sensitivity: 0.0"),
+        ("resources", "max_spacing_m: 25.0", "max_spacing_m: 60.0"),
+        ("resources", "search_m: 150.0", "search_m: 40.0"),
+        ("resources", "inferred_max_distance_m: 50.0", "inferred_max_distance_m: 200.0"),
+        ("resources", "confidence: 0.90", "confidence: 1.0"),
+        ("resources", "cutoffs_gpt: [0.0, 0.1,", "cutoffs_gpt: [0.2, 0.1,"),
+    ],
+)
+def test_invalid_resources_configs_are_rejected(
+    tmp_path: Path, name: str, old: str, new: str
+) -> None:
+    root = find_project_root(Path(__file__).parent)
+    text = (root / "configs" / f"{name}.yaml").read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / f"{name}.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    load = load_densities_config if name == "densities" else load_resources_config
+    with pytest.raises(ValidationError):
+        load(path)

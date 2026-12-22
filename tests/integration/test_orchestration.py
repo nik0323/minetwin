@@ -140,6 +140,16 @@ SGS_VALIDATION_KEYS = {
         "sgs_validation_report",
     )
 }
+RESOURCES_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "block_class",
+        "grade_tonnage",
+        "grade_tonnage_summary",
+        "probability_tonnage",
+        "resources_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -166,6 +176,7 @@ ALL_KEYS = (
     | IK_KEYS
     | SGS_KEYS
     | SGS_VALIDATION_KEYS
+    | RESOURCES_KEYS
 )
 
 

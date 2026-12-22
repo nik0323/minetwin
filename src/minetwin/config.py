@@ -7,7 +7,7 @@ Todo parámetro que no se deriva de datos reales vive en `configs/*.yaml` y se m
 import re
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 import yaml
 from pydantic import (
@@ -845,6 +845,85 @@ class SgsConfig(_FrozenModel):
     validation: SgsValidationConfig
 
 
+class DensitiesConfig(_FrozenModel):
+    """Densidades por dominio de estimación (`configs/densities.yaml`, tarea 5.3).
+
+    Attributes:
+        densities: dominio → densidad seca in situ (t/m³).
+        sensitivity: variación relativa para la sensibilidad del reporte.
+    """
+
+    densities: dict[str, Annotated[float, Field(ge=1, le=6)]] = Field(min_length=1)
+    sensitivity: float = Field(gt=0, lt=1)
+
+
+class CategoryConfig(_FrozenModel):
+    """Criterios de una categoría de recursos (tarea 5.3); un bloque debe cumplirlos todos.
+
+    Attributes:
+        max_spacing_m: distancia media máxima a los sondajes más cercanos (m).
+        min_holes: sondajes mínimos usados por el kriging.
+        panel_m: panel de producción en x, y, z (m) donde se mide el error.
+        max_error: error relativo máximo de la ley del panel (fracción).
+    """
+
+    max_spacing_m: float = Field(gt=0)
+    min_holes: int = Field(ge=1)
+    panel_m: tuple[PositiveFloat, PositiveFloat, PositiveFloat]
+    max_error: float = Field(gt=0)
+
+
+class ClassificationConfig(_FrozenModel):
+    """Clasificación de recursos (tarea 5.3).
+
+    Attributes:
+        neighbor_holes: sondajes más cercanos de la distancia media.
+        search_m: distancia máxima a la que un sondaje cuenta como vecino (m).
+        confidence: confianza del error relativo del panel (0–1).
+        measured: criterios de Medido.
+        indicated: criterios de Indicado.
+        inferred_max_distance_m: distancia máxima al sondaje más cercano de Inferido (m).
+        error_sensitivity: tolerancias alternativas del error para el reporte.
+    """
+
+    neighbor_holes: int = Field(ge=1)
+    search_m: float = Field(gt=0)
+    confidence: float = Field(gt=0, lt=1)
+    measured: CategoryConfig
+    indicated: CategoryConfig
+    inferred_max_distance_m: float = Field(gt=0)
+    error_sensitivity: tuple[PositiveFloat, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.measured.max_spacing_m > self.indicated.max_spacing_m:
+            raise ValueError("Medido no puede admitir más espaciamiento que Indicado")
+        if self.indicated.max_spacing_m > self.search_m:
+            raise ValueError("search_m debe cubrir el espaciamiento de Indicado")
+        if self.inferred_max_distance_m > self.search_m:
+            raise ValueError("search_m debe cubrir la distancia de Inferido")
+        return self
+
+
+class ResourcesConfig(_FrozenModel):
+    """Clasificación y curvas tonelaje-ley (`configs/resources.yaml`, tarea 5.3).
+
+    Attributes:
+        classification: criterios de las categorías.
+        cutoffs_gpt: leyes de corte de las curvas (g/t Au), crecientes.
+    """
+
+    classification: ClassificationConfig
+    cutoffs_gpt: tuple[float, ...] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def _increasing(self) -> Self:
+        c = self.cutoffs_gpt
+        if c[0] < 0 or not all(a < b for a, b in pairwise(c)):
+            raise ValueError("cutoffs_gpt debe ser creciente y no negativo")
+        return self
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -999,6 +1078,30 @@ def load_sgs_config(path: Path) -> SgsConfig:
         Parámetros de la simulación, validados e inmutables.
     """
     return SgsConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_densities_config(path: Path) -> DensitiesConfig:
+    """Carga `configs/densities.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Densidades por dominio, validadas e inmutables.
+    """
+    return DensitiesConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_resources_config(path: Path) -> ResourcesConfig:
+    """Carga `configs/resources.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros de clasificación y curvas, validados e inmutables.
+    """
+    return ResourcesConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
