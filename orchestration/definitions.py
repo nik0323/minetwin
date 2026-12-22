@@ -23,6 +23,9 @@ pipeline_job = dg.define_asset_job(
     "pipeline",
     selection=dg.AssetSelection.all(),
     description="Todos los assets: Fase 1 + gold (trazas, intervalos y modelos dbt).",
+    # Kriging, IK y SGS usan todos los hilos (numba) y hasta ~2.5 GB cada uno: más pasos a la vez
+    # no aceleran y dejan sin memoria un equipo de 16 GB.
+    executor_def=dg.multiprocess_executor.configured({"max_concurrent": 2}),
 )
 
 defs = dg.Definitions(
