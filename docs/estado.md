@@ -5,11 +5,11 @@
 
 ## Posición actual
 - **Fase activa:** 5 — Simulación e incertidumbre (`docs/PLAN_MAESTRO.md` §10, §6 M5).
-- **Tarea activa:** 5.1 — Normal score + SGS multi-realización, almacenamiento Zarr (ADR-006).
-  Falta el diseño corto. Entradas: compósitos, `variogram_models` (`au_ppb_cap_ns`, 4.1) y la
-  grilla de bloques (4.2).
+- **Tarea activa:** 5.2 — Validación de realizaciones (histograma y variograma, PLAN §6 M5
+  punto 5). Falta el diseño corto. Entrada: `block_model_sgs.zarr` y `sgs_realizations` (5.1, rama
+  `feat/5.1-sgs`, PR pendiente de merge).
 - **Fase 4 cerrada** (2026-12-21): 4.2–4.4 integradas en `master` por fast-forward (PR #19, #20,
-  #21 → e88cd48); el cierre (bloques en el visor 3D) va en la rama `feat/4.5-bloques-3d`.
+  #21 → e88cd48); el cierre (bloques en el visor 3D) entró con el PR #22 (f353acb).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
   CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
@@ -473,6 +473,32 @@
   Captura `docs/img/visor-bloques.png`. 837 tests, cobertura 100 %.
   - Pendiente de proceso: la memoria pide un revisor independiente al cerrar cada tarea; en la
     4.2–4.4 no se corrió (se integraron a pedido del usuario el 2026-12-21).
+
+- 2026-12-21: **tarea 5.1 cerrada** (rama `feat/5.1-sgs`; diseño en
+  `docs/superpowers/specs/2026-12-21-sgs-design.md`; ADR-028: Zarr con dimensiones
+  `(block, realization)` porque el modelo es ralo). `configs/sgs.yaml` (`SgsConfig`, todo
+  `[SUPUESTO]`), `minetwin.geostats.sgs` (normal scores desagrupados con despiking y tabla
+  inversa con colas lineales, grilla de nodos 2 × 2 × 1 por bloque, reubicación de datos en
+  nodos, plantilla de búsqueda anisótropa, núcleo numba con una realización por hilo, promedio a
+  bloque) y `sgs_io` (`data/03_gold/block_model_sgs.zarr` ~240 MB, gold
+  `block_model_sgs_summary`, `sgs_realizations`, `sgs_summary`, `reports/sgs.md`, `make sgs`
+  ~6 min para 100 realizaciones con 16 hilos, assets Dagster). Página Estimación: la capa pasa a
+  un selector con "SGS P50", "SGS P90 − P10" y "SGS P(Au > corte)"; captura
+  `docs/img/sgs-incertidumbre.png`. Dependencias nuevas: xarray, zarr. 870 tests, cobertura
+  100 %; `make pipeline` RUN_SUCCESS; `mkdocs build --strict` ok.
+  - **Corrección de rendimiento:** el `try` del `solve` dentro del `prange` impedía a numba
+    paralelizar (avisaba `NumbaPerformanceWarning`); el kriging de la 4.2 corría secuencial. Con
+    `_solve` aparte, `make kriging` bajó de ~65 s a ~21 s y la SGS corre 16 realizaciones en el
+    tiempo de una.
+- **Resultados de la 5.1** (media SGS frente a desagrupada y OK, ppb; rango P10–P90 de la media
+  del dominio entre realizaciones): BX 1 052 (1 019 / 999; 986–1 117), CL 87 (78 / 119; 74–101),
+  MB 158 (175 / 170; 153–162), QDP 53 (66 / 31; 49–56), SK 229 (204 / 322; 214–245).
+  - Se reubica en nodos ~40 % de los compósitos (2 229 de 5 854 en BX): con nodos de 5 m y
+    compósitos de 2 m, varios caen en el mismo nodo y gana el más cercano. Alternativa a evaluar
+    en la 5.2: promediar los normal scores del nodo.
+  - La incertidumbre (P90 − P10) es mayor en las zonas ricas de BX (efecto proporcional).
+  - Lejos de los datos los bloques toman la distribución global del dominio (parches uniformes en
+    P50): es el comportamiento esperado, sin datos cerca no hay condicionamiento.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
