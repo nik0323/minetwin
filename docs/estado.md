@@ -5,9 +5,11 @@
 
 ## Posición actual
 - **Fase activa:** 4 — Geoestadística núcleo (`docs/PLAN_MAESTRO.md` §10, §6 M4–M5).
-- **Tarea activa:** 4.4 — IK (≥ 7 cortes, PLAN §6 M5). Falta el diseño corto. Entradas:
-  compósitos y la grilla de la 4.2. Ramas apiladas sin integrar: `feat/4.2-kriging` (PR #19) y
-  `feat/4.3-validacion` (PR #20, sobre la 4.2). La 4.1 está integrada (PR #18).
+- **Tarea activa:** cierre de la Fase 4 — el DoD pide el modelo de bloques "visible (plantas,
+  secciones, 3D)": faltan los bloques en el visor 3D (plantas y secciones ya están en la página
+  Estimación). Después, Fase 5 (SGS). Ramas apiladas sin integrar: `feat/4.2-kriging` (PR #19),
+  `feat/4.3-validacion` (PR #20, sobre la 4.2) y `feat/4.4-ik` (PR #21, sobre la 4.3). La 4.1
+  está integrada (PR #18).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
   CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
@@ -436,6 +438,32 @@
     alta, leyes extremas), no del vecindario.
   - Pendientes: revisar QDP y SK frente al NN; rehacer el modelo de CL a mano; considerar bordes
     blandos y restringir leyes extremas en la búsqueda (Fase 4/6).
+
+- 2026-12-21: **tarea 4.4 cerrada** (rama `feat/4.4-ik`, sobre la 4.3; diseño en
+  `docs/superpowers/specs/2026-12-21-ik-design.md`). `krige_columns` en el núcleo de la 4.2
+  (varias columnas con los mismos pesos OK; el núcleo compilado sigue igual al de Python).
+  `configs/ik.yaml` (`IkConfig`, todo `[SUPUESTO]`), `minetwin.geostats.indicator` (cortes,
+  indicadores, CDF desagrupada, relaciones de orden GSLIB, medias de clase, E-type,
+  P(Z > corte)) e `ik_io` (IK de la mediana: variograma del indicador del corte de la mediana con
+  `model_domain` de la 4.1 y la dirección de los normal scores; gold `ik_cutoffs`,
+  `ik_variograms`, `block_model_ik`, `ik_summary`, `reports/ik.md`, `make ik` ~1 min, assets
+  Dagster). Página Estimación con capas "E-type IK" y "P(Au > corte)" (ley de corte del
+  proyecto, 0.5 g/t); captura `docs/img/ik-probabilidad.png`. 833 tests, cobertura 100 %; `make pipeline` RUN_SUCCESS.
+- **Resultados de la 4.4:**
+  - Cortes: 9 por dominio. Primero se usaron cuantiles interpolados y colapsaban (QDP 5, SK 6
+    cortes) por el límite de detección y por compósitos que promedian muestras en el límite
+    (2.500 / 2.507 / 2.56 ppb). Ahora son valores de los datos separados al menos 5 % (`min_gap`)
+    y, con el mínimo empatado (> 10 %), el resto se reparte sobre la parte no empatada.
+  - E-type frente a OK (ppb): BX 1 019 / 999, CL 138 / 119, MB 177 / 170, QDP 32 / 31,
+    SK 295 / 322. Volumen sobre 0.5 g/t (Mm³, IK frente a OK): BX 20.4 / 27.0, MB 26.4 / 22.2,
+    SK 2.5 / 4.1, CL 2.4 / 0.5, QDP 0.7 / 0.4: el OK suavizado reparte distinto el volumen
+    sobre el corte.
+  - Relaciones de orden: 0 % de bloques corregidos (con pesos comunes solo las romperían los
+    pesos negativos).
+  - Algunos bloques que el OK estima quedan sin IK (SK 39 282 frente a 42 555): el variograma
+    del indicador tiene otros alcances y el elipsoide de búsqueda cambia.
+  - Mejoras posibles: IK completo (un variograma por corte); cambio de soporte de la
+    distribución local antes de usarla en recursos (Fase 6).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
