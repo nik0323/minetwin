@@ -20,9 +20,11 @@ curvas tonelaje-ley con bandas.
   el de normal scores de la 4.1 (`au_ppb_cap_ns`).
 - **Nodos:** 2 × 2 × 1 por bloque de 10 × 10 × 5 m (nodos de 5 × 5 × 5 m) `[SUPUESTO]`; el valor del
   bloque es el promedio de sus 4 nodos ya transformados a ley (cambio de soporte del PLAN).
-- **Reubicación de datos** en el nodo más cercano (como `sgsim`): los nodos con dato quedan fijos
-  y la búsqueda de vecinos es una sola, sobre la grilla. Si dos datos caen en un nodo, gana el
-  más cercano.
+- **Reubicación de datos** en el nodo que los contiene (como `sgsim`): los nodos con dato quedan
+  fijos y la búsqueda de vecinos es una sola, sobre la grilla. Si dos datos caen en un nodo, gana
+  el más cercano al centro. Los compósitos del dominio fuera de sus bloques (celdas que el sólido
+  asignó a otro dominio) agregan un nodo que condiciona pero no se simula ni se promedia
+  (corrección hecha en la 5.3; el kriging ya los usaba).
 - **Búsqueda:** plantilla de desplazamientos dentro del elipsoide del variograma (radios a lo sumo
   200 m, `configs/kriging.yaml`), ordenada por distancia anisótropa y recortada a 20 000
   desplazamientos; hasta 16 nodos conocidos `[SUPUESTO]`. Kriging simple con media 0.

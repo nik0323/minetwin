@@ -64,6 +64,7 @@ SUMMARY_COLUMNS: Final = (
     "domain",
     "blocks",
     "nodes",
+    "data_outside",
     "data_used",
     "composites",
     "declustered_mean",
@@ -74,7 +75,8 @@ SUMMARY_COLUMNS: Final = (
     "mean_sd",
     "mean_prob_above",
 )
-"""Por dominio: bloques y nodos simulados, datos reubicados y compósitos, medias desagrupada,
+"""Por dominio: bloques y sus nodos, nodos con dato fuera de los bloques (condicionan sin
+simularse), nodos con dato en total y compósitos, medias desagrupada,
 OK y de las realizaciones (unidad de la ley), P10 y P90 de la media del dominio entre
 realizaciones, desviación media por bloque y probabilidad media de superar la ley de corte."""
 ZARR_CHUNKS: Final = (65536, 10)
@@ -161,6 +163,7 @@ def prepare_domain(
         blocks[["x", "y", "z"]].to_numpy(dtype=np.float64),
         kriging.block_size_m,
         config.nodes_per_block,
+        xyz,
     )
     known, fixed, used = relocate_data(nodes, xyz, y)
     return DomainSetup(nodes, known, fixed, table, dmean, used)
@@ -265,7 +268,8 @@ def build_sgs(
             {
                 "domain": name,
                 "blocks": len(mine),
-                "nodes": len(nodes.xyz),
+                "nodes": int((nodes.block >= 0).sum()),
+                "data_outside": int((nodes.block < 0).sum()),
                 "data_used": used,
                 "composites": len(data),
                 "declustered_mean": dmean,
@@ -344,7 +348,8 @@ def build_sgs_report(result: SgsResult, config: SgsConfig, cutoff: float) -> str
     """
     rows = "\n".join(
         f"| {r['domain']} | {_n(float(r['blocks']))} | {_n(float(r['nodes']))} | "
-        f"{_n(float(r['data_used']))} / {_n(float(r['composites']))} | "
+        f"{_n(float(r['data_used']))} ({_n(float(r['data_outside']))}) / "
+        f"{_n(float(r['composites']))} | "
         f"{_n(float(r['declustered_mean']))} | {_n(float(r['ok_mean']))} | "
         f"{_n(float(r['sgs_mean']))} | {_n(float(r['mean_p10']))}–{_n(float(r['mean_p90']))} | "
         f"{_n(float(r['mean_sd']))} | {float(r['mean_prob_above']):.2f} |"
@@ -359,19 +364,22 @@ def build_sgs_report(result: SgsResult, config: SgsConfig, cutoff: float) -> str
         "realizaciones por dominio con bordes duros. Normal scores desagrupados (pesos por "
         "celdas) con desempate al azar; transformación inversa con colas lineales hasta "
         f"{_n(config.lower_tail)} y {config.upper_tail_factor:g} veces el máximo. Nodos de "
-        f"{nx} × {ny} × {nz} por bloque; los compósitos se reubican en su nodo más cercano y "
-        "quedan fijos. Camino aleatorio; en cada nodo, kriging simple con media 0 y el "
-        f"variograma de normal scores de la 4.1, con hasta {config.max_neighbors} nodos "
-        f"conocidos buscados en una plantilla de {_n(config.max_offsets)} desplazamientos "
-        "dentro del elipsoide del variograma. La ley del bloque es el promedio de sus nodos "
-        "ya transformados (cambio de soporte). Realizaciones en "
-        f"`data/03_gold/{ZARR_NAME}` (ADR-028).",
+        f"{nx} × {ny} × {nz} por bloque; los compósitos se reubican en el nodo que los contiene "
+        "(si caen varios, gana el más cercano al centro) y quedan fijos. Los compósitos del "
+        "dominio que caen fuera de sus bloques, en celdas que el sólido asignó a otro dominio, "
+        "también condicionan, como en el kriging. Camino aleatorio; en cada nodo, kriging "
+        "simple con media 0 y el variograma de normal scores de la 4.1, con hasta "
+        f"{config.max_neighbors} nodos conocidos buscados en una plantilla de "
+        f"{_n(config.max_offsets)} desplazamientos dentro del elipsoide del variograma. La ley "
+        "del bloque es el promedio de sus nodos ya transformados (cambio de soporte). "
+        f"Realizaciones en `data/03_gold/{ZARR_NAME}` (ADR-028).",
         "## Resumen por dominio\n\n"
         "Leyes en la unidad de la variable. Rango de la media: P10–P90 de la media del dominio "
         "entre realizaciones. σ: desviación media por bloque entre realizaciones. P(> corte): "
         f"probabilidad media por bloque de superar {_n(cutoff)}. La validación de histograma y "
         "variograma de las realizaciones es la tarea 5.2.\n\n"
-        "| Dominio | Bloques | Nodos | Datos reubicados | Media desagr. | Media OK | "
+        "| Dominio | Bloques | Nodos | Nodos con dato (fuera de bloques) / compósitos | "
+        "Media desagr. | Media OK | "
         "Media SGS | Rango de la media | σ por bloque | P(> corte) |\n"
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n" + rows,
     ]

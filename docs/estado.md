@@ -410,8 +410,10 @@
     QKNA (4.3) y la clasificación (Fase 6).
   - Estimaciones negativas (pesos negativos junto a leyes extremas): pocas decenas a ~120 bloques
     por dominio; se dejan como salen y el reporte las cuenta.
-  - 35 % de los bloques estimados está en la línea de sondajes de 2008 (08QPD, 08QDR) que avanza
-    ~4 km al norte: la planta de la web es alargada en N-S.
+  - 35 % de los bloques estimados está al norte del núcleo (y > 2 535 500), con sondajes de 2006,
+    2007 y 2008; la línea de 2008 que sigue sola ~3 km más al norte (08QPD, 08QDR) tiene ~11 %. La
+    planta de la web es alargada en N-S. (Corregido el 2026-12-21: antes decía 35 % para la línea
+    de 2008.)
   - Pendientes para la 4.3: revisar el vecindario con QKNA; decidir si se recorta el modelo a
     los bloques con eficiencia baja o se deja a la clasificación; bordes blandos (la 3.1 halló
     duro solo BX | MB).
@@ -495,9 +497,9 @@
 - **Resultados de la 5.1** (media SGS frente a desagrupada y OK, ppb; rango P10–P90 de la media
   del dominio entre realizaciones): BX 1 052 (1 019 / 999; 986–1 117), CL 87 (78 / 119; 74–101),
   MB 158 (175 / 170; 153–162), QDP 53 (66 / 31; 49–56), SK 229 (204 / 322; 214–245).
-  - Se reubica en nodos ~40 % de los compósitos (2 229 de 5 854 en BX): con nodos de 5 m y
-    compósitos de 2 m, varios caen en el mismo nodo y gana el más cercano. Alternativa a evaluar
-    en la 5.2: promediar los normal scores del nodo.
+  - Se fija en nodos ~40 % de los compósitos: con nodos de 5 m y compósitos de 2 m varios caen en
+    el mismo (gana el más cercano) y, además, entre 20 y 26 % de los de BX, QDP y SK caía fuera
+    de los bloques de su dominio y se descartaba. **Corregido en la 5.3** (ver más abajo).
   - La incertidumbre (P90 − P10) es mayor en las zonas ricas de BX (efecto proporcional).
   - Lejos de los datos los bloques toman la distribución global del dominio (parches uniformes en
     P50): es el comportamiento esperado, sin datos cerca no hay condicionamiento.
@@ -518,8 +520,20 @@
   MB +0.00 / 0.90 / 0.052, QDP −0.12 / 0.99 / 0.070, SK +0.08 / 0.97 / 0.053. El variograma se
   reproduce bien en todos los dominios (error < 7 %); la varianza queda algo bajo 1 (0.90–0.99) y
   la media de QDP algo bajo 0 (único aviso). En ley, el P90 simulado de MB y QDP queda bajo el de
-  los datos (456 / 517 y 72 / 107 ppb): la cola alta se reproduce de menos, coherente con la
-  reubicación de ~40 % de los datos (los nodos se quedan con el compósito más cercano).
+  los datos (456 / 517 y 72 / 107 ppb): la cola alta queda bajo la desagrupada. (La causa que se anotó
+  primero, la reubicación de datos, se probó en la 5.3 y no era: ver más abajo.)
+
+- 2026-12-21: **corrección de la SGS** (rama `feat/5.3-recursos`, antes de las curvas
+  tonelaje-ley). Los compósitos de un dominio que caen en celdas que el sólido asignó a otro
+  (BX 25 %, QDP 26 %, SK 20 %, CL 7 %, MB 4 %) no condicionaban la simulación, aunque el kriging
+  sí los usa. Ahora agregan un nodo propio (`NodeGrid.block` = −1): condicionan, no se simulan ni
+  se promedian. Nodos con dato: BX 2 229 → 3 205, QDP 1 191 → 1 722, SK 951 → 1 277.
+  - Efecto chico: medias SGS (ppb) BX 1 052 → 1 047, CL 87 → 87, MB 158 → 158, QDP 53 → 53,
+    SK 229 → 238; el P90 de QDP y MB no cambia (71 y 456 ppb). La cola baja no venía de ahí.
+  - Lectura que sí cuadra: los bloques cubren zonas más pobres que la distribución
+    desagrupada. La media SGS queda entre la del vecino más cercano y la desagrupada en CL
+    (115 / 87 / 78), QDP (39 / 53 / 66) y SK (357 / 238 / 204), y en MB iguala a la del vecino más
+    cercano (160 / 158 / 175). BX queda algo sobre las dos (961 / 1 047 / 1 019).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):

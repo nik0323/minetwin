@@ -147,6 +147,9 @@ def build_sgs_validation(
             kriging.search.max_radius_m,
             rng,
         ).astype(np.float64)
+        # Solo los nodos de los bloques: los de datos fuera de ellos condicionan, no son modelo.
+        mine_nodes = setup.nodes.block >= 0
+        sims, node_xyz = sims[:, mine_nodes], setup.nodes.xyz[mine_nodes]
         grades = back_transform(sims.ravel(), setup.table).reshape(sims.shape)
         ns_stats = histogram_stats(sims)
         grade_stats = histogram_stats(grades)
@@ -173,10 +176,10 @@ def build_sgs_validation(
             pd.concat([reference_ns, ns_stats]).assign(domain=name, space="ns"),
             pd.concat([reference_grade, grade_stats]).assign(domain=name, space="grade"),
         ]
-        take = min(v.sample_nodes, len(setup.nodes.xyz))
-        sample = np.sort(rng.choice(len(setup.nodes.xyz), size=take, replace=False))
+        take = min(v.sample_nodes, len(node_xyz))
+        sample = np.sort(rng.choice(len(node_xyz), size=take, replace=False))
         table = variogram_reproduction(
-            setup.nodes.xyz[sample],
+            node_xyz[sample],
             sims[:, sample],
             principal_directions(model.azimuth_deg, variography.directions),
             variography.lag_m,
@@ -194,7 +197,7 @@ def build_sgs_validation(
         rows.append(
             {
                 "domain": name,
-                "nodes": len(setup.nodes.xyz),
+                "nodes": len(node_xyz),
                 "realizations": v.realizations,
                 "ns_mean": float(ns_stats["mean"].mean()),
                 "ns_variance": float(ns_stats["variance"].mean()),

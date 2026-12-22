@@ -94,11 +94,37 @@ def test_relocate_data_keeps_the_closest_datum_per_node() -> None:
     nodes = node_grid(ijk, xyz, (10.0, 10.0, 5.0), (1, 1, 1))
     data = np.array([[4.0, 5.0, 2.5], [5.5, 5.0, 2.5], [15.0, 5.0, 2.5], [500.0, 0.0, 0.0]])
     known, fixed, used = relocate_data(nodes, data, np.array([1.0, 2.0, 3.0, 9.0]))
-    assert used == 2  # el lejano no cae en ningún nodo
+    assert used == 2  # el lejano no cae en ningún nodo (la grilla no se armó con los datos)
     np.testing.assert_array_equal(known, [True, True])
     np.testing.assert_allclose(fixed, [2.0, 3.0])  # en el nodo 0 gana el más cercano (0.5 m)
     empty = relocate_data(nodes, np.zeros((0, 3)), np.zeros(0))
     assert empty[2] == 0
+
+
+def test_data_outside_the_blocks_condition_the_simulation() -> None:
+    """Un compósito en una celda de otro dominio (fuera de los bloques) también informa."""
+    ijk, xyz = small_blocks(3, 1, 1)
+    outside = np.array([[-5.0, 5.0, 2.5], [-5.0, 15.0, 2.5]])  # al oeste, sin bloque
+    nodes = node_grid(ijk, xyz, (10.0, 10.0, 5.0), (1, 1, 1), outside)
+    assert len(nodes.xyz) == 3 + 2
+    assert list(nodes.block) == [0, 1, 2, -1, -1]
+    np.testing.assert_allclose(nodes.xyz[:3], xyz)
+    np.testing.assert_allclose(nodes.xyz[3:], outside)
+    known, fixed, used = relocate_data(nodes, outside, np.array([2.0, 2.0]))
+    assert used == 2
+    np.testing.assert_array_equal(known, [False, False, False, True, True])
+    with_data = simulate(nodes, known, fixed, MODEL, 300, 8, 500, 200.0, rng_of(8))
+    assert with_data[:, 0].mean() > 0.8  # el bloque vecino sigue al dato alto
+    # El promedio a bloque ignora los nodos que no son de ningún bloque.
+    out = block_average(with_data, nodes.block, 3)
+    np.testing.assert_allclose(out, with_data[:, :3], rtol=1e-6)
+
+
+def test_data_inside_the_blocks_add_no_extra_nodes() -> None:
+    ijk, xyz = small_blocks(2, 1, 1)
+    nodes = node_grid(ijk, xyz, (10.0, 10.0, 5.0), (2, 2, 1), np.array([[3.0, 3.0, 1.0]]))
+    assert len(nodes.xyz) == 8
+    assert (nodes.block >= 0).all()
 
 
 def test_simulation_honours_data_and_reproduces_the_standard_normal() -> None:
