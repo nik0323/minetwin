@@ -30,6 +30,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `ik_*`, `block_model_ik`, `ik_report`: kriging de indicadores de la mediana (4.4).
 - `block_model_sgs` (Zarr), `block_model_sgs_summary`, `sgs_realizations`, `sgs_summary`,
   `sgs_report`: simulación gaussiana secuencial (5.1).
+- `sgs_validation_*`, `sgs_validation_report`: validación de las realizaciones (5.2).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -69,6 +70,9 @@ from minetwin.geostats.sgs_io import REPORT_NAME as SGS_REPORT_NAME
 from minetwin.geostats.sgs_io import TABLES as SGS_TABLES
 from minetwin.geostats.sgs_io import ZARR_NAME as SGS_ZARR_NAME
 from minetwin.geostats.sgs_io import write_sgs
+from minetwin.geostats.sgs_validation_io import REPORT_NAME as SGS_VALIDATION_REPORT_NAME
+from minetwin.geostats.sgs_validation_io import TABLES as SGS_VALIDATION_TABLES
+from minetwin.geostats.sgs_validation_io import write_sgs_validation
 from minetwin.geostats.validation_io import REPORT_NAME as VALIDATION_REPORT_NAME
 from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
 from minetwin.geostats.validation_io import write_validation
@@ -854,6 +858,51 @@ def sequential_simulation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]
     )
 
 
+_SGS_VALIDATION_DEPS = [*_SGS_DEPS, "variogram_experimental"]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_SGS_VALIDATION_DEPS,
+                group_name="gold",
+                description="Validación de las realizaciones SGS (5.2).",
+            )
+            for name in SGS_VALIDATION_TABLES
+        ),
+        dg.AssetSpec(
+            "sgs_validation_report",
+            deps=_SGS_VALIDATION_DEPS,
+            group_name="reports",
+            description="Reporte de la validación de la SGS (reports/sgs_validation.md).",
+        ),
+    ]
+)
+def simulation_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Reproducción de histograma y variograma de la SGS a soporte de nodo (tarea 5.2)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_sgs_validation(paths.root_path())
+    frames = (result.histogram, result.variogram, result.summary)
+    for name, frame in zip(SGS_VALIDATION_TABLES, frames, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / SGS_VALIDATION_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="sgs_validation_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -873,4 +922,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     model_validation,
     indicator_kriging,
     sequential_simulation,
+    simulation_validation,
 ]

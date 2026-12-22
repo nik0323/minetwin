@@ -131,6 +131,15 @@ SGS_KEYS = {
         "sgs_report",
     )
 }
+SGS_VALIDATION_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "sgs_validation_histogram",
+        "sgs_validation_variogram",
+        "sgs_validation_summary",
+        "sgs_validation_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -156,6 +165,7 @@ ALL_KEYS = (
     | VALIDATION_KEYS
     | IK_KEYS
     | SGS_KEYS
+    | SGS_VALIDATION_KEYS
 )
 
 
