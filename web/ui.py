@@ -23,8 +23,10 @@ from minetwin.config import (
     load_kriging_config,
     load_project_config,
     load_silver_config,
+    load_solids_config,
     load_variography_config,
 )
+from minetwin.viz.block_model3d import block_trace, parent_cells
 from minetwin.viz.domains import load_domain_tables
 from minetwin.viz.drillholes3d import (
     ColorBy,
@@ -112,6 +114,8 @@ def scene_figure(
     focus: bool,
     solid_domains: tuple[str, ...] = (),
     solids_version: float = 0.0,
+    block_cutoff_gpt: float | None = None,
+    blocks_version: float = 0.0,
 ) -> go.Figure:
     """Escena 3D en caché por filtros y sólidos (no se copia: la figura no se modifica después)."""
     data = viewer_data(root)
@@ -124,6 +128,8 @@ def scene_figure(
     bounds = focus_bounds(data.collars, data.traces) if focus else None
     colors = estimation_colors(domains_config(root), data.colors)
     layers = solid_traces(solids(root, solids_version), solid_domains, colors)
+    if block_cutoff_gpt is not None:
+        layers = [*layers, block_trace(block_cells(root, blocks_version), block_cutoff_gpt)]
     return drillhole_figure(
         selected, data.traces, data.collars, color_by, data.colors, bounds, layers
     )
@@ -153,6 +159,16 @@ def variography_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
 def variography_config(root: str) -> VariographyConfig:
     """`configs/variography.yaml`."""
     return load_variography_config(Path(root) / "configs" / "variography.yaml")
+
+
+@st.cache_data(max_entries=2, show_spinner="Agrupando el modelo de bloques…")
+def block_cells(root: str, version: float) -> pd.DataFrame:
+    """Bloques OK agrupados en las celdas de los sólidos, para el visor 3D (caché por versión)."""
+    base = Path(root)
+    cell_m = load_solids_config(base / "configs" / "solids.yaml").cell_m
+    size = kriging_config(root).block_size_m
+    factor = tuple(round(cell_m / s) for s in size)
+    return parent_cells(estimation_tables(root, version)["blocks"], factor)
 
 
 def estimation_version(root: str) -> float:

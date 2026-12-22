@@ -4,12 +4,12 @@
 > Última actualización: 2026-12-21
 
 ## Posición actual
-- **Fase activa:** 4 — Geoestadística núcleo (`docs/PLAN_MAESTRO.md` §10, §6 M4–M5).
-- **Tarea activa:** cierre de la Fase 4 — el DoD pide el modelo de bloques "visible (plantas,
-  secciones, 3D)": faltan los bloques en el visor 3D (plantas y secciones ya están en la página
-  Estimación). Después, Fase 5 (SGS). Ramas apiladas sin integrar: `feat/4.2-kriging` (PR #19),
-  `feat/4.3-validacion` (PR #20, sobre la 4.2) y `feat/4.4-ik` (PR #21, sobre la 4.3). La 4.1
-  está integrada (PR #18).
+- **Fase activa:** 5 — Simulación e incertidumbre (`docs/PLAN_MAESTRO.md` §10, §6 M5).
+- **Tarea activa:** 5.1 — Normal score + SGS multi-realización, almacenamiento Zarr (ADR-006).
+  Falta el diseño corto. Entradas: compósitos, `variogram_models` (`au_ppb_cap_ns`, 4.1) y la
+  grilla de bloques (4.2).
+- **Fase 4 cerrada** (2026-12-21): 4.2–4.4 integradas en `master` por fast-forward (PR #19, #20,
+  #21 → e88cd48); el cierre (bloques en el visor 3D) va en la rama `feat/4.5-bloques-3d`.
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
   CI verde.
 - **Demo pública:** el usuario decidió (2026-12-17) desplegarla más adelante, con la Fase 8 (8.3).
@@ -464,6 +464,15 @@
     del indicador tiene otros alcances y el elipsoide de búsqueda cambia.
   - Mejoras posibles: IK completo (un variograma por corte); cambio de soporte de la
     distribución local antes de usarla en recursos (Fase 6).
+
+- 2026-12-21: **cierre de la Fase 4** (rama `feat/4.5-bloques-3d`; diseño en
+  `docs/superpowers/specs/2026-12-21-bloques-3d-design.md`). DoD: "modelo de bloques OK validado
+  y visible (plantas, secciones, 3D)". `minetwin.viz.block_model3d` agrupa los bloques OK en las
+  celdas de 20 m de los sólidos (ley media de los bloques estimados) y el visor 3D tiene un
+  control "Modelo de bloques (OK)" (oculto / ≥ 0.3 / 0.5 / 1 / 3 g/t; ~6 800 celdas a 0.5 g/t).
+  Captura `docs/img/visor-bloques.png`. 837 tests, cobertura 100 %.
+  - Pendiente de proceso: la memoria pide un revisor independiente al cerrar cada tarea; en la
+    4.2–4.4 no se corrió (se integraron a pedido del usuario el 2026-12-21).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
