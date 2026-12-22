@@ -5,9 +5,11 @@
 
 ## Posición actual
 - **Fase activa:** 5 — Simulación e incertidumbre (`docs/PLAN_MAESTRO.md` §10, §6 M5).
-- **Tarea activa:** 5.2 — Validación de realizaciones (histograma y variograma, PLAN §6 M5
-  punto 5). Falta el diseño corto. Entrada: `block_model_sgs.zarr` y `sgs_realizations` (5.1, rama
-  `feat/5.1-sgs`, PR pendiente de merge).
+- **Tarea activa:** 5.3 — Clasificación de recursos; curvas tonelaje-ley con bandas (PLAN §6 M6).
+  Falta el diseño corto. Entradas: `block_model` (OK, eficiencia, pendiente), las realizaciones
+  SGS (`block_model_sgs.zarr`) y densidades referenciales `[SUPUESTO]` (no hay dato; decisión del
+  usuario del 2026-12-16). DoD de la Fase 5: P10/P50/P90 y probabilidad > ley de corte en visor y
+  panel. La 5.1 está integrada (PR #23 → 1b7d0e0); la 5.2 va en `feat/5.2-validacion-sgs`.
 - **Fase 4 cerrada** (2026-12-21): 4.2–4.4 integradas en `master` por fast-forward (PR #19, #20,
   #21 → e88cd48); el cierre (bloques en el visor 3D) entró con el PR #22 (f353acb).
 - Fase 3 cerrada e integrada en `master` por fast-forward (PR #16 → 20439bf, PR #17 → 808b910),
@@ -499,6 +501,25 @@
   - La incertidumbre (P90 − P10) es mayor en las zonas ricas de BX (efecto proporcional).
   - Lejos de los datos los bloques toman la distribución global del dominio (parches uniformes en
     P50): es el comportamiento esperado, sin datos cerca no hay condicionamiento.
+
+- 2026-12-21: **tarea 5.2 cerrada** (rama `feat/5.2-validacion-sgs`; diseño en
+  `docs/superpowers/specs/2026-12-21-validacion-sgs-design.md`). `prepare_domain` extraída de
+  `sgs_io` (sin cambio de resultados). `minetwin.geostats.sgs_validation` (estadísticos de
+  histograma, direcciones principales de la 4.1, variogramas de las realizaciones frente al
+  modelo, error de reproducción) y `sgs_validation_io` (vuelve a simular 10 realizaciones a
+  soporte de nodo con semilla propia; gold `sgs_validation_histogram`,
+  `sgs_validation_variogram`, `sgs_validation_summary`, `reports/sgs_validation.md`,
+  `make sgs-validation` ~75 s, assets Dagster). `configs/sgs.yaml` gana el bloque `validation`.
+  Página web "Simulación" (variograma por dirección con banda P10–P90, cuantiles por realización
+  frente a N(0, 1) o a los datos desagrupados); captura `docs/img/sgs-variograma.png`.
+  890 tests, cobertura 100 %; `make pipeline` RUN_SUCCESS.
+- **Resultados de la 5.2** (normal scores a soporte de nodo; media / varianza; error del
+  variograma como fracción de la meseta): BX +0.08 / 0.92 / 0.047, CL +0.08 / 0.95 / 0.065,
+  MB +0.00 / 0.90 / 0.052, QDP −0.12 / 0.99 / 0.070, SK +0.08 / 0.97 / 0.053. El variograma se
+  reproduce bien en todos los dominios (error < 7 %); la varianza queda algo bajo 1 (0.90–0.99) y
+  la media de QDP algo bajo 0 (único aviso). En ley, el P90 simulado de MB y QDP queda bajo el de
+  los datos (456 / 517 y 72 / 107 ppb): la cola alta se reproduce de menos, coherente con la
+  reubicación de ~40 % de los datos (los nodos se quedan con el compósito más cercano).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):

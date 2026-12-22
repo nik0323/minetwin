@@ -16,6 +16,7 @@ navigation = st.navigation(
         st.Page("views/variografia.py", title="Variografía", icon=":material/scatter_plot:"),
         st.Page("views/estimacion.py", title="Estimación", icon=":material/grid_on:"),
         st.Page("views/validacion.py", title="Validación", icon=":material/rule:"),
+        st.Page("views/simulacion.py", title="Simulación", icon=":material/stacks:"),
         st.Page("views/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
     ]
 )
