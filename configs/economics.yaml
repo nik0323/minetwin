@@ -44,8 +44,8 @@ pit:
 
 # Un parámetro a la vez; el resto queda en su valor vigente, que no se repite en las listas.
 sensitivity:
-  # [SUPUESTO: promedios de 10 y 3 años del Pink Sheet (2 123 y 3 357 USD/oz).]
-  price_usd_oz: [2100.0, 3350.0]
+  # [SUPUESTO: promedios de 10 años y de 1 año del Pink Sheet a 2026-11 (2 123 y 4 434 USD/oz).]
+  price_usd_oz: [2100.0, 4400.0]
   slope_deg: [40.0, 50.0]
   # Factor sobre todos los costos de mina, planta y G&A.
   cost_factor: [0.8, 1.2]

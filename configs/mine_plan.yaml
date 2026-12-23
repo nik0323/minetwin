@@ -53,8 +53,8 @@ price_risk:
 # Un parámetro a la vez, eligiendo de nuevo el plan entre los mismos rajos anidados. El valor vigente no
 # se repite en las listas.
 sensitivity:
-  # [SUPUESTO: promedios de 10 y 3 años del Pink Sheet.]
-  price_usd_oz: [2100.0, 3350.0]
+  # [SUPUESTO: promedios de 10 años y de 1 año del Pink Sheet a 2026-11.]
+  price_usd_oz: [2100.0, 4400.0]
   cost_factor: [0.8, 1.2]
   capex_factor: [0.75, 1.25]
   discount_rate: [0.03, 0.08]
