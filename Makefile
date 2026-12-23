@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml web pipeline
+	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track api web pipeline
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -129,6 +129,14 @@ plan:  ## Rajos anidados, plan minero y VAN → data/03_gold/{nested_pits,mine_p
 
 ml:  ## Casos de machine learning con validación espacial → data/03_gold/ml_*.parquet + reports/ml.md (requiere make variography y make viewer)
 	uv run python -m minetwin.ml.ml_io
+
+MLFLOW_TRACKING_URI ?= http://127.0.0.1:5000
+
+ml-track:  ## Como make ml, y registra la corrida y el modelo de ley en MLflow (requiere make up)
+	uv run python -m minetwin.ml.tracking --tracking-uri $(MLFLOW_TRACKING_URI)
+
+api:  ## Levanta la API en http://127.0.0.1:8080/docs (el modelo sale de MLflow: make up y make ml-track)
+	uv run uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8080
 
 web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (cada página usa sus tablas: la portada, make resources, make plan y make prices)
 	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
