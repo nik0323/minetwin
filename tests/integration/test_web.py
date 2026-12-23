@@ -270,7 +270,7 @@ def test_viewer_draws_the_block_model_on_demand(project: Path) -> None:
     assert any(n.endswith("(OK ≥ 0 g/t)") for n in _scene_names(app))
     app.selectbox(key="blocks").set_value("Recuperación de Au").run()
     assert not app.exception
-    assert "Recuperación de Au (OK ≥ 0 g/t)" in _scene_names(app)
+    assert any(n.startswith("Recuperación de Au: ") for n in _scene_names(app))
 
 
 def test_viewer_without_block_model_has_no_block_control(project: Path) -> None:
@@ -476,7 +476,7 @@ def test_geomet_page_renders_and_switches(project: Path) -> None:
     assert DISCLAIMER in app.warning[0].value
     assert "No hay ensayos metalúrgicos" in app.warning[0].value
     assert DISCLAIMER in _main_html(app)
-    assert "recuperables P50" in _html(app)
+    assert "recuperables, simulación P50" in _html(app)
     app.pills(key="domain").set_value("A").run()
     for layer in ("As", "Penalidad por As"):
         app.segmented_control(key="layer").set_value(layer).run()

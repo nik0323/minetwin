@@ -34,7 +34,6 @@ from minetwin.geomet.geomet_io import (
     estimate_arsenic,
     main,
 )
-from minetwin.geostats import kriging_io
 from minetwin.geostats.sgs_io import ZARR_NAME, to_dataset, write_zarr
 from tests.unit import test_resources_io, test_sgs_io, test_validation_io
 from tests.unit.test_kriging_io import composites as gold_composites
@@ -101,15 +100,36 @@ def test_arsenic_is_kriged_and_falls_back_to_the_domain_mean() -> None:
 
 
 def test_negative_arsenic_estimates_are_clipped(monkeypatch: pytest.MonkeyPatch) -> None:
-    real = kriging_io.estimate_domains
-
-    def shifted(*args: object, **kwargs: object) -> tuple[pd.DataFrame, pd.DataFrame]:
-        blocks, summary = real(*args, **kwargs)  # type: ignore[arg-type]
-        return blocks.assign(as_ppm_ok=blocks["as_ppm_ok"] - 1e6), summary
-
-    monkeypatch.setattr(geomet_io, "estimate_domains", shifted)
+    kriged = block_model().assign(as_ppm_ok=-5.0)
+    summary = pd.DataFrame({"domain": ["A", "B"], "declustered_mean": [900.0, 150.0]})
+    monkeypatch.setattr(geomet_io, "build_variography", lambda *_: [])
+    monkeypatch.setattr(geomet_io, "estimate_domains", lambda *_: (kriged, summary))
     out = arsenic.__wrapped__()
-    assert (out.as_ppm[out.source == KRIGED] == 0).all()
+    assert set(out.source) == {KRIGED}
+    assert (out.as_ppm == 0).all()
+
+
+def test_constant_arsenic_falls_back_to_the_mean() -> None:
+    out = estimate_arsenic(
+        composites().assign(as_ppm_cap=1.0),  # todo bajo el límite de detección
+        block_model(),
+        "as_ppm_cap",
+        load_variography_config(ROOT / "configs" / "variography.yaml"),
+        config(),
+        declustering(),
+        7,
+    )
+    assert set(out.source) == {DOMAIN_MEAN}
+    np.testing.assert_allclose(out.as_ppm, 1.0)
+
+
+def test_share_above_the_negotiation_level_counts_tonnes_and_ounces() -> None:
+    out = run()
+    ok = block_model()["au_ppb_ok"].dropna().to_numpy() / 1000
+    above = ok >= CUTOFF_GPT
+    hard = above & (out.blocks["as_concentrate_pct"].to_numpy() > 1.0)
+    assert out.negotiated[0] == pytest.approx(hard.sum() / above.sum())
+    assert out.negotiated[1] == pytest.approx(ok[hard].sum() / ok[above].sum())
 
 
 def test_blocks_carry_recovery_and_penalty() -> None:
@@ -180,6 +200,17 @@ def test_inconsistent_inputs_are_rejected() -> None:
     with pytest.raises(ValueError, match="make resources"):
         build_geomet(
             block_model(), sgs_run().values, resources_run().blocks.iloc[1:], arsenic(), *args
+        )
+    with pytest.raises(ValueError, match="cutoffs_gpt"):
+        build_geomet(
+            block_model(),
+            sgs_run().values,
+            resources_run().blocks,
+            arsenic(),
+            geomet_config(),
+            "au_ppb_ok",
+            CUTOFFS,
+            0.45,
         )
     missing = replace(arsenic(), as_ppm=np.full(len(block_model()), np.nan))
     with pytest.raises(ValueError, match="sin ningún dato de As"):

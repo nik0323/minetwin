@@ -31,9 +31,9 @@ BLOCK_LAYERS: Final[dict[BlockLayer, str]] = {
     "category": "Categoría",
     "recovery": "Recuperación de Au",
 }
+"""Propiedades de los bloques que muestra el visor."""
 OK_FILTERED: Final[tuple[BlockLayer, ...]] = ("category", "recovery")
 """Propiedades que se filtran por la ley OK, no por su propio valor."""
-"""Propiedades de los bloques que muestra el visor."""
 SOURCES: Final[dict[BlockLayer, str]] = {
     "sgs_p10": "sgs_p10",
     "sgs_p50": "sgs_p50",
@@ -114,13 +114,16 @@ def block_traces(cells: pd.DataFrame, layer: BlockLayer, threshold: float) -> li
     if layer == "recovery":
         rich = cells[cells["ok"] >= threshold]
         value = rich["recovery"].to_numpy(dtype=np.float64)
-        low, high = np.quantile(cells["recovery"].dropna(), [0.02, 0.98])
+        known = cells["recovery"].dropna()
+        low, high = np.quantile(known, [0.02, 0.98]) if len(known) else (0.0, 1.0)
         scale = {
             "colorscale": [list(p) for p in RECOVERY_COLORSCALE],
             "cmin": float(low),
             "cmax": float(max(high, low + 0.01)),
         }
-        return [_trace(rich, f"Recuperación de Au (OK ≥ {threshold:g} g/t)", value, scale)]
+        span = f"{100 * low:.0f} % (oscuro) a {100 * high:.0f} % (claro)"
+        name = f"Recuperación de Au: {span}, OK ≥ {threshold:g} g/t"
+        return [_trace(rich, name, value, scale)]
     shown = cells[cells[layer] >= threshold]
     value = shown[layer].to_numpy(dtype=np.float64)
     if layer == "sgs_prob":

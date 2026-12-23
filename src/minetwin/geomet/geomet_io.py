@@ -135,8 +135,8 @@ class GeometResult:
         summary: `SUMMARY_COLUMNS`, por dominio (y total) y ley de corte.
         bins: `BINS_COLUMNS`, por dominio (y total) y clase de As.
         sensitivity: `SENSITIVITY_COLUMNS`, onzas recuperables según la pendiente.
-        negotiated: fracción de las toneladas clasificadas sobre el corte (OK) cuyo concentrado
-            supera el As de negociación caso a caso; NaN sin material.
+        negotiated: fracciones de las toneladas y de las onzas clasificadas sobre el corte (OK)
+            cuyo concentrado supera el As de negociación caso a caso; NaN sin material.
     """
 
     arsenic: ArsenicModel
@@ -144,7 +144,7 @@ class GeometResult:
     summary: pd.DataFrame
     bins: pd.DataFrame
     sensitivity: pd.DataFrame
-    negotiated: float
+    negotiated: tuple[float, float]
 
 
 def estimate_arsenic(
@@ -173,8 +173,11 @@ def estimate_arsenic(
     Returns:
         As por bloque, en el orden de `blocks`.
     """
+    # Un As constante (p. ej. todo bajo el límite de detección) no tiene variograma que ajustar: el
+    # dominio usa su media.
+    varies = composites.groupby("domain")[variable].transform("nunique") > 1
     results = build_variography(
-        composites, variography.model_copy(update={"variable": variable}), seed
+        composites[varies], variography.model_copy(update={"variable": variable}), seed
     )
     models = variography_tables(results, variography.min_pairs)[2]
     estimated, summary = estimate_domains(
@@ -356,9 +359,15 @@ def build_geomet(
         Tablas geometalúrgicas; sin bloques clasificados, resumen, clases y sensibilidad vacías.
 
     Raises:
-        ValueError: si `block_class` no corresponde a los bloques simulados o si un bloque con Au
-            queda sin As.
+        ValueError: si la ley de corte del proyecto no está entre las del resumen, si
+            `block_class` no corresponde a los bloques simulados o si un bloque con Au queda sin
+            As.
     """
+    if not np.isclose(cutoffs_gpt, cutoff_gpt).any():
+        raise ValueError(
+            f"la ley de corte del proyecto ({cutoff_gpt:g} g/t) no está en cutoffs_gpt de "
+            "configs/resources.yaml"
+        )
     done = np.isfinite(simulated).all(axis=1)
     keys = ["i", "j", "k"]
     if not np.array_equal(blocks.loc[done, keys].to_numpy(), classes[keys].to_numpy()):
@@ -387,7 +396,7 @@ def build_geomet(
             pd.DataFrame(columns=list(SUMMARY_COLUMNS)),
             pd.DataFrame(columns=list(BINS_COLUMNS)),
             pd.DataFrame(columns=list(SENSITIVITY_COLUMNS)),
-            float("nan"),
+            (float("nan"), float("nan")),
         )
     part = everything.iloc[rows]
     tonnes = classes.loc[classified, "tonnes"].to_numpy(dtype=np.float64)
@@ -399,7 +408,12 @@ def build_geomet(
     cutoffs = np.asarray(cutoffs_gpt, dtype=np.float64)
     above = ok_gpt >= cutoff_gpt
     hard = part["as_concentrate_pct"].to_numpy() > config.penalty.case_by_case_pct
-    total = float(tonnes[above].sum())
+    metal = tonnes * ok_gpt
+
+    def share(weight: np.ndarray) -> float:
+        total = float(weight[above].sum())
+        return float(weight[above & hard].sum()) / total if total > 0 else float("nan")
+
     return GeometResult(
         arsenic,
         table,
@@ -411,7 +425,7 @@ def build_geomet(
         ),
         _bins(domains, part[above], tonnes[above], ok_gpt[above], config),
         _sensitivity(gpt, ok_gpt, tonnes, part["as_ppm"].to_numpy(), cutoff_gpt, config),
-        float(tonnes[above & hard].sum()) / total if total > 0 else float("nan"),
+        (share(tonnes), share(metal)),
     )
 
 
@@ -459,6 +473,8 @@ def build_geomet_report(result: GeometResult, config: GeometConfig, cutoff_gpt: 
             _n(float(x["ounces_ok"]) / 1e3),
             _n(float(x["recovered_ounces_ok"]) / 1e3),
             _n(float(x["penalty_usd_t_ok"]), 2),
+            _n(float(x["penalty_usd_t_p50"]), 2),
+            _n(float(arsenic_in_concentrate(np.array([float(x["as_ppm_ok"])]), p)[0]), 2),
         ]
         for x in records
     ]
@@ -538,17 +554,23 @@ def build_geomet_report(result: GeometResult, config: GeometConfig, cutoff_gpt: 
                 "koz OK",
                 "koz recuperables OK",
                 "Penalidad OK (USD/t)",
+                "Penalidad SGS P50 (USD/t)",
+                "As del concentrado mezclado OK (%)",
             ],
             results,
         )
         + "\n\nLa recuperación es la del metal (onzas recuperadas / contenidas).",
         f"## Por contenido de As (OK, sobre {cutoff_gpt:g} g/t)\n\n"
         + _markdown(["As (ppm)", "Mt", "koz", "koz recuperables", "Penalidad (MUSD)"], bins)
-        + f"\n\nEl {_n(100 * result.negotiated)} % de esas toneladas daría, tratado por separado, "
-        f"un concentrado con más de {p.case_by_case_pct:g} % As. Sobre ese nivel la penalidad se "
-        "negocia caso a caso o el concentrado se rechaza: la tarifa lineal es optimista ahí.",
+        + f"\n\nEl {_n(100 * result.negotiated[0])} % de esas toneladas, con el "
+        f"{_n(100 * result.negotiated[1])} % de las onzas, daría por separado un concentrado con "
+        f"más de {p.case_by_case_pct:g} % As. Sobre ese nivel la penalidad se negocia caso a caso "
+        "o el concentrado se rechaza, y la tarifa lineal ya no sirve. Mezclar no lo resuelve por "
+        "sí solo: la tabla anterior muestra el As del concentrado si se mezclara todo el material "
+        "del dominio.",
         "## Sensibilidad a la pendiente\n\nPuntos de recuperación que se pierden por cada década "
-        "de As (total).\n\n"
+        "de As (total). El máximo tampoco tiene ensayos detrás: cada punto que baja quita un "
+        "punto a la recuperación.\n\n"
         + _markdown(["Pendiente", "Rec. OK (%)", "koz rec. OK", "koz rec. P50 (P10–P90)"], slopes),
         "## Qué no incluye\n\n"
         "- La banda P10–P90 mide solo la variabilidad del Au. El As de cada bloque es el mismo en "
@@ -556,8 +578,11 @@ def build_geomet_report(result: GeometResult, config: GeometConfig, cutoff_gpt: 
         "además, donde una realización sube el Au el As no lo acompaña: el material elegido con la "
         "SGS tiene menos As que con el OK y su recuperación y su penalidad salen optimistas. Lo "
         "corregiría una cosimulación Au–As.\n"
-        "- La penalidad se suma bloque a bloque. Es una cota superior de la que pagaría la mezcla "
-        "de esos mismos bloques, porque el mineral limpio diluye al sucio.\n"
+        "- La penalidad se suma bloque a bloque. Con la tarifa lineal es una cota superior de la "
+        "que pagaría la mezcla, porque el mineral limpio diluye al sucio; deja de serlo si el "
+        "concentrado pasa al nivel de negociación.\n"
+        "- La tarifa y el umbral vienen sobre todo de concentrados de Cu-Au; no se encontró una "
+        "tarifa pública para uno de Au con arsenopirita.\n"
         "- No distingue Au libre de Au en arsenopirita ni otros elementos penalizables (Sb, Hg).",
     ]
     return "\n\n".join(sections) + "\n"

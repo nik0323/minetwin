@@ -77,7 +77,7 @@ def test_grade_traces_keep_cells_at_or_above_the_threshold() -> None:
     assert trace.marker.symbol == "square"
     assert trace.name == "Bloques OK ≥ 0.5 g/t"
     assert "P90 %{customdata[4]:.2f}" in trace.hovertemplate
-    assert len(trace.customdata[0]) == 7
+    assert len(trace.customdata[0]) == 8
     (p10,) = block_traces(cells, "sgs_p10", 1.5)
     assert p10.name == "Bloques P10 ≥ 1.5 g/t"
     assert len(p10.x) == 0  # el P10 de la celda rica es ~1 g/t
@@ -107,7 +107,9 @@ def test_hover_only_mentions_available_properties() -> None:
 def test_recovery_layer_is_filtered_by_grade_and_not_rescaled() -> None:
     cells = parent_cells(full_blocks(), (2, 2, 4))
     (trace,) = block_traces(cells, "recovery", 0.5)
-    assert trace.name == "Recuperación de Au (OK ≥ 0.5 g/t)"
+    assert trace.name == "Recuperación de Au: 80 % (oscuro) a 92 % (claro), OK ≥ 0.5 g/t"
     assert list(trace.marker.color) == pytest.approx([0.8])  # B queda bajo la ley mínima
     assert trace.marker.cmin < trace.marker.cmax
     assert "Recuperación" in trace.hovertemplate
+    unknown = block_traces(cells.assign(recovery=np.nan), "recovery", 0.5)  # tabla de otro modelo
+    assert unknown[0].marker.cmin < unknown[0].marker.cmax

@@ -6,9 +6,9 @@
 ## Posición actual
 - **Fase activa:** 6 — Geometalurgia, economía y optimización (`docs/PLAN_MAESTRO.md` §10, §6
   M7–M8).
-- **Tarea activa:** 6.1 — Modelo de recuperación paramétrico + penalidad por As. Falta el diseño
-  corto. Entradas: `block_model`, `block_model_sgs.zarr`, `block_class`; el As no está estimado
-  en bloques (hay `as_ppm_cap` en los compósitos).
+- **Tarea activa:** 6.2 — Valor de bloque y pseudoflow (con tests en casos pequeños conocidos). Falta
+  el diseño corto y `configs/economics.yaml`. Entradas: `block_geomet` (recuperación y penalidad por
+  bloque), `block_class` (toneladas), `block_model` y `block_model_sgs.zarr` (Au).
 - **Fase 5 cerrada** (2026-12-22): 5.1, 5.2 y 5.3 en `master` (PR #23, #24 y #25). Sin ramas ni PR
   pendientes.
 - **Para la Fase 6:** llevar OK y SGS en paralelo (sus onzas difieren en los cinco dominios) y
@@ -571,6 +571,30 @@
     media ns ~+0.07 y la asimetría lo amplifica. Es una sensibilidad mayor que la banda.
   - La cola baja de MB que se anotó en la 5.2 venía de la meseta (P90 456 → 494; datos 517). La de
     QDP no (66 / 107): sus bloques están en zonas más pobres que la distribución desagrupada.
+
+- 2026-12-22: **tarea 6.1 cerrada** (rama `feat/6.1-geometalurgia`; diseño en
+  `docs/superpowers/specs/2026-12-22-geometalurgia-design.md`). `configs/geomet.yaml` (todo
+  `[SUPUESTO]`; tarifa y umbral del As con referencia pública), `minetwin.geomet.recovery` (curva
+  Rec–As, balance del concentrado, penalidad, `calibrate_recovery`) y `geomet_io` (As por OK con la
+  variografía y el kriging de la Fase 4; gold `arsenic_models`, `block_geomet`, `geomet_summary`,
+  `geomet_arsenic_bins`, `geomet_sensitivity`; `reports/geometalurgia.md`; `make geomet` ~75 s;
+  assets Dagster). 989 tests, cobertura 100 %. Web: página "Geometalurgia", capas As / recuperación / penalidad en Estimación y
+  recuperación en el visor 3D; captura `docs/img/geometalurgia.png`.
+  - Ajuste de variogramas: los ejes de rotación quedan en caché (mismos modelos, menos tiempo).
+  - El modelo ML de recuperación con datos sintéticos (PLAN §6 M7) pasa a la 7.1.
+- **Resultados de la 6.1** (sobre 0.5 g/t, bloques clasificados):
+  - OK: 4 943 koz contenidas → 4 193 recuperables (84.8 % del metal), As medio 542 ppm, penalidad
+    0.98 USD/t. SGS P50: 5 436 → 4 671 koz (4 480–4 929), 85.9 %.
+  - BX es la más castigada (As 768 ppm, 83.4 %). Cada 5 puntos de pendiente mueven ~3.6 puntos la
+    recuperación, y cada punto del máximo, uno; ninguno tiene fuente propia.
+  - El 31 % de las toneladas (48 % de las onzas) daría por separado un concentrado con más de 1 %
+    As, donde la tarifa lineal no sirve. Mezclar no alcanza: todo junto queda en 0.98 % y BX en
+    1.38 %. **Para la 6.2:** la venta del concentrado es un riesgo, no solo un costo.
+  - **Con la SGS la recuperación sale optimista (~1 punto):** el As es fijo entre realizaciones y no
+    acompaña al Au (MB: 168 ppm frente a 289 con OK). En la penalidad pesa más (0.79 frente a 0.98 USD/t; QDP
+    0.09 frente a 0.47). Para As y penalidad vale más el OK. Lo corregiría una cosimulación Au–As.
+  - 46 642 bloques con Au (CL 98.5 %, QDP 7 %) usan la media desagrupada de As de su dominio (8 y
+    63 ppm, bajo la referencia de 100: no cambia su recuperación).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):

@@ -48,25 +48,37 @@ domain = TOTAL if label == ALL else label
 at_cutoff = summary[(summary["cutoff_gpt"] - cutoff).abs() < 1e-9]
 row = at_cutoff[at_cutoff["domain"] == domain].to_dict("records")[0]
 p10, p50, p90 = (float(row[f"recovered_ounces_{p}"]) / 1e3 for p in ("p10", "p50", "p90"))
-recovery, arsenic = float(row["recovery_p50"]), float(row["as_ppm_p50"])
+ok = {m: float(row[f"{m}_ok"]) for m in ("recovery", "as_ppm", "penalty_usd_t")}
+sim = {m: float(row[f"{m}_p50"]) for m in ok}
 ui.figures(
     [
-        (_number(100 * recovery, 1), "%", "del Au contenido se recupera (P50)"),
+        (
+            _number(100 * ok["recovery"], 1),
+            "%",
+            f"del Au se recupera, kriging (simulación: {_number(100 * sim['recovery'], 1)})",
+        ),
         (
             _number(p50),
             "koz",
-            f"recuperables P50 (P10–P90: {_number(p10)} a {_number(p90)})",
+            f"recuperables, simulación P50 (P10–P90: {_number(p10)} a {_number(p90)})",
         ),
-        (_number(arsenic), "ppm", "As medio (P50)"),
-        (_number(float(row["penalty_usd_t_p50"]), 2), "USD/t", "penalidad por As (P50)"),
+        (
+            _number(ok["as_ppm"]),
+            "ppm",
+            f"As medio, kriging (simulación: {_number(sim['as_ppm'])})",
+        ),
+        (
+            _number(ok["penalty_usd_t"], 2),
+            "USD/t",
+            f"penalidad por As, kriging (simulación: {_number(sim['penalty_usd_t'], 2)})",
+        ),
     ]
 )
 st.html(
-    f'<p class="mt-hole">Bloques clasificados sobre {cutoff:g} g/t Au. La banda mide solo la '
-    "variabilidad del Au: el As de cada bloque es el mismo en todas las realizaciones. Donde una "
-    "realización sube el Au, el As no lo acompaña y la recuperación simulada sale algo optimista: "
-    f"con el kriging es {_number(100 * float(row['recovery_ok']), 1)} %, con As medio de "
-    f"{_number(float(row['as_ppm_ok']))} ppm.</p>"
+    f'<p class="mt-hole">Bloques clasificados sobre {cutoff:g} g/t Au. En la simulación el As de '
+    "cada bloque es fijo y no acompaña al Au cuando este sube. Por eso su As y su penalidad salen "
+    "bajos y su recuperación, algo optimista: para esas tres cifras vale más el kriging. La banda "
+    "mide solo la variabilidad del Au.</p>"
 )
 
 left, right = st.columns([2, 3])
@@ -78,7 +90,7 @@ with left:
         "multiplica por 10.</p>"
     )
     st.plotly_chart(
-        recovery_figure(config.recovery, arsenic), width="stretch", config=CHART, key="curve"
+        recovery_figure(config.recovery, ok["as_ppm"]), width="stretch", config=CHART, key="curve"
     )
 with right:
     st.subheader("Dónde está el oro según su As")
@@ -148,33 +160,40 @@ st.dataframe(
     pd.DataFrame(
         {
             "domain": at_cutoff["domain"].replace(TOTAL, ALL),
-            "as_ppm": at_cutoff["as_ppm_p50"],
-            "recovery": 100 * at_cutoff["recovery_p50"],
-            "contained": at_cutoff["ounces_p50"] / 1e3,
-            "recovered": at_cutoff["recovered_ounces_p50"] / 1e3,
+            "as_ok": at_cutoff["as_ppm_ok"],
+            "recovery_ok": 100 * at_cutoff["recovery_ok"],
+            "penalty_ok": at_cutoff["penalty_usd_t_ok"],
             "contained_ok": at_cutoff["ounces_ok"] / 1e3,
             "recovered_ok": at_cutoff["recovered_ounces_ok"] / 1e3,
-            "penalty": at_cutoff["penalty_usd_t_p50"],
+            "as_p50": at_cutoff["as_ppm_p50"],
+            "recovery_p50": 100 * at_cutoff["recovery_p50"],
+            "penalty_p50": at_cutoff["penalty_usd_t_p50"],
+            "contained_p50": at_cutoff["ounces_p50"] / 1e3,
+            "recovered_p50": at_cutoff["recovered_ounces_p50"] / 1e3,
         }
     ),
     hide_index=True,
     width="stretch",
     column_config={
         "domain": "Dominio",
-        "as_ppm": NUM("As (ppm)", format="%.0f"),
-        "recovery": NUM("Rec. (%)", format="%.1f"),
-        "contained": NUM("koz cont. P50", format="%.0f"),
-        "recovered": NUM("koz rec. P50", format="%.0f"),
-        "contained_ok": NUM("koz cont. OK", format="%.0f"),
-        "recovered_ok": NUM("koz rec. OK", format="%.0f"),
-        "penalty": NUM("USD/t", format="%.2f"),
+    }
+    | {
+        f"{column}_{key}": NUM(f"{title} {suffix}", format=fmt)
+        for key, suffix in (("ok", "OK"), ("p50", "P50"))
+        for column, title, fmt in (
+            ("as", "As (ppm)", "%.0f"),
+            ("recovery", "Rec. (%)", "%.1f"),
+            ("penalty", "USD/t", "%.2f"),
+            ("contained", "koz cont.", "%.0f"),
+            ("recovered", "koz rec.", "%.0f"),
+        )
     },
 )
 
 st.subheader("Si la curva fuera otra")
 st.html(
-    '<p class="mt-hole">La pendiente es el supuesto que más pesa y no tiene ensayos detrás. Total '
-    f"del depósito sobre {cutoff:g} g/t.</p>"
+    '<p class="mt-hole">La pendiente es un supuesto sin ensayos detrás, igual que el máximo de '
+    f"{100 * config.recovery.maximum:g} %. Total del depósito sobre {cutoff:g} g/t.</p>"
 )
 sensitivity = tables["sensitivity"]
 st.dataframe(
@@ -209,7 +228,8 @@ st.html(
     f'<p class="mt-hole">La penalidad supone vender un concentrado con el '
     f"{100 * penalty.mass_pull:g} % de la masa y pagar {penalty.usd_per_step:.2f} USD por tonelada "
     f"de concentrado por cada {penalty.step_pct:g} % de As sobre {penalty.threshold_pct:g} %. "
-    f"Sobre {penalty.case_by_case_pct:g} % de As se negocia caso a caso, así que ahí es optimista. "
+    f"Sobre {penalty.case_by_case_pct:g} % de As se negocia caso a caso o se "
+    "rechaza el concentrado, y esta tarifa ya no sirve. "
     "Detalle y fuentes en <code>reports/geometalurgia.md</code> y "
     "<code>configs/geomet.yaml</code>.</p>"
 )

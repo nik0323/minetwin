@@ -15,7 +15,7 @@ recovery:
   slope_per_decade: 0.10
   # [SUPUESTO: bajo 100 ppm el As no afecta la recuperación.]
   as_ref_ppm: 100.0
-  # [SUPUESTO: piso; la literatura informa ~55 % en cianuración directa de menas refractarias
+  # [SUPUESTO: piso, que no actúa con la pendiente vigente; la literatura informa ~55 % en cianuración directa de menas refractarias
   #  (academia.edu/7566004, academia.edu/10675983).]
   minimum: 0.60
 
@@ -27,6 +27,8 @@ penalty:
   mass_pull: 0.05
   # [SUPUESTO: la flotación recupera la arsenopirita junto con el Au.]
   arsenic_recovery: 0.90
+  # Las referencias de abajo son sobre todo de concentrados de Cu-Au: no se encontró una tarifa
+  # pública para uno de Au con arsenopirita.
   # [SUPUESTO con referencia: umbral típico 0.2 % As (New Afton, NI 43-101, 2015).]
   threshold_pct: 0.2
   # [SUPUESTO con referencia: 2.50 USD/t seca de concentrado por cada 0.1 % sobre el umbral
