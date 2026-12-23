@@ -13,7 +13,7 @@ st.html(
 
 left, right = st.columns(2, gap="large")
 with left:
-    st.subheader("Qué muestra el visor")
+    st.subheader("Qué se puede ver")
     st.markdown(
         """
 - **Trazas en 3D** calculadas por curvatura mínima a partir del collar y los surveys.
@@ -21,6 +21,10 @@ with left:
   límite de detección van en gris.
 - **Dominios** geológicos asignados desde la descripción litológica (8 dominios).
 - **Registro por sondaje**: columna de dominios y ley de Au contra profundidad.
+- **Estimación y simulación**: ley de cada bloque por kriging y 100 realizaciones que miden cuánto
+  se desconoce, con su validación y sus recursos.
+- **Geometalurgia, rajo y plan**: oro recuperable, arsénico, límite del rajo, orden de extracción y
+  VAN con su distribución.
 """
     )
     st.subheader("Cómo se construyen los datos")
@@ -35,7 +39,8 @@ with right:
     st.subheader("Qué no es")
     st.markdown(
         """
-- No es un reporte de recursos: no hay estimación, clasificación ni modelo de bloques todavía.
+- No es un reporte de recursos ni un estudio económico: todo el recurso es Inferido, y precio,
+  costos, inversión, talud y terreno son supuestos.
 - Los sondajes son **sintéticos** y no tienen sistema de coordenadas real: las coordenadas son una
   grilla local en metros.
 - Las leyes se comparan con modelos públicos del USGS: se parecen a un depósito tipo Carlin
