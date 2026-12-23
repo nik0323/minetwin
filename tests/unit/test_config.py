@@ -12,6 +12,7 @@ from minetwin.config import (
     load_contrast_config,
     load_densities_config,
     load_domains_config,
+    load_economics_config,
     load_eda_config,
     load_geomet_config,
     load_ik_config,
@@ -687,3 +688,26 @@ def test_geomet_yaml_is_valid_and_rejects_inconsistencies(
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(ValidationError):
         load_geomet_config(path)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "match"),
+    [
+        ("price_usd_oz: 2750.0", "price_usd_oz: 5.0", "refinación"),
+        ("slope_deg: 45.0", "slope_deg: 90.0", "less than 90"),
+        ("payable: 0.90", "payable: 1.2", "less than or equal to 1"),
+        ("slope_deg: [40.0,", "slope_deg: [45.0,", "incluye el vigente"),
+        ("cost_factor: [0.8, 1.2]", "cost_factor: [0.8, 0.8]", "repite un valor"),
+    ],
+)
+def test_economics_yaml_is_valid_and_rejects_inconsistencies(
+    tmp_path: Path, old: str, new: str, match: str
+) -> None:
+    source = find_project_root(Path(__file__).parent) / "configs" / "economics.yaml"
+    assert load_economics_config(source).pit.block_factor == (2, 2, 2)
+    text = source.read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "economics.yaml"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ValidationError, match=match):
+        load_economics_config(path)

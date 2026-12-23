@@ -1004,6 +1004,111 @@ class GeometConfig(_FrozenModel):
         return self
 
 
+class RevenueConfig(_FrozenModel):
+    """Venta del concentrado de Au (tarea 6.2).
+
+    Attributes:
+        price_usd_oz: precio del Au (USD/oz troy).
+        payable: Au del concentrado que se paga (fracción).
+        refining_usd_oz: cargo de refinación (USD/oz pagable).
+        concentrate_usd_t: tratamiento y flete (USD/t seca de concentrado).
+        royalty: regalía sobre el ingreso neto de fundición (fracción).
+    """
+
+    price_usd_oz: float = Field(gt=0)
+    payable: float = Field(gt=0, le=1)
+    refining_usd_oz: float = Field(ge=0)
+    concentrate_usd_t: float = Field(ge=0)
+    royalty: float = Field(ge=0, lt=1)
+
+    @model_validator(mode="after")
+    def _sells(self) -> Self:
+        if self.price_usd_oz <= self.refining_usd_oz:
+            raise ValueError("el precio debe superar el cargo de refinación")
+        return self
+
+
+class CostsConfig(_FrozenModel):
+    """Costos de operación (tarea 6.2).
+
+    Attributes:
+        mining_usd_t: mina (USD/t extraída, mineral o estéril).
+        mining_depth_usd_t_m: recargo por profundidad (USD/t por metro bajo el terreno).
+        processing_usd_t: planta (USD/t procesada).
+        ga_usd_t: gastos generales (USD/t procesada).
+    """
+
+    mining_usd_t: float = Field(gt=0)
+    mining_depth_usd_t_m: float = Field(ge=0)
+    processing_usd_t: float = Field(ge=0)
+    ga_usd_t: float = Field(ge=0)
+
+
+class PitConfig(_FrozenModel):
+    """Geometría del rajo (tarea 6.2).
+
+    Attributes:
+        block_factor: bloques del modelo por bloque de rajo, en x, y, z.
+        slope_deg: talud global (grados desde la horizontal).
+        waste_density_t_m3: densidad de la roca fuera de los sólidos (t/m³).
+    """
+
+    block_factor: tuple[PositiveInt, PositiveInt, PositiveInt]
+    slope_deg: float = Field(gt=0, lt=90)
+    waste_density_t_m3: float = Field(ge=1, le=6)
+
+
+class EconomicSensitivityConfig(_FrozenModel):
+    """Valores alternativos, de a un parámetro (tarea 6.2).
+
+    Attributes:
+        price_usd_oz: precios del Au (USD/oz).
+        slope_deg: taludes (grados).
+        cost_factor: factores sobre los costos de mina, planta y G&A.
+        density_factor: factores sobre la densidad de `density_domains`.
+        density_domains: dominios cuya densidad no tiene fuente.
+        terrain_shift_m: desplazamientos de la cota del terreno (m).
+    """
+
+    price_usd_oz: tuple[PositiveFloat, ...]
+    slope_deg: tuple[Annotated[float, Field(gt=0, lt=90)], ...]
+    cost_factor: tuple[PositiveFloat, ...]
+    density_factor: tuple[PositiveFloat, ...]
+    density_domains: tuple[str, ...]
+    terrain_shift_m: tuple[float, ...]
+
+
+class EconomicsConfig(_FrozenModel):
+    """Valor de bloque y rajo (`configs/economics.yaml`, tarea 6.2).
+
+    Attributes:
+        revenue: condiciones de venta.
+        costs: costos de operación.
+        pit: geometría del rajo.
+        sensitivity: valores alternativos.
+    """
+
+    revenue: RevenueConfig
+    costs: CostsConfig
+    pit: PitConfig
+    sensitivity: EconomicSensitivityConfig
+
+    @model_validator(mode="after")
+    def _varies(self) -> Self:
+        current = {
+            "price_usd_oz": self.revenue.price_usd_oz,
+            "slope_deg": self.pit.slope_deg,
+            "cost_factor": 1.0,
+            "density_factor": 1.0,
+            "terrain_shift_m": 0.0,
+        }
+        for name, value in current.items():
+            values = (value, *getattr(self.sensitivity, name))
+            if len(set(values)) < len(values):
+                raise ValueError(f"sensitivity.{name} repite un valor o incluye el vigente")
+        return self
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -1194,6 +1299,18 @@ def load_geomet_config(path: Path) -> GeometConfig:
         Parámetros geometalúrgicos, validados e inmutables.
     """
     return GeometConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_economics_config(path: Path) -> EconomicsConfig:
+    """Carga `configs/economics.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros económicos y del rajo, validados e inmutables.
+    """
+    return EconomicsConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:
