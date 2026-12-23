@@ -28,6 +28,8 @@ with left:
   VAN con su distribución.
 - **Precio del oro**: serie mensual que se actualiza sola, contrastada con una segunda fuente y
   comparada con el precio que usa el proyecto.
+- **ML Lab**: oro predicho desde la geoquímica, tramos de logueo dudoso y ensayos raros, con
+  validación en zonas que el modelo no vio.
 """
     )
     st.subheader("Cómo se construyen los datos")

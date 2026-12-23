@@ -32,6 +32,8 @@ from minetwin.geostats.variography_io import DomainVariography, build_variograph
 from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
+from minetwin.ml.ml_io import TABLES as ML_TABLES
+from minetwin.ml.ml_io import result_frames as ml_frames
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.fixtures.public_sources import register_fake_prices
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
@@ -43,6 +45,7 @@ from tests.unit.test_kriging_io import composites as kriging_composites
 from tests.unit.test_kriging_io import config as kriging_config
 from tests.unit.test_kriging_io import declustering as kriging_declustering
 from tests.unit.test_kriging_io import models as kriging_models
+from tests.unit.test_ml_io import result as ml_run
 from tests.unit.test_pit_io import result as pit_run
 from tests.unit.test_plan_io import result as plan_run
 from tests.unit.test_resources_io import run as resources_run
@@ -111,6 +114,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "solids.yaml",
         "resources.yaml",
         "geomet.yaml",
+        "ml.yaml",
         "economics.yaml",
         "mine_plan.yaml",
         "prices.yaml",
@@ -156,6 +160,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name, frame in zip(GEOMET_TABLES, geomet_frames(geomet_run()), strict=True):
         if name in ("geomet_summary", "geomet_arsenic_bins"):  # la web usa el corte del proyecto
             frame = frame.replace({"cutoff_gpt": {0.3: 0.5}}) if "cutoff_gpt" in frame else frame
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
+    for name, frame in zip(ML_TABLES, ml_frames(ml_run()), strict=True):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
     for name, frame in zip(PIT_TABLES, pit_frames(pit_run()), strict=True):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
@@ -639,6 +645,55 @@ def test_geomet_page_without_tables_explains_how_to_fix(
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/geometalurgia.py").run()
     assert command in app.error[0].value
+
+
+def _ml_page() -> AppTest:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    return app.switch_page("views/ml.py").run()
+
+
+def test_ml_page_renders_and_switches(project: Path) -> None:
+    app = _ml_page()
+    assert not app.exception
+    assert app.title[0].value == "ML Lab"
+    assert len(app.get("plotly_chart")) == 7
+    assert DISCLAIMER in app.warning[0].value
+    assert DISCLAIMER in _main_html(app)
+    app.pills(key="domain").set_value("MB").run()
+    app.segmented_control(key="element").set_value("Cu").run()
+    assert not app.exception
+
+
+def test_ml_page_figures_match_the_tables(project: Path) -> None:
+    metrics = ml_run().grade_metrics
+    row = metrics[(metrics["model"] == "geochem") & (metrics["domain"] == "TOTAL")]
+    r2 = row.groupby("scheme")["r2"].mean()
+    values = _figures(_ml_page())
+    assert values[0].startswith(f"{r2['block']:.2f}")
+    assert values[3].startswith("20")  # el tramo mal logueado del fixture (m)
+
+
+@pytest.mark.parametrize(
+    ("prefixes", "message"),
+    [
+        (("ml_grade", "ml_domain"), "No hay suficientes grupos"),
+        (("ml_anomal",), "No hay suficientes ensayos"),
+    ],
+)
+def test_ml_page_says_when_a_case_is_empty(
+    project: Path, prefixes: tuple[str, ...], message: str
+) -> None:
+    for path in (project / "data" / "03_gold").glob("ml_*.parquet"):
+        if path.name.startswith(prefixes):
+            pd.read_parquet(path).iloc[0:0].to_parquet(path)
+    app = _ml_page()
+    assert not app.exception
+    assert message in app.info[0].value
+
+
+def test_ml_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "ml_grade_metrics.parquet").unlink()
+    assert "make ml" in _ml_page().error[0].value
 
 
 def test_pit_page_renders_and_switches(project: Path) -> None:

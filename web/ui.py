@@ -18,6 +18,7 @@ from minetwin.config import (
     GeometConfig,
     KrigingConfig,
     MinePlanConfig,
+    MlConfig,
     PricesConfig,
     ResourcesConfig,
     VariographyConfig,
@@ -29,6 +30,7 @@ from minetwin.config import (
     load_geomet_config,
     load_kriging_config,
     load_mine_plan_config,
+    load_ml_config,
     load_prices_config,
     load_project_config,
     load_resources_config,
@@ -53,6 +55,7 @@ from minetwin.viz.drillholes3d import (
 )
 from minetwin.viz.estimation import estimation_stamp, load_estimation
 from minetwin.viz.geomet import geomet_stamp, load_geomet
+from minetwin.viz.ml import load_ml, ml_stamp
 from minetwin.viz.pit import load_pit, pit_stamp
 from minetwin.viz.plan import load_plan, pit_layer, plan_stamp
 from minetwin.viz.prices import load_prices, prices_stamp
@@ -336,6 +339,24 @@ def price_tables(root: str, version: float) -> PriceResult:
     """Tablas de precios, en caché por raíz y versión."""
     del version  # solo forma parte de la clave de la caché
     return load_prices(_gold(root))
+
+
+@st.cache_data
+def ml_config(root: str) -> MlConfig:
+    """`configs/ml.yaml`."""
+    return load_ml_config(Path(root) / "configs" / "ml.yaml")
+
+
+def ml_version(root: str) -> float:
+    """Versión de los casos de ML en disco: cambia al correr `make ml`."""
+    return ml_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando machine learning…")
+def ml_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Tablas `ml_*`, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    return load_ml(_gold(root))
 
 
 @st.cache_data
