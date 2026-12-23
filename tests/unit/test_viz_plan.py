@@ -1,0 +1,89 @@
+"""Pruebas de las figuras del plan minero (`minetwin.viz.plan`)."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from minetwin.economics.plan_io import TABLES, result_frames
+from minetwin.viz.plan import (
+    GAIN_COLOR,
+    LOSS_COLOR,
+    PHASE_RAMP,
+    load_plan,
+    nested_figure,
+    npv_figure,
+    phase_colors,
+    phase_scene_figure,
+    pit_layer,
+    plan_sensitivity_figure,
+    plan_stamp,
+    years_figure,
+)
+from tests.unit.test_plan_io import result
+
+
+def test_load_plan_requires_tables(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match="make plan"):
+        load_plan(tmp_path)
+    assert plan_stamp(tmp_path) == 0.0
+    for name, frame in zip(TABLES, result_frames(result()), strict=True):
+        frame.to_parquet(tmp_path / f"{name}.parquet")
+    assert plan_stamp(tmp_path) > 0
+    assert len(load_plan(tmp_path)) == len(TABLES)
+
+
+def test_npv_figure_splits_losses_from_gains() -> None:
+    out = result()
+    fig = npv_figure(out.distribution, out.summary, "sgs")
+    loses, gains = fig.data[:2]
+    assert loses.marker.color == LOSS_COLOR
+    assert gains.marker.color == GAIN_COLOR
+    assert (np.asarray(loses.x) < 0).all()
+    assert (np.asarray(gains.x) > 0).all()
+    assert np.sum(loses.y) + np.sum(gains.y) == pytest.approx(100)
+    # El rótulo sale del resumen y las barras, del histograma: deben contar lo mismo.
+    share = out.summary.set_index("scenario")["negative_share"]["sgs"]
+    assert np.sum(loses.y) == pytest.approx(100 * share, abs=0.01)
+    assert [t.y[0] for t in fig.data[2:]] == ["Solo ley", "Solo precio", "Ley y precio"]
+
+
+def test_years_figure_stacks_all_the_rock() -> None:
+    years = result().plan
+    fig = years_figure(years, "sgs")
+    rock = years[years["scenario"] == "sgs"]["rock_t"] / 1e6
+    np.testing.assert_allclose(np.asarray(fig.data[0].y) + np.asarray(fig.data[1].y), rock)
+    assert (np.asarray(fig.data[2].error_y.array) >= 0).all()
+    assert fig.data[3].marker.color[0] == LOSS_COLOR
+
+
+def test_phase_colours_go_from_light_to_dark() -> None:
+    assert phase_colors(1) == [PHASE_RAMP[2]]
+    assert phase_colors(2) == [PHASE_RAMP[0], PHASE_RAMP[-1]]
+    assert phase_colors(4) == list(PHASE_RAMP)
+    assert phase_colors(6) == [*PHASE_RAMP, PHASE_RAMP[-1], PHASE_RAMP[-1]]
+
+
+def test_phases_in_3d() -> None:
+    surface = result().surface
+    (scene,) = phase_scene_figure(surface, "sgs").data
+    phases = int(surface["sgs_phase"].max())
+    assert scene.cmax == phases + 1.5
+    assert np.asarray(scene.surfacecolor).max() == phases + 1
+    assert len(scene.colorbar.ticktext) == phases + 1
+    layer = pit_layer(surface, "sgs")
+    assert np.isnan(np.asarray(layer.z, dtype=float)).sum() == (surface["sgs_phase"] == 0).sum()
+
+
+def test_nested_figure_marks_the_phases() -> None:
+    out = result()
+    fig = nested_figure(out.nested, "sgs")
+    assert len(fig.data) == 4
+    assert len(fig.data[3].x) == out.summary.set_index("scenario").loc["sgs", "phases"]
+
+
+def test_sensitivity_figure_leaves_out_the_current_values() -> None:
+    table = result().sensitivity
+    (bars,) = plan_sensitivity_figure(table).data
+    assert len(bars.x) == (~table["current"]).sum()
+    assert "Descuento 8 %" in list(bars.y)

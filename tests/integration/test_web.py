@@ -14,6 +14,8 @@ from minetwin.block_model.grid import blocks_from_cells
 from minetwin.config import find_project_root
 from minetwin.economics.pit_io import TABLES as PIT_TABLES
 from minetwin.economics.pit_io import result_frames as pit_frames
+from minetwin.economics.plan_io import TABLES as PLAN_TABLES
+from minetwin.economics.plan_io import result_frames as plan_frames
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
 from minetwin.geomet.geomet_io import TABLES as GEOMET_TABLES
 from minetwin.geomet.geomet_io import result_frames as geomet_frames
@@ -38,6 +40,7 @@ from tests.unit.test_kriging_io import config as kriging_config
 from tests.unit.test_kriging_io import declustering as kriging_declustering
 from tests.unit.test_kriging_io import models as kriging_models
 from tests.unit.test_pit_io import result as pit_run
+from tests.unit.test_plan_io import result as plan_run
 from tests.unit.test_resources_io import run as resources_run
 from tests.unit.test_sgs_io import run as sgs_run
 from tests.unit.test_sgs_validation_io import run as sgs_validation_run
@@ -105,6 +108,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "resources.yaml",
         "geomet.yaml",
         "economics.yaml",
+        "mine_plan.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -145,6 +149,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             frame = frame.replace({"cutoff_gpt": {0.3: 0.5}}) if "cutoff_gpt" in frame else frame
         write_parquet_atomic(frame, gold / f"{name}.parquet")
     for name, frame in zip(PIT_TABLES, pit_frames(pit_run()), strict=True):
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
+    for name, frame in zip(PLAN_TABLES, plan_frames(plan_run()), strict=True):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
     simulated = sgs_validation_run()
     for name, frame in zip(
@@ -550,6 +556,54 @@ def test_pit_page_without_tables_explains_how_to_fix(
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/rajo.py").run()
     assert command in app.error[0].value
+
+
+def test_plan_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/plan.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Plan y VAN"
+    assert len(app.get("plotly_chart")) == 5
+    assert DISCLAIMER in app.warning[0].value
+    assert "antes de impuestos" in app.warning[0].value
+    assert DISCLAIMER in _main_html(app)
+    app.segmented_control(key="grade").set_value("Kriging").run()
+    assert not app.exception
+    assert "leyes del kriging" in _main_html(app)
+    app.toggle(key="unsaleable").set_value(True).run()
+    assert not app.exception
+
+
+def test_plan_page_without_a_pit_says_so(project: Path) -> None:
+    path = project / "data" / "03_gold" / "plan_summary.parquet"
+    table = pd.read_parquet(path)
+    table[table["scenario"] != "sgs_as"].to_parquet(path)
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/plan.py").run()
+    app.toggle(key="unsaleable").set_value(True).run()
+    assert not app.exception
+    assert "sin vender el As alto" in app.info[0].value
+    table.iloc[:0].to_parquet(path)
+    st.cache_data.clear()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/plan.py").run()
+    assert not app.exception
+    assert "Ningún rajo paga" in app.info[0].value
+
+
+def test_plan_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "mine_plan.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/plan.py").run()
+    assert "make plan" in app.error[0].value
+
+
+def test_viewer_adds_the_pit_by_phases(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert "Rajo por fases" not in app.get("plotly_chart")[0].proto.spec
+    app.toggle(key="pit").set_value(True).run()
+    assert not app.exception
+    assert "Rajo por fases" in app.get("plotly_chart")[0].proto.spec
 
 
 def test_project_page_renders(project: Path) -> None:
