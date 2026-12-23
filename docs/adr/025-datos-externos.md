@@ -20,6 +20,9 @@ solo existe en PDF.
 - Las tablas que solo existen en PDF se transcriben a mano a `configs/external/*.csv`, con la página
   de origen por fila; un test reproduce las medianas publicadas.
 
+> **Desde la 6.4 (ADR-031):** los precios tienen su propia descarga, `make prices` o el job `precios`, y
+> sus fuentes están en `configs/prices.yaml`. Lo demás sigue igual.
+
 ## Alternativas consideradas
 - **Asset que descarga:** el pipeline fallaría sin red y cada corrida podría traer otra versión.
 - **Commitear las fuentes:** `data/` no se versiona; además el Pink Sheet cambia cada mes.
