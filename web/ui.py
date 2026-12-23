@@ -18,6 +18,7 @@ from minetwin.config import (
     GeometConfig,
     KrigingConfig,
     MinePlanConfig,
+    PricesConfig,
     ResourcesConfig,
     VariographyConfig,
     find_project_root,
@@ -28,12 +29,14 @@ from minetwin.config import (
     load_geomet_config,
     load_kriging_config,
     load_mine_plan_config,
+    load_prices_config,
     load_project_config,
     load_resources_config,
     load_silver_config,
     load_solids_config,
     load_variography_config,
 )
+from minetwin.economics.prices_io import PriceResult
 from minetwin.viz.block_model3d import (
     BlockLayer,
     available_block_layers,
@@ -52,6 +55,7 @@ from minetwin.viz.estimation import estimation_stamp, load_estimation
 from minetwin.viz.geomet import geomet_stamp, load_geomet
 from minetwin.viz.pit import load_pit, pit_stamp
 from minetwin.viz.plan import load_plan, pit_layer, plan_stamp
+from minetwin.viz.prices import load_prices, prices_stamp
 from minetwin.viz.resources import load_resources, resources_stamp
 from minetwin.viz.simulation import load_simulation, simulation_stamp
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
@@ -314,6 +318,24 @@ def plan_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
     """Tablas del plan minero, en caché por raíz y versión."""
     del version  # solo forma parte de la clave de la caché
     return load_plan(_gold(root))
+
+
+@st.cache_data
+def prices_config(root: str) -> PricesConfig:
+    """`configs/prices.yaml`."""
+    return load_prices_config(Path(root) / "configs" / "prices.yaml")
+
+
+def prices_version(root: str) -> float:
+    """Versión de los precios en disco: cambia al correr `make prices` o el job `precios`."""
+    return prices_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando precios…")
+def price_tables(root: str, version: float) -> PriceResult:
+    """Tablas de precios, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    return load_prices(_gold(root))
 
 
 @st.cache_data
