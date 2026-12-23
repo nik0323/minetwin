@@ -1,0 +1,41 @@
+# Geometalurgia: recuperación de Au y penalidad por As (tarea 6.1, PLAN §6 M7).
+# Esquema: minetwin.config.GeometConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-22-geometalurgia-design.md
+# TODO ES [SUPUESTO]: el dataset no trae ensayos metalúrgicos.
+
+# Columna de As de los compósitos (con tope, como el Au).
+variable: as_ppm_cap
+
+# Rec = maximum − slope_per_decade · log10(As / as_ref_ppm), acotada a [minimum, maximum].
+recovery:
+  # [SUPUESTO: mineral limpio. La literatura informa sobre 90 % en mena de arsenopirita no
+  #  refractaria (academia.edu/27196949).]
+  maximum: 0.92
+  # [SUPUESTO sin fuente: 10 puntos por cada década de As; ver slope_sensitivity.]
+  slope_per_decade: 0.10
+  # [SUPUESTO: bajo 100 ppm el As no afecta la recuperación.]
+  as_ref_ppm: 100.0
+  # [SUPUESTO: piso; la literatura informa ~55 % en cianuración directa de menas refractarias
+  #  (academia.edu/7566004, academia.edu/10675983).]
+  minimum: 0.60
+
+# Pendientes alternativas (incluye la vigente) para la sensibilidad.
+slope_sensitivity: [0.0, 0.05, 0.10, 0.15, 0.20]
+
+penalty:
+  # [SUPUESTO: 5 % de la masa va al concentrado (tirada en peso).]
+  mass_pull: 0.05
+  # [SUPUESTO: la flotación recupera la arsenopirita junto con el Au.]
+  arsenic_recovery: 0.90
+  # [SUPUESTO con referencia: umbral típico 0.2 % As (New Afton, NI 43-101, 2015).]
+  threshold_pct: 0.2
+  # [SUPUESTO con referencia: 2.50 USD/t seca de concentrado por cada 0.1 % sobre el umbral
+  #  (Josemaría, FS 2020); 2.00 en Endeavour Silver (2018) y rango 2–3 en AusIMM Monograph 20.]
+  usd_per_step: 2.5
+  step_pct: 0.1
+  # [SUPUESTO con referencia: sobre 1 % As la penalidad se negocia caso a caso (concentrado de
+  #  pirita, Silvercorp, NI 43-101, 2022): la tarifa lineal ya no es confiable.]
+  case_by_case_pct: 1.0
+
+# Clases de As (ppm) de la distribución de toneladas; la última es abierta.
+arsenic_bins_ppm: [0.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0]

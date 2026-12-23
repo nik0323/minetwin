@@ -9,6 +9,7 @@ hacia abajo; coordenadas x = este, y = norte, z = cota (m). El semivariograma es
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, Final
 
 import numpy as np
@@ -106,6 +107,14 @@ def rotation_axes(azimuth_deg: float, dip_deg: float = 0.0, rake_deg: float = 0.
     minor = np.cos(r) * minor0 + np.sin(r) * third0
     third = -np.sin(r) * minor0 + np.cos(r) * third0
     return np.vstack([major, minor, third])
+
+
+@lru_cache(maxsize=256)
+def _fixed_axes(azimuth_deg: float, dip_deg: float, rake_deg: float) -> FloatArray:
+    """`rotation_axes` en caché y de solo lectura: el ajuste la pide miles de veces iguales."""
+    axes = rotation_axes(azimuth_deg, dip_deg, rake_deg)
+    axes.setflags(write=False)
+    return axes
 
 
 @dataclass(frozen=True)
@@ -418,7 +427,7 @@ def variogram_value(model: VariogramModel, h: FloatArray) -> FloatArray:
         γ en cada vector (0 en `h = 0`; la pepita se suma para `|h| > 0`).
     """
     h = np.atleast_2d(h)
-    local = h @ rotation_axes(model.azimuth_deg, model.dip_deg, model.rake_deg).T
+    local = h @ _fixed_axes(model.azimuth_deg, model.dip_deg, model.rake_deg).T
     gamma = np.where(np.linalg.norm(h, axis=1) > 1e-12, model.nugget, 0.0)
     for s in model.structures:
         scale = np.array([s.range_major_m, s.range_minor_m, s.range_vertical_m])

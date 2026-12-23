@@ -45,9 +45,9 @@ from pathlib import Path
 import dagster as dg
 from pandera.errors import SchemaErrors
 
+from minetwin.block_model.resources_io import CLASS_TABLE, write_resources
 from minetwin.block_model.resources_io import REPORT_NAME as RESOURCES_REPORT_NAME
 from minetwin.block_model.resources_io import TABLES as RESOURCES_TABLES
-from minetwin.block_model.resources_io import write_resources
 from minetwin.config import find_project_root, load_composites_config, load_ingest_config
 from minetwin.drillholes.compositing_io import BALANCE_TABLE as COMPOSITE_BALANCE_TABLE
 from minetwin.drillholes.compositing_io import MAX_RELATIVE_ERROR, check_metal, write_composites
@@ -64,6 +64,10 @@ from minetwin.geology.domains import load_domain_mapping
 from minetwin.geology.solids_io import CELLS_TABLE, SOLIDS_DIR, write_domain_solids
 from minetwin.geology.solids_io import REPORT_NAME as SOLIDS_REPORT_NAME
 from minetwin.geology.solids_io import TABLE as SOLIDS_TABLE
+from minetwin.geomet.geomet_io import REPORT_NAME as GEOMET_REPORT_NAME
+from minetwin.geomet.geomet_io import TABLES as GEOMET_TABLES
+from minetwin.geomet.geomet_io import result_frames as geomet_frames
+from minetwin.geomet.geomet_io import write_geomet
 from minetwin.geostats.eda_io import CAPS_TABLE, STATS_TABLE, write_eda
 from minetwin.geostats.eda_io import REPORT_NAME as EDA_REPORT_NAME
 from minetwin.geostats.ik_io import REPORT_NAME as IK_REPORT_NAME
@@ -953,6 +957,51 @@ def mineral_resources(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_GEOMET_DEPS = [BLOCK_TABLE, COMPOSITE_DEFAULT_TABLE, "block_model_sgs", CLASS_TABLE]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_GEOMET_DEPS,
+                group_name="gold",
+                description="As por bloque, recuperación de Au y penalidad (6.1).",
+            )
+            for name in GEOMET_TABLES
+        ),
+        dg.AssetSpec(
+            "geomet_report",
+            deps=_GEOMET_DEPS,
+            group_name="reports",
+            description="Reporte de geometalurgia (reports/geometalurgia.md).",
+        ),
+    ]
+)
+def geometallurgy(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Kriging del As, recuperación paramétrica, onzas recuperables y penalidad (tarea 6.1)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_geomet(paths.root_path())
+    frames = geomet_frames(result)
+    for name, frame in zip(GEOMET_TABLES, frames, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / GEOMET_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="geomet_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -974,4 +1023,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     sequential_simulation,
     simulation_validation,
     mineral_resources,
+    geometallurgy,
 ]

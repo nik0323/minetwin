@@ -5,7 +5,7 @@ from typing import Final
 import streamlit as st
 import ui
 
-from minetwin.viz.block_model3d import BLOCK_LAYERS, BlockLayer
+from minetwin.viz.block_model3d import BLOCK_LAYERS, OK_FILTERED, BlockLayer
 from minetwin.viz.drillholes3d import (
     ColorBy,
     ViewerFilter,
@@ -100,7 +100,7 @@ with st.sidebar:
         elif block_layer is not None:
             block_threshold = st.select_slider(
                 "Ley OK mínima de los bloques"
-                if block_layer == "category"
+                if block_layer in OK_FILTERED
                 else "Ley mínima de los bloques",
                 options=BLOCK_GRADES,
                 value=0.5,

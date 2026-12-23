@@ -927,6 +927,83 @@ class ResourcesConfig(_FrozenModel):
         return self
 
 
+class RecoveryConfig(_FrozenModel):
+    """Recuperación de Au según el As de alimentación (tarea 6.1).
+
+    Attributes:
+        maximum: recuperación sin efecto del As (fracción).
+        slope_per_decade: caída de la recuperación por cada década de As (fracción).
+        as_ref_ppm: As bajo el cual no hay caída (ppm).
+        minimum: piso de la recuperación (fracción).
+    """
+
+    maximum: float = Field(gt=0, le=1)
+    slope_per_decade: float = Field(ge=0, le=1)
+    as_ref_ppm: float = Field(gt=0)
+    minimum: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.minimum >= self.maximum:
+            raise ValueError("minimum debe ser menor que maximum")
+        return self
+
+
+class ArsenicPenaltyConfig(_FrozenModel):
+    """Penalidad por As en el concentrado (tarea 6.1).
+
+    Attributes:
+        mass_pull: masa que va al concentrado (fracción de la alimentación).
+        arsenic_recovery: As que va al concentrado (fracción del As alimentado).
+        threshold_pct: As del concentrado sin penalidad (%).
+        usd_per_step: tarifa por escalón (USD/t seca de concentrado).
+        step_pct: escalón de As de la tarifa (%).
+        case_by_case_pct: As del concentrado (%) sobre el que la tarifa lineal no es confiable.
+    """
+
+    mass_pull: float = Field(gt=0, le=1)
+    arsenic_recovery: float = Field(ge=0, le=1)
+    threshold_pct: float = Field(ge=0)
+    usd_per_step: float = Field(ge=0)
+    step_pct: float = Field(gt=0)
+    case_by_case_pct: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.case_by_case_pct <= self.threshold_pct:
+            raise ValueError("case_by_case_pct debe superar threshold_pct")
+        return self
+
+
+class GeometConfig(_FrozenModel):
+    """Geometalurgia (`configs/geomet.yaml`, tarea 6.1).
+
+    Attributes:
+        variable: columna de As de los compósitos (ppm).
+        recovery: curva de recuperación.
+        slope_sensitivity: pendientes alternativas, crecientes; incluye la vigente.
+        penalty: penalidad por As.
+        arsenic_bins_ppm: límites inferiores de las clases de As (ppm), crecientes desde 0.
+    """
+
+    variable: str
+    recovery: RecoveryConfig
+    slope_sensitivity: tuple[Annotated[float, Field(ge=0, le=1)], ...] = Field(min_length=1)
+    penalty: ArsenicPenaltyConfig
+    arsenic_bins_ppm: tuple[float, ...] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        slopes, bins = self.slope_sensitivity, self.arsenic_bins_ppm
+        if not all(a < b for a, b in pairwise(slopes)):
+            raise ValueError("slope_sensitivity debe ser creciente")
+        if self.recovery.slope_per_decade not in slopes:
+            raise ValueError("slope_sensitivity debe incluir la pendiente vigente")
+        if bins[0] != 0 or not all(a < b for a, b in pairwise(bins)):
+            raise ValueError("arsenic_bins_ppm debe partir en 0 y ser creciente")
+        return self
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -1105,6 +1182,18 @@ def load_resources_config(path: Path) -> ResourcesConfig:
         Parámetros de clasificación y curvas, validados e inmutables.
     """
     return ResourcesConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_geomet_config(path: Path) -> GeometConfig:
+    """Carga `configs/geomet.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros geometalúrgicos, validados e inmutables.
+    """
+    return GeometConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

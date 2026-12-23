@@ -14,6 +14,7 @@ import streamlit as st
 
 from minetwin.config import (
     DomainsConfig,
+    GeometConfig,
     KrigingConfig,
     ResourcesConfig,
     VariographyConfig,
@@ -21,6 +22,7 @@ from minetwin.config import (
     load_composites_config,
     load_contrast_config,
     load_domains_config,
+    load_geomet_config,
     load_kriging_config,
     load_project_config,
     load_resources_config,
@@ -43,6 +45,7 @@ from minetwin.viz.drillholes3d import (
     focus_bounds,
 )
 from minetwin.viz.estimation import estimation_stamp, load_estimation
+from minetwin.viz.geomet import geomet_stamp, load_geomet
 from minetwin.viz.resources import load_resources, resources_stamp
 from minetwin.viz.simulation import load_simulation, simulation_stamp
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
@@ -247,6 +250,24 @@ def resources_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
     """Curvas tonelaje-ley y tonelaje por certeza, en caché por raíz y versión."""
     del version  # solo forma parte de la clave de la caché
     return load_resources(_gold(root))
+
+
+@st.cache_data
+def geomet_config(root: str) -> GeometConfig:
+    """`configs/geomet.yaml`."""
+    return load_geomet_config(Path(root) / "configs" / "geomet.yaml")
+
+
+def geomet_version(root: str) -> float:
+    """Versión de la geometalurgia en disco: cambia al correr `make geomet`."""
+    return geomet_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando geometalurgia…")
+def geomet_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Resumen, clases de As y sensibilidad, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    return load_geomet(_gold(root))
 
 
 @st.cache_data

@@ -594,6 +594,30 @@ def build_resources_report(
     return "\n\n".join(sections) + "\n"
 
 
+def load_realizations(gold: Path, blocks: pd.DataFrame, variable: str) -> np.ndarray:
+    """Realizaciones de la SGS alineadas con el modelo de bloques.
+
+    Args:
+        gold: `data/03_gold/`.
+        blocks: gold `block_model`.
+        variable: variable estimada (p. ej. `au_ppb_cap`).
+
+    Returns:
+        Ley `(bloques, realizaciones)` en la unidad de la variable; NaN donde no se simuló.
+
+    Raises:
+        ValueError: si las realizaciones son de otro modelo de bloques.
+    """
+    with xr.open_zarr(gold / ZARR_NAME, chunks=None, consolidated=False) as dataset:
+        simulated = np.asarray(dataset[f"{grade_prefix(variable)}_sgs"].to_numpy())
+        same = len(dataset["i"]) == len(blocks) and all(
+            np.array_equal(dataset[axis].to_numpy(), blocks[axis].to_numpy()) for axis in "ijk"
+        )
+    if not same:
+        raise ValueError("block_model_sgs.zarr es de otro modelo de bloques: corre `make sgs`")
+    return simulated
+
+
 def write_resources(root: Path) -> ResourcesResult:
     """Lee las entradas gold, clasifica, calcula curvas y escribe tablas y reporte.
 
@@ -624,13 +648,7 @@ def write_resources(root: Path) -> ResourcesResult:
         if not path.exists():
             raise FileNotFoundError(f"falta {path}: corre antes `{command}`")
     blocks = pd.read_parquet(gold / "block_model.parquet")
-    with xr.open_zarr(zarr, chunks=None, consolidated=False) as dataset:
-        simulated = dataset[f"{grade_prefix(kriging.variable)}_sgs"].to_numpy()
-        same = len(dataset["i"]) == len(blocks) and all(
-            np.array_equal(dataset[axis].to_numpy(), blocks[axis].to_numpy()) for axis in "ijk"
-        )
-    if not same:
-        raise ValueError("block_model_sgs.zarr es de otro modelo de bloques: corre `make sgs`")
+    simulated = load_realizations(gold, blocks, kriging.variable)
     result = build_resources(
         blocks,
         simulated,

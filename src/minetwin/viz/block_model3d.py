@@ -16,11 +16,12 @@ from minetwin.viz.theme import (
     AU_RANGE_GPT,
     BASALT,
     CATEGORY_COLORS,
+    RECOVERY_COLORSCALE,
     SEQUENTIAL_COLORSCALE,
     grade_colorscale,
 )
 
-BlockLayer = Literal["ok", "sgs_p10", "sgs_p50", "sgs_p90", "sgs_prob", "category"]
+BlockLayer = Literal["ok", "sgs_p10", "sgs_p50", "sgs_p90", "sgs_prob", "category", "recovery"]
 BLOCK_LAYERS: Final[dict[BlockLayer, str]] = {
     "ok": "Ley OK",
     "sgs_p10": "Ley P10 (SGS)",
@@ -28,7 +29,10 @@ BLOCK_LAYERS: Final[dict[BlockLayer, str]] = {
     "sgs_p90": "Ley P90 (SGS)",
     "sgs_prob": "P(Au > corte)",
     "category": "Categoría",
+    "recovery": "Recuperación de Au",
 }
+OK_FILTERED: Final[tuple[BlockLayer, ...]] = ("category", "recovery")
+"""Propiedades que se filtran por la ley OK, no por su propio valor."""
 """Propiedades de los bloques que muestra el visor."""
 SOURCES: Final[dict[BlockLayer, str]] = {
     "sgs_p10": "sgs_p10",
@@ -42,7 +46,7 @@ MARKER_SIZE: Final = 4
 
 
 def available_block_layers(blocks: pd.DataFrame) -> list[BlockLayer]:
-    """Propiedades que trae el modelo (las de la SGS y la categoría son opcionales)."""
+    """Propiedades que trae el modelo (solo la ley OK es fija)."""
     return [
         layer
         for layer in BLOCK_LAYERS
@@ -55,7 +59,7 @@ def parent_cells(blocks: pd.DataFrame, factor: Sequence[int]) -> pd.DataFrame:
 
     Args:
         blocks: bloques de `load_estimation` (`i`, `j`, `k`, `x`, `y`, `z`, `domain`, la columna
-            `*_ok` y, si existen, las de la SGS y `category`).
+            `*_ok` y, si existen, las de la SGS, `category` y `recovery`).
         factor: bloques por celda en i, j, k (p. ej. `(2, 2, 4)` para celdas de 20 m).
 
     Returns:
@@ -81,8 +85,10 @@ def parent_cells(blocks: pd.DataFrame, factor: Sequence[int]) -> pd.DataFrame:
             top = counts.sort_values("n", kind="stable").drop_duplicates(keys, keep="last")
             cells = cells.join(top.set_index(keys)["category"])
         else:
-            scale = 1.0 if layer == "sgs_prob" else 1000.0
-            cells[layer] = grouped[grade if layer == "ok" else SOURCES[layer]].mean() / scale
+            scale = 1.0 if layer in ("sgs_prob", "recovery") else 1000.0
+            cells[layer] = (
+                grouped[grade if layer == "ok" else SOURCES.get(layer, layer)].mean() / scale
+            )
     return cells.reset_index(drop=True)
 
 
@@ -92,8 +98,8 @@ def block_traces(cells: pd.DataFrame, layer: BlockLayer, threshold: float) -> li
     Args:
         cells: salida de `parent_cells`.
         layer: propiedad a mostrar.
-        threshold: mínimo de la propiedad: ley (g/t) o probabilidad (0–1); con `category`, ley
-            OK mínima (g/t).
+        threshold: mínimo de la propiedad: ley (g/t) o probabilidad (0–1); con las
+            de `OK_FILTERED`, ley OK mínima (g/t).
 
     Returns:
         Una traza `Scatter3d`; con `category`, una por categoría presente.
@@ -105,6 +111,16 @@ def block_traces(cells: pd.DataFrame, layer: BlockLayer, threshold: float) -> li
             for name, color in CATEGORY_COLORS.items()
             if (rich["category"] == name).any()
         ]
+    if layer == "recovery":
+        rich = cells[cells["ok"] >= threshold]
+        value = rich["recovery"].to_numpy(dtype=np.float64)
+        low, high = np.quantile(cells["recovery"].dropna(), [0.02, 0.98])
+        scale = {
+            "colorscale": [list(p) for p in RECOVERY_COLORSCALE],
+            "cmin": float(low),
+            "cmax": float(max(high, low + 0.01)),
+        }
+        return [_trace(rich, f"Recuperación de Au (OK ≥ {threshold:g} g/t)", value, scale)]
     shown = cells[cells[layer] >= threshold]
     value = shown[layer].to_numpy(dtype=np.float64)
     if layer == "sgs_prob":
@@ -137,6 +153,7 @@ def _trace(
         ("sgs_p90", "P90 %{{customdata[{k}]:.2f}} g/t"),
         ("sgs_prob", "P(Au > corte) %{{customdata[{k}]:.0%}}"),
         ("category", "%{{customdata[{k}]}}"),
+        ("recovery", "Recuperación %{{customdata[{k}]:.1%}}"),
     ):
         if column in cells.columns:
             lines.append(text.format(k=len(columns)))

@@ -13,6 +13,8 @@ from streamlit.testing.v1 import AppTest
 from minetwin.block_model.grid import blocks_from_cells
 from minetwin.config import find_project_root
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
+from minetwin.geomet.geomet_io import TABLES as GEOMET_TABLES
+from minetwin.geomet.geomet_io import result_frames as geomet_frames
 from minetwin.geostats.ik_io import IkResult
 from minetwin.geostats.kriging_io import estimate_domains
 from minetwin.geostats.sgs_io import SgsResult
@@ -26,6 +28,7 @@ from minetwin.io.vtk import write_vtk_polydata
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
 from tests.unit.test_domain_validation import _merged as domain_merged
+from tests.unit.test_geomet_io import run as geomet_run
 from tests.unit.test_ik_io import run as ik_run
 from tests.unit.test_kriging_io import cells as kriging_cells
 from tests.unit.test_kriging_io import composites as kriging_composites
@@ -97,6 +100,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "ik.yaml",
         "solids.yaml",
         "resources.yaml",
+        "geomet.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -132,6 +136,10 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write_parquet_atomic(resources.blocks, gold / "block_class.parquet")
     write_parquet_atomic(resources.summary, gold / "grade_tonnage_summary.parquet")
     write_parquet_atomic(resources.probability, gold / "probability_tonnage.parquet")
+    for name, frame in zip(GEOMET_TABLES, geomet_frames(geomet_run()), strict=True):
+        if name in ("geomet_summary", "geomet_arsenic_bins"):  # la web usa el corte del proyecto
+            frame = frame.replace({"cutoff_gpt": {0.3: 0.5}}) if "cutoff_gpt" in frame else frame
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
     simulated = sgs_validation_run()
     for name, frame in zip(
         SGS_VALIDATION_TABLES,
@@ -260,6 +268,9 @@ def test_viewer_draws_the_block_model_on_demand(project: Path) -> None:
     app.select_slider(key="block_grade").set_value(0.0).run()
     assert not app.exception
     assert any(n.endswith("(OK ≥ 0 g/t)") for n in _scene_names(app))
+    app.selectbox(key="blocks").set_value("Recuperación de Au").run()
+    assert not app.exception
+    assert "Recuperación de Au (OK ≥ 0 g/t)" in _scene_names(app)
 
 
 def test_viewer_without_block_model_has_no_block_control(project: Path) -> None:
@@ -332,9 +343,13 @@ def test_estimation_page_renders_and_switches(project: Path) -> None:
         "SGS P90 − P10",
         "SGS P(Au > corte)",
         "Categoría",
+        "As",
+        "Recuperación de Au",
+        "Penalidad por As",
     ):
         app.selectbox(key="layer").set_value(layer).run()
         assert not app.exception
+    app.selectbox(key="layer").set_value("Categoría").run()
     assert "más claro = más confianza" in _html(app)
 
 
@@ -450,6 +465,46 @@ def test_resources_page_without_tables_explains_how_to_fix(project: Path) -> Non
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/recursos.py").run()
     assert "make resources" in app.error[0].value
+
+
+def test_geomet_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/geometalurgia.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Geometalurgia"
+    assert len(app.get("plotly_chart")) == 4
+    assert DISCLAIMER in app.warning[0].value
+    assert "No hay ensayos metalúrgicos" in app.warning[0].value
+    assert DISCLAIMER in _main_html(app)
+    assert "recuperables P50" in _html(app)
+    app.pills(key="domain").set_value("A").run()
+    for layer in ("As", "Penalidad por As"):
+        app.segmented_control(key="layer").set_value(layer).run()
+        assert not app.exception
+    app.segmented_control(key="view").set_value("Planta").run()
+    assert not app.exception
+
+
+def test_geomet_page_without_classified_blocks_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    table = pd.read_parquet(gold / "geomet_summary.parquet")
+    table.iloc[0:0].to_parquet(gold / "geomet_summary.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/geometalurgia.py").run()
+    assert not app.exception
+    assert "No hay bloques clasificados" in app.info[0].value
+
+
+@pytest.mark.parametrize(
+    ("table", "command"), [("geomet_summary", "make geomet"), ("block_model", "make kriging")]
+)
+def test_geomet_page_without_tables_explains_how_to_fix(
+    project: Path, table: str, command: str
+) -> None:
+    (project / "data" / "03_gold" / f"{table}.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/geometalurgia.py").run()
+    assert command in app.error[0].value
 
 
 def test_project_page_renders(project: Path) -> None:
