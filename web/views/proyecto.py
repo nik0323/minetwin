@@ -16,6 +16,7 @@ with left:
     st.subheader("Qué se puede ver")
     st.markdown(
         """
+- **Resumen**: valor, recursos, producción, precio del oro y alertas en una sola página.
 - **Trazas en 3D** calculadas por curvatura mínima a partir del collar y los surveys.
 - **Ley de Au** de cada tramo ensayado, en escala logarítmica de 0.01 a 10 g/t. Los tramos bajo el
   límite de detección van en gris.

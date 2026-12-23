@@ -4,16 +4,12 @@
 > Última actualización: 2026-12-23
 
 ## Posición actual
-- **Fase activa:** 6 — Geometalurgia, economía y optimización (`docs/PLAN_MAESTRO.md` §10, §6
-  M7–M8).
-- **Tarea activa:** cierre de la Fase 6 — panel ejecutivo (PLAN §7, página 1). Falta el diseño corto.
-  Debe mostrar la distribución del VAN, los recursos por categoría, las onzas P10/P50/P90 y el precio
-  del oro. Las alertas de planta y talud esperan a la Fase 10.
-- **6.4 cerrada** en la rama `feat/6.4-precios`, con PR abierto y sin integrar a `master`.
-- **6.1, 6.2 y 6.3 integradas** en `master` por fast-forward (PR #26, #27 y #28). Sin ramas ni PR
-  pendientes.
-- **DoD de la Fase 6:** pit shell en 3D, listo (visor y páginas Rajo y Plan). Distribución del VAN,
-  lista en "Plan y VAN"; el panel ejecutivo del PLAN §8 todavía no existe y debe mostrarla.
+- **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). Sin empezar.
+- **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel está en la rama
+  `feat/6.5-panel-ejecutivo`, con PR abierto.
+- **6.1 a 6.4 integradas** en `master` por fast-forward (PR #26 a #29).
+- **DoD de la Fase 6:** cumplido. Pit shell en 3D (visor, Rajo y Plan) y distribución del VAN en el
+  panel ejecutivo (página "Resumen").
 - **Fase 5 cerrada** (2026-12-22): 5.1, 5.2 y 5.3 en `master` (PR #23, #24 y #25). Sin ramas ni PR
   pendientes.
 - **Para la Fase 6:** llevar OK y SGS en paralelo (sus onzas difieren en los cinco dominios) y
@@ -672,9 +668,19 @@
 - **Pendientes de la 6.4:**
   - Desde junio de 2025 el Banco Mundial publica precio spot en vez de la fijación de Londres, y
     Cochilco llega a 2024-12: ese tramo no tiene contraste.
-  - Revisar si la sensibilidad de precio (6.2 y 6.3) debe llegar más alto. Es decisión del usuario.
   - La programación solo corre con el stack levantado. No se probó en Docker local; la CI verifica que
     el stack levante, no una corrida de `precios`.
+
+- 2026-12-23: **cierre de la Fase 6** (rama `feat/6.5-panel-ejecutivo`; diseño en
+  `docs/superpowers/specs/2026-12-23-panel-ejecutivo-design.md`). Página "Resumen", la primera de la
+  web: cuatro cifras, alertas calculadas y figuras de VAN, onzas por categoría, oro por año y precio.
+  Lógica en `minetwin.viz.overview`; captura `docs/img/resumen.png`. No calcula tablas nuevas.
+- **Sensibilidad de precio hasta 4 400 USD/oz** (decisión del usuario, 2026-12-23; antes 3 350). El caso
+  base no cambió. Con 4 400 y leyes de la simulación: VAN 2 731 MUSD (base 825), TIR 20.8 %, 20 años de
+  operación, rajo anidado 1.15.
+- **Errores que encontró la revisión independiente del panel** (corregidos, con test): decía "Sin
+  alertas" aunque faltaran las tablas para revisarlas, y los tests no comprobaban las cifras.
+- **Pendientes del panel:** alertas de planta y talud (Fase 10) y tabla `kpi_snapshot` (API, Fase 8).
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
