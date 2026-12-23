@@ -150,6 +150,17 @@ RESOURCES_KEYS = {
         "resources_report",
     )
 }
+GEOMET_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "arsenic_models",
+        "block_geomet",
+        "geomet_summary",
+        "geomet_arsenic_bins",
+        "geomet_sensitivity",
+        "geomet_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -177,6 +188,7 @@ ALL_KEYS = (
     | SGS_KEYS
     | SGS_VALIDATION_KEYS
     | RESOURCES_KEYS
+    | GEOMET_KEYS
 )
 
 

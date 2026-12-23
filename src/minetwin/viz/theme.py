@@ -56,6 +56,17 @@ SEQUENTIAL_COLORSCALE: Final = (
 )
 """Rampa secuencial de un tono (azul de la paleta categórica, slot 1): lo bajo se funde con el
 fondo. Para desviaciones, rangos y probabilidades."""
+RECOVERY_COLORSCALE: Final = ((0.0, "#23507D"), (0.55, "#338CED"), (1.0, "#C4DFFC"))
+"""La rampa azul sin su extremo oscuro: la recuperación baja es lo que importa y no debe fundirse
+con el fondo."""
+ARSENIC_COLORSCALE: Final = (
+    (0.0, "#2F2A31"),
+    (0.35, "#7A2C52"),
+    (0.7, "#E24D8B"),
+    (1.0, "#F9C6DB"),
+)
+"""Rampa secuencial de un tono (magenta de la paleta categórica, slot 5) para el As y su costo: no
+se confunde con el oro de la ley de Au ni con el azul de la incertidumbre."""
 CATEGORY_COLORS: Final = {
     "Medido": "#BFDCFB",
     "Indicado": "#338CED",

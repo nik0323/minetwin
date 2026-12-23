@@ -40,6 +40,7 @@ def full_blocks() -> pd.DataFrame:
         sgs_p90=grade * 2,
         sgs_prob_above_cutoff=np.where(frame["domain"] == "A", 0.8, 0.1),
         category=category,
+        recovery=np.where(frame["domain"] == "A", 0.8, 0.92),
     )
 
 
@@ -101,3 +102,12 @@ def test_hover_only_mentions_available_properties() -> None:
     (trace,) = block_traces(parent_cells(blocks(), (2, 2, 4)), "ok", 0.0)
     assert "P10" not in trace.hovertemplate
     assert len(trace.customdata[0]) == 2
+
+
+def test_recovery_layer_is_filtered_by_grade_and_not_rescaled() -> None:
+    cells = parent_cells(full_blocks(), (2, 2, 4))
+    (trace,) = block_traces(cells, "recovery", 0.5)
+    assert trace.name == "Recuperación de Au (OK ≥ 0.5 g/t)"
+    assert list(trace.marker.color) == pytest.approx([0.8])  # B queda bajo la ley mínima
+    assert trace.marker.cmin < trace.marker.cmax
+    assert "Recuperación" in trace.hovertemplate

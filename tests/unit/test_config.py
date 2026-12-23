@@ -13,6 +13,7 @@ from minetwin.config import (
     load_densities_config,
     load_domains_config,
     load_eda_config,
+    load_geomet_config,
     load_ik_config,
     load_ingest_config,
     load_kriging_config,
@@ -663,3 +664,26 @@ def test_invalid_resources_configs_are_rejected(
     load = load_densities_config if name == "densities" else load_resources_config
     with pytest.raises(ValidationError):
         load(path)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("minimum: 0.60", "minimum: 0.95"),
+        ("case_by_case_pct: 1.0", "case_by_case_pct: 0.1"),
+        ("slope_sensitivity: [0.0, 0.05, 0.10,", "slope_sensitivity: [0.0, 0.05, 0.12,"),
+        ("slope_sensitivity: [0.0, 0.05,", "slope_sensitivity: [0.05, 0.0,"),
+        ("arsenic_bins_ppm: [0.0,", "arsenic_bins_ppm: [10.0,"),
+    ],
+)
+def test_geomet_yaml_is_valid_and_rejects_inconsistencies(
+    tmp_path: Path, old: str, new: str
+) -> None:
+    source = find_project_root(Path(__file__).parent) / "configs" / "geomet.yaml"
+    assert load_geomet_config(source).variable == "as_ppm_cap"
+    text = source.read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "geomet.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_geomet_config(path)

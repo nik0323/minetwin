@@ -9,6 +9,7 @@ import pytest
 from minetwin.block_model.grid import blocks_from_cells
 from minetwin.geostats.kriging_io import estimate_domains
 from minetwin.viz.estimation import (
+    GEOMET_LAYERS,
     IK_LAYERS,
     LAYERS,
     SGS_LAYERS,
@@ -22,6 +23,7 @@ from minetwin.viz.estimation import (
     slice_levels,
 )
 from minetwin.viz.theme import CATEGORY_COLORS
+from tests.unit.test_geomet_io import run as geomet_run
 from tests.unit.test_ik_io import run as ik_run
 from tests.unit.test_kriging_io import cells, composites, config, declustering, models
 from tests.unit.test_resources_io import run as resources_run
@@ -43,6 +45,7 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ik_run().blocks.to_parquet(folder / "block_model_ik.parquet")
     sgs_run().block_stats.to_parquet(folder / "block_model_sgs_summary.parquet")
     resources_run().blocks.to_parquet(folder / "block_class.parquet")
+    geomet_run().blocks.to_parquet(folder / "block_geomet.parquet")
     return folder
 
 
@@ -90,6 +93,33 @@ def test_category_layer_uses_one_flat_color_per_category(gold: Path) -> None:
     assert list(fig.data[0].colorbar.ticktext) == names
     assert fig.data[0].zmin == -0.5
     assert len(fig.data[0].colorscale) == 2 * len(names)
+
+
+def test_geomet_layers_convert_units_and_describe_the_block(gold: Path) -> None:
+    data = load_estimation(gold, "composites_2m", "au_ppb_cap")
+    blocks = data["blocks"]
+    a = blocks[blocks["domain"] == "A"]
+    np.testing.assert_allclose(layer_values(a, "arsenic"), np.log10(a["as_ppm"]))
+    np.testing.assert_allclose(layer_values(a, "recovery"), a["recovery"])
+    np.testing.assert_allclose(layer_values(a, "penalty"), a["penalty_usd_t"])
+    levels = slice_levels(blocks, "plan")["index"]
+    figs = [
+        slice_figure(
+            blocks, data["composites"], "plan", int(i), "recovery", SIZE, show_composites=False
+        )
+        for i in (levels.iloc[0], levels.iloc[-1])
+    ]
+    assert "Recuperación" in figs[0].data[0].hovertemplate
+    assert len(figs[0].data[1].x) == 0
+    assert figs[0].data[0].zmin == figs[1].data[0].zmin  # misma escala en todos los cortes
+    ok = slice_figure(blocks, data["composites"], "plan", int(levels.iloc[0]), "ok", SIZE)
+    assert "Recuperación" not in ok.data[0].hovertemplate
+    plain = blocks.drop(columns=["as_ppm", "recovery", "penalty_usd_t"])
+    assert not set(GEOMET_LAYERS) & set(available_layers(plain))
+    flat = blocks.assign(recovery=0.92, penalty_usd_t=0.0)
+    for layer in ("recovery", "penalty"):  # capa constante: la escala no degenera
+        heat = slice_figure(flat, data["composites"], "plan", 15, layer, SIZE).data[0]
+        assert heat.zmax > heat.zmin
 
 
 def test_stamp_changes_when_an_optional_layer_is_rebuilt(gold: Path, tmp_path: Path) -> None:

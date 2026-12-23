@@ -102,6 +102,11 @@ notes = {
     "claro = más incierto.",
     "category": "Categoría por distancia a los sondajes, sondajes usados e incertidumbre de la "
     "simulación; más claro = más confianza. Criterios en la página Recursos.",
+    "arsenic": "As por kriging ordinario (ppm), escala logarítmica: más claro = más As. Donde el "
+    "kriging no llega se usa la media del dominio.",
+    "recovery": "Recuperación metalúrgica de Au supuesta según el As del bloque: más clara "
+    "= mejor. No hay ensayos; ver la página Geometalurgia.",
+    "penalty": "Penalidad por As en USD por tonelada de mineral tratado: más clara = más cara.",
     "sgs_prob": f"Fracción de realizaciones en que el bloque supera la ley de corte "
     f"({ui.cutoff_gpt(root):g} g/t).",
 }
