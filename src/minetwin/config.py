@@ -1109,6 +1109,148 @@ class EconomicsConfig(_FrozenModel):
         return self
 
 
+class NestedPitsConfig(_FrozenModel):
+    """Rajos anidados (tarea 6.3).
+
+    Attributes:
+        revenue_factors: factores sobre el precio, crecientes y con el 1 (adimensional).
+    """
+
+    revenue_factors: tuple[PositiveFloat, ...] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def _increasing(self) -> Self:
+        factors = self.revenue_factors
+        if any(b <= a for a, b in pairwise(factors)) or 1.0 not in factors:
+            raise ValueError("revenue_factors debe ser creciente e incluir 1")
+        return self
+
+
+class ScheduleConfig(_FrozenModel):
+    """Capacidades y alternativas del plan minero (tarea 6.3).
+
+    Attributes:
+        plant_mt_y: capacidad de planta (Mt de mineral por año).
+        mining_mt_y: capacidad de mina (Mt de roca por año).
+        max_benches_y: bancos de rajo que una fase puede bajar en un año.
+        max_phases: número máximo de fases.
+        lag_benches: desfases entre fases que se prueban (bancos).
+        min_margin_usd_t: márgenes mínimos para ir a planta que se prueban (USD/t; parte en 0).
+    """
+
+    plant_mt_y: PositiveFloat
+    mining_mt_y: PositiveFloat
+    max_benches_y: PositiveInt
+    max_phases: PositiveInt
+    lag_benches: tuple[Annotated[int, Field(ge=0)], ...] = Field(min_length=1)
+    min_margin_usd_t: tuple[float, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _thresholds(self) -> Self:
+        margins = self.min_margin_usd_t
+        if margins[0] != 0 or any(b <= a for a, b in pairwise(margins)):
+            raise ValueError("min_margin_usd_t debe partir en 0 y ser creciente")
+        return self
+
+
+class FinanceConfig(_FrozenModel):
+    """Inversión y descuento (tarea 6.3).
+
+    Attributes:
+        discount_rate: tasa de descuento real anual (fracción).
+        build_years: años que toma construir la planta; su inversión se reparte por igual entre
+            ellos. La mina se paga el año antes de empezar a mover roca.
+        plant_capex_usd: inversión de referencia sin la mina (USD).
+        plant_capex_mt_y: capacidad de planta de esa referencia (Mt/año).
+        plant_capex_exponent: exponente de escala.
+        mine_capex_usd_t_y: inversión en mina por capacidad (USD por t/año).
+        sustaining_usd_t: inversión para sostener la operación (USD/t movida).
+        closure_usd_t: cierre, pagado el año siguiente al último (USD/t movida).
+    """
+
+    discount_rate: float = Field(ge=0, lt=1)
+    build_years: PositiveInt
+    plant_capex_usd: float = Field(ge=0)
+    plant_capex_mt_y: PositiveFloat
+    plant_capex_exponent: float = Field(gt=0, le=1)
+    mine_capex_usd_t_y: float = Field(ge=0)
+    sustaining_usd_t: float = Field(ge=0)
+    closure_usd_t: float = Field(ge=0)
+
+
+class PriceRiskConfig(_FrozenModel):
+    """Escenarios de precio (tarea 6.3).
+
+    Attributes:
+        window_years: años de historia para medir la volatilidad.
+        horizon_years: plazo de las variaciones que se miden (años).
+        paths: número de trayectorias.
+    """
+
+    window_years: PositiveInt
+    horizon_years: PositiveInt
+    paths: PositiveInt
+
+    @model_validator(mode="after")
+    def _enough_history(self) -> Self:
+        if self.window_years <= self.horizon_years:
+            raise ValueError("window_years debe superar horizon_years")
+        return self
+
+
+class PlanSensitivityConfig(_FrozenModel):
+    """Valores alternativos del plan, de a un parámetro (tarea 6.3).
+
+    Attributes:
+        price_usd_oz: precios del Au (USD/oz).
+        cost_factor: factores sobre los costos de mina, planta y G&A.
+        capex_factor: factores sobre la inversión inicial.
+        discount_rate: tasas de descuento (fracción).
+        plant_mt_y: capacidades de planta (Mt/año).
+        mining_mt_y: capacidades de mina (Mt/año).
+    """
+
+    price_usd_oz: tuple[PositiveFloat, ...]
+    cost_factor: tuple[PositiveFloat, ...]
+    capex_factor: tuple[PositiveFloat, ...]
+    discount_rate: tuple[Annotated[float, Field(ge=0, lt=1)], ...]
+    plant_mt_y: tuple[PositiveFloat, ...]
+    mining_mt_y: tuple[PositiveFloat, ...]
+
+
+class MinePlanConfig(_FrozenModel):
+    """Rajos anidados, plan minero y VAN (`configs/mine_plan.yaml`, tarea 6.3).
+
+    Attributes:
+        nested: rajos anidados.
+        schedule: capacidades y alternativas del plan.
+        finance: inversión y descuento.
+        price_risk: escenarios de precio.
+        sensitivity: valores alternativos.
+    """
+
+    nested: NestedPitsConfig
+    schedule: ScheduleConfig
+    finance: FinanceConfig
+    price_risk: PriceRiskConfig
+    sensitivity: PlanSensitivityConfig
+
+    @model_validator(mode="after")
+    def _varies(self) -> Self:
+        current = {
+            "cost_factor": 1.0,
+            "capex_factor": 1.0,
+            "discount_rate": self.finance.discount_rate,
+            "plant_mt_y": self.schedule.plant_mt_y,
+            "mining_mt_y": self.schedule.mining_mt_y,
+        }
+        for name, value in current.items():
+            values = (value, *getattr(self.sensitivity, name))
+            if len(set(values)) < len(values):
+                raise ValueError(f"sensitivity.{name} repite un valor o incluye el vigente")
+        return self
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -1311,6 +1453,18 @@ def load_economics_config(path: Path) -> EconomicsConfig:
         Parámetros económicos y del rajo, validados e inmutables.
     """
     return EconomicsConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_mine_plan_config(path: Path) -> MinePlanConfig:
+    """Carga `configs/mine_plan.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros del plan minero y del VAN, validados e inmutables.
+    """
+    return MinePlanConfig.model_validate(_read_yaml_mapping(path))
 
 
 def find_project_root(start: Path, marker: str = "pyproject.toml") -> Path:

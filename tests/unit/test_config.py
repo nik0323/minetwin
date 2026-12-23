@@ -18,6 +18,7 @@ from minetwin.config import (
     load_ik_config,
     load_ingest_config,
     load_kriging_config,
+    load_mine_plan_config,
     load_project_config,
     load_resources_config,
     load_sgs_config,
@@ -711,3 +712,26 @@ def test_economics_yaml_is_valid_and_rejects_inconsistencies(
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
     with pytest.raises(ValidationError, match=match):
         load_economics_config(path)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "match"),
+    [
+        ("[0.30, 0.35,", "[0.35, 0.30,", "creciente"),
+        ("0.95, 1.00,", "0.95,", "incluir 1"),
+        ("[0.0, 2.5,", "[1.0, 2.5,", "partir en 0"),
+        ("horizon_years: 5", "horizon_years: 20", "superar horizon_years"),
+        ("plant_mt_y: [3.5, 7.0]", "plant_mt_y: [3.5, 5.0]", "repite un valor"),
+    ],
+)
+def test_mine_plan_yaml_is_valid_and_rejects_inconsistencies(
+    tmp_path: Path, old: str, new: str, match: str
+) -> None:
+    source = find_project_root(Path(__file__).parent) / "configs" / "mine_plan.yaml"
+    assert 1.0 in load_mine_plan_config(source).nested.revenue_factors
+    text = source.read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "mine_plan.yaml"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ValidationError, match=match):
+        load_mine_plan_config(path)
