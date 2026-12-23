@@ -22,6 +22,8 @@ schedule:
   max_phases: 4
   lag_benches: [0, 5, 10, 20, 40, 200]
   min_margin_usd_t: [0.0, 2.5, 5.0, 10.0, 15.0, 20.0, 30.0]
+  # Años de partida de la planta que se prueban: el primero con mineral y los tres siguientes.
+  plant_start_options: 4
 
 finance:
   # [SUPUESTO con referencia: 5 % (Fenix y Spanish Mountain), antes de impuestos.]
@@ -42,7 +44,8 @@ finance:
 
 price_risk:
   # La volatilidad se mide en la serie del Pink Sheet: variaciones a `horizon_years` de los últimos
-  # `window_years` años. [SUPUESTO: ventana y horizonte.]
+  # `window_years` años. [SUPUESTO: ventana y horizonte. Son precios nominales aplicados a un flujo en
+  # moneda constante.]
   window_years: 20
   horizon_years: 5
   paths: 1000
@@ -57,3 +60,5 @@ sensitivity:
   discount_rate: [0.03, 0.08]
   plant_mt_y: [3.5, 7.0]
   mining_mt_y: [35.0, 65.0]
+  # Es de lo que más mueve el VAN: los bancos altos de un cerro tienen poca roca y gastan el mismo cupo.
+  max_benches_y: [6, 20]

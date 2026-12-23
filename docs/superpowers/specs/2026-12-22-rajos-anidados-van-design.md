@@ -42,6 +42,8 @@ precio. **Anti-objetivo:** mostrar un VAN como si fuera uno solo, sin su distrib
 - **Incertidumbre:** 100 realizaciones de ley × 1 000 trayectorias de precio, todas cruzadas, con plan y
   destinos fijos. La varianza se reparte entre ley y precio.
 - **Antes de impuestos** y en moneda constante.
+- **Bancos por año:** a pedido de la revisión, entra a la sensibilidad; mueve el VAN más que la planta, la
+  mina o la inversión.
 
 ## Salidas
 - Gold `nested_pits`, `mine_plan`, `plan_summary`, `npv_distribution`, `plan_sensitivity`, `plan_surface`.

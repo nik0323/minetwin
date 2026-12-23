@@ -77,18 +77,19 @@ def _schedule(
         advanced = np.zeros(phases)
         rock_left, ore_left = rock_cap, ore_cap
         while rock_left > _EPS * rock_cap:
-            chosen, turn, full = -1, 0, False
+            # Prioridad: turno y, a igual turno, la fase anterior. `held` es la que espera planta.
+            chosen, turn, held = -1, 0, -1
             lowest = benches  # hasta dónde bajaron todas las fases anteriores
             for p in range(phases):
                 b = current[p]
                 free = b <= lowest and b < benches and advanced[p] < max_benches - _EPS
-                if free and (chosen < 0 or b + p * lag < turn):
-                    if ore[p, b] > 0 and ore_left <= _EPS * ore_cap:
-                        full = True
-                    else:
-                        chosen, turn = p, b + p * lag
+                priority = (b + p * lag) * phases + p
+                if free and ore[p, b] > 0 and ore_left <= _EPS * ore_cap:
+                    held = priority if held < 0 else min(held, priority)
+                elif free and (chosen < 0 or priority < turn):
+                    chosen, turn = p, priority
                 lowest = min(lowest, b)
-            if chosen < 0 or (full and not prestrip):
+            if chosen < 0 or (not prestrip and 0 <= held < turn):
                 break
             b = current[chosen]
             part = min(left[chosen, b], max_benches - advanced[chosen], rock_left / rock[chosen, b])
@@ -125,7 +126,8 @@ def yearly_shares(
         rock_t: roca por fase y banco `(fases, bancos)` (t); banco 0 = el más alto.
         ore_t: mineral por fase y banco (t).
         lag: desfase de prioridad entre fases consecutivas (bancos).
-        prestrip: con la planta llena, seguir sacando estéril de otras fases en vez de parar.
+        prestrip: con la planta llena, adelantar estéril de fases con menos prioridad en vez de
+            parar.
         mining_t_y: capacidad de mina (t/año).
         plant_t_y: capacidad de planta (t/año).
         max_benches_y: bancos que una fase puede bajar en un año.

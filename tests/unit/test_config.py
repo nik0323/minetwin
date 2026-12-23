@@ -722,6 +722,7 @@ def test_economics_yaml_is_valid_and_rejects_inconsistencies(
         ("[0.0, 2.5,", "[1.0, 2.5,", "partir en 0"),
         ("horizon_years: 5", "horizon_years: 20", "superar horizon_years"),
         ("plant_mt_y: [3.5, 7.0]", "plant_mt_y: [3.5, 5.0]", "repite un valor"),
+        ("max_benches_y: [6, 20]", "max_benches_y: [6, 10]", "repite un valor"),
     ],
 )
 def test_mine_plan_yaml_is_valid_and_rejects_inconsistencies(

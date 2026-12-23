@@ -1136,6 +1136,8 @@ class ScheduleConfig(_FrozenModel):
         max_phases: número máximo de fases.
         lag_benches: desfases entre fases que se prueban (bancos).
         min_margin_usd_t: márgenes mínimos para ir a planta que se prueban (USD/t; parte en 0).
+        plant_start_options: años de partida de la planta que se prueban, desde el primero con
+            mineral.
     """
 
     plant_mt_y: PositiveFloat
@@ -1144,6 +1146,7 @@ class ScheduleConfig(_FrozenModel):
     max_phases: PositiveInt
     lag_benches: tuple[Annotated[int, Field(ge=0)], ...] = Field(min_length=1)
     min_margin_usd_t: tuple[float, ...] = Field(min_length=1)
+    plant_start_options: PositiveInt
 
     @model_validator(mode="after")
     def _thresholds(self) -> Self:
@@ -1208,6 +1211,7 @@ class PlanSensitivityConfig(_FrozenModel):
         discount_rate: tasas de descuento (fracción).
         plant_mt_y: capacidades de planta (Mt/año).
         mining_mt_y: capacidades de mina (Mt/año).
+        max_benches_y: bancos que una fase puede bajar en un año.
     """
 
     price_usd_oz: tuple[PositiveFloat, ...]
@@ -1216,6 +1220,7 @@ class PlanSensitivityConfig(_FrozenModel):
     discount_rate: tuple[Annotated[float, Field(ge=0, lt=1)], ...]
     plant_mt_y: tuple[PositiveFloat, ...]
     mining_mt_y: tuple[PositiveFloat, ...]
+    max_benches_y: tuple[PositiveInt, ...]
 
 
 class MinePlanConfig(_FrozenModel):
@@ -1243,6 +1248,7 @@ class MinePlanConfig(_FrozenModel):
             "discount_rate": self.finance.discount_rate,
             "plant_mt_y": self.schedule.plant_mt_y,
             "mining_mt_y": self.schedule.mining_mt_y,
+            "max_benches_y": self.schedule.max_benches_y,
         }
         for name, value in current.items():
             values = (value, *getattr(self.sensitivity, name))
