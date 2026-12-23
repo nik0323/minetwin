@@ -4,8 +4,11 @@
 > Última actualización: 2026-12-23
 
 ## Posición actual
-- **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). 7.1 terminada en la rama
-  `feat/7.1-casos-ml`; sigue la 7.2 (MLflow y registro de modelos).
+- **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). 7.1 en `master`
+  (PR #31). Los 17 sondajes de Q12 salieron de la estimación en la rama
+  `fix/q12-excluir-sospechosos` (ADR-033); sigue la 7.2 (MLflow y registro de modelos).
+- **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
+  las de su fecha, con esos sondajes adentro.
 - **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel entró
   con el PR #30.
 - **Fase 6 integrada** en `master` por fast-forward (PR #26 a #30).
@@ -706,10 +709,21 @@
   - Modelo de recuperación sobre datos sintéticos (PLAN §6 M7): no se hizo. Sin ensayos metalúrgicos
     solo aprendería la curva supuesta en la 6.1.
   - Validar con una franja sin datos entre bloques y corregir el sesgo por dominio.
-  - 17 sondajes con coordenadas sospechosas (Q12) siguen en los compósitos y en la estimación, aunque la
-    auditoría proponía excluirlos. Los bloques más cercanos a ellos suman 14 % de las toneladas
-    inferidas y ~10 % del oro del rajo. Decisión del usuario: excluirlos obliga a rehacer desde los
-    compósitos.
+
+- 2026-12-23: **Q12 fuera de la estimación** (rama `fix/q12-excluir-sospechosos`, ADR-033), por decisión
+  del usuario. `intervals_merged` agrega `for_estimation`; EDA, contactos, sólidos, compósitos, contraste
+  y terreno usan `estimation_intervals`. Se rehizo todo desde la EDA. Efecto (antes → después):
+  - Recurso inferido sobre 0.5 g/t (SGS, P50): 104.9 → 92.5 Mt; 1.61 → 1.56 g/t; 5 436 → 4 631 koz.
+  - Rajo base (SGS): 96.0 → 73.3 Mt; 2 976 → 2 329 koz recuperables; 3 083 → 2 588 MUSD.
+  - Plan base (SGS): VAN 825 → 568 MUSD, TIR 16.3 → 12.6 %, 12.3 → 9.2 años. Con precio y ley: P50
+    469 → 253 MUSD y VAN negativo 36 → 42 %. Con el oro a 4 400: 2 731 → 2 389 MUSD.
+  - Terreno: el error al predecir una plataforma con las demás baja de 44 a 34 m.
+  - CL queda con 63 compósitos de 2 m y sin variograma: sus bloques no se estiman.
+  - ML: ley R² 0.56 → 0.57 con bloques; sesgo por dominio de −25 %/+73 % a −13 %/+4 % (el +73 % era CL).
+    El acierto de dominio baja de 68 a 51 % solo por CL: sin él es 64 %, igual que antes.
+- **Error que apareció al rehacer** (corregido, con test): el caso de dominio avisaba tramos mal
+  logueados en sondajes sin ensayos de Ag, As, Cu ni Zn (07QDR-480, 05QD-202 y 07QD-505). Quedan 21
+  tramos (299 m) para revisar.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
@@ -733,7 +747,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 032); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 034); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
