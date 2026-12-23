@@ -1,0 +1,213 @@
+"""Página "Plan y VAN": rajos anidados, programa anual y riesgo por ley y precio (tarea 6.3)."""
+
+import math
+from typing import Final
+
+import pandas as pd
+import streamlit as st
+import ui
+
+from minetwin.economics.pit_io import SCENARIO_LABELS
+from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
+from minetwin.viz.plan import (
+    nested_figure,
+    npv_figure,
+    phase_scene_figure,
+    plan_sensitivity_figure,
+    years_figure,
+)
+
+CHART: Final = {"displaylogo": False, "displayModeBar": False}
+GRADES: Final = {"Simulación": "sgs", "Kriging": "ok"}
+
+
+def _number(value: float, digits: int = 0) -> str:
+    return f"{value:,.{digits}f}".replace(",", "\u00a0") if math.isfinite(value) else "—"
+
+
+ui.apply_style()
+root = str(ui.project_root())
+try:
+    tables = ui.plan_tables(root, ui.plan_version(root))
+except FileNotFoundError as exc:
+    st.error(f"Faltan las tablas del plan. {exc}")
+    st.stop()
+economics, config = ui.economics_config(root), ui.mine_plan_config(root)
+schedule, risk = config.schedule, config.price_risk
+summary = tables["summary"]
+
+st.title("Plan y VAN")
+st.html(
+    '<p class="mt-lede">Cuánto valdría explotar el rajo: en qué orden, a qué ritmo y con cuánta '
+    "incertidumbre por la ley y por el precio del oro.</p>"
+)
+st.warning(
+    f"**{ui.DISCLAIMER}.** VAN antes de impuestos. Ritmo, inversión, costos, precio, talud y "
+    "terreno son supuestos, y todo el recurso es Inferido: no sustenta una decisión de inversión.",
+    icon=":material/info:",
+)
+if summary.empty:
+    st.info("Ningún rajo paga su desmonte con estos supuestos.")
+    ui.page_footer()
+    st.stop()
+
+c1, c2 = st.columns([2, 3], vertical_alignment="bottom")
+with c1:
+    grade_label = st.segmented_control(
+        "Leyes de diseño", list(GRADES), default="Simulación", key="grade"
+    )
+with c2:
+    unsaleable = st.toggle(
+        "Sin vender el As alto",
+        help="El material cuyo concentrado tendría demasiado As va a botadero. Sin marcar, paga "
+        "una penalidad.",
+        key="unsaleable",
+    )
+source = GRADES[grade_label or "Simulación"]
+scenario = f"{source}_as" if unsaleable else source
+if scenario not in set(summary["scenario"]):
+    st.info("Con estas leyes y sin vender el As alto, ningún rajo paga su desmonte.")
+    ui.page_footer()
+    st.stop()
+row = summary[summary["scenario"] == scenario].to_dict("records")[0]
+
+
+def _millions(column: str) -> str:
+    return _number(float(row[column]) / 1e6)
+
+
+ui.figures(
+    [
+        (
+            _millions("npv_total_p50_usd"),
+            "MUSD",
+            f"de VAN, P50 (P10–P90: {_millions('npv_total_p10_usd')} a "
+            f"{_millions('npv_total_p90_usd')})",
+        ),
+        (_number(100 * float(row["negative_share"])), "%", "de los casos pierde dinero"),
+        (
+            _number(100 * float(row["irr"]), 1),
+            "%",
+            f"de TIR en el caso base, con {_millions('capex_usd')} MUSD de inversión inicial",
+        ),
+        (
+            _number(float(row["operating_years"])),
+            "años",
+            f"de operación, {_number(float(row['ore_t']) / 1e6)} Mt de mineral y "
+            f"{_number(float(row['strip_ratio']), 1)} t de estéril por cada una",
+        ),
+    ]
+)
+
+if float(row["npv_usd"]) < 0:
+    st.info("Aun el mejor plan pierde dinero en el caso base: con estos supuestos no se haría.")
+
+st.subheader("Cuánto podría valer")
+st.html(
+    f'<p class="mt-hole">El mismo plan con cada realización de la simulación y '
+    f"{_number(risk.paths)} trayectorias de precio. El precio explica el "
+    f"{_number(100 * float(row['price_share']))} % de la varianza. Parte en "
+    f"{_number(economics.revenue.price_usd_oz)} USD/oz y puede subir o bajar, con ese promedio en "
+    "todos los años; como pocas trayectorias suben mucho, la mediana queda bajo el caso base."
+    + (
+        " Además, el caso base usa las leyes del kriging, que dan más oro que la simulación."
+        if source == "ok"
+        else ""
+    )
+    + "</p>"
+)
+st.plotly_chart(
+    npv_figure(tables["distribution"], summary, scenario), width="stretch", config=CHART, key="npv"
+)
+st.html(
+    '<p class="mt-hole">El plan no se adapta al precio. Una mina real recortaría o cerraría con '
+    "precios bajos y crecería con altos, así que las pérdidas están exageradas y las ganancias se "
+    "quedan cortas. Las barras de los extremos juntan todo lo que cae más afuera.</p>"
+)
+
+st.subheader("Año a año")
+st.html(
+    f'<p class="mt-hole">Planta de {schedule.plant_mt_y:g} Mt/año y mina de '
+    f"{schedule.mining_mt_y:g} Mt/año. La mina empieza sacando estéril mientras se construye la "
+    f"planta, que parte el año {int(row['plant_start_year'])}. Desde entonces trabaja "
+    f"al {_number(100 * float(row['plant_use']))} % de su capacidad: hay años en que falta "
+    "mineral porque primero hay que sacar el estéril de la fase siguiente.</p>"
+)
+st.plotly_chart(years_figure(tables["years"], scenario), width="stretch", config=CHART, key="years")
+
+st.subheader("El rajo por fases")
+st.html(
+    f'<p class="mt-hole">{int(row["phases"])} fases, de la más clara a la más oscura. El color '
+    "muestra qué fase empieza a cavar en cada lugar; las siguientes profundizan.</p>"
+    if int(row["phases"]) > 1
+    else '<p class="mt-hole">Este plan saca todo el rajo en una sola fase.</p>'
+)
+st.plotly_chart(
+    phase_scene_figure(tables["surface"], scenario),
+    width="stretch",
+    config={"displaylogo": False},
+    key="phases",
+)
+
+st.subheader("Hasta dónde conviene cavar")
+st.html(
+    '<p class="mt-hole">Cada punto es un rajo óptimo dibujado con un precio más bajo o más alto; '
+    "el VAN usa siempre el precio base. El plan llega hasta el factor "
+    f"{float(row['revenue_factor']):.2f}: lo que queda afuera vale algo sin descontar, pero su "
+    "estéril se paga años antes que su oro.</p>"
+    if float(row["revenue_factor"]) < 1
+    else '<p class="mt-hole">Cada punto es un rajo óptimo dibujado con un precio más bajo o más '
+    "alto; el VAN usa siempre el precio base.</p>"
+)
+st.plotly_chart(
+    nested_figure(tables["nested"], scenario), width="stretch", config=CHART, key="nested"
+)
+
+if not tables["sensitivity"].empty:
+    st.subheader("Si los supuestos fueran otros")
+    base = summary[summary["scenario"] == SENSITIVITY_SCENARIO].to_dict("records")[0]
+    st.html(
+        '<p class="mt-hole">Cada barra cambia un solo supuesto y vuelve a elegir el plan. Parte de '
+        f"{_number(float(base['npv_usd']) / 1e6)} MUSD, con las leyes de la simulación y el As "
+        "penalizado.</p>"
+    )
+    st.plotly_chart(
+        plan_sensitivity_figure(tables["sensitivity"]),
+        width="stretch",
+        config=CHART,
+        key="sensitivity",
+    )
+
+st.subheader("Los planes en números")
+NUM: Final = st.column_config.NumberColumn
+st.dataframe(
+    pd.DataFrame(
+        {
+            "name": summary["scenario"].map(SCENARIO_LABELS),
+            "ore": summary["ore_t"] / 1e6,
+            "cutoff": summary["cutoff_gpt"],
+            "ounces": summary["recovered_ounces"] / 1e3,
+            "years": summary["operating_years"],
+            "npv": summary["npv_usd"] / 1e6,
+            "p50": summary["npv_total_p50_usd"] / 1e6,
+            "irr": 100 * summary["irr"],
+        }
+    ),
+    hide_index=True,
+    width="stretch",
+    column_config={
+        "name": "Plan",
+        "ore": NUM("Mineral (Mt)", format="%.0f"),
+        "cutoff": NUM("Corte sin As (g/t)", format="%.2f"),
+        "ounces": NUM("koz recuperables", format="%.0f"),
+        "years": NUM("Años", format="%.0f"),
+        "npv": NUM("VAN base (MUSD)", format="%.0f"),
+        "p50": NUM("VAN P50 (MUSD)", format="%.0f"),
+        "irr": NUM("TIR (%)", format="%.1f"),
+    },
+)
+st.html(
+    '<p class="mt-hole">Fuentes y supuestos en <code>configs/mine_plan.yaml</code>; método y '
+    "tablas completas en <code>reports/plan_minero.md</code>.</p>"
+)
+ui.page_footer()

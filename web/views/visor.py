@@ -5,6 +5,7 @@ from typing import Final
 import streamlit as st
 import ui
 
+from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
 from minetwin.viz.block_model3d import BLOCK_LAYERS, OK_FILTERED, BlockLayer
 from minetwin.viz.drillholes3d import (
     ColorBy,
@@ -39,6 +40,7 @@ cutoff = ui.cutoff_gpt(root)
 solids_version = ui.solids_version(root)
 available_solids = list(ui.solids(root, solids_version))
 blocks_version = ui.estimation_version(root)  # 0 si no hay modelo de bloques (`make kriging`)
+plan_version = ui.plan_version(root)  # 0 si no hay plan minero (`make plan`)
 
 with st.sidebar:
     mode = st.segmented_control("Colorear por", list(COLOR_MODES), default="Ley de Au", key="mode")
@@ -107,6 +109,16 @@ with st.sidebar:
                 format_func=lambda v: "todas" if v == 0 else f"{v:g} g/t",
                 key="block_grade",
             )
+    show_pit = (
+        plan_version > 0
+        and f"{SENSITIVITY_SCENARIO}_m" in ui.plan_tables(root, plan_version)["surface"]
+        and st.toggle(
+            "Rajo por fases",
+            key="pit",
+            help="Rajo final del plan de mayor VAN, con las leyes medias de la simulación. Más "
+            "claro es más temprano. Detalle en la página Plan y VAN.",
+        )
+    )
     min_au = st.select_slider(
         "Ley mínima de Au",
         options=GRADE_STEPS,
@@ -147,6 +159,8 @@ figure = ui.scene_figure(
     block_layer,
     float(block_threshold),
     blocks_version,
+    SENSITIVITY_SCENARIO if show_pit else None,
+    plan_version,
 )
 st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="scene")
 
