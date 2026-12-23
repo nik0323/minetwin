@@ -1,5 +1,6 @@
 """Tests de contrato de la API (tarea 7.2, PLAN §8)."""
 
+import os
 import subprocess
 import sys
 from collections.abc import AsyncIterator
@@ -8,7 +9,7 @@ from typing import Any
 import httpx
 import pandas as pd
 import pytest
-from api.app import create_app, from_environment
+from api.app import MAX_BODY_BYTES, create_app, from_environment
 from api.schemas import MAX_SAMPLES
 
 from minetwin.ml.serving import ChampionModel, ModelUnavailableError
@@ -19,7 +20,7 @@ SAMPLE: dict[str, Any] = {
     "domain": "BX",
     "rock_type": "MXBX",
     "ag_ppm": 0.3,
-    "as_ppm": 30.0,
+    "as_ppm": 40.0,
     "cu_ppm": 10.0,
     "zn_ppm": 10.0,
 }
@@ -39,7 +40,8 @@ def champion(tmp_path_factory: pytest.TempPathFactory) -> ChampionModel:
 
 
 def _client(champion: ChampionModel) -> httpx.AsyncClient:
-    transport = httpx.ASGITransport(app=create_app(champion))
+    # Como un servidor real: el error llega como respuesta, no como excepción.
+    transport = httpx.ASGITransport(app=create_app(champion), raise_app_exceptions=False)
     return httpx.AsyncClient(transport=transport, base_url="http://test")
 
 
@@ -55,6 +57,7 @@ def _is_problem(response: httpx.Response, status: int) -> dict[str, Any]:
     body: dict[str, Any] = response.json()
     assert body["status"] == status
     assert {"type", "title", "detail", "instance"} <= set(body)
+    assert len(response.content) < 10_000
     return body
 
 
@@ -66,32 +69,24 @@ async def test_health_does_not_need_a_model(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.anyio
-async def test_a_prediction_carries_range_bias_version_and_disclaimer(
+async def test_a_prediction_is_the_one_of_the_model_in_grams_per_ton(
     client: httpx.AsyncClient, champion: ChampionModel
 ) -> None:
-    response = await client.post(URL, json={"samples": [SAMPLE, SAMPLE | {"as_ppm": 300.0}]})
+    two = [SAMPLE, SAMPLE | {"as_ppm": 1e6}]
+    response = await client.post(URL, json={"samples": two})
     assert response.status_code == 200
     body = response.json()
     assert body["model"] == {"name": config().registry.model, "version": 1}
     assert "no es un reporte conforme a JORC" in body["disclaimer"]
-    low, high = body["predictions"]
-    assert 0 < low["p10_gpt"] <= low["p50_gpt"] <= low["p90_gpt"]
-    assert high["au_gpt"] > low["au_gpt"]
-    assert low["warnings"] == []
-    table = result().grade_intervals.set_index("domain")
-    assert low["domain_bias"] == pytest.approx(float(table["bias"].to_dict()["BX"]))
-    # g/t en la API, ppb en el modelo.
-    direct = champion.get().model.predict(pd.DataFrame([SAMPLE]))
-    assert low["au_gpt"] == pytest.approx(float(direct["au_ppb"].iloc[0]) / 1000)
-
-
-@pytest.mark.anyio
-async def test_only_the_domain_and_one_element_are_required(client: httpx.AsyncClient) -> None:
-    response = await client.post(URL, json={"samples": [{"domain": "BX", "as_ppm": 1e5}]})
-    assert response.status_code == 200
-    warnings = " ".join(response.json()["predictions"][0]["warnings"])
-    for text in ("fuera del rango", "sin Ag", "sin Cu", "sin Zn", "sin roca"):
-        assert text in warnings
+    assert "con tope" in body["target"]
+    direct = champion.get().model.predict(pd.DataFrame(two)).to_dict("records")
+    for got, want in zip(body["predictions"], direct, strict=True):
+        for name in ("au", "p10", "p50", "p90"):
+            assert got[f"{name}_gpt"] == pytest.approx(want[f"{name}_ppb"] / 1000)
+        for name in ("domain_bias", "domain_bias_uncapped", "domain_composites", "warnings"):
+            assert got[name] == want[name]
+    assert body["predictions"][0]["warnings"] == []
+    assert "As" in body["predictions"][1]["warnings"][0]
 
 
 @pytest.mark.anyio
@@ -100,11 +95,18 @@ async def test_only_the_domain_and_one_element_are_required(client: httpx.AsyncC
     [
         ([], "samples"),
         ([SAMPLE | {"as_ppm": -1}], "as_ppm"),
-        ([SAMPLE | {"as_ppm": "mucho"}], "as_ppm"),
+        ([SAMPLE | {"as_ppm": "30"}], "as_ppm"),
+        ([SAMPLE | {"as_ppm": True}], "as_ppm"),
+        ([SAMPLE | {"as_ppm": None}], "as_ppm"),
+        ([{k: v for k, v in SAMPLE.items() if k != "zn_ppm"}], "zn_ppm"),
+        ([{k: v for k, v in SAMPLE.items() if k != "rock_type"}], "rock_type"),
         ([SAMPLE | {"au_ppb": 5}], "au_ppb"),
-        ([{"domain": "BX"}], "al menos un elemento"),
         ([SAMPLE | {"domain": "ZZ"}], "BX, MB, SK"),
+        ([SAMPLE | {"rock_type": "SKN"}], "MXBX"),
         ([SAMPLE] * (MAX_SAMPLES + 1), "samples"),
+        ([SAMPLE | {"domain": "Z" * 5000}], "domain"),
+        ([SAMPLE | {f"clave{k}": k for k in range(5000)}], "clave0"),
+        ([SAMPLE | {"c" * 50_000: 1}], "ccc"),
     ],
 )
 async def test_a_bad_request_says_what_is_wrong(
@@ -115,10 +117,46 @@ async def test_a_bad_request_says_what_is_wrong(
 
 
 @pytest.mark.anyio
-async def test_not_a_number_is_rejected(client: httpx.AsyncClient) -> None:
-    text = '{"samples": [{"domain": "BX", "as_ppm": NaN}]}'
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"samples": [{"domain": "BX", "as_ppm": NaN}]}',
+        '{"samples": [{"domain": "\\ud800", "rock_type": "MXBX"}]}',
+        '{"samples": [{"domain": "BX", "\\ud800": 1}]}',
+        "{roto",
+    ],
+)
+async def test_text_that_is_not_valid_data_is_rejected(
+    client: httpx.AsyncClient, text: str
+) -> None:
     response = await client.post(URL, content=text, headers={"content-type": "application/json"})
     _is_problem(response, 422)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("declared", [True, False])
+async def test_a_huge_body_is_rejected_before_reading_it_all(
+    client: httpx.AsyncClient, declared: bool
+) -> None:
+    async def chunks() -> AsyncIterator[bytes]:
+        for _ in range(3):
+            yield b" " * (MAX_BODY_BYTES // 2)
+
+    content = b" " * (MAX_BODY_BYTES + 1) if declared else chunks()
+    _is_problem(await client.post(URL, content=content), 413)
+
+
+@pytest.mark.anyio
+async def test_an_unexpected_failure_is_a_problem_without_details(
+    champion: ChampionModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(self: ChampionModel) -> None:
+        raise KeyError("C:/ruta/secreta")
+
+    monkeypatch.setattr(ChampionModel, "get", broken)
+    async with _client(champion) as client:
+        body = _is_problem(await client.post(URL, json={"samples": [SAMPLE]}), 500)
+    assert "secreta" not in str(body)
 
 
 @pytest.mark.anyio
@@ -126,14 +164,35 @@ async def test_models_lists_versions_and_what_the_served_one_knows(
     client: httpx.AsyncClient,
 ) -> None:
     body = (await client.get("/ml/models")).json()
+    assert body["registry_available"] is True
     (version,) = body["versions"]
     assert (version["version"], version["served"]) == (1, True)
     assert 0 < version["r2_block"] < 1
-    serving = body["serving"]
-    assert [d["domain"] for d in serving["domains"]] == ["BX", "MB", "SK"]
-    assert serving["rock_types"] == ["MRWH", "MXBX", "SKN"]
-    assert [e["element"] for e in serving["elements"]] == ["ag_ppm", "as_ppm", "cu_ppm", "zn_ppm"]
-    assert all(e["min_ppm"] < e["max_ppm"] for e in serving["elements"])
+    domains = body["serving"]["domains"]
+    table = result().grade_intervals.set_index("domain")
+    assert [d["domain"] for d in domains] == ["BX", "MB", "SK"]
+    assert [d["rock_types"] for d in domains] == [["MXBX"], ["MRWH"], ["SKN"]]
+    for d in domains:
+        assert d["bias"] == pytest.approx(float(table["bias"].to_dict()[d["domain"]]))
+        elements = [e["element"] for e in d["elements"]]
+        assert elements == ["ag_ppm", "as_ppm", "cu_ppm", "zn_ppm"]
+        assert all(e["min_ppm"] < e["typical_ppm"] < e["max_ppm"] for e in d["elements"])
+
+
+@pytest.mark.anyio
+async def test_the_list_marks_the_version_that_really_answers(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """El alias ya apunta a la 2, pero la API todavía responde con la 1."""
+    uri = empty_registry(tmp_path_factory.mktemp("two"))
+    register(uri)
+    champion = ChampionModel(uri, config().registry)
+    champion.get()
+    register(uri)
+    async with _client(champion) as client:
+        body = (await client.get("/ml/models")).json()
+    assert body["serving"]["version"] == 1
+    assert {v["version"]: v["served"] for v in body["versions"]} == {2: False, 1: True}
 
 
 @pytest.mark.anyio
@@ -144,19 +203,26 @@ async def test_without_a_model_the_api_stays_up_and_explains(
     async with _client(empty) as client:
         body = _is_problem(await client.post(URL, json={"samples": [SAMPLE]}), 503)
         assert "make ml-track" in body["detail"]
-        assert (await client.get("/ml/models")).json() == {"versions": [], "serving": None}
+        models = (await client.get("/ml/models")).json()
+        assert models == {"registry_available": True, "versions": [], "serving": None}
         assert (await client.get("/health")).status_code == 200
 
 
 @pytest.mark.anyio
-async def test_if_the_registry_is_down_models_says_so(
+async def test_if_the_registry_is_down_the_loaded_model_is_still_described(
     champion: ChampionModel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def down(self: ChampionModel) -> None:
         raise ModelUnavailableError("MLflow no responde")
 
+    champion.get()
     monkeypatch.setattr(ChampionModel, "versions", down)
     async with _client(champion) as client:
+        body = (await client.get("/ml/models")).json()
+        assert body["registry_available"] is False
+        assert body["versions"] == []
+        assert body["serving"]["version"] == 1
+        monkeypatch.setattr(ChampionModel, "get", down)
         _is_problem(await client.get("/ml/models"), 503)
 
 
@@ -177,9 +243,14 @@ async def test_the_contract_is_published_with_the_disclaimer(client: httpx.Async
 async def test_the_deployed_app_reads_its_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MINETWIN_ROOT", str(ROOT))
     monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:9")
-    monkeypatch.setenv("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "0")
-    monkeypatch.setenv("MLFLOW_HTTP_REQUEST_TIMEOUT", "2")
+    # Se fijan y se borran para que `monkeypatch` las restaure al terminar.
+    for name in ("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "MLFLOW_HTTP_REQUEST_TIMEOUT"):
+        monkeypatch.setenv(name, "9")
+        monkeypatch.delenv(name)
     transport = httpx.ASGITransport(app=from_environment())
+    # MLflow reintenta por minutos con sus valores de fábrica.
+    assert os.environ["MLFLOW_HTTP_REQUEST_MAX_RETRIES"] == "0"
+    assert float(os.environ["MLFLOW_HTTP_REQUEST_TIMEOUT"]) <= 5
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         assert (await client.get("/health")).status_code == 200
         body = _is_problem(await client.post(URL, json={"samples": [SAMPLE]}), 503)

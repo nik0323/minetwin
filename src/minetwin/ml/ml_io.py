@@ -454,7 +454,10 @@ def _grade_sections(result: MlResult, config: MlConfig, cutoff: float) -> list[s
     ]
 
 
-def _domain_sections(result: MlResult, config: MlConfig) -> list[str]:
+_HOLES_APART: Final = "La tabla por sondaje está solo en el `reports/ml.md` local."
+
+
+def _domain_sections(result: MlResult, config: MlConfig, with_holes: bool) -> list[str]:
     metrics = [
         [
             SCHEME_LABELS[str(r["scheme"])],
@@ -495,11 +498,13 @@ def _domain_sections(result: MlResult, config: MlConfig) -> list[str]:
     return [
         *lines,
         f"Son {len(review)} tramos y {_n(float(review['length_m'].sum()))} m. Los más largos:",
-        markdown_table(["Sondaje", "Tramo (m)", "Logueado", "Geoquímica", "Prob."], rows),
+        markdown_table(["Sondaje", "Tramo (m)", "Logueado", "Geoquímica", "Prob."], rows)
+        if with_holes
+        else _HOLES_APART,
     ]
 
 
-def _anomaly_sections(result: MlResult, config: MlConfig) -> list[str]:
+def _anomaly_sections(result: MlResult, config: MlConfig, with_holes: bool) -> list[str]:
     c = config.anomaly
     recall = result.anomaly_detection.pivot(index="error", columns="method", values="recall")
     rows = [
@@ -525,7 +530,9 @@ def _anomaly_sections(result: MlResult, config: MlConfig) -> list[str]:
         markdown_table(["Error inyectado", *METHODS.values()], rows),
         f"Las {len(result.anomalies)} muestras más raras están en `ml_anomalies`. Las primeras, "
         "con el elemento que más se aparta y cuántas veces es el valor de sus vecinas:",
-        markdown_table(["Sondaje", "Desde (m)", "Dominio", "Elemento", "Frente a vecinas"], top),
+        markdown_table(["Sondaje", "Desde (m)", "Dominio", "Elemento", "Frente a vecinas"], top)
+        if with_holes
+        else _HOLES_APART,
         "Un valor 0 cuenta como "
         f"{config.log_floor:g}: de ahí vienen las razones de miles, sobre todo en Ag.",
         "La lista junta los primeros de ambos métodos: cada uno ve errores que el otro no.",
@@ -533,13 +540,16 @@ def _anomaly_sections(result: MlResult, config: MlConfig) -> list[str]:
     ]
 
 
-def build_ml_report(result: MlResult, config: MlConfig, cutoff: float) -> str:
+def build_ml_report(
+    result: MlResult, config: MlConfig, cutoff: float, with_holes: bool = True
+) -> str:
     """Texto de `reports/ml.md` (puro y determinista, sin fecha de ejecución).
 
     Args:
         result: tablas de los tres casos.
         config: `configs/ml.yaml`.
         cutoff: ley de corte (ppb).
+        with_holes: si incluye las tablas que nombran sondajes; sin ellas se puede compartir.
 
     Returns:
         Markdown del reporte.
@@ -549,12 +559,15 @@ def build_ml_report(result: MlResult, config: MlConfig, cutoff: float) -> str:
     supervised = (
         [few]
         if result.grade_metrics.empty
-        else [*_grade_sections(result, config, cutoff), *_domain_sections(result, config)]
+        else [
+            *_grade_sections(result, config, cutoff),
+            *_domain_sections(result, config, with_holes),
+        ]
     )
     anomalies = (
         ["No hay suficientes ensayos para buscar anomalías."]
         if result.anomaly_detection.empty
-        else _anomaly_sections(result, config)
+        else _anomaly_sections(result, config, with_holes)
     )
     limits = [
         "## Límites",

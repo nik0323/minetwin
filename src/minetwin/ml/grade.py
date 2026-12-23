@@ -52,6 +52,7 @@ INTERVAL_COLUMNS: Final = (
     "coverage",
     "median_ratio",
     "bias",
+    "bias_uncapped",
     "widening",
 )
 QUANTILES: Final = (0.1, 0.5, 0.9)
@@ -66,8 +67,8 @@ class GradeCase:
         predictions: `PREDICTION_COLUMNS` (ppb), fuera de grupo con el esquema oficial
             y el primer reparto; `distance_m` es la distancia al dato de entrenamiento más cercano.
         intervals: `INTERVAL_COLUMNS`, cobertura del rango P10–P90 antes y después de corregirlo,
-            sesgo relativo de la media (promedio de los repartos) y ampliación del rango (log10)
-            para muestras nuevas.
+            sesgo relativo de la media (promedio de los repartos) contra el Au con tope y sin
+            tope, y ampliación del rango (log10) para muestras nuevas.
         shap: `SHAP_COLUMNS`, aporte de cada variable en una muestra de compósitos.
     """
 
@@ -151,6 +152,7 @@ def _intervals(
     raw: tuple[FloatArray, FloatArray],
     fixed: tuple[FloatArray, FloatArray],
     log_true: FloatArray,
+    uncapped: FloatArray,
     estimates: Sequence[FloatArray],
     grade: GradeModelConfig,
 ) -> pd.DataFrame:
@@ -171,10 +173,11 @@ def _intervals(
             for low, high in (raw, fixed)
         ]
         ratio = float(np.median(10 ** (fixed[1] - fixed[0])[here]))
-        bias = float(np.mean([e[here].mean() for e in estimates]) / true[here].mean() - 1)
+        mean = float(np.mean([e[here].mean() for e in estimates]))
+        bias, bias_uncapped = (mean / float(v[here].mean()) - 1 for v in (true, uncapped))
         own = here.sum() >= grade.min_calibration
         widening = float(np.quantile(miss[here], grade.coverage)) if own else general
-        rows.append((str(place), int(here.sum()), *covered, ratio, bias, widening))
+        rows.append((str(place), int(here.sum()), *covered, ratio, bias, bias_uncapped, widening))
     return pd.DataFrame(rows, columns=list(INTERVAL_COLUMNS))
 
 
@@ -228,6 +231,7 @@ def run_grade_case(
             if scheme == OFFICIAL_SCHEME:
                 official.append(estimates["geochem"])
 
+    uncapped = composites[target.removesuffix("_cap")].to_numpy(dtype=np.float64)
     log_y, fold = np.log10(y), repeats[0][OFFICIAL_SCHEME]
     low, middle, high = (
         out_of_fold(
@@ -267,6 +271,8 @@ def run_grade_case(
     return GradeCase(
         metrics=pd.DataFrame(rows, columns=list(METRIC_COLUMNS)),
         predictions=predictions[list(PREDICTION_COLUMNS)].reset_index(drop=True),
-        intervals=_intervals(composites, (low, high), (p10, p90), log_y, official, config.grade),
+        intervals=_intervals(
+            composites, (low, high), (p10, p90), log_y, uncapped, official, config.grade
+        ),
         shap=pd.concat(parts, ignore_index=True)[list(SHAP_COLUMNS)],
     )

@@ -1,5 +1,6 @@
 """Tests del modelo de ley que se registra y sirve (tarea 7.2)."""
 
+import dataclasses
 import functools
 import json
 from pathlib import Path
@@ -8,11 +9,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from minetwin.ml.grade_model import GradeModel, _load_pyfunc, train_grade_model
+from minetwin.ml.boosting import mean_predictor, quantile_predictor
+from minetwin.ml.features import grade_features
+from minetwin.ml.grade_model import ElementRange, GradeModel, _load_pyfunc, train_grade_model
+from minetwin.utils.seeds import derive_seed
 from tests.fixtures.ml_data import ml_intervals
 from tests.unit.test_ml_io import config, result, swapped
 
 GRADES = ["au_ppb", "p10_ppb", "p50_ppb", "p90_ppb"]
+ELEMENTS = ("ag_ppm", "as_ppm", "cu_ppm", "zn_ppm")
 
 
 @functools.cache
@@ -26,34 +31,48 @@ def samples(**changes: object) -> pd.DataFrame:
         "domain": ["BX", "MB", "SK"],
         "rock_type": ["MXBX", "MRWH", "SKN"],
         "ag_ppm": [0.3, 0.3, 0.3],
-        "as_ppm": [30.0, 30.0, 30.0],
+        "as_ppm": [40.0, 30.0, 30.0],
         "cu_ppm": [10.0, 10.0, 100.0],
         "zn_ppm": [10.0, 100.0, 10.0],
     }
     return pd.DataFrame(base | changes)
 
 
-def test_more_arsenic_means_more_gold() -> None:
-    low = model().predict(samples(as_ppm=[10.0] * 3))
-    high = model().predict(samples(as_ppm=[200.0] * 3))
-    assert (high["au_ppb"] > 3 * low["au_ppb"]).all()
+def test_the_served_model_is_the_validated_one() -> None:
+    """Mismos parámetros, semillas y escalas que el caso 1; ampliación en log10 a ambos lados."""
+    data, c = swapped(), config()
+    x = grade_features(data, ml_intervals(data), c.grade.elements, c.log_floor)
+    y = data["au_ppb_cap"].to_numpy()
+    mean = mean_predictor(c.model, derive_seed(1, "grade"))(x, y, x)
+    low, middle, high = (
+        quantile_predictor(q, c.model, derive_seed(1, "q", k))(x, np.log10(y), x)
+        for k, q in enumerate((0.1, 0.5, 0.9))
+    )
+    table = result().grade_intervals.set_index("domain")["widening"]
+    extra = data["domain"].map(table).to_numpy(dtype=np.float64)
+    expected = np.sort(np.column_stack([low - extra, middle, high + extra]), axis=1)
+    raw = data.rename(columns={f"{e}_cap": e for e in ELEMENTS}).assign(
+        rock_type=x["rock_type"].astype(str)
+    )
+    out = model().predict(raw)
+    np.testing.assert_allclose(out["au_ppb"], mean)
+    np.testing.assert_allclose(out[["p10_ppb", "p50_ppb", "p90_ppb"]], 10**expected)
+    assert out["warnings"].map(len).sum() == 0  # nada del entrenamiento está fuera de rango
 
 
-def test_the_range_is_ordered_and_positive() -> None:
-    out = model().predict(samples())
-    assert (out["p10_ppb"] > 0).all()
+def test_crossed_quantiles_are_put_in_order() -> None:
+    narrow = {
+        name: dataclasses.replace(info, widening=-3.0) for name, info in model().domains.items()
+    }
+    out = dataclasses.replace(model(), domains=narrow).predict(samples())
     assert (out["p10_ppb"] <= out["p50_ppb"]).all()
     assert (out["p50_ppb"] <= out["p90_ppb"]).all()
 
 
-def test_the_range_uses_the_widening_of_its_own_domain() -> None:
-    data, table = swapped(), result().grade_intervals.copy()
-    table.loc[table["domain"] == "BX", "widening"] += 1.0
-    wider = train_grade_model(data, ml_intervals(data), table, config(), 1).predict(samples())
-    base = model().predict(samples())
-    ratio = (wider["p90_ppb"] / base["p90_ppb"]).to_numpy()
-    np.testing.assert_allclose(ratio, [10.0, 1.0, 1.0])
-    np.testing.assert_allclose(wider["au_ppb"], base["au_ppb"])
+def test_more_arsenic_means_more_gold() -> None:
+    low = model().predict(samples(as_ppm=[15.0] * 3))
+    high = model().predict(samples(as_ppm=[150.0] * 3))
+    assert (high["au_ppb"] > 3 * low["au_ppb"]).all()
 
 
 def test_a_sample_gets_the_same_answer_alone_or_in_a_batch() -> None:
@@ -63,19 +82,24 @@ def test_a_sample_gets_the_same_answer_alone_or_in_a_batch() -> None:
         np.testing.assert_allclose(alone[GRADES].iloc[0], batch[GRADES].iloc[k])
 
 
-def test_the_domain_reports_its_bias_and_its_composites() -> None:
+def test_each_domain_reports_its_quality_and_what_it_was_trained_with() -> None:
     table = result().grade_intervals.set_index("domain")
     out = model().predict(samples())
-    assert out["domain_composites"].tolist() == [
-        int(table["n"].to_dict()[d]) for d in ["BX", "MB", "SK"]
-    ]
-    assert out["domain_bias"].iloc[0] == pytest.approx(float(table["bias"].to_dict()["BX"]))
+    names = ["BX", "MB", "SK"]
+    assert out["domain_composites"].tolist() == [int(table["n"].to_dict()[d]) for d in names]
+    for column, source in (("domain_bias", "bias"), ("domain_bias_uncapped", "bias_uncapped")):
+        np.testing.assert_allclose(out[column], [float(table[source].to_dict()[d]) for d in names])
+    data = swapped()
+    here = data.loc[data["domain"] == "MB", "as_ppm_cap"]
+    info = model().domains["MB"]
+    assert info.ranges["as_ppm"] == ElementRange(here.min(), here.median(), here.max())
+    assert info.rocks == ("MRWH",)
 
 
 def test_saved_and_loaded_the_model_answers_the_same(tmp_path: Path) -> None:
     model().save(tmp_path / "m")
     again = _load_pyfunc(str(tmp_path / "m"))
-    odd = samples(rock_type=["MXBX", None, "NUEVA"], as_ppm=[30.0, np.nan, 1e6])
+    odd = samples(as_ppm=[30.0, 1e6, 0.0])
     pd.testing.assert_frame_equal(again.predict(odd), model().predict(odd))
     assert again.get_raw_model() is again
     assert again.domains == model().domains
@@ -83,37 +107,45 @@ def test_saved_and_loaded_the_model_answers_the_same(tmp_path: Path) -> None:
     json.loads((tmp_path / "m" / "model.json").read_text(encoding="utf-8"))
 
 
-def test_what_the_model_does_not_know_is_said() -> None:
-    out = model().predict(
-        samples(
-            rock_type=["MXBX", None, "NUEVA"],
-            as_ppm=[1e6, 30.0, 30.0],
-            zn_ppm=[10.0, np.nan, 10.0],
-        )
-    )
+def test_out_of_the_range_of_its_domain_the_limit_is_used_and_said() -> None:
+    ranges = {name: info.ranges["cu_ppm"].high for name, info in model().domains.items()}
+    # Normal en SK, imposible en BX: el límite es el del dominio.
+    copper = model().domains["SK"].ranges["cu_ppm"].median
+    assert copper > ranges["BX"]
+    out = model().predict(samples(cu_ppm=[copper, 10.0, copper]))
     first, second, third = out["warnings"]
     assert len(first) == 1
-    assert "As" in first[0]
-    assert "rango de entrenamiento" in first[0]
-    assert any("sin Zn" in w for w in second)
-    assert any("sin roca" in w for w in second)
-    assert len(third) == 1
-    assert "NUEVA" in third[0]
-    assert model().predict(samples())["warnings"].tolist() == [[], [], []]
+    assert "Cu" in first[0]
+    assert "BX" in first[0]
+    assert (second, third) == ([], [])
+    at_limit = model().predict(samples(cu_ppm=[ranges["BX"], 10.0, copper]))
+    np.testing.assert_allclose(out[GRADES], at_limit[GRADES])
+    below = model().predict(samples(cu_ppm=[0.0, 10.0, copper]))
+    assert "Cu" in below["warnings"][0][0]
 
 
-def test_absent_columns_count_as_missing_values() -> None:
-    short = samples().drop(columns=["rock_type", "zn_ppm"])
-    full = samples(rock_type=[None] * 3, zn_ppm=[np.nan] * 3)
-    pd.testing.assert_frame_equal(model().predict(short), model().predict(full))
+def test_the_limit_itself_is_not_out_of_range() -> None:
+    top = model().domains["BX"].ranges["cu_ppm"].high
+    out = model().predict(samples(cu_ppm=[top * (1 + 1e-12), 10.0, 100.0]))
+    assert out["warnings"][0] == []
 
 
-def test_a_domain_out_of_the_training_data_is_an_error() -> None:
-    with pytest.raises(ValueError, match="BX, MB, SK"):
-        model().predict(samples(domain=["BX", "MB", "ZZ"]))
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"domain": ["BX", "MB", "ZZ"]}, "ZZ.*BX, MB, SK"),
+        ({"rock_type": ["MXBX", "MRWH", "NUEVA"]}, "NUEVA.*SK.*SKN"),
+        ({"rock_type": ["MRWH", "MRWH", "SKN"]}, "MRWH.*BX.*MXBX"),
+        ({"rock_type": ["MXBX", None, "SKN"]}, "rock_type"),
+        ({"zn_ppm": [10.0, np.nan, 10.0]}, "zn_ppm"),
+    ],
+)
+def test_what_was_never_validated_is_an_error(changes: dict[str, object], message: str) -> None:
+    """En el entrenamiento no hay muestras incompletas: su rango y su sesgo no valdrían."""
+    with pytest.raises(ValueError, match=message):
+        model().predict(samples(**changes))
 
 
-def test_a_sample_without_any_element_is_an_error() -> None:
-    nothing = samples(**dict.fromkeys(("ag_ppm", "as_ppm", "cu_ppm", "zn_ppm"), [np.nan] * 3))
-    with pytest.raises(ValueError, match="al menos un elemento"):
-        model().predict(nothing)
+def test_an_absent_column_is_a_missing_value() -> None:
+    with pytest.raises(ValueError, match="zn_ppm"):
+        model().predict(samples().drop(columns="zn_ppm"))
