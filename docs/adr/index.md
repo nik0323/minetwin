@@ -36,3 +36,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 029 | [Pseudoflow propio en numba para el límite del rajo](029-pseudoflow-propio.md) | aceptado |
 | 030 | [Plan minero por búsqueda entre fases y simulación anual](030-plan-por-busqueda-de-fases.md) | aceptado |
 | 031 | [Precios como asset programado, con la descarga fuera del job pipeline](031-precios-asset-programado.md) | aceptado |
+| 032 | [Casos de ML: comparación con kriging, fuga e intervalos](032-casos-ml-validacion.md) | aceptado |

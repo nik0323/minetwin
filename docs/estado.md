@@ -4,10 +4,11 @@
 > Última actualización: 2026-12-23
 
 ## Posición actual
-- **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). Sin empezar.
-- **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel está en la rama
-  `feat/6.5-panel-ejecutivo`, con PR abierto.
-- **6.1 a 6.4 integradas** en `master` por fast-forward (PR #26 a #29).
+- **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). 7.1 terminada en la rama
+  `feat/7.1-casos-ml`; sigue la 7.2 (MLflow y registro de modelos).
+- **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel entró
+  con el PR #30.
+- **Fase 6 integrada** en `master` por fast-forward (PR #26 a #30).
 - **DoD de la Fase 6:** cumplido. Pit shell en 3D (visor, Rajo y Plan) y distribución del VAN en el
   panel ejecutivo (página "Resumen").
 - **Fase 5 cerrada** (2026-12-22): 5.1, 5.2 y 5.3 en `master` (PR #23, #24 y #25). Sin ramas ni PR
@@ -582,7 +583,7 @@
   assets Dagster). 989 tests, cobertura 100 %. Web: página "Geometalurgia", capas As / recuperación / penalidad en Estimación y
   recuperación en el visor 3D; captura `docs/img/geometalurgia.png`.
   - Ajuste de variogramas: los ejes de rotación quedan en caché (mismos modelos, menos tiempo).
-  - El modelo ML de recuperación con datos sintéticos (PLAN §6 M7) pasa a la 7.1.
+  - El modelo ML de recuperación con datos sintéticos (PLAN §6 M7) pasa a la 7.1 (no se hizo: ver pendientes de la 7.1).
 - **Resultados de la 6.1** (sobre 0.5 g/t, bloques clasificados):
   - OK: 4 943 koz contenidas → 4 193 recuperables (84.8 % del metal), As medio 542 ppm, penalidad
     0.98 USD/t. SGS P50: 5 436 → 4 671 koz (4 480–4 929), 85.9 %.
@@ -682,6 +683,34 @@
   alertas" aunque faltaran las tablas para revisarlas, y los tests no comprobaban las cifras.
 - **Pendientes del panel:** alertas de planta y talud (Fase 10) y tabla `kpi_snapshot` (API, Fase 8).
 
+- 2026-12-23: **tarea 7.1 terminada** (rama `feat/7.1-casos-ml`; diseño en
+  `docs/superpowers/specs/2026-12-23-casos-ml-design.md`, ADR-032). `minetwin.ml` (`features`,
+  `spatial_cv`, `evaluate`, `boosting`, `grade`, `domains`, `anomalies`, `ml_io`), `configs/ml.yaml`,
+  `make ml` (~2.5 min), nueve tablas gold `ml_*`, `reports/ml.md`, asset Dagster
+  `machine_learning` y página "ML Lab" (captura `docs/img/ml-lab.png`). Dependencias: LightGBM y
+  scikit-learn; las imágenes de Docker instalan `libgomp1`.
+- **Resultados de la 7.1** (media de 5 repartos, bloques de 200 m fuera):
+  - Ley de Au desde Ag, As, Cu, Zn, roca y dominio: R² 0.56 (0.65 al azar) y AUC 0.93 a 0.5 g/t. El
+    kriging con los mismos grupos baja de 0.71 a −0.03. Agregar la posición no ayuda fuera del bloque.
+  - Límites: la mitad de la prueba tiene un dato a menos de 81 m. A más de 200 m el R² es 0.10 y el
+    sesgo +27 %: ordena las leyes, pero no acierta su valor. Por dominio el sesgo va de −25 % a +73 %.
+  - Dominio: 68 % de acierto promedio por clase; QDP y SK se confunden. Hay 42 tramos (834 m) donde la
+    geoquímica contradice el logueo; 16 están en sondajes con coordenadas sospechosas, sobre todo
+    08QDR-566 y 08QPD-012.
+  - Anomalías: la lista combinada halla el 68 % de los errores de unidad de Au, pero solo el 3 % de los
+    intercambios Au–As y el 6 % de las comas corridas.
+- **Errores que encontró la revisión independiente de la 7.1** (corregidos, con test): "lejos de los
+  datos" prometía más de lo que mide el esquema de bloques, el sesgo del ML no se comentaba, un dominio
+  ausente del entrenamiento se avisaba como mal logueado y 15 de 21 mutaciones pasaban los tests.
+- **Pendientes de la 7.1:**
+  - Modelo de recuperación sobre datos sintéticos (PLAN §6 M7): no se hizo. Sin ensayos metalúrgicos
+    solo aprendería la curva supuesta en la 6.1.
+  - Validar con una franja sin datos entre bloques y corregir el sesgo por dominio.
+  - 17 sondajes con coordenadas sospechosas (Q12) siguen en los compósitos y en la estimación, aunque la
+    auditoría proponía excluirlos. Los bloques más cercanos a ellos suman 14 % de las toneladas
+    inferidas y ~10 % del oro del rajo. Decisión del usuario: excluirlos obliga a rehacer desde los
+    compósitos.
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -704,7 +733,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 031); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 032); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
