@@ -21,6 +21,7 @@ navigation = st.navigation(
         st.Page("views/geometalurgia.py", title="Geometalurgia", icon=":material/science:"),
         st.Page("views/rajo.py", title="Rajo", icon=":material/terrain:"),
         st.Page("views/plan.py", title="Plan y VAN", icon=":material/payments:"),
+        st.Page("views/precios.py", title="Precio del oro", icon=":material/show_chart:"),
         st.Page("views/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
     ]
 )

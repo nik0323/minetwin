@@ -11,11 +11,12 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from minetwin.block_model.grid import blocks_from_cells
-from minetwin.config import find_project_root
+from minetwin.config import find_project_root, load_prices_config
 from minetwin.economics.pit_io import TABLES as PIT_TABLES
 from minetwin.economics.pit_io import result_frames as pit_frames
 from minetwin.economics.plan_io import TABLES as PLAN_TABLES
 from minetwin.economics.plan_io import result_frames as plan_frames
+from minetwin.economics.prices_io import write_prices
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
 from minetwin.geomet.geomet_io import TABLES as GEOMET_TABLES
 from minetwin.geomet.geomet_io import result_frames as geomet_frames
@@ -30,6 +31,7 @@ from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
 from minetwin.viz.viewer_data import write_viewer_data
+from tests.fixtures.public_sources import register_fake_prices
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
 from tests.unit.test_domain_validation import _merged as domain_merged
 from tests.unit.test_geomet_io import run as geomet_run
@@ -109,6 +111,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "geomet.yaml",
         "economics.yaml",
         "mine_plan.yaml",
+        "prices.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -120,6 +123,10 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         encoding="utf-8",
     )
     gold = _gold(tmp_path)
+    register_fake_prices(
+        tmp_path / "data" / "external", load_prices_config(configs / "prices.yaml")
+    )
+    write_prices(tmp_path)
     write_viewer_data(gold)
     result = build_domain_validation(
         domain_merged(), DOMAINS, factor=0.5, dl_ppb=5.0, tolerance_m=0.001
@@ -596,6 +603,38 @@ def test_plan_page_without_tables_explains_how_to_fix(project: Path) -> None:
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/plan.py").run()
     assert "make plan" in app.error[0].value
+
+
+def test_prices_page_renders_and_zooms(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/precios.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Precio del oro"
+    assert len(app.get("plotly_chart")) == 3
+    assert DISCLAIMER in app.warning[0].value
+    assert DISCLAIMER in _main_html(app)
+    assert "3\u00a0000" in _main_html(app)
+    app.segmented_control(key="range").set_value("Desde 1960").run()
+    assert not app.exception
+
+
+def test_prices_page_warns_when_the_base_price_is_far(project: Path) -> None:
+    path = project / "configs" / "economics.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert "price_usd_oz: 2750.0" in text
+    path.write_text(text.replace("price_usd_oz: 2750.0", "price_usd_oz: 2400.0"), encoding="utf-8")
+    st.cache_data.clear()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/precios.py").run()
+    assert not app.exception
+    assert any("precio base" in box.value for box in app.info)
+
+
+def test_prices_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "price_summary.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/precios.py").run()
+    assert "make prices" in app.error[0].value
 
 
 def test_viewer_adds_the_pit_by_phases(project: Path) -> None:
