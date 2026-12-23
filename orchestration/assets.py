@@ -59,6 +59,10 @@ from minetwin.economics.pit_io import REPORT_NAME as PIT_REPORT_NAME
 from minetwin.economics.pit_io import TABLES as PIT_TABLES
 from minetwin.economics.pit_io import result_frames as pit_frames
 from minetwin.economics.pit_io import write_pits
+from minetwin.economics.plan_io import REPORT_NAME as PLAN_REPORT_NAME
+from minetwin.economics.plan_io import TABLES as PLAN_TABLES
+from minetwin.economics.plan_io import result_frames as plan_frames
+from minetwin.economics.plan_io import write_plans
 from minetwin.geology.contrast_io import POSITIONS_TABLE, PRICES_TABLE, write_contrast
 from minetwin.geology.contrast_io import REPORT_NAME as CONTRAST_REPORT_NAME
 from minetwin.geology.domain_validation import REPORT_NAME as DOMAINS_REPORT_NAME
@@ -1057,6 +1061,51 @@ def open_pit(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+# El plan arma sus propios rajos: usa las mismas entradas que la 6.2, no sus tablas.
+_PLAN_DEPS = [*_PIT_DEPS, PRICES_TABLE]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_PLAN_DEPS,
+                group_name="gold",
+                description="Rajos anidados, plan minero y VAN (6.3).",
+            )
+            for name in PLAN_TABLES
+        ),
+        dg.AssetSpec(
+            "plan_report",
+            deps=_PLAN_DEPS,
+            group_name="reports",
+            description="Reporte del plan minero (reports/plan_minero.md).",
+        ),
+    ]
+)
+def mine_planning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Rajos anidados, plan de mayor VAN y su riesgo por ley y precio (tarea 6.3)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_plans(paths.root_path())
+    for name, frame in zip(PLAN_TABLES, plan_frames(result), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / PLAN_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="plan_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -1080,4 +1129,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     mineral_resources,
     geometallurgy,
     open_pit,
+    mine_planning,
 ]

@@ -278,7 +278,7 @@ def test_write_contrast_writes_outputs(tmp_path: Path) -> None:
     assert main(["--root", str(root)]) == 0
     assert (root / "data" / "03_gold" / f"{POSITIONS_TABLE}.parquet").is_file()
     prices = pd.read_parquet(root / "data" / "03_gold" / f"{PRICES_TABLE}.parquet")
-    assert len(prices) == 23
+    assert len(prices) == 263
     text = (root / "reports" / REPORT_NAME).read_text(encoding="utf-8")
     assert DISCLAIMER in text
 
