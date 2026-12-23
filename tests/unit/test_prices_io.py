@@ -2,8 +2,11 @@
 
 import json
 import shutil
+import zlib
 from datetime import date
 from pathlib import Path
+from typing import IO
+from xml.etree.ElementTree import ParseError
 
 import pandas as pd
 import pytest
@@ -15,6 +18,8 @@ from minetwin.config import (
     load_economics_config,
     load_prices_config,
 )
+from minetwin.economics import prices_io
+from minetwin.economics.prices import read_cochilco
 from minetwin.economics.prices_io import (
     REPORT_NAME,
     TABLES,
@@ -109,6 +114,11 @@ def test_new_month_replaces_the_file_and_reports_revisions(tmp_path: Path) -> No
         (pink_sheet()[:2000], "no se pudo leer"),
         (pink_sheet(("2005-01", "2026-10")), "termina en 2026-10"),
         (pink_sheet(gold=-1.0), "precios"),
+        (pink_sheet(gold=float("inf")), "precios"),
+        (pink_sheet(("2015-01", "2026-12")), "pierde 120 meses"),
+        (pink_sheet(("2005-01", "2026-12"), without_gold=("2010-03",)), "pierde 1 mes"),
+        (pink_sheet(("2005-01", "2026-12"), repeated=("2026-12",)), "repetidos"),
+        (pink_sheet(("2005-01", "2026-12"), repeated=("2010-03",)), "repetidos"),
     ],
 )
 def test_bad_primary_never_replaces_the_good_one(
@@ -122,6 +132,50 @@ def test_bad_primary_never_replaces_the_good_one(
         refresh_prices(CONFIG, tmp_path, web, LATER)
     assert manifest(tmp_path) == before
     assert verify_external(tmp_path) == []
+
+
+def test_first_download_needs_every_average_window(tmp_path: Path) -> None:
+    web = FakeWeb(CONFIG)
+    web.pages[PINK_LINK] = pink_sheet(("2020-01", "2026-11"))
+    with pytest.raises(PriceSourceError, match="10 años"):
+        refresh_prices(CONFIG, tmp_path, web, FIRST)
+
+
+@pytest.mark.parametrize("error", [ImportError("falta xlrd"), ParseError("xml roto"), zlib.error()])
+def test_any_reading_failure_in_the_crosscheck_keeps_its_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    web = FakeWeb(CONFIG)
+    refresh_prices(CONFIG, tmp_path, web, FIRST)
+
+    def broken(file: Path | IO[bytes]) -> pd.DataFrame:
+        if isinstance(file, Path):
+            return read_cochilco(file)
+        raise error
+
+    monkeypatch.setattr(prices_io, "read_cochilco", broken)
+    statuses = [u.status for u in refresh_prices(CONFIG, tmp_path, web, LATER)]
+    assert statuses == ["unchanged", "failed", "failed"]
+    assert verify_external(tmp_path) == []
+
+
+def test_interrupted_download_leaves_the_previous_copy_valid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    web = FakeWeb(CONFIG)
+    refresh_prices(CONFIG, tmp_path, web, FIRST)
+    web.pages[PINK_LINK] = pink_sheet(("2005-01", "2026-12"))
+
+    def killed(dest: Path, registry: object) -> None:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(prices_io, "write_registry", killed)
+        with pytest.raises(KeyboardInterrupt):
+            refresh_prices(CONFIG, tmp_path, web, LATER)
+    assert verify_external(tmp_path) == []
+    assert read_prices(CONFIG, tmp_path).prices["month"].max() == pd.Timestamp("2026-11-01")
+    assert refresh_prices(CONFIG, tmp_path, web, LATER)[0].new_months == 1
 
 
 def test_primary_offline_fails(tmp_path: Path) -> None:
@@ -154,7 +208,7 @@ def test_crosscheck_offline_without_a_copy_fails(tmp_path: Path) -> None:
 def test_damaged_local_copy_is_replaced(tmp_path: Path) -> None:
     web = FakeWeb(CONFIG)
     refresh_prices(CONFIG, tmp_path, web, FIRST)
-    (tmp_path / CONFIG.primary.filename).write_bytes(b"otro")
+    (tmp_path / manifest(tmp_path)[PINK]["filename"]).write_bytes(b"otro")
     assert refresh_prices(CONFIG, tmp_path, web, LATER)[0].status == "updated"
     assert verify_external(tmp_path) == []
 
@@ -189,6 +243,7 @@ def test_report_states_sources_base_price_and_limits(tmp_path: Path) -> None:
     assert "2 750" in text
     assert "3 000" in text
     assert "nominales" in text
+    assert "junio de 2025" in text  # la fuente cambió de fijación de Londres a precio spot
     assert "2024-12" in text
     assert prices.sources["sha256"].iloc[0][:12] in text
     assert text == build_price_report(prices, CONFIG, ECONOMICS)

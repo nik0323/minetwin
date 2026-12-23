@@ -107,7 +107,7 @@ def price_summary(prices: pd.DataFrame, windows_years: Sequence[int]) -> pd.Data
         troy nominal); `start`, `end` = primer y último mes de la ventana.
 
     Raises:
-        ValueError: si un metal no tiene ningún precio.
+        ValueError: si un metal no tiene precios o le falta algún mes de una ventana.
     """
     rows: list[dict[str, object]] = []
     for metal in METALS:
@@ -127,6 +127,11 @@ def price_summary(prices: pd.DataFrame, windows_years: Sequence[int]) -> pd.Data
         for years in windows_years:
             start = end - pd.DateOffset(months=12 * years - 1)
             window = series[series.index >= start]
+            if len(window) != 12 * years:
+                raise ValueError(
+                    f"faltan precios de {metal} para el promedio de {years} años: hay "
+                    f"{len(window)} meses de {12 * years}"
+                )
             rows.append(
                 {
                     "metal": metal,

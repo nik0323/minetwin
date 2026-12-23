@@ -3,7 +3,8 @@
 # Diseño: docs/superpowers/specs/2026-12-23-precios-design.md y ADR-031.
 # `link_pattern` busca en la página de la fuente la dirección vigente de la planilla: cambia con el tiempo.
 
-# Serie que usa el proyecto: precio mensual nominal del oro y la plata.
+# Serie que usa el proyecto: precio mensual nominal del oro y la plata. Oro: fijación de Londres de la
+# tarde hasta 2025-05 y precio spot desde 2025-06 (hoja "Description" de la planilla).
 primary:
   name: worldbank_pink_sheet
   page: "https://www.worldbank.org/en/research/commodity-markets"
@@ -11,7 +12,7 @@ primary:
   filename: CMO-Historical-Data-Monthly.xlsx
   citation: "World Bank, Commodity Price Data (The Pink Sheet), precios mensuales nominales"
 
-# Segunda copia del precio de Londres, para detectar errores. Llega hasta 2024-12.
+# Segunda fuente (fijación de Londres de la mañana), para detectar errores. Llega hasta 2024-12.
 crosscheck:
   gold:
     name: cochilco_gold

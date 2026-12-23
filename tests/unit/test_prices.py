@@ -117,6 +117,15 @@ def test_price_summary_rejects_a_metal_without_prices(tmp_path: Path) -> None:
         price_summary(prices, [1])
 
 
+def test_price_summary_rejects_an_incomplete_window(tmp_path: Path) -> None:
+    prices = read_pink_sheet(_pink_sheet(tmp_path))
+    with pytest.raises(ValueError, match="20 años"):
+        price_summary(prices, [1, 20])  # la serie parte en 2015
+    prices.loc[len(prices) - 6, "gold_usd_oz"] = np.nan
+    with pytest.raises(ValueError, match="1 años"):
+        price_summary(prices, [1])
+
+
 def test_reads_cochilco_months_and_prices() -> None:
     series = read_cochilco(BytesIO(cochilco_sheet(1900.5, ("2023-11", "2024-02"))))
     assert list(series.columns) == ["month", "value_usd_oz"]

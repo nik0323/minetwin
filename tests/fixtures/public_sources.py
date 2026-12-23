@@ -6,7 +6,7 @@ con `download_sources` y un `fetch` falso (sin red).
 
 import io
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date
 from pathlib import Path
 
@@ -44,9 +44,16 @@ def sediment_zip() -> bytes:
 
 
 def pink_sheet(
-    months: tuple[str, str] = PINK_MONTHS, gold: float = 3000.0, silver: float = 30.0
+    months: tuple[str, str] = PINK_MONTHS,
+    gold: float = 3000.0,
+    silver: float = 30.0,
+    without_gold: Collection[str] = (),
+    repeated: Collection[str] = (),
 ) -> bytes:
-    """Pink Sheet con oro y plata constantes (USD/oz), de `months[0]` a `months[1]` (AAAA-MM)."""
+    """Pink Sheet con oro y plata constantes (USD/oz), de `months[0]` a `months[1]` (AAAA-MM).
+
+    `without_gold` son meses con "…" en el oro y `repeated`, meses que salen dos veces.
+    """
     wb = Workbook()
     ws = wb.active
     assert ws is not None
@@ -56,7 +63,9 @@ def pink_sheet(
     ws.append([None, "Gold", "Silver"])
     ws.append([None, "($/troy oz)", "($/troy oz)"])
     for p in pd.period_range(*months, freq="M"):
-        ws.append([f"{p.year}M{p.month:02d}", gold, silver])
+        row = [f"{p.year}M{p.month:02d}", "…" if str(p) in without_gold else gold, silver]
+        for _ in range(2 if str(p) in repeated else 1):
+            ws.append(row)
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()

@@ -18,7 +18,8 @@ el precio base del proyecto queda lejos del mercado.
 | Banco Central de Chile (API BDE) | Exige cuenta y token personales; no se verificó el código de la serie del oro | No se usa |
 | LBMA | Responde 403 a un cliente automático y pide licencia de IBA | No se usa |
 
-Ambas series provienen del precio de Londres: el contraste detecta errores de copia, de unidades o de
+Hasta mayo de 2025 ambas series son fijaciones de Londres (de la tarde y de la mañana); desde junio
+el Banco Mundial publica el precio spot. El contraste detecta errores de copia, de unidades o de
 lectura, no un error de origen.
 
 ## Decisiones
@@ -27,9 +28,10 @@ lectura, no un error de origen.
 - **Job `precios`**, el día 5 de cada mes a las 12:00 de Santiago `[SUPUESTO: el Pink Sheet sale los
   primeros días hábiles]`. También `make prices`.
 - **La dirección se busca en la página de la fuente**, no se fija en el YAML.
-- **Nada bueno se pisa con algo malo.** El archivo nuevo se lee antes de reemplazar al registrado. Se
-  rechaza si no se puede leer, si no trae precios o si termina antes que el actual. Se informa cuántos
-  meses ya publicados cambiaron.
+- **Nada bueno se pisa con algo malo.** El archivo nuevo se valida antes de cambiar el registro. Se
+  rechaza si no se puede leer, si repite meses, si no alcanza para los promedios, si termina antes que
+  el actual o si pierde precios ya registrados (esto último, a pedido de la revisión independiente).
+  Se informa cuántos meses ya publicados cambiaron.
 - **Si falla el contraste, la serie principal se actualiza igual** y queda un aviso, siempre que haya
   una copia registrada de Cochilco. Si falla la principal, falla el asset (con reintentos).
 - **El precio base no se toca solo.** Sigue en `configs/economics.yaml`. Tres checks que avisan sin
@@ -47,5 +49,5 @@ lectura, no un error de origen.
 
 ## Validación
 - Tests sin red con una página y planillas sintéticas: enlace que cambia, HTML en vez de planilla,
-  archivo más viejo, contraste caído.
+  archivo más viejo, historia perdida, meses repetidos, descarga interrumpida, contraste caído.
 - Con los datos reales: diferencia con Cochilco en los últimos 20 años bajo la tolerancia.

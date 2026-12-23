@@ -370,7 +370,7 @@ def test_prices_are_scheduled_and_active() -> None:
     assert schedule.default_status == dg.DefaultScheduleStatus.RUNNING
 
 
-def test_prices_job_writes_tables_and_warns_without_failing(tmp_path: Path) -> None:
+def test_prices_job_survives_an_offline_crosscheck(tmp_path: Path) -> None:
     root = make_project(tmp_path)
     assert materialize(root, selection=PRICE_SELECTION).success
     result = materialize(root, selection=PRICE_SELECTION, http=FakeHttp(offline=GOLD_LINK))
@@ -384,6 +384,18 @@ def test_prices_job_writes_tables_and_warns_without_failing(tmp_path: Path) -> N
     assert checks["coincide_con_cochilco"].passed
     assert checks["precio_base_vigente"].passed
     assert "Ejercicio académico" in (root / "reports" / "precios.md").read_text(encoding="utf-8")
+
+
+def test_a_failed_price_check_does_not_fail_the_job(tmp_path: Path) -> None:
+    root = make_project(tmp_path)
+    path = root / "configs" / "economics.yaml"
+    text = path.read_text(encoding="utf-8")
+    assert "price_usd_oz: 2750.0" in text
+    path.write_text(text.replace("price_usd_oz: 2750.0", "price_usd_oz: 2400.0"), encoding="utf-8")
+    result = materialize(root, selection=PRICE_SELECTION)
+    assert result.success
+    checks = {e.check_name: e.passed for e in result.get_asset_check_evaluations()}
+    assert not checks["precio_base_vigente"]
 
 
 def test_prices_job_fails_when_the_main_source_is_offline(tmp_path: Path) -> None:

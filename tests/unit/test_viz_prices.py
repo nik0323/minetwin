@@ -50,6 +50,13 @@ def test_price_figure_keeps_the_average_when_zooming() -> None:
     assert "2 750" in recent.layout.annotations[0].text
 
 
+def test_price_figure_leaves_a_gap_in_the_average_when_a_month_is_missing() -> None:
+    prices = _prices()
+    prices.loc[len(prices) - 24, "gold_usd_oz"] = np.nan
+    average = np.asarray(price_figure(prices, 2750.0, 5).data[1].y, dtype=float)
+    assert np.isnan(average[-1])
+
+
 def test_averages_figure_puts_the_last_month_first() -> None:
     summary = price_summary(_prices(), [1, 5])
     fig = averages_figure(summary, 2750.0, (2100.0, 3350.0))
