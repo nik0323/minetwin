@@ -54,7 +54,9 @@ def test_years_figure_stacks_all_the_rock() -> None:
     rock = years[years["scenario"] == "sgs"]["rock_t"] / 1e6
     np.testing.assert_allclose(np.asarray(fig.data[0].y) + np.asarray(fig.data[1].y), rock)
     assert (np.asarray(fig.data[2].error_y.array) >= 0).all()
-    assert fig.data[3].marker.color[0] == LOSS_COLOR
+    design = years[(years["scenario"] == "sgs") & (years["recovered_ounces"] > 0)]
+    np.testing.assert_allclose(fig.data[3].y, design["recovered_ounces"] / 1e3)
+    assert fig.data[4].marker.color[0] == LOSS_COLOR
 
 
 def test_phase_colours_go_from_light_to_dark() -> None:

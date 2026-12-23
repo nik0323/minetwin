@@ -64,7 +64,7 @@ def config() -> MinePlanConfig:
             ),
             "price_risk": base.price_risk.model_copy(update={"paths": 4000}),
             "sensitivity": base.sensitivity.model_copy(
-                update={"plant_mt_y": (0.005,), "mining_mt_y": (0.2,)}
+                update={"plant_mt_y": (0.005,), "mining_mt_y": (0.2,), "max_benches_y": (1, 4)}
             ),
         }
     )
@@ -144,6 +144,7 @@ def test_plan_conserves_mass_and_adds_up_to_its_npv() -> None:
         assert years["cumulative_npv_usd"].iloc[-1] == pytest.approx(total["npv_usd"])
         assert list(years["stage"].unique()) == ["preproduccion", "operacion", "cierre"]
         assert 0 < total["plant_use"] <= 1
+        assert total["last_price_usd_oz"] == prices().iloc[-1]
         assert total["npv_usd"] == pytest.approx(final["npv_plan_usd"])
 
 
@@ -191,8 +192,7 @@ def test_cash_adds_up_to_the_pit_value_minus_investment() -> None:
     assert checked
 
 
-def test_yearly_cash_is_metal_minus_costs() -> None:
-    """El flujo del plan (márgenes) y el del riesgo (onzas y costos) son el mismo."""
+def test_risk_is_centred_on_the_base_case() -> None:
     # Las dos realizaciones promedian la ley de diseño y el precio promedia el base.
     total = summary(result(), "sgs")
     assert total["npv_grade_p50_usd"] == pytest.approx(total["npv_usd"], rel=1e-5)
@@ -279,6 +279,7 @@ def test_scenarios_without_a_pit_are_left_out() -> None:
         ("discount_rate", 0.08, "Descuento 8 %"),
         ("plant_mt_y", 3.5, "Planta 3.5 Mt/año"),
         ("mining_mt_y", 35.0, "Mina 35 Mt/año"),
+        ("max_benches_y", 6, "6 bancos por fase y año"),
         ("cost_factor", 1.2, "Costos +20 %"),
         ("capex_factor", 1.0, "Inversión base"),
     ],

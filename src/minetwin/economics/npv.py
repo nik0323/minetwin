@@ -115,7 +115,7 @@ def price_paths(
     """Trayectorias de precio: paseo aleatorio lognormal con media constante.
 
     Args:
-        base_usd_oz: precio de hoy y media de todos los años (USD/oz).
+        base_usd_oz: precio de partida y media de todos los años (USD/oz).
         volatility: volatilidad anual (fracción).
         years: años desde hoy.
         paths: número de trayectorias.

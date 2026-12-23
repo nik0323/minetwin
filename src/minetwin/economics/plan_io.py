@@ -95,9 +95,8 @@ PARAMETERS: Final = (
     "discount_rate",
     "plant_mt_y",
     "mining_mt_y",
+    "max_benches_y",
 )
-LATEST_START: Final = 4
-"""Partidas de planta que se prueban: el primer año con mineral y los siguientes."""
 BINS: Final = 60
 """Intervalos aproximados del histograma del VAN."""
 
@@ -131,6 +130,8 @@ class MinePlan:
         shares: fracción de cada banco extraída cada año de mina `(años, fases, bancos)`.
         wait: años desde el primer gasto hasta que la mina empieza a mover roca.
         plant_start: años de mina antes de que parta la planta; lo que sale antes no se procesa.
+        operating_years: años desde que parte la planta; el último cuenta según lo que ocupa de la
+            capacidad.
         cash_usd: flujo de cada año, desde el primer gasto hasta el cierre (USD).
         npv_usd: VAN (USD).
     """
@@ -142,6 +143,7 @@ class MinePlan:
     shares: FloatArray
     wait: int
     plant_start: int
+    operating_years: float
     cash_usd: FloatArray
     npv_usd: float
 
@@ -280,9 +282,10 @@ def evaluate_plan(
         Plan con su flujo y su VAN.
     """
     rock = phase_sums(table.rock_t, bounds)
+    ore = phase_sums(table.ore_t[:, :, level], bounds)
     shares = yearly_shares(
         rock,
-        phase_sums(table.ore_t[:, :, level], bounds),
+        ore,
         lag,
         prestrip,
         schedule.mining_mt_y * 1e6,
@@ -295,8 +298,12 @@ def evaluate_plan(
     plant, mine = (capex_factor * part for part in capex)
     closure = finance.closure_usd_t * float(rock.sum())
     first = int(np.argmax(gain > 0))
+    last = max(
+        float((shares[-1] * rock).sum()) / (schedule.mining_mt_y * 1e6),
+        float((shares[-1] * ore).sum()) / (schedule.plant_mt_y * 1e6),
+    )
     options = []
-    for start in range(first, min(first + LATEST_START, len(gain))):
+    for start in range(first, min(first + schedule.plant_start_options, len(gain))):
         wait = max(1, finance.build_years - start)
         cash = np.zeros(wait + len(gain) + 1)
         cash[wait - 1] = -mine
@@ -305,7 +312,10 @@ def evaluate_plan(
         cash[wait + start : -1] += gain[start:]
         cash[-1] = -closure
         npv = float(cash @ discount_factors(finance.discount_rate, len(cash)))
-        options.append(MinePlan(bounds, lag, prestrip, level, shares, wait, start, cash, npv))
+        years = len(gain) - start - 1 + min(last, 1.0)
+        options.append(
+            MinePlan(bounds, lag, prestrip, level, shares, wait, start, years, cash, npv)
+        )
     return max(options, key=lambda plan: plan.npv_usd)
 
 
@@ -517,6 +527,7 @@ def _summary_row(
     economics: EconomicsConfig,
     geomet: GeometConfig,
     config: MinePlanConfig,
+    last_price_usd_oz: float,
 ) -> dict[str, object]:
     """Fila de `plan_summary`."""
     schedule, finance = config.schedule, config.finance
@@ -537,15 +548,15 @@ def _summary_row(
         "strip_ratio": (rock_t - ore_t) / ore_t,
         "au_gpt": float(np.nansum(yearly.au_gpt * yearly.ore_t)) / ore_t,
         "recovered_ounces": float(yearly.design_ounces.sum()),
-        "operating_years": _operating_years(plan, yearly, schedule),
+        "operating_years": plan.operating_years,
         "prestrip": plan.prestrip,
-        "plant_use": float(yearly.ore_t.sum())
-        / (_operating_years(plan, yearly, schedule) * schedule.plant_mt_y * 1e6),
+        "plant_use": float(yearly.ore_t.sum()) / (plan.operating_years * schedule.plant_mt_y * 1e6),
         "plant_start_year": plan.wait + plan.plant_start + 1,
         "capex_usd": sum(initial_capex(schedule.plant_mt_y, schedule.mining_mt_y, finance)),
         "npv_usd": plan.npv_usd,
         "irr": irr(plan.cash_usd),
         "payback_years": payback_years(plan.cash_usd, plan.wait + plan.plant_start),
+        "last_price_usd_oz": last_price_usd_oz,
         "npv_mean_usd": float(risk.total.mean()),
         "negative_share": float((risk.total < 0).mean()),
         "grade_share": risk.grade_share,
@@ -557,15 +568,6 @@ def _summary_row(
         ):
             row[f"npv_{kind}_p{p}_usd"] = float(value)
     return row
-
-
-def _operating_years(plan: MinePlan, yearly: _Yearly, schedule: ScheduleConfig) -> float:
-    """Años desde que parte la planta, contando el último según lo que ocupa de la capacidad."""
-    last = max(
-        float(yearly.rock_t[-1]) / (schedule.mining_mt_y * 1e6),
-        float(yearly.ore_t[-1]) / (schedule.plant_mt_y * 1e6),
-    )
-    return len(yearly.rock_t) - plan.plant_start - 1 + min(last, 1.0)
 
 
 def _distribution(name: str, risk: NpvRisk) -> pd.DataFrame:
@@ -601,6 +603,7 @@ def _current(parameter: str, economics: EconomicsConfig, config: MinePlanConfig)
         "discount_rate": config.finance.discount_rate,
         "plant_mt_y": config.schedule.plant_mt_y,
         "mining_mt_y": config.schedule.mining_mt_y,
+        "max_benches_y": config.schedule.max_benches_y,
     }.get(parameter, 1.0)
 
 
@@ -663,7 +666,7 @@ def _sensitivity(
                 "npv_usd": plan.npv_usd,
                 "irr": irr(plan.cash_usd),
                 "revenue_factor": config.nested.revenue_factors[plan.bounds[-1]],
-                "years": len(plan.shares) - plan.plant_start,
+                "years": plan.operating_years,
             }
             for value, plan in sorted(cases, key=lambda case: case[0])
         ]
@@ -750,7 +753,10 @@ def build_plans(
             derive_seed(seed, "price_paths"),
         )
         risk = _risk(best, yearly, economics, config, paths)
-        summary.append(_summary_row(name, best, yearly, risk, economics, geomet, config))
+        last_price = float(prices.dropna().iloc[-1])
+        summary.append(
+            _summary_row(name, best, yearly, risk, economics, geomet, config, last_price)
+        )
         distribution.append(_distribution(name, risk))
         mined[name] = shell <= best.bounds[-1]
         labels[name] = np.where(mined[name], np.searchsorted(best.bounds, shell) + 1, 0)
@@ -796,6 +802,8 @@ def plan_label(parameter: str, value: float) -> str:
         return f"Precio {fmt(value)} USD/oz"
     if parameter == "discount_rate":
         return f"Descuento {100 * value:g} %"
+    if parameter == "max_benches_y":
+        return f"{value:g} bancos por fase y año"
     if parameter in ("plant_mt_y", "mining_mt_y"):
         return f"{'Planta' if parameter == 'plant_mt_y' else 'Mina'} {value:g} Mt/año"
     name = "Costos" if parameter == "cost_factor" else "Inversión"
@@ -845,15 +853,17 @@ def build_plan_report(
         "planes, no un óptimo demostrado.\n\n"
         f"**Inversión.** {f(main_row, 'capex_usd', 1e6)} MUSD iniciales, más "
         f"{finance.sustaining_usd_t:g} USD/t movida para sostener y {finance.closure_usd_t:g} para "
-        f"el cierre. La mina empieza el destape mientras se construye la planta, que toma "
-        f"{finance.build_years} años y parte cuando da el mayor VAN; el mineral que sale antes se "
+        f"el cierre. La mina parte antes que la planta, que toma {finance.build_years} años de "
+        "construcción y se pone en marcha cuando da el mayor VAN; el mineral que sale antes se "
         f"pierde. Descuento de {100 * finance.discount_rate:g} %.\n\n"
         f"**Riesgo.** Cada plan, sin cambiarlo, con cada realización de ley y "
         f"{fmt(config.price_risk.paths)} trayectorias de precio. El precio es un paseo aleatorio "
         f"con media de {fmt(economics.revenue.price_usd_oz)} USD/oz y volatilidad de "
         f"{100 * result.volatility:.1f} % anual, medida en {config.price_risk.window_years} años "
-        "del Pink Sheet. Es asimétrico: pocos precios muy altos suben la media, y por eso el VAN "
-        "mediano queda bajo el del caso base.",
+        "del Pink Sheet (nominal). El último precio de la serie es "
+        f"{f(main_row, 'last_price_usd_oz')} USD/oz: partir de ahí daría un "
+        "VAN mayor. La distribución es asimétrica: pocos precios muy altos suben la media, y por "
+        "eso el VAN mediano queda bajo el del caso base.",
         "## Plan de cada escenario\n\n"
         + markdown_table(
             [
@@ -886,8 +896,8 @@ def build_plan_report(
                 for name in rows
             ],
         )
-        + "\n\nCon las leyes de diseño de cada escenario y el precio base. Un VAN negativo es "
-        "el del plan que menos pierde: no se haría.",
+        + "\n\nCon las leyes de diseño de cada escenario y el precio base. Un VAN negativo "
+        "rinde menos que la tasa de descuento: no se haría.",
         "## Riesgo del VAN\n\n"
         + markdown_table(
             [
@@ -921,7 +931,7 @@ def build_plan_report(
                 "Valor sin descontar (MUSD)",
                 "VAN fase por fase",
                 "VAN banco a banco",
-                "VAN mejor plan",
+                f"VAN mejor plan (hasta {schedule.max_phases} fases)",
                 "Fase",
             ],
             [
@@ -940,8 +950,8 @@ def build_plan_report(
         )
         + "\n\nFase por fase: cada rajo anidado es una fase y se terminan en orden. Banco a banco: "
         "todo el rajo a la vez. Ambos con la ley de corte marginal; el mejor plan puede exigir un "
-        f"margen mínimo, pero tiene a lo más {schedule.max_phases} fases: por eso fase por fase a "
-        "veces lo supera por poco.",
+        f"margen mínimo, pero tiene a lo más {schedule.max_phases} fases. Fase por fase lo supera "
+        "en algunos rajos porque usa muchas más, quizá muy angostas para operar.",
         f"## Sensibilidad ({SCENARIO_LABELS[SENSITIVITY_SCENARIO]})\n\n"
         + markdown_table(
             ["Caso", "VAN (MUSD)", "TIR (%)", "Factor de ingreso", "Años"],
@@ -952,7 +962,7 @@ def build_plan_report(
                     fmt(float(row["npv_usd"]) / 1e6),
                     fmt(100 * float(row["irr"]), 1),
                     f"{float(row['revenue_factor']):.2f}",
-                    fmt(float(row["years"])),
+                    fmt(float(row["years"]), 1),
                 ]
                 for row in result.sensitivity.to_dict("records")
             ],

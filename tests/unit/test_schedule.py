@@ -51,6 +51,14 @@ def test_lag_and_prestrip_change_which_phase_advances() -> None:
     np.testing.assert_allclose(ahead[0], np.array([[1, 0.5], [1, 0]]))
 
 
+def test_a_full_plant_only_stops_phases_with_less_priority() -> None:
+    # Con desfase 1, el estéril del primer banco de la fase 2 va antes que el banco 3 de la fase 1.
+    rock = np.array([[10.0, 10.0, 10.0], [10.0, 10.0, 10.0]])
+    ore = np.array([[10.0, 0.0, 10.0], [0.0, 0.0, 10.0]])
+    first = yearly_shares(rock, ore, 1, False, BIG, 10.0, 10)[0]
+    np.testing.assert_allclose(first, np.array([[1.0, 1.0, 0.0], [1.0, 0.0, 0.0]]))
+
+
 def test_empty_benches_are_skipped_and_an_empty_pit_has_no_years() -> None:
     rock = np.array([[0.0, 5.0, 0.0, 5.0]])
     np.testing.assert_allclose(

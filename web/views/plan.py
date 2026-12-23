@@ -84,7 +84,12 @@ ui.figures(
             f"de VAN, P50 (P10–P90: {_millions('npv_total_p10_usd')} a "
             f"{_millions('npv_total_p90_usd')})",
         ),
-        (_number(100 * float(row["negative_share"])), "%", "de los casos pierde dinero"),
+        (
+            _number(100 * float(row["negative_share"])),
+            "%",
+            "de los casos tiene VAN negativo: rinde menos que el "
+            f"{100 * config.finance.discount_rate:g} % exigido",
+        ),
         (
             _number(100 * float(row["irr"]), 1),
             "%",
@@ -100,7 +105,10 @@ ui.figures(
 )
 
 if float(row["npv_usd"]) < 0:
-    st.info("Aun el mejor plan pierde dinero en el caso base: con estos supuestos no se haría.")
+    st.info(
+        "En el caso base el plan rinde menos que el "
+        f"{100 * config.finance.discount_rate:g} % exigido: con estos supuestos no se haría."
+    )
 
 st.subheader("Cuánto podría valer")
 st.html(
@@ -108,7 +116,8 @@ st.html(
     f"{_number(risk.paths)} trayectorias de precio. El precio explica el "
     f"{_number(100 * float(row['price_share']))} % de la varianza. Parte en "
     f"{_number(economics.revenue.price_usd_oz)} USD/oz y puede subir o bajar, con ese promedio en "
-    "todos los años; como pocas trayectorias suben mucho, la mediana queda bajo el caso base."
+    f"todos los años (el último dato de la serie es {_number(float(row['last_price_usd_oz']))}). "
+    "Como pocas trayectorias suben mucho, la mediana queda bajo el caso base."
     + (
         " Además, el caso base usa las leyes del kriging, que dan más oro que la simulación."
         if source == "ok"
@@ -128,10 +137,16 @@ st.html(
 st.subheader("Año a año")
 st.html(
     f'<p class="mt-hole">Planta de {schedule.plant_mt_y:g} Mt/año y mina de '
-    f"{schedule.mining_mt_y:g} Mt/año. La mina empieza sacando estéril mientras se construye la "
-    f"planta, que parte el año {int(row['plant_start_year'])}. Desde entonces trabaja "
-    f"al {_number(100 * float(row['plant_use']))} % de su capacidad: hay años en que falta "
-    "mineral porque primero hay que sacar el estéril de la fase siguiente.</p>"
+    f"{schedule.mining_mt_y:g} Mt/año. La mina parte antes para destapar el mineral y la "
+    f"planta, el año {int(row['plant_start_year'])}. Desde entonces trabaja "
+    f"al {_number(100 * float(row['plant_use']))} % de su capacidad"
+    + (
+        ": hay años en que falta mineral porque primero hay que sacar el estéril de la fase "
+        "siguiente."
+        if int(row["phases"]) > 1 and float(row["plant_use"]) < 0.95
+        else "."
+    )
+    + " El VAN acumulado sigue los rombos.</p>"
 )
 st.plotly_chart(years_figure(tables["years"], scenario), width="stretch", config=CHART, key="years")
 
@@ -158,6 +173,10 @@ st.html(
     if float(row["revenue_factor"]) < 1
     else '<p class="mt-hole">Cada punto es un rajo óptimo dibujado con un precio más bajo o más '
     "alto; el VAN usa siempre el precio base.</p>"
+)
+st.html(
+    f'<p class="mt-hole">El plan tiene a lo más {schedule.max_phases} fases. Con una fase por rajo '
+    "saldrían muchas más, a veces con mayor VAN, pero quizá muy angostas para operar.</p>"
 )
 st.plotly_chart(
     nested_figure(tables["nested"], scenario), width="stretch", config=CHART, key="nested"

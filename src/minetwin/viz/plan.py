@@ -1,7 +1,7 @@
 """Figuras del plan minero (tarea 6.3): distribución del VAN, años, fases y rajos anidados.
 
-Ganar o perder es una polaridad: azul sobre cero y rojo bajo cero, siempre con su rótulo. Las fases
-son un orden: una rampa azul, más clara = más temprano. Nunca hay dos escalas en un mismo panel.
+El signo del VAN es una polaridad: azul sobre cero y rojo bajo cero, siempre con su rótulo. Las
+fases son un orden: una rampa azul, más clara = más temprano. Nunca hay dos escalas en un panel.
 """
 
 from pathlib import Path
@@ -33,8 +33,8 @@ PHASE_RAMP: Final = ("#D6E8FD", "#8FBFF5", "#338CED", "#23609F")
 """De la primera fase a la última; con menos fases se toman pasos repartidos."""
 RISK_LABELS: Final = {"total": "Ley y precio", "price": "Solo precio", "grade": "Solo ley"}
 SEQUENCES: Final = {
-    "npv_plan_usd": ("Mejor plan", GAIN_COLOR, "solid"),
-    "npv_phased_usd": ("Fase por fase", LOGSHEET, "dot"),
+    "npv_plan_usd": ("Mejor plan con pocas fases", GAIN_COLOR, "solid"),
+    "npv_phased_usd": ("Una fase por rajo", LOGSHEET, "dot"),
     "npv_level_usd": ("Banco a banco", PENCIL, "dash"),
 }
 
@@ -99,8 +99,8 @@ def npv_figure(
     loses = (low + high) / 2 < 0
     share = float(row["negative_share"])
     for mask, name, color in (
-        (loses, f"Pierde: {100 * share:.0f} %", LOSS_COLOR),
-        (~loses, f"Gana: {100 * (1 - share):.0f} %", GAIN_COLOR),
+        (loses, f"VAN negativo: {100 * share:.0f} %", LOSS_COLOR),
+        (~loses, f"VAN positivo: {100 * (1 - share):.0f} %", GAIN_COLOR),
     ):
         fig.add_trace(
             go.Bar(
@@ -186,8 +186,8 @@ def years_figure(years: pd.DataFrame, scenario: str, height: int = 620) -> go.Fi
         vertical_spacing=0.09,
         subplot_titles=[
             "Roca movida (Mt)",
-            "Oro recuperado (koz), P50 con P10 a P90",
-            "VAN acumulado (MUSD)",
+            "Oro recuperado (koz), P50 y P10 a P90 de la simulación",
+            "VAN acumulado con las leyes de diseño (MUSD)",
         ],
     )
     waste = (data["rock_t"] - data["ore_t"]) / 1e6
@@ -222,8 +222,26 @@ def years_figure(years: pd.DataFrame, scenario: str, height: int = 620) -> go.Fi
             },
             customdata=np.column_stack([p10, p90, data["au_gpt"]]),
             hovertemplate="Año %{x}: %{y:.0f} koz (%{customdata[0]:.0f} a %{customdata[1]:.0f}), "
-            "%{customdata[2]:.2f} g/t<extra></extra>",
+            "ley de diseño %{customdata[2]:.2f} g/t<extra></extra>",
             showlegend=False,
+        ),
+        row=2,
+        col=1,
+    )
+    produces = data[data["recovered_ounces"] > 0]
+    fig.add_trace(
+        go.Scatter(
+            x=produces["year"],
+            y=produces["recovered_ounces"] / 1e3,
+            mode="markers",
+            name="Oro con las leyes de diseño",
+            marker={
+                "color": LOGSHEET,
+                "symbol": "diamond",
+                "size": 8,
+                "line": {"color": BASALT, "width": 1.5},
+            },
+            hovertemplate="Año %{x}: %{y:.0f} koz con las leyes de diseño<extra></extra>",
         ),
         row=2,
         col=1,
