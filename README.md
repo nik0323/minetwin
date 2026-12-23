@@ -34,7 +34,7 @@ Los datos no se versionan. Con el `.zip` entregado en `data/`:
 make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
 make external  # descarga las fuentes públicas (USGS, Banco Mundial, Cochilco) a data/external (una vez)
 make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → gold → contraste
-make web       # web (resumen, visor 3D, recursos, plan) en http://127.0.0.1:8501
+make web       # web (resumen, visor 3D, recursos, plan, ML Lab) en http://127.0.0.1:8501
 ```
 
 El reporte queda en `reports/data_quality.md`, silver en `data/02_silver/` (Parquet y

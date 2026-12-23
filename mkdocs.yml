@@ -91,4 +91,5 @@ nav:
       - "029 Pseudoflow propio en numba para el límite del rajo": adr/029-pseudoflow-propio.md
       - "030 Plan minero por búsqueda entre fases y simulación anual": adr/030-plan-por-busqueda-de-fases.md
       - "031 Precios como asset programado, con la descarga fuera del job pipeline": adr/031-precios-asset-programado.md
+      - "032 Casos de ML: comparación con kriging, fuga e intervalos": adr/032-casos-ml-validacion.md
   - Referencia del código: referencia.md
