@@ -100,6 +100,7 @@ DISCLAIMER = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    monkeypatch.setenv("MINETWIN_API_URL", "http://127.0.0.1:9")  # ninguna API de verdad
     configs = tmp_path / "configs"
     configs.mkdir()
     for name in (
@@ -664,6 +665,77 @@ def test_ml_page_renders_and_switches(project: Path) -> None:
     assert not app.exception
 
 
+def _fake_api(url: str, path: str, payload: object = None, timeout_s: float = 0) -> object:
+    """Respuestas con la forma del contrato de la API."""
+    del url, timeout_s
+    if path == "/ml/models":
+        version = {
+            "version": 2,
+            "served": True,
+            "created": "2026-12-23T12:00:00Z",
+            "run_id": "abc",
+            "r2_block": 0.57,
+            "evaluation": "k1",
+        }
+        serving = {
+            "version": 2,
+            "domains": [
+                {"domain": "BX", "composites": 240, "bias": -0.1},
+                {"domain": "MB", "composites": 90, "bias": 0.2},
+            ],
+            "rock_types": ["MRWH", "MXBX"],
+            "elements": [
+                {"element": e, "min_ppm": 0.1, "max_ppm": 1000.0}
+                for e in ("ag_ppm", "as_ppm", "cu_ppm", "zn_ppm")
+            ],
+        }
+        old = version | {"version": 1, "served": False, "evaluation": "k0", "r2_block": None}
+        return {"versions": [version, old], "serving": serving}
+    assert isinstance(payload, dict)
+    (sample,) = payload["samples"]
+    return {
+        "model": {"name": "m", "version": 2},
+        "disclaimer": DISCLAIMER,
+        "predictions": [
+            {
+                "au_gpt": 0.004 * sample["as_ppm"],
+                "p10_gpt": 0.0012,
+                "p50_gpt": 0.002,
+                "p90_gpt": 9.0,
+                "domain_bias": -0.1 if sample["domain"] == "BX" else 0.2,
+                "domain_composites": 240,
+                "warnings": [] if sample["rock_type"] else ["sin roca: menos información"],
+            }
+        ],
+    }
+
+
+def test_ml_page_tries_the_served_model(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("minetwin.io.api_client.request_json", _fake_api)
+    app = _ml_page()
+    assert not app.exception
+    assert len(app.get("plotly_chart")) == 8
+    app.number_input(key="try_as_ppm").set_value(500.0).run()
+    app.selectbox(key="try_domain").set_value("MB").run()
+    assert not app.exception
+    html = _main_html(app)
+    assert "2.00" in html
+    assert "+20" in html
+    assert "Sin roca" in html
+    assert "0.0012" in html  # una ley baja no se muestra como 0.00
+    app.selectbox(key="try_rock").set_value("MXBX").run()
+    assert "Sin roca" not in _main_html(app)
+    versions = app.dataframe[0].value
+    assert versions["version"].tolist() == [2, 1]
+    assert versions["comparable"].tolist() == [True, False]
+
+
+def test_ml_page_works_without_the_api(project: Path) -> None:
+    app = _ml_page()
+    assert not app.exception
+    assert any("make ml-track" in i.value for i in app.info)
+
+
 def test_ml_page_figures_match_the_tables(project: Path) -> None:
     metrics = ml_run().grade_metrics
     row = metrics[(metrics["model"] == "geochem") & (metrics["domain"] == "TOTAL")]
@@ -688,7 +760,7 @@ def test_ml_page_says_when_a_case_is_empty(
             pd.read_parquet(path).iloc[0:0].to_parquet(path)
     app = _ml_page()
     assert not app.exception
-    assert message in app.info[0].value
+    assert any(message in i.value for i in app.info)
 
 
 def test_ml_page_without_tables_explains_how_to_fix(project: Path) -> None:

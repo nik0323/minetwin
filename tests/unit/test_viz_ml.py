@@ -11,6 +11,7 @@ from minetwin.viz.ml import (
     confusion_figure,
     dependence_figure,
     detection_figure,
+    estimate_figure,
     importance_figure,
     load_ml,
     ml_stamp,
@@ -103,3 +104,15 @@ def test_detection_compares_both_methods_with_chance() -> None:
     fig = detection_figure(result().anomaly_detection, 0.02)
     assert {t.name for t in fig.data} == {"Isolation Forest", "Mayor diferencia", "Ambos"}
     assert fig.layout.shapes[0].x0 == pytest.approx(0.02)
+
+
+def test_estimate_figure_places_the_range_the_mean_and_the_cutoff() -> None:
+    fig = estimate_figure({"au_gpt": 0.9, "p10_gpt": 0.1, "p50_gpt": 0.5, "p90_gpt": 2.0}, 0.5)
+    band, median, mean = fig.data
+    assert list(band.x) == [0.1, 2.0]
+    assert list(median.x) == [0.5]
+    assert list(mean.x) == [0.9]
+    assert fig.layout.xaxis.type == "log"
+    assert fig.layout.shapes[0].x0 == 0.5
+    # En un eje logarítmico Plotly ubica las anotaciones por su log10.
+    assert fig.layout.annotations[0].x == pytest.approx(np.log10(0.5))
