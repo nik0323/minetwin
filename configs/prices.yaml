@@ -1,0 +1,51 @@
+# Precios de metales (tarea 6.4, PLAN §6 M8).
+# Esquema: minetwin.config.PricesConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-23-precios-design.md y ADR-031.
+# `link_pattern` busca en la página de la fuente la dirección vigente de la planilla: cambia con el tiempo.
+
+# Serie que usa el proyecto: precio mensual nominal del oro y la plata.
+primary:
+  name: worldbank_pink_sheet
+  page: "https://www.worldbank.org/en/research/commodity-markets"
+  link_pattern: 'https://thedocs\.worldbank\.org/[^"]*/CMO-Historical-Data-Monthly\.xlsx'
+  filename: CMO-Historical-Data-Monthly.xlsx
+  citation: "World Bank, Commodity Price Data (The Pink Sheet), precios mensuales nominales"
+
+# Segunda copia del precio de Londres, para detectar errores. Llega hasta 2024-12.
+crosscheck:
+  gold:
+    name: cochilco_gold
+    page: "https://www.cochilco.cl/web/historico-precio-de-los-metales/"
+    link_pattern: 'https://www\.cochilco\.cl/web/download/[^"]*/precios-del-oro-mensual[^"/]*\.xlsx'
+    filename: cochilco-oro-mensual.xlsx
+    citation: "Cochilco, Histórico Precio de los Metales, precio del oro mensual"
+  silver:
+    name: cochilco_silver
+    page: "https://www.cochilco.cl/web/historico-precio-de-los-metales/"
+    link_pattern: 'https://www\.cochilco\.cl/web/download/[^"]*/precios-de-la-plata-mensual[^"/]*\.xlsx'
+    filename: cochilco-plata-mensual.xlsx
+    citation: "Cochilco, Histórico Precio de los Metales, precio de la plata mensual"
+
+# [SUPUESTO: horizontes habituales para precios de escenario; 3 y 10 años dan la sensibilidad de la 6.2.]
+windows_years: [1, 3, 5, 10]
+
+# [SUPUESTO: la fuente publica cada mes en los primeros días hábiles del siguiente; antes de eso, lo
+#  normal es ir dos meses atrás.]
+max_months_behind: 2
+
+# [SUPUESTO: la misma ventana con que se mide la volatilidad (configs/mine_plan.yaml).]
+crosscheck_window_years: 20
+# [SUPUESTO: algo sobre la diferencia máxima observada en esa ventana (0.8 % en el oro, 1.7 % en la plata).]
+crosscheck_tolerance: 0.02
+
+# El precio base vive en configs/economics.yaml y nunca se cambia solo: esto solo avisa.
+base_price:
+  # Promedio con que se fijó el precio base.
+  reference_years: 5
+  # [SUPUESTO: diferencia desde la que conviene revisar el precio base.]
+  tolerance: 0.10
+
+schedule:
+  # [SUPUESTO: día 5 a las 12:00, después de la publicación mensual.]
+  cron: "0 12 5 * *"
+  timezone: America/Santiago

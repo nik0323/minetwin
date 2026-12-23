@@ -16,11 +16,16 @@ from dagster_dbt import DbtCliResource
 from orchestration.assets import BRONZE_KEYS, SILVER_KEYS
 from orchestration.dbt_assets import DBT_PROJECT
 from orchestration.definitions import all_assets, defs
-from orchestration.resources import ProjectPaths
+from orchestration.resources import HttpClient, ProjectPaths
 
-from minetwin.config import find_project_root, load_contrast_config, load_ingest_config
+from minetwin.config import (
+    find_project_root,
+    load_contrast_config,
+    load_ingest_config,
+    load_prices_config,
+)
 from minetwin.io.manifest import build_manifest, write_manifest
-from tests.fixtures.public_sources import register_fake_sources
+from tests.fixtures.public_sources import GOLD_LINK, FakeWeb, register_fake_sources
 
 pytestmark = pytest.mark.integration
 
@@ -72,10 +77,17 @@ DBT_KEYS = {
     )
 }
 EDA_KEYS = {dg.AssetKey("eda_stats"), dg.AssetKey("grade_caps"), dg.AssetKey("eda_report")}
-CONTRAST_KEYS = {
-    dg.AssetKey("gold_price_monthly"),
-    dg.AssetKey("public_contrast"),
-    dg.AssetKey("public_contrast_report"),
+CONTRAST_KEYS = {dg.AssetKey("public_contrast"), dg.AssetKey("public_contrast_report")}
+PRICE_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "price_files",
+        "gold_price_monthly",
+        "price_summary",
+        "price_crosscheck",
+        "price_sources",
+        "price_report",
+    )
 }
 VIEWER_KEYS = {dg.AssetKey("viewer_segments"), dg.AssetKey("viewer_collars")}
 DOMAIN_KEYS = {
@@ -193,6 +205,7 @@ ALL_KEYS = (
     | DBT_KEYS
     | EDA_KEYS
     | CONTRAST_KEYS
+    | PRICE_KEYS
     | VIEWER_KEYS
     | DOMAIN_KEYS
     | SOLIDS_KEYS
@@ -225,14 +238,33 @@ def make_project(root: Path) -> Path:
     return root
 
 
-def materialize(root: Path, *, raise_on_error: bool = True) -> dg.ExecuteInProcessResult:
+class FakeHttp(HttpClient):
+    """Sirve las páginas de `FakeWeb`; `offline` nombra una dirección que no responde."""
+
+    offline: str = ""
+
+    def get(self, url: str) -> bytes:
+        if url == self.offline:
+            raise OSError("sin conexión")
+        return FakeWeb(load_prices_config(ROOT / "configs" / "prices.yaml"))(url)
+
+
+def materialize(
+    root: Path,
+    *,
+    raise_on_error: bool = True,
+    selection: dg.AssetSelection | None = None,
+    http: HttpClient | None = None,
+) -> dg.ExecuteInProcessResult:
     return dg.materialize(
         all_assets,
         resources={
             "paths": ProjectPaths(root=str(root)),
             "dbt": DbtCliResource(project_dir=DBT_PROJECT),
+            "http": http or FakeHttp(),
         },
         raise_on_error=raise_on_error,
+        selection=selection,
     )
 
 
@@ -247,7 +279,6 @@ def test_definitions_load() -> None:
     phase1 = defs.resolve_job_def("fase1_ingesta").asset_layer.selected_asset_keys
     assert dg.AssetKey("drillhole_traces") not in phase1
     assert dg.AssetKey("silver_duckdb") in phase1
-    assert defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys == ALL_KEYS
     assert not DBT_KEYS & phase1
     assert not EDA_KEYS & phase1
     assert not CONTRAST_KEYS & phase1
@@ -288,7 +319,9 @@ def test_materialize_phase1(tmp_path: Path) -> None:
         ("silver_load_audit", "esquemas_pandera"): True,
         ("composites_2m", "conserva_metal"): True,
     }
-    dbt_checks = {k: v for k, v in checks.items() if k not in python_checks}
+    # Los avisos de precios dependen de la fecha en que corre el test.
+    not_dbt = python_checks.keys() | {k for k in checks if k[0] == "gold_price_monthly"}
+    dbt_checks = {k: v for k, v in checks.items() if k not in not_dbt}
     assert ("drillhole_summary", "unique_drillhole_summary_hole_id") in dbt_checks
     assert all(dbt_checks.values())
 
@@ -320,6 +353,51 @@ def test_materialize_phase1(tmp_path: Path) -> None:
     assert set(viewer["hole_id"]) == {"05QD-179", "08QD-200"}
 
 
+PRICE_SELECTION = dg.AssetSelection.assets(*PRICE_KEYS)
+
+
+def test_only_the_prices_job_uses_the_network() -> None:
+    pipeline = defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys
+    assert pipeline == ALL_KEYS - {dg.AssetKey("price_files")}
+    assert defs.resolve_job_def("precios").asset_layer.selected_asset_keys == PRICE_KEYS
+
+
+def test_prices_are_scheduled_and_active() -> None:
+    schedule = defs.resolve_schedule_def("precios_mensual")
+    config = load_prices_config(ROOT / "configs" / "prices.yaml").schedule
+    assert schedule.job_name == "precios"
+    assert (schedule.cron_schedule, schedule.execution_timezone) == (config.cron, config.timezone)
+    assert schedule.default_status == dg.DefaultScheduleStatus.RUNNING
+
+
+def test_prices_job_writes_tables_and_warns_without_failing(tmp_path: Path) -> None:
+    root = make_project(tmp_path)
+    assert materialize(root, selection=PRICE_SELECTION).success
+    result = materialize(root, selection=PRICE_SELECTION, http=FakeHttp(offline=GOLD_LINK))
+    assert result.success
+    by_key = {m.asset_key: m for m in result.get_asset_materialization_events()}
+    files = by_key[dg.AssetKey("price_files")].materialization.metadata
+    assert "sin conexión" in str(files["cochilco_gold"].value)
+    checks = {e.check_name: e for e in result.get_asset_check_evaluations()}
+    assert set(checks) == {"serie_al_dia", "coincide_con_cochilco", "precio_base_vigente"}
+    assert all(e.severity == dg.AssetCheckSeverity.WARN for e in checks.values())
+    assert checks["coincide_con_cochilco"].passed
+    assert checks["precio_base_vigente"].passed
+    assert "Ejercicio académico" in (root / "reports" / "precios.md").read_text(encoding="utf-8")
+
+
+def test_prices_job_fails_when_the_main_source_is_offline(tmp_path: Path) -> None:
+    page = load_prices_config(ROOT / "configs" / "prices.yaml").primary.page
+    result = materialize(
+        make_project(tmp_path),
+        raise_on_error=False,
+        selection=PRICE_SELECTION,
+        http=FakeHttp(offline=page),
+    )
+    assert not result.success
+    assert not (tmp_path / "data" / "03_gold" / "gold_price_monthly.parquet").exists()
+
+
 def test_bronze_metadata_has_rows_and_load_id(tmp_path: Path) -> None:
     result = materialize(make_project(tmp_path))
     by_key = {m.asset_key: m for m in result.get_asset_materialization_events()}
@@ -335,6 +413,11 @@ def test_modified_raw_blocks_the_pipeline(tmp_path: Path) -> None:
     target.write_text(CSV_BY_TABLE["assay"] + "05QD-179;4;6;2;1;1;1;1;1;S9\n", encoding="utf-8")
     result = materialize(root, raise_on_error=False)
     assert not result.success
-    evaluations = result.get_asset_check_evaluations()
+    # Los precios no dependen de los crudos.
+    evaluations = [
+        e
+        for e in result.get_asset_check_evaluations()
+        if e.asset_key != dg.AssetKey("gold_price_monthly")
+    ]
     assert [(e.check_name, e.passed) for e in evaluations] == [("coincide_con_manifiesto", False)]
     assert not (root / "data" / "01_bronze").exists()

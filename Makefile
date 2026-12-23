@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan web pipeline
+	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan web pipeline
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -74,10 +74,15 @@ dbt:  ## dbt build: modelos gold tabulares + tests → data/03_gold/gold.duckdb 
 eda:  ## EDA por dominio, desagrupamiento y topes → data/03_gold/{eda_stats,grade_caps}.parquet + reports/eda.md
 	uv run python -m minetwin.geostats.eda_io
 
-external:  ## Descarga las fuentes públicas a data/external (USGS, Banco Mundial) y registra su SHA-256
+external:  ## Descarga las fuentes públicas a data/external (USGS, Banco Mundial, Cochilco) y registra su SHA-256
 	uv run python -m minetwin.io.external download
+	uv run python -m minetwin.economics.prices_io download
 
-contrast:  ## Contraste con datos públicos (USGS, precio del oro) → data/03_gold + reports/contraste_publico.md (requiere make external y make eda)
+prices:  ## Actualiza los precios de metales → data/03_gold/{gold_price_monthly,price_*}.parquet + reports/precios.md (usa la red)
+	uv run python -m minetwin.economics.prices_io download
+	uv run python -m minetwin.economics.prices_io build
+
+contrast:  ## Contraste con datos públicos (USGS) → data/03_gold + reports/contraste_publico.md (requiere make external y make eda)
 	uv run python -m minetwin.geology.contrast_io
 
 viewer:  ## Tablas del visor 3D → data/03_gold/{viewer_segments,viewer_collars}.parquet (requiere gold y dbt)
@@ -119,7 +124,7 @@ geomet:  ## As por bloque, recuperación de Au y penalidad → data/03_gold/{ars
 pit:  ## Valor de bloque y rajo óptimo por pseudoflow → data/03_gold/{block_value,pit_*}.parquet + reports/rajo.md (requiere make geomet y make viewer)
 	uv run python -m minetwin.economics.pit_io
 
-plan:  ## Rajos anidados, plan minero y VAN → data/03_gold/{nested_pits,mine_plan,plan_*,npv_distribution}.parquet + reports/plan_minero.md (requiere make geomet, make viewer y make contrast)
+plan:  ## Rajos anidados, plan minero y VAN → data/03_gold/{nested_pits,mine_plan,plan_*,npv_distribution}.parquet + reports/plan_minero.md (requiere make geomet, make viewer y make prices)
 	uv run python -m minetwin.economics.plan_io
 
 web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (requiere make viewer)

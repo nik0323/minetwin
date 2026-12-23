@@ -8,6 +8,7 @@ import re
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 from pydantic import (
@@ -381,27 +382,18 @@ class ContrastConfig(_FrozenModel):
         cutoff_gpt: ley de corte de la ley "tipo depósito" (g/t Au).
         cutoff_sensitivity_gpt: cortes de la sensibilidad (g/t Au); incluye `cutoff_gpt`.
         au_skarn_csv: tabla Au-skarn del USGS Bulletin 1930 transcrita a mano (relativa a la raíz).
-        price_windows_years: ventanas de promedio del precio (años).
     """
 
     sources: tuple[ExternalSource, ...] = Field(min_length=1)
     cutoff_gpt: float = Field(gt=0)
     cutoff_sensitivity_gpt: tuple[float, ...] = Field(min_length=1)
     au_skarn_csv: Path
-    price_windows_years: tuple[int, ...] = Field(min_length=1)
 
     @field_validator("au_skarn_csv")
     @classmethod
     def _relative_csv(cls, value: Path) -> Path:
         if value.is_absolute() or value.as_posix().startswith("/"):
             raise ValueError(f"la ruta debe ser relativa a la raíz del repo: {value}")
-        return value
-
-    @field_validator("price_windows_years")
-    @classmethod
-    def _positive_windows(cls, value: tuple[int, ...]) -> tuple[int, ...]:
-        if any(v < 1 for v in value):
-            raise ValueError("las ventanas de precio deben ser ≥ 1 año")
         return value
 
     @model_validator(mode="after")
@@ -1004,6 +996,105 @@ class GeometConfig(_FrozenModel):
         return self
 
 
+class PriceSource(_FrozenModel):
+    """Planilla de precios que se busca en la página de su fuente (tarea 6.4).
+
+    Attributes:
+        name: identificador en snake_case (clave del registro `external_manifest.json`).
+        page: página que enlaza la planilla vigente (https).
+        link_pattern: expresión regular de la dirección de la planilla en esa página (https).
+        filename: nombre del archivo en `data/external/` (sin directorios).
+        citation: cita para el reporte.
+    """
+
+    name: str = Field(pattern=rf"^{_SNAKE_CASE.pattern}$")
+    page: str = Field(pattern=r"^https://")
+    link_pattern: str = Field(pattern=r"^https://")
+    filename: str = Field(pattern=r"^[A-Za-z0-9._-]+$")
+    citation: str = Field(min_length=1)
+
+    @field_validator("link_pattern")
+    @classmethod
+    def _compiles(cls, value: str) -> str:
+        try:
+            re.compile(value)
+        except re.error as exc:
+            raise ValueError(f"expresión regular inválida: {value}") from exc
+        return value
+
+
+class BasePriceConfig(_FrozenModel):
+    """Cuándo avisar que el precio base quedó lejos del mercado (tarea 6.4).
+
+    Attributes:
+        reference_years: promedio con que se compara (años).
+        tolerance: diferencia relativa desde la que se avisa (fracción).
+    """
+
+    reference_years: int = Field(ge=1)
+    tolerance: float = Field(gt=0)
+
+
+class PriceScheduleConfig(_FrozenModel):
+    """Programación de la descarga de precios (tarea 6.4).
+
+    Attributes:
+        cron: expresión cron de cinco campos.
+        timezone: zona horaria IANA.
+    """
+
+    cron: str = Field(pattern=r"^[\d*/,-]+( [\d*/,-]+){4}$")
+    timezone: str
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"zona horaria desconocida: {value}") from exc
+        return value
+
+
+class PricesConfig(_FrozenModel):
+    """Ingesta de precios de metales (`configs/prices.yaml`, tarea 6.4, ADR-031).
+
+    Attributes:
+        primary: serie que usa el proyecto (Pink Sheet).
+        crosscheck: segunda fuente por metal, para el contraste.
+        windows_years: ventanas de promedio (años); incluye `base_price.reference_years`.
+        max_months_behind: atraso máximo del último precio respecto del mes en curso (meses).
+        crosscheck_window_years: últimos años en que se exige el contraste (años).
+        crosscheck_tolerance: diferencia relativa máxima entre las fuentes (fracción).
+        base_price: aviso sobre el precio base.
+        schedule: programación de la descarga.
+    """
+
+    primary: PriceSource
+    crosscheck: dict[Literal["gold", "silver"], PriceSource] = Field(min_length=1)
+    windows_years: tuple[Annotated[int, Field(ge=1)], ...] = Field(min_length=1)
+    max_months_behind: int = Field(ge=1)
+    crosscheck_window_years: int = Field(ge=1)
+    crosscheck_tolerance: float = Field(gt=0)
+    base_price: BasePriceConfig
+    schedule: PriceScheduleConfig
+
+    @property
+    def sources(self) -> tuple[PriceSource, ...]:
+        """Todas las fuentes, la principal primero."""
+        return (self.primary, *self.crosscheck.values())
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        for field in ("name", "filename"):
+            values = [getattr(s, field) for s in self.sources]
+            if len(set(values)) != len(values):
+                raise ValueError(f"{field} repetido entre las fuentes de precios: {values}")
+        if self.base_price.reference_years not in self.windows_years:
+            raise ValueError("base_price.reference_years debe estar en windows_years")
+        return self
+
+
 class RevenueConfig(_FrozenModel):
     """Venta del concentrado de Au (tarea 6.2).
 
@@ -1459,6 +1550,18 @@ def load_economics_config(path: Path) -> EconomicsConfig:
         Parámetros económicos y del rajo, validados e inmutables.
     """
     return EconomicsConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_prices_config(path: Path) -> PricesConfig:
+    """Carga `configs/prices.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Fuentes, avisos y programación de los precios, validados e inmutables.
+    """
+    return PricesConfig.model_validate(_read_yaml_mapping(path))
 
 
 def load_mine_plan_config(path: Path) -> MinePlanConfig:

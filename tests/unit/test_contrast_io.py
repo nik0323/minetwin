@@ -11,7 +11,6 @@ from minetwin.config import ContrastConfig, EdaConfig, ExternalSource, find_proj
 from minetwin.geology.contrast_io import (
     DISCLAIMER,
     POSITIONS_TABLE,
-    PRICES_TABLE,
     REPORT_NAME,
     REPORT_SECTIONS,
     ContrastResult,
@@ -42,12 +41,6 @@ SOURCES = (
     ExternalSource(
         name="usgs_au_skarn", url="https://example.org/b.pdf", filename="b.pdf", citation="B1930"
     ),
-    ExternalSource(
-        name="worldbank_pink_sheet",
-        url="https://example.org/pink.xlsx",
-        filename="pink.xlsx",
-        citation="Pink Sheet",
-    ),
 )
 
 
@@ -59,7 +52,6 @@ def _contrast(
         cutoff_gpt=main_cutoff,
         cutoff_sensitivity_gpt=cutoffs,
         au_skarn_csv=Path("configs/external/skarn.csv"),
-        price_windows_years=(1,),
     )
 
 
@@ -119,17 +111,6 @@ def _deposits() -> pd.DataFrame:
     return out
 
 
-def _prices() -> pd.DataFrame:
-    months = pd.date_range("2025-01-01", "2026-11-01", freq="MS")
-    return pd.DataFrame(
-        {
-            "month": months,
-            "gold_usd_oz": np.linspace(2000, 4000, len(months)),
-            "silver_usd_oz": np.linspace(20, 40, len(months)),
-        }
-    )
-
-
 MANIFEST = {
     s.name: {
         "url": s.url,
@@ -146,7 +127,6 @@ def _build(contrast: ContrastConfig | None = None) -> ContrastResult:
         _merged(),
         _caps(),
         _deposits(),
-        _prices(),
         contrast or _contrast(),
         EDA,
         au_dl_ppb=5.0,
@@ -170,7 +150,6 @@ def test_build_contrast_tables() -> None:
     # Ag (ppm) = Au (ppb) / 500 → Au (g/t) / Ag = 0.5 sin topes; el tope de Breccia solo baja Au.
     assert 0.3 < ratio["project"].iloc[0] <= 0.5
     assert 0.9 < result.spearman_au_as <= 1.0
-    assert set(result.price_summary["metal"]) == {"gold", "silver"}
 
 
 def test_report_has_disclaimer_and_sections() -> None:
@@ -182,7 +161,7 @@ def test_report_has_disclaimer_and_sections() -> None:
     )
     positions = [text.index(f"## {title}") for title in REPORT_SECTIONS]
     assert positions == sorted(positions)
-    assert len(REPORT_SECTIONS) == 7
+    assert len(REPORT_SECTIONS) == 6
     assert "abababababab" in text  # SHA-256 abreviado de las fuentes
     assert "[SUPUESTO" in text
 
@@ -202,9 +181,7 @@ def test_report_says_no_segments_above_cutoff() -> None:
 def test_report_skips_models_without_deposits() -> None:
     deposits = _deposits()
     deposits = deposits[deposits["model"] != "sediment_hosted_chinese"]
-    result = build_contrast(
-        _merged(), _caps(), deposits, _prices(), _contrast(), EDA, 5.0, MANIFEST
-    )
+    result = build_contrast(_merged(), _caps(), deposits, _contrast(), EDA, 5.0, MANIFEST)
     text = build_contrast_report(result, _contrast(), EDA)
     assert "subtipo chino" not in text
 
@@ -215,9 +192,7 @@ def test_report_skips_models_without_deposits() -> None:
 )
 def test_report_position_words(grade: float, word: str) -> None:
     deposits = _deposits().assign(au_gpt=grade)
-    result = build_contrast(
-        _merged(), _caps(), deposits, _prices(), _contrast(), EDA, 5.0, MANIFEST
-    )
+    result = build_contrast(_merged(), _caps(), deposits, _contrast(), EDA, 5.0, MANIFEST)
     assert word in build_contrast_report(result, _contrast(), EDA)
 
 
@@ -233,9 +208,7 @@ def test_report_flags_declustering_at_edge_of_range() -> None:
 
 def test_spearman_without_arsenic_is_nan() -> None:
     merged = _merged().assign(as_ppm=np.nan)
-    result = build_contrast(
-        merged, _caps(), _deposits(), _prices(), _contrast(), EDA, 5.0, MANIFEST
-    )
+    result = build_contrast(merged, _caps(), _deposits(), _contrast(), EDA, 5.0, MANIFEST)
     assert np.isnan(result.spearman_au_as)
     assert "Spearman —" in build_contrast_report(result, _contrast(), EDA)
 
@@ -261,7 +234,7 @@ def _repo(tmp_path: Path) -> Path:
             for s in SOURCES
         )
         + "cutoff_gpt: 0.5\ncutoff_sensitivity_gpt: [0.5]\n"
-        "au_skarn_csv: configs/external/skarn.csv\nprice_windows_years: [1]\n",
+        "au_skarn_csv: configs/external/skarn.csv\n",
         encoding="utf-8",
     )
     (configs / "external" / "skarn.csv").write_text(SKARN_CSV, encoding="utf-8")
@@ -277,8 +250,6 @@ def test_write_contrast_writes_outputs(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     assert main(["--root", str(root)]) == 0
     assert (root / "data" / "03_gold" / f"{POSITIONS_TABLE}.parquet").is_file()
-    prices = pd.read_parquet(root / "data" / "03_gold" / f"{PRICES_TABLE}.parquet")
-    assert len(prices) == 263
     text = (root / "reports" / REPORT_NAME).read_text(encoding="utf-8")
     assert DISCLAIMER in text
 
@@ -287,9 +258,9 @@ def test_write_contrast_refuses_modified_external(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = _repo(tmp_path)
-    (root / "data" / "external" / "pink.xlsx").write_bytes(b"otro")
+    (root / "data" / "external" / "sed.zip").write_bytes(b"otro")
     assert main(["--root", str(root)]) == 1
-    assert "worldbank_pink_sheet" in capsys.readouterr().err
+    assert "usgs_sediment_hosted_au" in capsys.readouterr().err
     assert not (root / "reports" / REPORT_NAME).exists()
 
 

@@ -3,7 +3,8 @@
 Las fuentes de `configs/contrast.yaml` se descargan a `data/external/` (fuera de git) y se
 registran en `data/external/external_manifest.json` con URL, nombre de archivo, SHA-256 y fecha de
 descarga. Quien las use llama a `require_external`, que se niega a entregar un archivo faltante o
-distinto del registrado. La descarga queda fuera del pipeline: `make external`.
+distinto del registrado. La descarga queda fuera del pipeline: `make external`. Los precios usan
+el mismo registro, pero los descarga `minetwin.economics.prices_io` (ADR-031).
 """
 
 import argparse
@@ -25,13 +26,14 @@ from minetwin.config import (
 from minetwin.io.manifest import sha256_file
 
 MANIFEST_NAME: Final = "external_manifest.json"
-_USER_AGENT: Final = "minetwin-academic/0.1"
+_USER_AGENT: Final = "python-urllib-client/1.0"
+"""Genérico a propósito: no identifica el proyecto ante los servidores externos."""
 _TIMEOUT_S: Final = 60
 
 Manifest = dict[str, dict[str, str]]
 
 
-def _http_get(url: str) -> bytes:  # pragma: no cover - usa la red
+def http_get(url: str) -> bytes:  # pragma: no cover - usa la red
     """Descarga una URL completa en memoria (timeout de 60 s)."""
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as response:
@@ -39,7 +41,19 @@ def _http_get(url: str) -> bytes:  # pragma: no cover - usa la red
     return data
 
 
-def _read_manifest(dest: Path) -> Manifest:
+def read_registry(dest: Path) -> Manifest:
+    """Registro de `data/external/`.
+
+    Args:
+        dest: directorio `data/external/`.
+
+    Returns:
+        `{nombre: {url, filename, sha256, downloaded}}`; las fuentes de precios (6.4) agregan
+        `checked`, la última vez que se confirmó que el archivo seguía vigente.
+
+    Raises:
+        FileNotFoundError: si no hay registro.
+    """
     path = dest / MANIFEST_NAME
     if not path.is_file():
         raise FileNotFoundError(f"falta {path}: corre antes `make external`")
@@ -47,16 +61,23 @@ def _read_manifest(dest: Path) -> Manifest:
     return content
 
 
-def _write_atomic(path: Path, data: bytes) -> None:
+def write_atomic(path: Path, data: bytes) -> None:
+    """Escribe un archivo temporal y luego reemplaza `path`: nunca queda a medias."""
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
     os.replace(tmp, path)
 
 
+def write_registry(dest: Path, manifest: Manifest) -> None:
+    """Escribe el registro de `data/external/` (JSON ordenado por nombre)."""
+    text = json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+    write_atomic(dest / MANIFEST_NAME, text.encode("utf-8"))
+
+
 def download_sources(
     sources: Iterable[ExternalSource],
     dest: Path,
-    fetch: Callable[[str], bytes] = _http_get,
+    fetch: Callable[[str], bytes] = http_get,
     today: date | None = None,
 ) -> Manifest:
     """Descarga las fuentes que faltan o que no calzan con el registro, y actualiza el registro.
@@ -75,7 +96,7 @@ def download_sources(
     dest.mkdir(parents=True, exist_ok=True)
     stamp = (today or date.today()).isoformat()
     try:
-        manifest = _read_manifest(dest)
+        manifest = read_registry(dest)
     except FileNotFoundError:
         manifest = {}
     for source in sources:
@@ -88,15 +109,14 @@ def download_sources(
             and sha256_file(target) == entry["sha256"]
         ):
             continue
-        _write_atomic(target, fetch(source.url))
+        write_atomic(target, fetch(source.url))
         manifest[source.name] = {
             "url": source.url,
             "filename": source.filename,
             "sha256": sha256_file(target),
             "downloaded": stamp,
         }
-    text = json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
-    _write_atomic(dest / MANIFEST_NAME, text.encode("utf-8"))
+    write_registry(dest, manifest)
     return manifest
 
 
@@ -112,7 +132,7 @@ def verify_external(dest: Path) -> list[str]:
     Raises:
         FileNotFoundError: si no hay registro.
     """
-    manifest = _read_manifest(dest)
+    manifest = read_registry(dest)
     bad = []
     for name, entry in sorted(manifest.items()):
         path = dest / entry["filename"]
@@ -135,7 +155,7 @@ def require_external(dest: Path, names: Sequence[str]) -> dict[str, Path]:
         FileNotFoundError: si falta el registro, una fuente en el registro o su archivo.
         ValueError: si el archivo no calza con el SHA-256 registrado.
     """
-    manifest = _read_manifest(dest)
+    manifest = read_registry(dest)
     paths: dict[str, Path] = {}
     for name in names:
         if name not in manifest:

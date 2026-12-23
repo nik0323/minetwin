@@ -63,8 +63,8 @@ from minetwin.economics.pit_io import (
     scaled_costs,
     slope_offsets,
 )
+from minetwin.economics.prices_io import PRICES_TABLE
 from minetwin.economics.schedule import per_year, phase_sums, split_phases, yearly_shares
-from minetwin.geology.contrast_io import PRICES_TABLE
 from minetwin.geomet.geomet_io import DISCLAIMER
 from minetwin.geomet.recovery import gold_recovery
 from minetwin.io.parquet import write_parquet_atomic
@@ -996,7 +996,7 @@ def write_plans(root: Path) -> PlanResult:
     config = load_mine_plan_config(root / "configs" / "mine_plan.yaml")
     path = p.gold / f"{PRICES_TABLE}.parquet"
     if not path.is_file():
-        raise FileNotFoundError(f"falta {path}: corre antes `make contrast`")
+        raise FileNotFoundError(f"falta {path}: corre antes `make prices`")
     prices = pd.read_parquet(path).set_index("month")["gold_usd_oz"]
     grid = build_pit_grid(p.inputs, p.terrain, p.economics)
     result = build_plans(p.inputs, grid, p.economics, p.geomet, config, prices, p.seed)

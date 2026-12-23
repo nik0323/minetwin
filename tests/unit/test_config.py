@@ -19,6 +19,7 @@ from minetwin.config import (
     load_ingest_config,
     load_kriging_config,
     load_mine_plan_config,
+    load_prices_config,
     load_project_config,
     load_resources_config,
     load_sgs_config,
@@ -276,7 +277,6 @@ sources:
 cutoff_gpt: 0.5
 cutoff_sensitivity_gpt: [0.3, 0.5, 1.0]
 au_skarn_csv: configs/external/skarn.csv
-price_windows_years: [1, 5, 10]
 """
 
 
@@ -287,7 +287,6 @@ def test_load_contrast_config(tmp_path: Path) -> None:
     assert [s.name for s in cfg.sources] == ["a", "b"]
     assert cfg.cutoff_gpt == 0.5
     assert cfg.au_skarn_csv == Path("configs/external/skarn.csv")
-    assert cfg.price_windows_years == (1, 5, 10)
 
 
 @pytest.mark.parametrize(
@@ -297,7 +296,6 @@ def test_load_contrast_config(tmp_path: Path) -> None:
         ("cutoff_gpt: 0.5", "cutoff_gpt: 0"),
         ("name: b,", "name: a,"),  # nombres repetidos
         ("filename: b.xlsx", "filename: ../b.xlsx"),
-        ("price_windows_years: [1, 5, 10]", "price_windows_years: [0]"),
         ("au_skarn_csv: configs/external/skarn.csv", "au_skarn_csv: /abs/skarn.csv"),
         ("name: a,", "name: Fuente-A,"),
         ("[0.3, 0.5, 1.0]", "[-0.3, 0.5, 1.0]"),
@@ -313,12 +311,72 @@ def test_invalid_contrast_config_is_rejected(tmp_path: Path, old: str, new: str)
 def test_repository_contrast_yaml_is_valid() -> None:
     root = find_project_root(Path(__file__).parent)
     cfg = load_contrast_config(root / "configs" / "contrast.yaml")
-    assert {s.name for s in cfg.sources} == {
-        "usgs_sediment_hosted_au",
-        "usgs_au_skarn",
-        "worldbank_pink_sheet",
-    }
+    assert {s.name for s in cfg.sources} == {"usgs_sediment_hosted_au", "usgs_au_skarn"}
     assert cfg.cutoff_gpt in cfg.cutoff_sensitivity_gpt
+
+
+PRICES_YAML = """\
+primary:
+  name: pink
+  page: "https://example.org/markets"
+  link_pattern: 'https://example\\.org/[^"]*/monthly\\.xlsx'
+  filename: pink.xlsx
+  citation: Banco Mundial
+crosscheck:
+  gold:
+    name: cochilco_gold
+    page: "https://example.org/historico"
+    link_pattern: 'https://example\\.org/[^"]*oro[^"]*\\.xlsx'
+    filename: oro.xlsx
+    citation: Cochilco
+windows_years: [1, 5]
+max_months_behind: 2
+crosscheck_window_years: 20
+crosscheck_tolerance: 0.02
+base_price:
+  reference_years: 5
+  tolerance: 0.1
+schedule:
+  cron: "0 12 5 * *"
+  timezone: America/Santiago
+"""
+
+
+def test_load_prices_config(tmp_path: Path) -> None:
+    path = tmp_path / "prices.yaml"
+    path.write_text(PRICES_YAML, encoding="utf-8")
+    cfg = load_prices_config(path)
+    assert [s.name for s in cfg.sources] == ["pink", "cochilco_gold"]
+    assert cfg.base_price.reference_years == 5
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("name: cochilco_gold", "name: pink"),  # nombres repetidos
+        ("filename: oro.xlsx", "filename: pink.xlsx"),  # un archivo pisaría al otro
+        ("  gold:", "  copper:"),  # metal sin serie principal
+        ("reference_years: 5", "reference_years: 7"),  # no está en las ventanas
+        ("windows_years: [1, 5]", "windows_years: [0, 5]"),
+        ('page: "https://example.org/markets"', 'page: "http://example.org/markets"'),
+        ("link_pattern: 'https://example\\.org/[^\"]*/m", "link_pattern: 'http://[^\"]*/m"),
+        ("link_pattern: 'https://example\\.org/[^\"]*/m", "link_pattern: 'https://(/m"),
+        ("timezone: America/Santiago", "timezone: America/Copiapo"),
+        ("0 12 5 * *", "cada mes"),
+    ],
+)
+def test_invalid_prices_config_is_rejected(tmp_path: Path, old: str, new: str) -> None:
+    assert old in PRICES_YAML
+    path = tmp_path / "prices.yaml"
+    path.write_text(PRICES_YAML.replace(old, new), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_prices_config(path)
+
+
+def test_repository_prices_yaml_covers_both_metals() -> None:
+    root = find_project_root(Path(__file__).parent)
+    cfg = load_prices_config(root / "configs" / "prices.yaml")
+    assert set(cfg.crosscheck) == {"gold", "silver"}
 
 
 def test_external_path_defaults_to_data_external(tmp_path: Path) -> None:

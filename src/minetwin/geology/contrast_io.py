@@ -3,8 +3,8 @@
 Tarea 2.5 (diseño: `docs/superpowers/specs/2026-12-17-contraste-publico-design.md`). Entradas:
 gold `intervals_merged` (2.2) y `grade_caps` (2.4); fuentes de `data/external/`
 verificadas contra su SHA-256 (`minetwin.io.external`, ADR-025) y la tabla Au-skarn transcrita
-en `configs/external/`. Salidas: `data/03_gold/public_contrast.parquet`,
-`data/03_gold/gold_price_monthly.parquet` y el reporte.
+en `configs/external/`. Salidas: `data/03_gold/public_contrast.parquet` y el reporte. Los precios
+de metales están en `minetwin.economics.prices_io` (6.4).
 
 - **Ley A (principal):** ley "tipo depósito" = media de Au topada y desagrupada (todo el
   proyecto) de los segmentos con Au ≥ corte `[SUPUESTO]`.
@@ -33,7 +33,6 @@ from minetwin.config import (
     load_project_config,
     load_silver_config,
 )
-from minetwin.economics.prices import price_summary, read_pink_sheet
 from minetwin.geology.benchmark import (
     MODELS,
     au_ag_ratio,
@@ -48,12 +47,10 @@ from minetwin.geology.benchmark import (
 from minetwin.geostats.eda import AU, assayed_segments, grades
 from minetwin.io.external import MANIFEST_NAME, require_external
 from minetwin.io.parquet import write_parquet_atomic
-from minetwin.schemas.gold import GOLD_PRICE_MONTHLY
 
 REPORT_NAME: Final = "contraste_publico.md"
 POSITIONS_TABLE: Final = "public_contrast"
-PRICES_TABLE: Final = "gold_price_monthly"
-SOURCE_NAMES: Final = ("usgs_sediment_hosted_au", "usgs_au_skarn", "worldbank_pink_sheet")
+SOURCE_NAMES: Final = ("usgs_sediment_hosted_au", "usgs_au_skarn")
 DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
 REPORT_SECTIONS: Final = (
     "1. Fuentes",
@@ -61,8 +58,7 @@ REPORT_SECTIONS: Final = (
     "3. Ley tipo depósito (A) por ley de corte",
     "4. Posición percentil en los modelos del USGS",
     "5. Firma geoquímica: Au/Ag y As",
-    "6. Precio del oro y la plata",
-    "7. Conclusiones",
+    "6. Conclusiones",
 )
 MODEL_NAMES: Final = {
     "au_skarn": "Au-skarn (Bulletin 1930)",
@@ -86,8 +82,6 @@ class ContrastResult:
         signature: `statistic` (`au_ag_ratio`, `as_indicator_pct`), `model`, `project`, `usgs`,
             `n` (depósitos con dato).
         spearman_au_as: correlación de Spearman Au-As de los segmentos ensayados (adimensional).
-        prices: `gold_price_monthly` (USD/oz troy nominal).
-        price_summary: `minetwin.economics.prices.PRICE_SUMMARY_COLUMNS`.
         sources: registro de `data/external/` (`{nombre: {url, filename, sha256, downloaded}}`).
         citations: cita de cada fuente.
     """
@@ -97,8 +91,6 @@ class ContrastResult:
     declustering_cell_m: float | None
     signature: pd.DataFrame
     spearman_au_as: float
-    prices: pd.DataFrame
-    price_summary: pd.DataFrame
     sources: dict[str, dict[str, str]]
     citations: dict[str, str]
 
@@ -144,7 +136,6 @@ def build_contrast(
     merged: pd.DataFrame,
     caps: pd.DataFrame,
     deposits: pd.DataFrame,
-    prices: pd.DataFrame,
     contrast: ContrastConfig,
     eda: EdaConfig,
     au_dl_ppb: float,
@@ -156,7 +147,6 @@ def build_contrast(
         merged: gold `intervals_merged` (Au ppb, Ag y As ppm).
         caps: gold `grade_caps`.
         deposits: tablas del USGS normalizadas (`DEPOSIT_COLUMNS`).
-        prices: serie `gold_price_monthly` (USD/oz troy).
         contrast: parámetros de `configs/contrast.yaml`.
         eda: parámetros de `configs/eda.yaml` (censurados y desagrupamiento).
         au_dl_ppb: límite de detección de Au (ppb).
@@ -180,8 +170,6 @@ def build_contrast(
         declustering_cell_m=cell,
         signature=_signature(deposits, project_ratio),
         spearman_au_as=_spearman_au_as(merged, factor, au_dl_ppb),
-        prices=prices,
-        price_summary=price_summary(prices, contrast.price_windows_years),
         sources=manifest,
         citations={s.name: s.citation for s in contrast.sources},
     )
@@ -314,23 +302,6 @@ def _signature_section(result: ContrastResult) -> str:
     )
 
 
-def _prices_section(result: ContrastResult) -> str:
-    rows = [
-        [
-            r["metal"],
-            r["statistic"],
-            _num(r["value_usd_oz"]),
-            f"{pd.Timestamp(r['start']):%Y-%m} a {pd.Timestamp(r['end']):%Y-%m}",
-        ]
-        for r in _records(result.price_summary)
-    ]
-    return (
-        f"## {REPORT_SECTIONS[5]}\n\nUSD/oz troy nominales (Pink Sheet). La serie completa "
-        f"queda en `data/03_gold/{PRICES_TABLE}.parquet` para los escenarios de la Fase 6.\n\n"
-        + _table(["Metal", "Estadístico", "USD/oz", "Período"], rows)
-    )
-
-
 def _position_word(percentile: float) -> str:
     if np.isnan(percentile):
         return _NO_SEGMENTS
@@ -355,7 +326,7 @@ def _conclusions_section(result: ContrastResult, contrast: ContrastConfig) -> st
         f"- Firma Au-As: Spearman {_num(result.spearman_au_as)} en el proyecto; el As es "
         "indicador habitual en los depósitos de oro en sedimentos (sección 5)."
     )
-    return f"## {REPORT_SECTIONS[6]}\n\n" + "\n".join(lines)
+    return f"## {REPORT_SECTIONS[5]}\n\n" + "\n".join(lines)
 
 
 def build_contrast_report(result: ContrastResult, contrast: ContrastConfig, eda: EdaConfig) -> str:
@@ -377,7 +348,6 @@ def build_contrast_report(result: ContrastResult, contrast: ContrastConfig, eda:
         _cutoff_section(result, eda),
         _positions_section(result),
         _signature_section(result),
-        _prices_section(result),
         _conclusions_section(result, contrast),
     ]
     return "\n\n".join(sections) + "\n"
@@ -413,19 +383,16 @@ def write_contrast(root: Path) -> ContrastResult:
         [read_au_skarn(root / contrast.au_skarn_csv), read_sediment_hosted(files[SOURCE_NAMES[0]])],
         ignore_index=True,
     )
-    prices = GOLD_PRICE_MONTHLY.validate(read_pink_sheet(files[SOURCE_NAMES[2]]))
     result = build_contrast(
         tables["intervals_merged"],
         tables["grade_caps"],
         deposits,
-        prices,
         contrast,
         eda,
         au_dl,
         {name: manifest[name] for name in SOURCE_NAMES},
     )
     write_parquet_atomic(result.positions, gold_dir / f"{POSITIONS_TABLE}.parquet")
-    write_parquet_atomic(result.prices, gold_dir / f"{PRICES_TABLE}.parquet")
     reports = paths.resolve("reports", root)
     reports.mkdir(parents=True, exist_ok=True)
     (reports / REPORT_NAME).write_text(

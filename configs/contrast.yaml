@@ -12,10 +12,6 @@ sources:
     url: "https://pubs.usgs.gov/bul/1930/report.pdf"
     filename: usgs_b1930.pdf
     citation: "Theodore, T.G., Orris, G.J., Hammarstrom, J.M., y Bliss, J.D., 1991, Gold-bearing skarns: USGS Bulletin 1930"
-  - name: worldbank_pink_sheet
-    url: "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx"
-    filename: CMO-Historical-Data-Monthly.xlsx
-    citation: "World Bank, Commodity Price Data (The Pink Sheet), precios mensuales nominales"
 
 # [SUPUESTO: corte típico de rajo para oro diseminado; decisión del usuario (2026-12-17) de usar
 #  una ley "tipo depósito" sobre corte como ley principal del contraste.]
@@ -25,6 +21,3 @@ cutoff_sensitivity_gpt: [0.3, 0.5, 1.0]
 
 # Tabla de depósitos Au-skarn del USGS Bulletin 1930, transcrita a mano desde el PDF (solo PDF).
 au_skarn_csv: configs/external/usgs_b1930_au_skarn.csv
-
-# [SUPUESTO: horizontes habituales para precios de escenario.]
-price_windows_years: [1, 5, 10]
