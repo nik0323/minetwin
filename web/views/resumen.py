@@ -10,6 +10,7 @@ import ui
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO as SCENARIO
 from minetwin.economics.prices_io import gold_statistic, price_status
 from minetwin.viz.overview import (
+    Alert,
     ounces_by_category,
     ounces_figure,
     price_alerts,
@@ -56,7 +57,12 @@ row = None
 if plan is not None:
     rows = plan["summary"][plan["summary"]["scenario"] == SCENARIO].to_dict("records")
     row = rows[0] if rows else None
-    plan_note = "" if rows else "Ningún rajo paga su desmonte con estos supuestos."
+    if row is None:
+        plan_note = (
+            "Ningún rajo paga su desmonte con estos supuestos."
+            if plan["summary"].empty
+            else "Con las leyes de la simulación, ningún rajo paga su desmonte."
+        )
 
 st.title("Resumen del proyecto")
 st.html(
@@ -64,7 +70,7 @@ st.html(
     "valer sacarlo y qué tan seguro es eso.</p>"
 )
 st.warning(
-    f"**{ui.DISCLAIMER}.** Costos, inversión, densidades y talud son supuestos.",
+    f"**{ui.DISCLAIMER}.** Precio base, costos, inversión, densidades y talud son supuestos.",
     icon=":material/info:",
 )
 
@@ -75,6 +81,8 @@ figures = [
     (*MISSING, "es el último precio del oro"),
 ]
 alerts = project_alerts(ounces, None if row is None else float(row["npv_usd"]))
+if plan is not None and row is None:
+    alerts.append(Alert("No hay un plan que valorar", plan_note))
 if row is not None:
     p10, p50, p90 = (_number(float(row[f"npv_total_p{p}_usd"]) / 1e6) for p in (10, 50, 90))
     figures[0] = (p50, "MUSD", f"de VAN, P50 (P10–P90: {p10} a {p90})")
@@ -108,7 +116,14 @@ ui.figures(figures)
 st.subheader("Qué tener en cuenta")
 for alert in alerts:
     st.markdown(f":material/warning: **{alert.title}.** {alert.detail}")
-if not alerts:
+unchecked = [
+    name
+    for name, table in (("el recurso", ounces), ("el valor", plan), ("el precio", prices))
+    if table is None
+]
+if unchecked:
+    st.markdown(f":material/help: **Sin revisar por falta de datos:** {', '.join(unchecked)}.")
+elif not alerts:
     st.markdown(":material/check_circle: Sin alertas en el recurso, el valor ni el precio.")
 
 left, right = st.columns([3, 2], gap="large")
@@ -155,7 +170,7 @@ with left:
         st.plotly_chart(
             production_figure(plan["years"], SCENARIO), width="stretch", config=CHART, key="years"
         )
-    st.page_link("views/rajo.py", label="Ver el rajo", icon=":material/arrow_forward:")
+    st.page_link("views/plan.py", label="Ver el plan año a año", icon=":material/arrow_forward:")
 with right:
     st.subheader("A cuánto está el oro")
     if prices is None:

@@ -90,12 +90,13 @@ def test_production_figure_covers_only_the_years_with_gold() -> None:
     assert min(band.y) == 80.0
 
 
-def test_production_band_breaks_on_a_year_without_gold() -> None:
+def test_production_keeps_a_year_without_gold_in_the_middle() -> None:
     years = _years().assign(scenario="sgs", year=[1, 2, 3, 4, 5])
     years["recovered_ounces_p50"] = [100e3, 100e3, 0.0, 100e3, 0.0]
-    median = production_figure(years, "sgs").data[-1]
+    band, median = production_figure(years, "sgs").data
     assert list(median.x) == [1, 2, 3, 4]
     assert np.asarray(median.y)[2] == 0.0
+    assert list(band.x) == [1, 2, 3, 4, 4, 3, 2, 1]
 
 
 def test_no_alerts_when_everything_is_in_range() -> None:

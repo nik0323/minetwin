@@ -2,9 +2,11 @@
 
 import functools
 import json
+import re
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import streamlit as st
@@ -215,9 +217,55 @@ def test_overview_is_the_landing_page(project: Path) -> None:
     assert DISCLAIMER in _main_html(app)
     assert len(app.get("plotly_chart")) == 4
     assert len(app.get("page_link")) == 4
-    assert "de VAN, P50" in _main_html(app)
-    assert "USD/oz" in _main_html(app)
     assert not app.info
+
+
+def _figures(app: AppTest) -> list[str]:
+    """Las cifras de la franja, como texto plano: `valor unidad rótulo`."""
+    strip = next(h for h in map(str, (e.proto.body for e in app.get("html"))) if "mt-value" in h)
+    cells = strip.split('<div class="mt-figure">')[1:]
+    return [" ".join(re.sub(r"<[^>]+>", " ", c).replace("\u00a0", " ").split()) for c in cells]
+
+
+def _overview_notes(app: AppTest) -> str:
+    return " ".join(m.value for m in app.main.markdown)
+
+
+def test_overview_figures_match_the_tables(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    # Valores distintos entre sí y entre escenarios: un cruce de columnas se nota.
+    path = gold / "plan_summary.parquet"
+    plan = pd.read_parquet(path)
+    is_sgs = plan["scenario"] == "sgs"
+    assert is_sgs.any()
+    assert not is_sgs.all()
+    for column, value in {
+        "npv_total_p10_usd": -111e6,
+        "npv_total_p50_usd": 222e6,
+        "npv_total_p90_usd": 3333e6,
+        "negative_share": 0.29,
+    }.items():
+        plan[column] = np.where(is_sgs, value, 7 * value)
+    plan.to_parquet(path)
+    path = gold / "grade_tonnage_summary.parquet"
+    resources = pd.read_parquet(path)
+    chosen = (resources["domain"] == "TOTAL") & (resources["category"] == "Clasificado")
+    for column, value in {"ounces_p10": 4.1e6, "ounces_p50": 5.2e6, "ounces_p90": 6.3e6}.items():
+        resources[column] = np.where(chosen, value, 9e6)
+    resources.to_parquet(path)
+    npv, negative, ounces, price = _figures(_overview())
+    assert npv == "222 MUSD de VAN, P50 (P10–P90: -111 a 3 333)"
+    assert negative.startswith("29 % ")
+    assert ounces == "5.2 Moz de oro en el recurso clasificado, P50 (P10–P90: 4.1 a 6.3)"
+    assert price == "3 000 USD/oz en 11-2026; el proyecto usa 2 750"
+
+
+def test_overview_shows_the_alerts(project: Path) -> None:
+    path = project / "data" / "03_gold" / "plan_summary.parquet"
+    pd.read_parquet(path).assign(npv_usd=-1e6).to_parquet(path)
+    notes = _overview_notes(_overview())
+    assert "El caso base pierde valor" in notes
+    assert "Sin alertas" not in notes
 
 
 @pytest.mark.parametrize(
@@ -236,6 +284,8 @@ def test_overview_shows_the_rest_when_a_table_is_missing(
     assert not app.exception
     assert any(command in box.value for box in app.info)
     assert len(app.get("plotly_chart")) == charts
+    assert "Sin revisar" in _overview_notes(app)
+    assert "Sin alertas" not in _overview_notes(app)
 
 
 def test_overview_without_plan_nor_resources_says_so(project: Path) -> None:
@@ -248,6 +298,17 @@ def test_overview_without_plan_nor_resources_says_so(project: Path) -> None:
     assert any("Ningún rajo" in box.value for box in app.info)
     assert any("No hay bloques simulados" in box.value for box in app.info)
     assert len(app.get("plotly_chart")) == 1
+    assert "Ningún rajo paga su desmonte" in _overview_notes(app)
+    assert "Sin revisar" in _overview_notes(app)  # el recurso
+
+
+def test_overview_says_when_only_the_simulation_has_no_plan(project: Path) -> None:
+    path = project / "data" / "03_gold" / "plan_summary.parquet"
+    plan = pd.read_parquet(path)
+    plan[plan["scenario"] != "sgs"].to_parquet(path)
+    app = _overview()
+    assert not app.exception
+    assert "Con las leyes de la simulación, ningún rajo" in _overview_notes(app)
 
 
 def test_viewer_page_renders(project: Path) -> None:

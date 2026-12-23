@@ -1,6 +1,6 @@
 # Web de la plataforma (Streamlit, tarea 2.6). Instala `minetwin` y el grupo `web` desde `uv.lock`;
 # copia `web/` y `configs/`. Los datos no entran a la imagen: `data/` se monta como volumen
-# (docker-compose.yml) y la web lee `data/03_gold/viewer_*.parquet` (`make viewer`).
+# (docker-compose.yml) y la web lee `data/03_gold/`; cada página dice qué comando le falta.
 FROM python:3.12-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /usr/local/bin/uv
