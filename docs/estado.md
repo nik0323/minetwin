@@ -6,9 +6,11 @@
 ## Posición actual
 - **Fase activa:** 6 — Geometalurgia, economía y optimización (`docs/PLAN_MAESTRO.md` §10, §6
   M7–M8).
-- **Tarea activa:** 6.2 — Valor de bloque y pseudoflow (con tests en casos pequeños conocidos). Falta
-  el diseño corto y `configs/economics.yaml`. Entradas: `block_geomet` (recuperación y penalidad por
-  bloque), `block_class` (toneladas), `block_model` y `block_model_sgs.zarr` (Au).
+- **Tarea activa:** 6.3 — Rajos anidados, ley de corte y VAN bajo incertidumbre (realizaciones ×
+  precio). Falta el diseño corto. Parte de `minetwin.economics` (6.2): `optimal_pit` entrega el
+  rajo más chico entre los de igual valor, que es lo que piden los anidados.
+- **6.1 integrada** en `master` por fast-forward (PR #26 → 26df075). **6.2 cerrada** en su rama; falta
+  integrarla (PR abierto).
 - **Fase 5 cerrada** (2026-12-22): 5.1, 5.2 y 5.3 en `master` (PR #23, #24 y #25). Sin ramas ni PR
   pendientes.
 - **Para la Fase 6:** llevar OK y SGS en paralelo (sus onzas difieren en los cinco dominios) y
@@ -596,6 +598,35 @@
   - 46 642 bloques con Au (CL 98.5 %, QDP 7 %) usan la media desagrupada de As de su dominio (8 y
     63 ppm, bajo la referencia de 100: no cambia su recuperación).
 
+- 2026-12-22: **tarea 6.2 cerrada** (rama `feat/6.2-valor-bloque-pseudoflow`; diseño en
+  `docs/superpowers/specs/2026-12-22-valor-bloque-pseudoflow-design.md`, ADR-029).
+  `configs/economics.yaml` (precio, venta, costos y talud, todo `[SUPUESTO]`), `minetwin.economics`:
+  `pit_optimization` (pseudoflow propio en numba, igual al flujo máximo de scipy), `block_value`,
+  `terrain` y `pit_io`; gold `block_value`, `pit_scenarios`, `pit_sensitivity`, `pit_surface`;
+  `reports/rajo.md`; `make pit` (~50 s); asset `open_pit`. Web: página "Rajo", captura
+  `docs/img/rajo.png`. 1 063 tests, cobertura 100 %.
+  Falta para el DoD de la Fase 6: el rajo dentro del visor 3D (con los anidados de la 6.3).
+- **Resultados de la 6.2** (2 750 USD/oz, talud 45°; sin descontar ni restar inversión):
+  - Rajo OK: 115.5 Mt de mineral, estéril/mineral 6.1, 3 544 koz recuperables, 3 882 MUSD. Rajo SGS:
+    96.0 Mt, 6.8, 2 976 koz, 3 083 MUSD (P10–P90 2 733–3 491). El rajo OK evaluado con la SGS vale
+    2 579 MUSD: conviene diseñar con la media de la SGS.
+  - Si el concentrado con más de 1 % As no se vende: 1 050 MUSD (OK) y 626 (SGS).
+  - Lo que más pesa es el precio (SGS: 2 100 USD/oz → 1 594 MUSD), después el talud (40° → 2 184).
+  - La SGS da menos que en la 5.3 porque el rajo fija el destino con la media: sobre 0.5 g/t quedan
+    4 070 koz, contra 5 436 eligiendo en cada realización.
+- **Errores que encontró la revisión independiente de la 6.2** (corregidos, con test): el cono de 8
+  bancos daba un talud real de ~47° (valor 6–8 % inflado); los contactos del terreno podían
+  hundirlo; la refinación se cobraba sobre onzas no pagables.
+- **Pendientes de datos de la 6.2:**
+  - Sin topografía: el terreno sale de 74 plataformas (error medio 44 m) y se sube donde un sondaje
+    cortó roca más arriba (1 917 muestras de 34 sondajes; quedan 62 puntos de contacto).
+  - Dos plataformas contradicen a un sondaje vecino (hasta 92 m): revisar 07QD-487 y 07QD-450 frente
+    a la plataforma de 07QD-473/482/486 y 08QD-510, y la de 08QD-531.
+  - Ejes: X ≈ 6.71 M e Y ≈ 2.53 M sugieren Este y Norte intercambiados (Q13), y de eso depende la
+    dirección de los sondajes. La coincidencia entre sondajes vecinos no distingue una opción de
+    otra (ni de giros de control): se mantiene la convención actual hasta que lo aclare la fuente.
+  - Sin fuente: densidades de BX y SK (±10 % mueve ±470 MUSD), pagable, tratamiento y flete.
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -618,7 +649,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 029); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 030); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.

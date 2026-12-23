@@ -55,6 +55,10 @@ from minetwin.drillholes.compositing_io import REPORT_NAME as COMPOSITES_REPORT_
 from minetwin.drillholes.compositing_io import STATS_TABLE as COMPOSITE_STATS_TABLE
 from minetwin.drillholes.merged import MERGED_TABLE, write_intervals_merged
 from minetwin.drillholes.traces import TRACES_TABLE, holes_above_collar, write_traces
+from minetwin.economics.pit_io import REPORT_NAME as PIT_REPORT_NAME
+from minetwin.economics.pit_io import TABLES as PIT_TABLES
+from minetwin.economics.pit_io import result_frames as pit_frames
+from minetwin.economics.pit_io import write_pits
 from minetwin.geology.contrast_io import POSITIONS_TABLE, PRICES_TABLE, write_contrast
 from minetwin.geology.contrast_io import REPORT_NAME as CONTRAST_REPORT_NAME
 from minetwin.geology.domain_validation import REPORT_NAME as DOMAINS_REPORT_NAME
@@ -1002,6 +1006,57 @@ def geometallurgy(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_PIT_DEPS = [
+    BLOCK_TABLE,
+    "block_model_sgs",
+    CLASS_TABLE,
+    "block_geomet",
+    "viewer_collars",
+    "intervals_merged",
+]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_PIT_DEPS,
+                group_name="gold",
+                description="Valor de bloque y rajo óptimo por pseudoflow (6.2).",
+            )
+            for name in PIT_TABLES
+        ),
+        dg.AssetSpec(
+            "pit_report",
+            deps=_PIT_DEPS,
+            group_name="reports",
+            description="Reporte del rajo óptimo (reports/rajo.md).",
+        ),
+    ]
+)
+def open_pit(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Valor de bloque, rajo óptimo por escenario y sensibilidad (tarea 6.2)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_pits(paths.root_path())
+    for name, frame in zip(PIT_TABLES, pit_frames(result), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / PIT_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="pit_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -1024,4 +1079,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     simulation_validation,
     mineral_resources,
     geometallurgy,
+    open_pit,
 ]

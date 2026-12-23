@@ -150,6 +150,10 @@ RESOURCES_KEYS = {
         "resources_report",
     )
 }
+PIT_KEYS = {
+    dg.AssetKey(name)
+    for name in ("block_value", "pit_scenarios", "pit_sensitivity", "pit_surface", "pit_report")
+}
 GEOMET_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -189,6 +193,7 @@ ALL_KEYS = (
     | SGS_VALIDATION_KEYS
     | RESOURCES_KEYS
     | GEOMET_KEYS
+    | PIT_KEYS
 )
 
 

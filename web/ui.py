@@ -14,6 +14,7 @@ import streamlit as st
 
 from minetwin.config import (
     DomainsConfig,
+    EconomicsConfig,
     GeometConfig,
     KrigingConfig,
     ResourcesConfig,
@@ -22,6 +23,7 @@ from minetwin.config import (
     load_composites_config,
     load_contrast_config,
     load_domains_config,
+    load_economics_config,
     load_geomet_config,
     load_kriging_config,
     load_project_config,
@@ -46,6 +48,7 @@ from minetwin.viz.drillholes3d import (
 )
 from minetwin.viz.estimation import estimation_stamp, load_estimation
 from minetwin.viz.geomet import geomet_stamp, load_geomet
+from minetwin.viz.pit import load_pit, pit_stamp
 from minetwin.viz.resources import load_resources, resources_stamp
 from minetwin.viz.simulation import load_simulation, simulation_stamp
 from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
@@ -268,6 +271,24 @@ def geomet_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
     """Resumen, clases de As y sensibilidad, en caché por raíz y versión."""
     del version  # solo forma parte de la clave de la caché
     return load_geomet(_gold(root))
+
+
+@st.cache_data
+def economics_config(root: str) -> EconomicsConfig:
+    """`configs/economics.yaml`."""
+    return load_economics_config(Path(root) / "configs" / "economics.yaml")
+
+
+def pit_version(root: str) -> float:
+    """Versión del rajo en disco: cambia al correr `make pit`."""
+    return pit_stamp(_gold(root))
+
+
+@st.cache_data(max_entries=2, show_spinner="Cargando rajo…")
+def pit_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
+    """Escenarios, sensibilidad y superficie del rajo, en caché por raíz y versión."""
+    del version  # solo forma parte de la clave de la caché
+    return load_pit(_gold(root))
 
 
 @st.cache_data
