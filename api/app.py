@@ -11,10 +11,11 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api.schemas import (
     DomainSummary,
-    ElementRange,
+    ElementSummary,
     FieldError,
     Health,
     ModelRef,
@@ -29,22 +30,35 @@ from api.schemas import (
 from minetwin.config import find_project_root, load_ml_config
 from minetwin.ml.ml_io import DISCLAIMER
 from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedModel
+from minetwin.utils.logging import get_logger
 
 PPB_PER_GPT: Final = 1000.0
+MAX_BODY_BYTES: Final = 1_000_000
+"""Tamaño máximo de una solicitud: 1 000 muestras ocupan unos 100 kB."""
 _DESCRIPTION: Final = (
     f"**{DISCLAIMER}.** Los sondajes son sintéticos: las predicciones muestran el método y no "
     "sirven en otro depósito."
 )
 
 
+_TARGET: Final = "Au con tope: las leyes altas se recortan al tope de su dominio antes de entrenar"
+_MAX_ERRORS: Final = 20
+_LOG = get_logger(__name__)
+
+
+def _clean(text: str, size: int = 300) -> str:
+    """Texto del cliente apto para devolver: corto y codificable en UTF-8."""
+    return text[:size].encode("utf-8", "replace").decode("utf-8")
+
+
 def _problem(
-    request: Request, status: int, detail: str, errors: list[FieldError] | None = None
+    path: str, status: int, detail: str, errors: list[FieldError] | None = None
 ) -> JSONResponse:
     body = Problem(
         title=HTTPStatus(status).phrase,
         status=status,
-        detail=detail,
-        instance=request.url.path,
+        detail=_clean(detail, 1000),
+        instance=_clean(path),
         errors=errors or [],
     )
     return JSONResponse(
@@ -52,22 +66,58 @@ def _problem(
     )
 
 
+class LimitBody:
+    """Middleware ASGI: rechaza un cuerpo de más de `MAX_BODY_BYTES` sin terminar de leerlo."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        """Envuelve `app`."""
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Lee el cuerpo hasta el límite y se lo entrega completo a la aplicación."""
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        body = b""
+        more = True
+        while more:
+            message = await receive()
+            if message["type"] != "http.request":
+                return  # el cliente se fue
+            body += message.get("body", b"")
+            more = message.get("more_body", False)
+            if len(body) > MAX_BODY_BYTES:
+                detail = f"el cuerpo supera {MAX_BODY_BYTES // 1000} kB"
+                await _problem(scope["path"], 413, detail)(scope, receive, send)
+                return
+        pending: list[Message] = [{"type": "http.request", "body": body, "more_body": False}]
+
+        async def replay() -> Message:
+            return pending.pop() if pending else await receive()
+
+        await self.app(scope, replay, send)
+
+
 def _responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
     return {status: {"model": Problem} for status in statuses}
 
 
 def _serving(served: ServedModel) -> ServingModel:
-    model = served.model
     return ServingModel(
         version=served.version,
         domains=[
-            DomainSummary(domain=name, composites=info.composites, bias=info.bias)
-            for name, info in model.domains.items()
-        ],
-        rock_types=list(model.rocks),
-        elements=[
-            ElementRange(element=name, min_ppm=low, max_ppm=high)
-            for name, (low, high) in model.ranges.items()
+            DomainSummary(
+                domain=name,
+                composites=info.composites,
+                bias=info.bias,
+                bias_uncapped=info.bias_uncapped,
+                rock_types=list(info.rocks),
+                elements=[
+                    ElementSummary(element=e, min_ppm=r.low, typical_ppm=r.median, max_ppm=r.high)
+                    for e, r in info.ranges.items()
+                ],
+            )
+            for name, info in served.model.domains.items()
         ],
     )
 
@@ -82,50 +132,70 @@ def create_app(champion: ChampionModel) -> FastAPI:
         Aplicación lista para servir; arranca aunque no haya modelo.
     """
     app = FastAPI(title="minetwin", version="0.1.0", description=_DESCRIPTION)
+    app.add_middleware(LimitBody)
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
-        return _problem(request, exc.status_code, str(exc.detail))
+        return _problem(request.url.path, exc.status_code, str(exc.detail))
 
     @app.exception_handler(ModelUnavailableError)
     async def unavailable(request: Request, exc: ModelUnavailableError) -> JSONResponse:
-        return _problem(request, HTTPStatus.SERVICE_UNAVAILABLE, str(exc))
+        return _problem(request.url.path, HTTPStatus.SERVICE_UNAVAILABLE, str(exc))
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
         errors = [
-            FieldError(field=".".join(map(str, e["loc"][1:])), message=str(e["msg"]))
-            for e in exc.errors()
+            FieldError(
+                field=_clean(".".join(map(str, e["loc"][1:])), 80), message=_clean(str(e["msg"]))
+            )
+            for e in exc.errors()[:_MAX_ERRORS]
         ]
-        return _problem(
-            request, HTTPStatus.UNPROCESSABLE_ENTITY, "la solicitud tiene campos inválidos", errors
-        )
+        status = HTTPStatus.UNPROCESSABLE_ENTITY
+        return _problem(request.url.path, status, "la solicitud tiene campos inválidos", errors)
 
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception) -> JSONResponse:
+        _LOG.error("error_inesperado", path=request.url.path, exc_info=exc)
+        return _problem(request.url.path, 500, "error interno: revisa el registro de la API")
+
+    # `async`: responde aunque todos los hilos estén esperando a MLflow.
     @app.get("/health", tags=["servicio"])
-    def health() -> Health:
+    async def health() -> Health:
         """El servicio responde. No dice si hay un modelo: eso está en `/ml/models`."""
         return Health(status="ok")
 
     @app.get("/ml/models", tags=["ml"], responses=_responses(503))
     def models() -> ModelsResponse:
-        """Versiones del modelo de ley en MLflow y lo que conoce la vigente."""
-        versions = [
-            ModelVersion(
-                version=v.version,
-                served=v.served,
-                created=v.created,
-                run_id=v.run_id,
-                r2_block=v.r2_block if math.isfinite(v.r2_block) else None,
-                evaluation=v.evaluation,
-            )
-            for v in champion.versions()
-        ]
-        serving = _serving(champion.get()) if any(v.served for v in versions) else None
-        return ModelsResponse(versions=versions, serving=serving)
+        """Versiones del modelo de ley en MLflow y lo que conoce la que responde ahora."""
+        try:
+            served = champion.get()
+        except ModelUnavailableError:
+            served = None
+        try:
+            found, available = champion.versions(), True
+        except ModelUnavailableError:
+            if served is None:
+                raise
+            found, available = [], False
+        return ModelsResponse(
+            registry_available=available,
+            versions=[
+                ModelVersion(
+                    version=v.version,
+                    served=served is not None and v.version == served.version,
+                    created=v.created,
+                    run_id=v.run_id,
+                    r2_block=v.r2_block if math.isfinite(v.r2_block) else None,
+                    evaluation=v.evaluation,
+                )
+                for v in found
+            ],
+            serving=_serving(served) if served else None,
+        )
 
     @app.post("/ml/predict/au", tags=["ml"], responses=_responses(422, 503))
     def predict(body: PredictRequest) -> PredictResponse:
-        """Ley de Au desde la geoquímica de la misma muestra, con su rango P10–P90.
+        """Ley de Au con tope desde la geoquímica de la misma muestra, con su rango P10–P90.
 
         Sirve para completar Au faltante o revisar un ensayo. No estima donde no hay muestra.
         """
@@ -137,6 +207,7 @@ def create_app(champion: ChampionModel) -> FastAPI:
             raise HTTPException(HTTPStatus.UNPROCESSABLE_ENTITY, str(exc)) from exc
         return PredictResponse(
             model=ModelRef(name=champion.registry.model, version=served.version),
+            target=_TARGET,
             disclaimer=DISCLAIMER,
             predictions=[
                 Prediction(
@@ -145,6 +216,7 @@ def create_app(champion: ChampionModel) -> FastAPI:
                     p50_gpt=row["p50_ppb"] / PPB_PER_GPT,
                     p90_gpt=row["p90_ppb"] / PPB_PER_GPT,
                     domain_bias=row["domain_bias"],
+                    domain_bias_uncapped=row["domain_bias_uncapped"],
                     domain_composites=row["domain_composites"],
                     warnings=row["warnings"],
                 )
@@ -158,8 +230,8 @@ def create_app(champion: ChampionModel) -> FastAPI:
 def from_environment() -> FastAPI:
     """Aplicación con `configs/ml.yaml` y `MLFLOW_TRACKING_URI` (para `uvicorn --factory`)."""
     # Con el servidor caído, MLflow reintenta por minutos: la API debe contestar antes.
-    os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "1")
-    os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "10")
+    os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "0")
+    os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "3")
     given = os.environ.get("MINETWIN_ROOT")
     root = Path(given) if given else find_project_root(Path.cwd())
     registry = load_ml_config(root / "configs" / "ml.yaml").registry

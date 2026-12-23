@@ -30,6 +30,7 @@ from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
 from minetwin.geostats.validation_io import ValidationResult
 from minetwin.geostats.variography_io import DomainVariography, build_variography
 from minetwin.geostats.variography_io import tables as variography_tables
+from minetwin.io.api_client import ApiError
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
 from minetwin.ml.ml_io import TABLES as ML_TABLES
@@ -677,20 +678,26 @@ def _fake_api(url: str, path: str, payload: object = None, timeout_s: float = 0)
             "r2_block": 0.57,
             "evaluation": "k1",
         }
-        serving = {
-            "version": 2,
-            "domains": [
-                {"domain": "BX", "composites": 240, "bias": -0.1},
-                {"domain": "MB", "composites": 90, "bias": 0.2},
-            ],
-            "rock_types": ["MRWH", "MXBX"],
-            "elements": [
-                {"element": e, "min_ppm": 0.1, "max_ppm": 1000.0}
-                for e in ("ag_ppm", "as_ppm", "cu_ppm", "zn_ppm")
-            ],
-        }
+        domains = [
+            {
+                "domain": name,
+                "composites": 240,
+                "bias": bias,
+                "bias_uncapped": bias - 0.05,
+                "rock_types": rocks,
+                "elements": [
+                    {"element": e, "min_ppm": 0.1, "typical_ppm": typical, "max_ppm": 1000.0}
+                    for e in ("ag_ppm", "as_ppm", "cu_ppm", "zn_ppm")
+                ],
+            }
+            for name, bias, rocks, typical in (
+                ("BX", -0.1, ["MXBX", "TBX"], 40.0),
+                ("MB", 0.2, ["MRWH"], 7.0),
+            )
+        ]
+        serving = {"version": 2, "domains": domains}
         old = version | {"version": 1, "served": False, "evaluation": "k0", "r2_block": None}
-        return {"versions": [version, old], "serving": serving}
+        return {"registry_available": True, "versions": [version, old], "serving": serving}
     assert isinstance(payload, dict)
     (sample,) = payload["samples"]
     return {
@@ -703,8 +710,9 @@ def _fake_api(url: str, path: str, payload: object = None, timeout_s: float = 0)
                 "p50_gpt": 0.002,
                 "p90_gpt": 9.0,
                 "domain_bias": -0.1 if sample["domain"] == "BX" else 0.2,
+                "domain_bias_uncapped": -0.15 if sample["domain"] == "BX" else 0.15,
                 "domain_composites": 240,
-                "warnings": [] if sample["rock_type"] else ["sin roca: menos información"],
+                "warnings": ["as fuera del rango"] if sample["as_ppm"] > 1000 else [],
             }
         ],
     }
@@ -715,19 +723,57 @@ def test_ml_page_tries_the_served_model(project: Path, monkeypatch: pytest.Monke
     app = _ml_page()
     assert not app.exception
     assert len(app.get("plotly_chart")) == 8
-    app.number_input(key="try_as_ppm").set_value(500.0).run()
+    # Cada dominio ofrece sus rocas y parte de sus valores típicos.
+    assert app.selectbox(key="try_rock_BX").options == ["MXBX", "TBX"]
+    assert app.number_input(key="try_as_ppm_BX").value == 40.0
     app.selectbox(key="try_domain").set_value("MB").run()
+    assert app.selectbox(key="try_rock_MB").options == ["MRWH"]
+    assert app.number_input(key="try_as_ppm_MB").value == 7.0
+    app.number_input(key="try_as_ppm_MB").set_value(500.0).run()
     assert not app.exception
     html = _main_html(app)
     assert "2.00" in html
     assert "+20" in html
-    assert "Sin roca" in html
+    assert "+15 %" in html  # contra el Au sin tope
     assert "0.0012" in html  # una ley baja no se muestra como 0.00
-    app.selectbox(key="try_rock").set_value("MXBX").run()
-    assert "Sin roca" not in _main_html(app)
+    assert "As fuera del rango" not in html
+    app.number_input(key="try_as_ppm_MB").set_value(5000.0).run()
+    assert "As fuera del rango" in _main_html(app)
     versions = app.dataframe[0].value
     assert versions["version"].tolist() == [2, 1]
     assert versions["comparable"].tolist() == [True, False]
+
+
+def test_ml_page_keeps_predicting_when_only_mlflow_is_down(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake(url: str, path: str, payload: object = None, timeout_s: float = 0) -> object:
+        answer = _fake_api(url, path, payload, timeout_s)
+        assert isinstance(answer, dict)
+        return answer | {"registry_available": False, "versions": []} if payload is None else answer
+
+    monkeypatch.setattr("minetwin.io.api_client.request_json", fake)
+    app = _ml_page()
+    assert not app.exception
+    assert len(app.get("plotly_chart")) == 8
+    assert any("MLflow no responde" in i.value for i in app.info)
+
+
+def test_ml_page_does_not_ask_for_the_models_on_every_click(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    def down(url: str, path: str, payload: object = None, timeout_s: float = 0) -> object:
+        asked.append(path)
+        raise ApiError("la API no responde")
+
+    monkeypatch.setattr("minetwin.io.api_client.request_json", down)
+    app = _ml_page()
+    app.pills(key="domain").set_value("MB").run()
+    assert not app.exception
+    assert asked == ["/ml/models"]
+    assert any("la API no responde" in i.value for i in app.info)
 
 
 def test_ml_page_works_without_the_api(project: Path) -> None:

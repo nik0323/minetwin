@@ -130,13 +130,15 @@ plan:  ## Rajos anidados, plan minero y VAN → data/03_gold/{nested_pits,mine_p
 ml:  ## Casos de machine learning con validación espacial → data/03_gold/ml_*.parquet + reports/ml.md (requiere make variography y make viewer)
 	uv run python -m minetwin.ml.ml_io
 
-MLFLOW_TRACKING_URI ?= http://127.0.0.1:5000
+# `.env` puede cambiar los puertos (`make up` lo crea).
+-include .env
+MLFLOW_TRACKING_URI ?= http://127.0.0.1:$(or $(MLFLOW_PORT),5000)
 
 ml-track:  ## Como make ml, y registra la corrida y el modelo de ley en MLflow (requiere make up)
 	uv run python -m minetwin.ml.tracking --tracking-uri $(MLFLOW_TRACKING_URI)
 
-api:  ## Levanta la API en http://127.0.0.1:8080/docs (el modelo sale de MLflow: make up y make ml-track)
-	uv run uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8080
+api:  ## Levanta la API sin Docker en http://127.0.0.1:8081/docs, para desarrollo (make up ya la deja en el 8080)
+	MLFLOW_TRACKING_URI=$(MLFLOW_TRACKING_URI) uv run uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8081 --reload
 
 web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (cada página usa sus tablas: la portada, make resources, make plan y make prices)
 	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501

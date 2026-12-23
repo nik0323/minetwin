@@ -1250,7 +1250,9 @@ _ML_DEPS = [COMPOSITE_DEFAULT_TABLE, "intervals_merged", "variogram_models"]
         ),
     ]
 )
-def machine_learning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+def machine_learning(
+    context: dg.AssetExecutionContext, paths: ProjectPaths
+) -> Iterator[dg.MaterializeResult]:
     """Ley de Au, dominio y ensayos anómalos con validación cruzada espacial (tarea 7.1)."""
     gold, reports = paths.layer("gold"), paths.layer("reports")
     inputs = read_inputs(paths.root_path())
@@ -1275,10 +1277,17 @@ def machine_learning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     if not uri:
         return
     # Se importa aquí: cargar MLflow tarda segundos y solo hace falta al registrar.
+    from mlflow.exceptions import MlflowException
+
     from minetwin.ml.tracking import check_server, track_run
 
-    check_server(uri)
-    run = track_run(inputs, result, out.read_text(encoding="utf-8"), uri)
+    try:
+        check_server(uri)
+        run = track_run(inputs, result, uri)
+    except (ConnectionError, MlflowException) as exc:
+        # Las tablas ya están: que MLflow falle no invalida el cálculo.
+        context.log.warning(f"la corrida no quedó registrada en MLflow: {exc}")
+        return
     if run.version is not None:
         yield dg.MaterializeResult(
             asset_key="ml_grade_model",

@@ -13,8 +13,13 @@ from mlflow.exceptions import MlflowException
 
 from minetwin.config import RegistryConfig
 from minetwin.ml.grade_model import EVALUATION_TAG, R2_TAG, GradeModel
+from minetwin.utils.logging import get_logger
 
+RETRY_S: Final = 5.0
+"""Sin un modelo cargado, cada cuánto se vuelve a buscar (s)."""
 _NOT_FOUND: Final = "RESOURCE_DOES_NOT_EXIST"
+_DOWN: Final = "MLflow no responde: revisa `make up`"
+_LOG = get_logger(__name__)
 
 
 class ModelUnavailableError(RuntimeError):
@@ -35,7 +40,6 @@ class VersionInfo:
 
     Attributes:
         version: número de versión.
-        served: si es la que sirve la API.
         created: fecha de registro (UTC).
         run_id: corrida de MLflow que la produjo.
         r2_block: R² en bloques que el modelo no vio.
@@ -43,7 +47,6 @@ class VersionInfo:
     """
 
     version: int
-    served: bool
     created: datetime
     run_id: str
     r2_block: float
@@ -51,7 +54,11 @@ class VersionInfo:
 
 
 class ChampionModel:
-    """Entrega la versión con el alias vigente y la cambia sola cuando el alias se mueve."""
+    """Entrega la versión con el alias vigente y la cambia sola cuando el alias se mueve.
+
+    Un solo hilo a la vez consulta MLflow. Los demás responden con el modelo cargado, aunque el
+    servidor esté colgado.
+    """
 
     def __init__(
         self, uri: str, registry: RegistryConfig, clock: Callable[[], float] = time.monotonic
@@ -66,9 +73,10 @@ class ChampionModel:
         self._uri = uri
         self.registry = registry
         self._clock = clock
-        self._lock = threading.Lock()
+        self._refreshing = threading.Lock()
         self._served: ServedModel | None = None
-        self._checked = -float("inf")
+        self._reason = ""
+        self._next_check = -float("inf")
 
     def _aliases(self) -> dict[str, str]:
         try:
@@ -84,34 +92,51 @@ class ChampionModel:
         loaded = mlflow.pyfunc.load_model(f"models:/{self.registry.model}/{version}")
         return ServedModel(version, loaded.get_raw_model())
 
+    def _refresh(self) -> None:
+        """Busca el alias y carga su versión; ante un fallo conserva el modelo que había."""
+        try:
+            alias = self._aliases().get(self.registry.alias)
+        except (MlflowException, OSError) as exc:
+            _LOG.warning("mlflow_no_responde", error=type(exc).__name__)
+            self._reason = _DOWN
+            return
+        if alias is None:
+            self._served = None
+            self._reason = "todavía no hay un modelo registrado para servir: corre `make ml-track`"
+        elif self._served is None or self._served.version != int(alias):
+            try:
+                self._served = self._load(int(alias))
+            except Exception as exc:  # cualquier fallo al leer un modelo ajeno a este código
+                _LOG.error("modelo_no_cargado", version=int(alias), error=repr(exc))
+                self._reason = (
+                    f"no se pudo cargar la versión {alias} del modelo: revisa que la API y "
+                    "`make ml-track` usen el mismo código"
+                )
+
     def get(self) -> ServedModel:
         """Modelo vigente; revisa el alias cada `refresh_s`.
 
-        Si MLflow no responde, sigue con el que ya está cargado.
-
         Raises:
-            ModelUnavailableError: si ninguna versión tiene el alias, o si MLflow no responde y no
-                hay un modelo cargado.
+            ModelUnavailableError: si ninguna versión tiene el alias, o si no se pudo cargar una y
+                no había otra en memoria.
         """
-        with self._lock:
-            now = self._clock()
-            if self._served is not None and now - self._checked < self.registry.refresh_s:
-                return self._served
-            try:
-                alias = self._aliases().get(self.registry.alias)
-                if alias is None:
-                    self._served = None
-                elif self._served is None or self._served.version != int(alias):
-                    self._served = self._load(int(alias))
-            except (MlflowException, OSError) as exc:
-                if self._served is None:
-                    raise ModelUnavailableError("MLflow no responde: revisa `make up`") from exc
-            self._checked = now
+        served = self._served
+        if served is not None and self._clock() < self._next_check:
+            return served
+        # Con un modelo en memoria no se espera a quien ya está consultando.
+        if not self._refreshing.acquire(blocking=served is None):
+            assert served is not None
+            return served
+        try:
+            if self._clock() >= self._next_check:
+                self._refresh()
+                wait = self.registry.refresh_s
+                self._next_check = self._clock() + (wait if self._served else min(RETRY_S, wait))
             if self._served is None:
-                raise ModelUnavailableError(
-                    "todavía no hay un modelo registrado para servir: corre `make ml-track`"
-                )
+                raise ModelUnavailableError(self._reason)
             return self._served
+        finally:
+            self._refreshing.release()
 
     def versions(self) -> list[VersionInfo]:
         """Versiones registradas, de la más nueva a la más vieja.
@@ -120,14 +145,12 @@ class ChampionModel:
             ModelUnavailableError: si MLflow no responde.
         """
         try:
-            alias = self._aliases().get(self.registry.alias)
             found = MlflowClient(self._uri).search_model_versions(f"name='{self.registry.model}'")
         except (MlflowException, OSError) as exc:
-            raise ModelUnavailableError("MLflow no responde: revisa `make up`") from exc
+            raise ModelUnavailableError(_DOWN) from exc
         rows = [
             VersionInfo(
                 version=int(v.version),
-                served=alias is not None and int(v.version) == int(alias),
                 created=datetime.fromtimestamp(v.creation_timestamp / 1000, tz=UTC),
                 run_id=str(v.run_id),
                 r2_block=float(v.tags.get(R2_TAG, "nan")),

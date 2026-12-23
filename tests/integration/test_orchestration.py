@@ -324,12 +324,14 @@ def test_definitions_load() -> None:
     assert dg.AssetKey("grade_caps") in graph.get(dg.AssetKey("public_contrast")).parent_keys
 
 
-def test_materialize_phase1(tmp_path: Path) -> None:
+def test_materialize_phase1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
     root = make_project(tmp_path)
     result = materialize(root)
     assert result.success
     materialized = {m.asset_key for m in result.get_asset_materialization_events()}
-    assert materialized == ALL_KEYS
+    # El modelo solo se registra si hay un servidor de MLflow.
+    assert materialized == ALL_KEYS - {dg.AssetKey("ml_grade_model")}
 
     checks = {
         (e.asset_key.to_user_string(), e.check_name): e.passed
@@ -484,21 +486,21 @@ def test_intervals_merged_follows_the_suspect_collar_setting(tmp_path: Path, exc
     assert set(merged.loc[~merged["for_estimation"], "hole_id"]) == ({"E"} if exclude else set())
 
 
-@pytest.mark.parametrize("tracked", [True, False])
+@pytest.mark.parametrize("server", ["up", "down", "none"])
 def test_machine_learning_registers_the_model_only_with_a_server(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tracked: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, server: str
 ) -> None:
-    """Sin `MLFLOW_TRACKING_URI` el pipeline corre igual y el modelo queda sin materializar."""
+    """Sin MLflow, o con MLflow caído, el pipeline corre igual y el modelo no se materializa."""
     (tmp_path / "pyproject.toml").touch()
     shutil.copytree(ROOT / "configs", tmp_path / "configs")
     (tmp_path / "reports").mkdir()
     (tmp_path / "reports" / "ml.md").write_text("# Reporte", encoding="utf-8")
     monkeypatch.setattr("orchestration.assets.read_inputs", lambda root: ml_inputs())
     monkeypatch.setattr("orchestration.assets.write_result", lambda root, given: ml_run())
-    if tracked:
-        monkeypatch.setenv("MLFLOW_TRACKING_URI", empty_registry(tmp_path))
-    else:
-        monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    if server != "none":
+        uri = empty_registry(tmp_path) if server == "up" else "http://127.0.0.1:9"
+        monkeypatch.setenv("MLFLOW_TRACKING_URI", uri)
     result = dg.materialize(
         [machine_learning], resources={"paths": ProjectPaths(root=str(tmp_path))}
     )
@@ -509,8 +511,8 @@ def test_machine_learning_registers_the_model_only_with_a_server(
         if e.asset_key is not None
     }
     assert "ml_report" in done
-    assert ("ml_grade_model" in done) is tracked
-    if tracked:
+    assert ("ml_grade_model" in done) is (server == "up")
+    if server == "up":
         metadata = done["ml_grade_model"].materialization.metadata
         assert metadata["version"].value == 1
         assert metadata["la_sirve_la_api"].value is True

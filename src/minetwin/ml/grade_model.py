@@ -36,89 +36,111 @@ def element_symbol(column: str) -> str:
 
 
 @dataclass(frozen=True)
+class ElementRange:
+    """Contenido de un elemento en el entrenamiento, con tope (ppm)."""
+
+    low: float
+    median: float
+    high: float
+
+
+@dataclass(frozen=True)
 class DomainInfo:
     """Lo que se sabe del modelo en un dominio.
 
     Attributes:
         composites: compósitos con que se entrenó.
-        bias: sesgo relativo de la media en bloques que no vio (fracción).
+        bias: sesgo relativo de la media en bloques que no vio, contra el Au con tope (fracción).
+        bias_uncapped: lo mismo contra el Au sin tope (fracción).
         widening: ampliación del rango P10–P90 (log10 de ppb).
+        rocks: códigos de roca vistos, del más al menos frecuente.
+        ranges: rango de cada elemento.
     """
 
     composites: int
     bias: float
+    bias_uncapped: float
     widening: float
+    rocks: tuple[str, ...]
+    ranges: Mapping[str, ElementRange]
 
 
 @dataclass(frozen=True)
 class GradeModel:
-    """Modelo de ley de Au desde Ag, As, Cu, Zn, roca y dominio.
+    """Modelo de ley de Au (con tope) desde Ag, As, Cu, Zn, roca y dominio.
 
     Attributes:
         boosters: modelo de la media (ppb) y de cada cuantil (log10 de ppb), por nombre.
-        ranges: mínimo y máximo de cada elemento en el entrenamiento (ppm), en el orden del modelo.
-        rocks: códigos de roca conocidos.
-        domains: dominios conocidos.
+        elements: columnas de los elementos (ppm), en el orden del modelo.
+        rocks: códigos de roca, en el orden de las categorías del modelo.
+        domains: dominios conocidos, en el orden de las categorías del modelo.
         floor: piso antes del logaritmo (ppm).
     """
 
     boosters: Mapping[str, lgb.Booster]
-    ranges: Mapping[str, tuple[float, float]]
+    elements: tuple[str, ...]
     rocks: tuple[str, ...]
     domains: Mapping[str, DomainInfo]
     floor: float
 
     def _check(self, samples: pd.DataFrame) -> None:
+        """Rechaza lo que no se validó: datos que faltan, dominios o rocas que no se vieron."""
+        absent = [str(c) for c in samples.columns if samples[c].isna().any()]
+        if absent:
+            raise ValueError(f"faltan datos en {', '.join(absent)}: el modelo los necesita todos")
         unknown = sorted(set(samples["domain"].astype(str)) - set(self.domains))
         if unknown:
             raise ValueError(
                 f"dominio desconocido: {', '.join(unknown)}; el modelo conoce "
                 f"{', '.join(self.domains)}"
             )
-        if samples[list(self.ranges)].isna().all(axis=1).any():
-            names = ", ".join(map(element_symbol, self.ranges))
-            raise ValueError(f"cada muestra necesita al menos un elemento ({names})")
-
-    def _warnings(self, sample: Mapping[str, object]) -> list[str]:
-        out = []
-        for name, (low, high) in self.ranges.items():
-            value = float(str(sample[name])) if pd.notna(sample[name]) else np.nan
-            symbol = element_symbol(name)
-            if np.isnan(value):
-                out.append(f"sin {symbol}: el modelo responde con menos información")
-            elif not low <= value <= high:
-                out.append(
-                    f"{symbol} = {value:g} ppm está fuera del rango de entrenamiento "
-                    f"({low:g} a {high:g} ppm)"
+        pairs = samples[["domain", "rock_type"]].astype(str).drop_duplicates()
+        for domain, rock in pairs.itertuples(index=False, name=None):
+            if rock not in self.domains[domain].rocks:
+                raise ValueError(
+                    f"la roca {rock} no aparece en {domain}; el modelo conoce ahí "
+                    f"{', '.join(self.domains[domain].rocks)}"
                 )
-        rock = sample["rock_type"]
-        if pd.isna(rock):
-            out.append("sin roca: el modelo responde con menos información")
-        elif rock not in self.rocks:
-            out.append(f"roca {rock} desconocida: se trata como sin dato")
-        return out
+
+    def _limit(self, samples: pd.DataFrame) -> tuple[pd.DataFrame, list[list[str]]]:
+        """Lleva cada elemento al rango de su dominio; el entrenamiento también tuvo tope."""
+        warnings: list[list[str]] = [[] for _ in range(len(samples))]
+        domain = samples["domain"].astype(str).tolist()
+        out = samples.copy()
+        for name in self.elements:
+            values = samples[name].to_numpy(dtype=np.float64)
+            low = np.array([self.domains[d].ranges[name].low for d in domain])
+            high = np.array([self.domains[d].ranges[name].high for d in domain])
+            inside = np.clip(values, low, high)
+            out[name] = inside
+            for k in np.flatnonzero(~np.isclose(values, inside, rtol=1e-9, atol=0)):
+                warnings[k].append(
+                    f"{element_symbol(name)} = {values[k]:g} ppm está fuera del rango de "
+                    f"{domain[k]} ({low[k]:g} a {high[k]:g} ppm): se usa el límite"
+                )
+        return out, warnings
 
     def predict(self, samples: pd.DataFrame) -> pd.DataFrame:
         """Ley de Au de cada muestra, con su rango y sus avisos.
 
         Args:
-            samples: `domain`, `rock_type` y los elementos de `ranges` (ppm); sin dato = nulo.
+            samples: `domain`, `rock_type` y `elements` (ppm), sin nulos.
 
         Returns:
-            `au_ppb` (media), `p10_ppb`, `p50_ppb`, `p90_ppb`, `domain_bias` (fracción),
-            `domain_composites` y `warnings` (lista de textos), en el orden de `samples`.
+            `au_ppb` (media), `p10_ppb`, `p50_ppb`, `p90_ppb`, `domain_bias` y
+            `domain_bias_uncapped` (fracción), `domain_composites` y `warnings` (lista de
+            textos), en el orden de `samples`. El Au es con tope, como el del entrenamiento.
 
         Raises:
-            ValueError: si el dominio no está en el entrenamiento o falta todo elemento.
+            ValueError: si falta un dato, o si el dominio o la roca no se vieron al entrenar.
         """
-        elements = list(self.ranges)
-        table = samples.reindex(columns=["domain", "rock_type", *elements]).reset_index(drop=True)
-        self._check(table)
-        table[elements] = table[elements].astype(np.float64)
-        x = log_elements(table, elements, self.floor)
-        known = table["rock_type"].where(table["rock_type"].isin(self.rocks))
-        x["rock_type"] = pd.Categorical(known, categories=list(self.rocks))
-        x["domain"] = pd.Categorical(table["domain"].astype(str), categories=list(self.domains))
+        columns = ["domain", "rock_type", *self.elements]
+        given = samples.reindex(columns=columns).reset_index(drop=True)
+        self._check(given)
+        table, warnings = self._limit(given)
+        x = log_elements(table, self.elements, self.floor)
+        x["rock_type"] = pd.Categorical(table["rock_type"].astype(str), list(self.rocks))
+        x["domain"] = pd.Categorical(table["domain"].astype(str), list(self.domains))
         mean, low, middle, high = (
             np.asarray(self.boosters[name].predict(x, num_threads=1), dtype=np.float64)
             for name in BOOSTERS
@@ -134,11 +156,9 @@ class GradeModel:
                 "p50_ppb": ordered[:, 1],
                 "p90_ppb": ordered[:, 2],
                 "domain_bias": [d.bias for d in info],
+                "domain_bias_uncapped": [d.bias_uncapped for d in info],
                 "domain_composites": [d.composites for d in info],
-                "warnings": [
-                    self._warnings({str(k): v for k, v in row.items()})
-                    for row in table.to_dict("records")
-                ],
+                "warnings": warnings,
             }
         )
 
@@ -154,7 +174,7 @@ class GradeModel:
                 booster.model_to_string(), encoding="utf-8", newline="\n"
             )
         meta = {
-            "ranges": dict(self.ranges),
+            "elements": self.elements,
             "rocks": self.rocks,
             "domains": {name: asdict(info) for name, info in self.domains.items()},
             "floor": self.floor,
@@ -167,16 +187,18 @@ class GradeModel:
     def load(cls, folder: Path) -> Self:
         """Lee un modelo escrito por `save`."""
         meta = json.loads((folder / _META).read_text(encoding="utf-8"))
+        domains = {}
+        for name, info in meta["domains"].items():
+            ranges = {element: ElementRange(**r) for element, r in info["ranges"].items()}
+            domains[name] = DomainInfo(**(info | {"rocks": tuple(info["rocks"]), "ranges": ranges}))
         return cls(
             boosters={
                 name: lgb.Booster(model_str=(folder / f"{name}.txt").read_text(encoding="utf-8"))
                 for name in BOOSTERS
             },
-            ranges={
-                name: (float(low), float(high)) for name, (low, high) in meta["ranges"].items()
-            },
+            elements=tuple(meta["elements"]),
             rocks=tuple(meta["rocks"]),
-            domains={name: DomainInfo(**info) for name, info in meta["domains"].items()},
+            domains=domains,
             floor=float(meta["floor"]),
         )
 
@@ -215,22 +237,30 @@ def train_grade_model(
         fit_quantile(x, np.log10(y), level, config.model, derive_seed(seed, "q", k))
         for k, level in enumerate(QUANTILES)
     ]
-    table = quality.set_index("domain")
-    names = [str(d) for d in x["domain"].cat.categories]
+    known = quality.set_index("domain")
+
+    def describe(domain: str) -> DomainInfo:
+        here = (composites["domain"] == domain).to_numpy()
+        ranges = {}
+        for old, new in columns.items():
+            values = composites.loc[here, old].astype(np.float64)
+            ranges[new] = ElementRange(
+                float(values.min()), float(values.median()), float(values.max())
+            )
+        rocks = x.loc[here, "rock_type"].dropna().astype(str).value_counts()
+        return DomainInfo(
+            composites=int(here.sum()),
+            bias=float(known["bias"].to_dict()[domain]),
+            bias_uncapped=float(known["bias_uncapped"].to_dict()[domain]),
+            widening=float(known["widening"].to_dict()[domain]),
+            rocks=tuple(str(r) for r in rocks.index),
+            ranges=ranges,
+        )
+
     return GradeModel(
         boosters={name: m.booster_ for name, m in zip(BOOSTERS, fitted, strict=True)},
-        ranges={
-            new: (float(composites[old].min()), float(composites[old].max()))
-            for old, new in columns.items()
-        },
+        elements=tuple(columns.values()),
         rocks=tuple(str(r) for r in x["rock_type"].cat.categories),
-        domains={
-            d: DomainInfo(
-                composites=int(table["n"].to_dict()[d]),
-                bias=float(table["bias"].to_dict()[d]),
-                widening=float(table["widening"].to_dict()[d]),
-            )
-            for d in names
-        },
+        domains={str(d): describe(str(d)) for d in x["domain"].cat.categories},
         floor=config.log_floor,
     )

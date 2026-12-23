@@ -8,11 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 MAX_SAMPLES: Final = 1000
 """Muestras por llamada. [SUPUESTO: un sondaje completo cabe varias veces.]"""
 
-Grade = Annotated[float | None, Field(ge=0, allow_inf_nan=False)]
+Grade = Annotated[float, Field(ge=0, allow_inf_nan=False, strict=True)]
+Code = Annotated[str, Field(min_length=1, max_length=40)]
 
 
 class Sample(BaseModel):
-    """Una muestra con su geoquímica."""
+    """Una muestra con su geoquímica completa: el modelo no se validó con datos que faltan."""
 
     model_config = ConfigDict(
         extra="forbid",
@@ -28,12 +29,12 @@ class Sample(BaseModel):
         },
     )
 
-    domain: str = Field(description="Dominio de estimación; `/ml/models` lista los conocidos.")
-    rock_type: str | None = Field(default=None, description="Código de roca logueado.")
-    ag_ppm: Grade = Field(default=None, description="Ag (ppm).")
-    as_ppm: Grade = Field(default=None, description="As (ppm).")
-    cu_ppm: Grade = Field(default=None, description="Cu (ppm).")
-    zn_ppm: Grade = Field(default=None, description="Zn (ppm).")
+    domain: Code = Field(description="Dominio de estimación; `/ml/models` lista los conocidos.")
+    rock_type: Code = Field(description="Código de roca logueado, de los vistos en ese dominio.")
+    ag_ppm: Grade = Field(description="Ag (ppm).")
+    as_ppm: Grade = Field(description="As (ppm).")
+    cu_ppm: Grade = Field(description="Cu (ppm).")
+    zn_ppm: Grade = Field(description="Zn (ppm).")
 
 
 class PredictRequest(BaseModel):
@@ -52,7 +53,7 @@ class ModelRef(BaseModel):
 
 
 class Prediction(BaseModel):
-    """Ley de Au de una muestra."""
+    """Ley de Au, con tope, de una muestra."""
 
     au_gpt: float = Field(description="Ley media esperada (g/t).")
     p10_gpt: float = Field(description="Límite inferior del rango (g/t).")
@@ -60,16 +61,22 @@ class Prediction(BaseModel):
     p90_gpt: float = Field(description="Límite superior del rango (g/t).")
     domain_bias: float = Field(
         description="Sesgo de la media en ese dominio, medido en bloques que el modelo no vio "
-        "(fracción; −0.12 = subestima 12 %). La predicción no lo corrige."
+        "(fracción; −0.12 = subestima 12 %), contra el Au con tope. La predicción no lo corrige."
+    )
+    domain_bias_uncapped: float = Field(
+        description="El mismo sesgo contra el Au sin tope (fracción): úsalo para completar ensayos."
     )
     domain_composites: int = Field(description="Compósitos de entrenamiento del dominio.")
-    warnings: list[str] = Field(description="Datos que faltan o que el modelo no conoce.")
+    warnings: list[str] = Field(
+        description="Valores fuera del rango del dominio: se usa el límite."
+    )
 
 
 class PredictResponse(BaseModel):
     """Predicciones, en el orden de las muestras."""
 
     model: ModelRef
+    target: str = Field(description="Qué se predice.")
     disclaimer: str
     predictions: list[Prediction]
 
@@ -87,11 +94,12 @@ class ModelVersion(BaseModel):
     )
 
 
-class ElementRange(BaseModel):
-    """Rango de un elemento en el entrenamiento (ppm)."""
+class ElementSummary(BaseModel):
+    """Contenido de un elemento en el entrenamiento, con tope (ppm)."""
 
     element: str
     min_ppm: float
+    typical_ppm: float = Field(description="Mediana.")
     max_ppm: float
 
 
@@ -101,6 +109,9 @@ class DomainSummary(BaseModel):
     domain: str
     composites: int
     bias: float
+    bias_uncapped: float
+    rock_types: list[str] = Field(description="Del más al menos frecuente.")
+    elements: list[ElementSummary]
 
 
 class ServingModel(BaseModel):
@@ -108,13 +119,14 @@ class ServingModel(BaseModel):
 
     version: int
     domains: list[DomainSummary]
-    rock_types: list[str]
-    elements: list[ElementRange]
 
 
 class ModelsResponse(BaseModel):
     """Versiones registradas y detalle de la vigente."""
 
+    registry_available: bool = Field(
+        description="Falso si MLflow no responde: la lista sale vacía y el modelo cargado sigue."
+    )
     versions: list[ModelVersion]
     serving: ServingModel | None
 

@@ -35,7 +35,11 @@ def ml_composites(pads: int = 12, per_hole: int = 30, seed: int = 0) -> pd.DataF
                         "estimable": True,
                     }
                 )
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    # El tope recorta las leyes más altas: sin él, el Au medio es mayor.
+    rich = out["au_ppb_cap"] > out["au_ppb_cap"].quantile(0.95)
+    out["au_ppb"] = out["au_ppb_cap"].where(~rich, 1.5 * out["au_ppb_cap"])
+    return out
 
 
 def ml_intervals(composites: pd.DataFrame) -> pd.DataFrame:

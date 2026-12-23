@@ -19,7 +19,7 @@ from minetwin.config import (
 from minetwin.geostats.variography import Structure, VariogramModel
 from minetwin.ml.domains import run_domain_case
 from minetwin.ml.evaluate import regression_metrics
-from minetwin.ml.grade import GradeCase, run_grade_case
+from minetwin.ml.grade import GradeCase, _intervals, run_grade_case
 from minetwin.ml.ml_io import (
     TABLES,
     MlResult,
@@ -198,6 +198,34 @@ def test_the_final_range_and_the_bias_of_each_domain_come_from_unseen_blocks() -
         assert one["bias"].to_dict()[domain] == pytest.approx(bias)
     assert np.isfinite(table["widening"].astype(float)).all()
     assert table["widening"].nunique() == 4
+
+
+def test_the_widening_covers_what_was_promised_and_the_bias_is_also_given_without_the_cap() -> None:
+    rng = np.random.default_rng(0)
+    data = pd.DataFrame({"domain": ["A"] * 400 + ["B"] * 400})
+    true = rng.normal(2, 1, 800)
+    raw = (true + rng.normal(-0.2, 0.5, 800), true + rng.normal(0.2, 0.5, 800))
+    fixed = (raw[0] - 5, raw[1] + 5)
+    estimate = 10 ** (true - 0.1)
+    out = _intervals(data, raw, fixed, true, 2 * 10**true, [estimate], config().grade)
+    out = out.set_index("domain")
+    for name in ("A", "B"):
+        here = (data["domain"] == name).to_numpy()
+        extra = float(out["widening"].to_dict()[name])
+        inside = (true >= raw[0] - extra) & (true <= raw[1] + extra)
+        assert inside[here].mean() == pytest.approx(0.8, abs=0.01)
+        assert float(out["bias"].to_dict()[name]) == pytest.approx(10**-0.1 - 1)
+        assert float(out["bias_uncapped"].to_dict()[name]) == pytest.approx(10**-0.1 / 2 - 1)
+
+
+def test_the_public_report_does_not_name_any_drillhole() -> None:
+    full = build_ml_report(result(), config(), 500.0)
+    public = build_ml_report(result(), config(), 500.0, with_holes=False)
+    holes = set(ml_composites()["hole_id"])
+    assert any(h in full for h in holes)
+    assert not any(h in public for h in holes)
+    assert "Son 1 tramos" in public
+    assert "reports/ml.md" in public
 
 
 def test_a_domain_with_few_composites_borrows_the_range_of_the_rest() -> None:

@@ -1,8 +1,8 @@
 """Registro de corridas y del modelo de ley en MLflow (tarea 7.2, ADR-010 y ADR-034).
 
 `make ml-track` corre los tres casos de la 7.1 y registra en una sola corrida los parámetros
-(`configs/ml.yaml` aplanado), las métricas, el reporte y el modelo final. Las tablas que se suben
-son agregadas: ninguna nombra sondajes.
+(`configs/ml.yaml` aplanado), las métricas, el reporte y el modelo final. Nada de lo que se sube
+nombra sondajes: las tablas son agregadas y el reporte va sin sus listas.
 """
 
 import argparse
@@ -31,8 +31,8 @@ from minetwin.ml.grade_model import EVALUATION_TAG, R2_TAG, train_grade_model
 from minetwin.ml.ml_io import (
     MlInputs,
     MlResult,
+    build_ml_report,
     read_inputs,
-    report_path,
     usable_composites,
     write_result,
 )
@@ -42,6 +42,11 @@ from minetwin.viz.ml import scheme_figure
 
 OFFICIAL_METRIC: Final = f"grade_all/{OFFICIAL_SCHEME}/geochem/r2"
 """R² del modelo que se sirve, en bloques que no vio y sobre todos los compósitos."""
+_NEUTRAL_TAGS: Final = {
+    "mlflow.user": "minetwin",
+    "mlflow.source.name": "minetwin.ml.tracking",
+}
+"""MLflow anota por defecto el usuario del equipo y la ruta local del programa."""
 _PLACES: Final = {ALL_DOMAINS: "grade_common", EVERYWHERE: "grade_all"}
 
 
@@ -134,16 +139,8 @@ def takes_alias(new: Mapping[str, str], current: Mapping[str, str] | None) -> bo
 
 
 def _signature(elements: Sequence[str]) -> ModelSignature:
-    optional = [ColSpec("double", name, required=False) for name in elements]
-    return ModelSignature(
-        inputs=Schema(
-            [
-                ColSpec("string", "domain"),
-                ColSpec("string", "rock_type", required=False),
-                *optional,
-            ]
-        )
-    )
+    texts = [ColSpec("string", name) for name in ("domain", "rock_type")]
+    return ModelSignature(inputs=Schema([*texts, *(ColSpec("double", e) for e in elements)]))
 
 
 def _log_model(inputs: MlInputs, result: MlResult) -> str:
@@ -162,7 +159,7 @@ def _log_model(inputs: MlInputs, result: MlResult) -> str:
             name="grade_model",
             loader_module="minetwin.ml.grade_model",
             data_path=str(data),
-            signature=_signature(list(model.ranges)),
+            signature=_signature(model.elements),
             pip_requirements=[
                 f"lightgbm=={lgb.__version__}",
                 f"numpy=={np.__version__}",
@@ -172,13 +169,12 @@ def _log_model(inputs: MlInputs, result: MlResult) -> str:
     return str(info.model_uri)
 
 
-def track_run(inputs: MlInputs, result: MlResult, report: str, uri: str) -> TrackedRun:
+def track_run(inputs: MlInputs, result: MlResult, uri: str) -> TrackedRun:
     """Registra una corrida y, si hubo validación, el modelo final.
 
     Args:
         inputs: entradas con que se calculó `result`.
         result: tablas de los tres casos.
-        report: texto de `reports/ml.md`.
         uri: servidor de MLflow.
 
     Returns:
@@ -190,7 +186,7 @@ def track_run(inputs: MlInputs, result: MlResult, report: str, uri: str) -> Trac
     metrics = run_metrics(result)
     key = evaluation_key(inputs)
     model_uri = None
-    with mlflow.start_run() as run:
+    with mlflow.start_run(tags=_NEUTRAL_TAGS) as run:
         run_id = str(run.info.run_id)
         mlflow.set_tag(EVALUATION_TAG, key)
         mlflow.log_params(
@@ -198,6 +194,7 @@ def track_run(inputs: MlInputs, result: MlResult, report: str, uri: str) -> Trac
             | {"seed": inputs.seed, "cutoff_ppb": inputs.cutoff}
         )
         mlflow.log_metrics(metrics)
+        report = build_ml_report(result, inputs.config, inputs.cutoff, with_holes=False)
         mlflow.log_text(report, "ml.md")
         for name in ("grade_metrics", "grade_intervals", "domain_metrics", "anomaly_detection"):
             mlflow.log_text(getattr(result, name).to_csv(index=False), f"ml_{name}.csv")
@@ -251,8 +248,7 @@ def track_ml(root: Path, uri: str) -> tuple[MlResult, TrackedRun]:
     check_server(uri)
     inputs = read_inputs(root)
     result = write_result(root, inputs)
-    report = report_path(root).read_text(encoding="utf-8")
-    return result, track_run(inputs, result, report, uri)
+    return result, track_run(inputs, result, uri)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

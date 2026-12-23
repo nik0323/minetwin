@@ -6,7 +6,7 @@ de `MINETWIN_ROOT` o se busca hacia arriba desde este archivo.
 
 import os
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -39,6 +39,8 @@ from minetwin.config import (
     load_variography_config,
 )
 from minetwin.economics.prices_io import PriceResult
+from minetwin.io import api_client
+from minetwin.io.api_client import ApiError
 from minetwin.viz.block_model3d import (
     BlockLayer,
     available_block_layers,
@@ -379,6 +381,18 @@ def apply_style() -> None:
 def api_url() -> str:
     """Dirección de la API (`MINETWIN_API_URL`; en Docker es `http://api:8000`)."""
     return os.environ.get("MINETWIN_API_URL", "http://127.0.0.1:8080")
+
+
+@st.cache_data(ttl=15, show_spinner=False)
+def served_models(url: str) -> tuple[dict[str, Any] | None, str]:
+    """Modelos que ofrece la API, o `None` y el motivo.
+
+    Se guarda 15 s también si falla: una API caída no debe frenar cada clic de la página.
+    """
+    try:
+        return api_client.request_json(url, "/ml/models", timeout_s=8), ""
+    except ApiError as exc:
+        return None, str(exc)
 
 
 def page_footer() -> None:

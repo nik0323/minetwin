@@ -62,22 +62,18 @@ def _grade(value: float) -> str:
     return f"{value:.2g}" if 0 < value < 0.1 else _number(value, 2)
 
 
-def _try_model(models: dict[str, Any], typical: dict[str, float], cutoff_gpt: float) -> None:
+def _try_model(serving: dict[str, Any], cutoff_gpt: float) -> None:
     """Formulario de una muestra y la respuesta del modelo que sirve la API."""
-    serving = models["serving"]
+    domains = {str(d["domain"]): d for d in serving["domains"]}
     left, right = st.columns([2, 3], gap="large")
     with left:
         a, b = st.columns(2)
-        domain = a.selectbox("Dominio", [d["domain"] for d in serving["domains"]], key="try_domain")
-        rock = b.selectbox(
-            "Roca",
-            [None, *serving["rock_types"]],
-            format_func=lambda code: code or "Sin dato",
-            key="try_rock",
-        )
+        domain = a.selectbox("Dominio", list(domains), key="try_domain")
+        # Una clave por dominio: al cambiarlo, el formulario parte de sus valores típicos.
+        rock = b.selectbox("Roca", domains[domain]["rock_types"], key=f"try_rock_{domain}")
         sample: dict[str, object] = {"domain": domain, "rock_type": rock}
         cells: list[Any] = []
-        for k, item in enumerate(serving["elements"]):
+        for k, item in enumerate(domains[domain]["elements"]):
             # Una fila de columnas por par: en el celular conserva el orden.
             cells += st.columns(2) if k % 2 == 0 else []
             name = str(item["element"])
@@ -85,10 +81,10 @@ def _try_model(models: dict[str, Any], typical: dict[str, float], cutoff_gpt: fl
             sample[name] = cells[k].number_input(
                 f"{symbol} (ppm)",
                 min_value=0.0,
-                value=round(typical.get(name, float(item["min_ppm"])), 2),
+                value=round(float(item["typical_ppm"]), 2),
                 format="%.2f",
-                key=f"try_{name}",
-                help=f"Entrenado entre {item['min_ppm']:g} y {item['max_ppm']:g} ppm.",
+                key=f"try_{name}_{domain}",
+                help=f"En {domain} se entrenó entre {item['min_ppm']:g} y {item['max_ppm']:g} ppm.",
             )
     try:
         answer = api_client.request_json(ui.api_url(), "/ml/predict/au", {"samples": [sample]})
@@ -100,7 +96,7 @@ def _try_model(models: dict[str, Any], typical: dict[str, float], cutoff_gpt: fl
     with right:
         ui.figures(
             [
-                (_grade(found["au_gpt"]), "g/t", "de Au esperado (media)"),
+                (_grade(found["au_gpt"]), "g/t", "de Au esperado, con tope (media)"),
                 (_grade(found["p10_gpt"]), "g/t", "P10, límite inferior del rango"),
                 (_grade(found["p90_gpt"]), "g/t", "P90, límite superior del rango"),
                 (
@@ -112,6 +108,10 @@ def _try_model(models: dict[str, Any], typical: dict[str, float], cutoff_gpt: fl
         )
         st.plotly_chart(
             estimate_figure(found, cutoff_gpt), width="stretch", config=CHART, key="estimate"
+        )
+        _note(
+            f"El sesgo de arriba es contra el Au con tope. Contra el Au sin tope es de "
+            f"{_percent(found['domain_bias_uncapped'])} %."
         )
         if found["warnings"]:
             _note(" ".join(f"{w[0].upper()}{w[1:]}." for w in found["warnings"]))
@@ -267,35 +267,34 @@ else:
         )
 
     st.header("Probar el modelo")
-    try:
-        models = api_client.request_json(ui.api_url(), "/ml/models", timeout_s=5)
-    except ApiError as exc:
-        models = {"versions": [], "serving": None}
-        missing = f"No se puede probar ahora: {exc}."
-    else:
-        missing = "Todavía no hay un modelo registrado."
-    if models["serving"] is None:
+    models, error = ui.served_models(ui.api_url())
+    if models is None or models["serving"] is None:
+        missing = (
+            f"No se puede probar ahora: {error}."
+            if error
+            else "Todavía no hay un modelo para usar."
+        )
         st.info(f"{missing} Se necesita `make up` y `make ml-track`.", icon=":material/info:")
     else:
         _note(
             "La respuesta viene de la API, con la versión "
-            f"{models['serving']['version']} del modelo. Los valores iniciales son los típicos de "
-            "los sondajes. El sesgo se midió en bloques que el modelo no vio y la predicción no lo "
-            "corrige."
+            f"{models['serving']['version']} del modelo. Predice el Au con tope, porque así "
+            "se entrenó. Los valores iniciales son los típicos de cada dominio. El sesgo se midió "
+            "en bloques que el modelo no vio y la predicción no lo corrige."
         )
-        shown = tables[SHAP_TABLE]
-        middle = shown.groupby("feature")["value"].median().dropna()
-        _try_model(
-            models,
-            {str(k).removesuffix("_cap"): float(v) for k, v in middle.items()},
-            cutoff,
-        )
+        _try_model(models["serving"], cutoff)
         st.subheader("Versiones registradas")
         _note(
             "R² sobre todos los compósitos. No es la cifra del inicio de la página, que compara "
             "solo los que el kriging también alcanza."
         )
-        _versions(models)
+        if models["registry_available"]:
+            _versions(models)
+        else:
+            st.info(
+                "MLflow no responde y no se puede leer la lista. La API usa el modelo ya cargado.",
+                icon=":material/info:",
+            )
 
     st.header("Dominio desde la geoquímica")
     left, right = st.columns([2, 3])
