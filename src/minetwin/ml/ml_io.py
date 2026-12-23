@@ -1,0 +1,611 @@
+"""Casos de machine learning: tablas gold y reporte (tarea 7.1, ADR-032).
+
+Entradas: compósitos del largo principal (3.3), `intervals_merged` (2.2), `variogram_models` (4.1) y
+silver `collar` (coordenadas sospechosas).
+
+Salidas: gold `ml_grade_metrics`, `ml_grade_predictions`, `ml_grade_intervals`, `ml_grade_shap`,
+`ml_domain_metrics`, `ml_domain_confusion`, `ml_domain_review`, `ml_anomaly_detection`,
+`ml_anomalies` y `reports/ml.md`.
+"""
+
+import argparse
+import sys
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Final
+
+import numpy as np
+import pandas as pd
+
+from minetwin.config import (
+    MlConfig,
+    SearchConfig,
+    find_project_root,
+    load_composites_config,
+    load_contrast_config,
+    load_kriging_config,
+    load_ml_config,
+    load_project_config,
+)
+from minetwin.economics.pit_io import markdown_table
+from minetwin.geostats.kriging_io import domain_models
+from minetwin.geostats.variography import VariogramModel
+from minetwin.io.parquet import write_parquet_atomic
+from minetwin.ml.anomalies import (
+    ANOMALY_COLUMNS,
+    DETECTION_COLUMNS,
+    ERROR_KINDS,
+    METHODS,
+    detection_table,
+    find_anomalies,
+    unique_assays,
+)
+from minetwin.ml.domains import (
+    CONFUSION_COLUMNS,
+    REVIEW_COLUMNS,
+    DomainCase,
+    run_domain_case,
+)
+from minetwin.ml.domains import METRIC_COLUMNS as DOMAIN_METRIC_COLUMNS
+from minetwin.ml.grade import (
+    ALL_DOMAINS,
+    EVERYWHERE,
+    FAR,
+    INTERVAL_COLUMNS,
+    METRIC_COLUMNS,
+    MODELS,
+    PREDICTION_COLUMNS,
+    SHAP_COLUMNS,
+    GradeCase,
+    run_grade_case,
+)
+from minetwin.ml.spatial_cv import OFFICIAL_SCHEME, SCHEME_LABELS, SCHEMES, cv_folds, spatial_groups
+from minetwin.utils.seeds import derive_seed
+
+GRADE_METRICS_TABLE: Final = "ml_grade_metrics"
+PREDICTIONS_TABLE: Final = "ml_grade_predictions"
+INTERVALS_TABLE: Final = "ml_grade_intervals"
+SHAP_TABLE: Final = "ml_grade_shap"
+DOMAIN_METRICS_TABLE: Final = "ml_domain_metrics"
+CONFUSION_TABLE: Final = "ml_domain_confusion"
+REVIEW_TABLE: Final = "ml_domain_review"
+DETECTION_TABLE: Final = "ml_anomaly_detection"
+ANOMALIES_TABLE: Final = "ml_anomalies"
+TABLES: Final = (
+    GRADE_METRICS_TABLE,
+    PREDICTIONS_TABLE,
+    INTERVALS_TABLE,
+    SHAP_TABLE,
+    DOMAIN_METRICS_TABLE,
+    CONFUSION_TABLE,
+    REVIEW_TABLE,
+    DETECTION_TABLE,
+    ANOMALIES_TABLE,
+)
+REPORT_NAME: Final = "ml.md"
+DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
+UNCLASSIFIED: Final = "NR"
+"""Dominio "no reconocido": no es una clase que se pueda aprender."""
+FEATURE_LABELS: Final = {
+    "ag_ppm_cap": "Ag",
+    "as_ppm_cap": "As",
+    "cu_ppm_cap": "Cu",
+    "zn_ppm_cap": "Zn",
+    "rock_type": "Roca",
+    "domain": "Dominio",
+}
+
+
+@dataclass(frozen=True)
+class MlResult:
+    """Tablas de los tres casos; las de los casos 1 y 2 quedan vacías sin grupos suficientes."""
+
+    grade_metrics: pd.DataFrame
+    grade_predictions: pd.DataFrame
+    grade_intervals: pd.DataFrame
+    grade_shap: pd.DataFrame
+    domain_metrics: pd.DataFrame
+    domain_confusion: pd.DataFrame
+    domain_review: pd.DataFrame
+    anomaly_detection: pd.DataFrame
+    anomalies: pd.DataFrame
+
+
+def result_frames(result: MlResult) -> tuple[pd.DataFrame, ...]:
+    """Tablas del resultado, en el orden de `TABLES`."""
+    return (
+        result.grade_metrics,
+        result.grade_predictions,
+        result.grade_intervals,
+        result.grade_shap,
+        result.domain_metrics,
+        result.domain_confusion,
+        result.domain_review,
+        result.anomaly_detection,
+        result.anomalies,
+    )
+
+
+def _empty(*columns: Sequence[str]) -> list[pd.DataFrame]:
+    return [pd.DataFrame(columns=list(names)) for names in columns]
+
+
+def build_ml(
+    composites: pd.DataFrame,
+    intervals: pd.DataFrame,
+    models: Mapping[str, VariogramModel],
+    config: MlConfig,
+    search: SearchConfig,
+    cutoff: float,
+    seed: int,
+    suspect_holes: Collection[str],
+) -> MlResult:
+    """Corre los tres casos (determinista).
+
+    Args:
+        composites: compósitos del largo principal.
+        intervals: gold `intervals_merged`.
+        models: variograma del Au por dominio.
+        config: `configs/ml.yaml`.
+        search: vecindario del kriging.
+        cutoff: ley de corte (ppb).
+        seed: semilla global.
+        suspect_holes: sondajes con coordenadas sospechosas.
+
+    Returns:
+        Tablas de los tres casos.
+    """
+    target = config.grade.target
+    usable = composites["estimable"] & (composites[target] > 0)
+    usable &= composites["domain"] != UNCLASSIFIED
+    data = composites[usable].reset_index(drop=True)
+    grade = GradeCase(*_empty(METRIC_COLUMNS, PREDICTION_COLUMNS, INTERVAL_COLUMNS, SHAP_COLUMNS))
+    domains = DomainCase(*_empty(DOMAIN_METRIC_COLUMNS, CONFUSION_COLUMNS, REVIEW_COLUMNS))
+    groups = spatial_groups(data, config.cv) if len(data) else {}
+    if groups and len(np.unique(groups[OFFICIAL_SCHEME])) > 1:
+        repeats = [
+            cv_folds(groups, config.cv, derive_seed(seed, "ml", "cv", k))
+            for k in range(config.cv.repeats)
+        ]
+        grade = run_grade_case(
+            data, intervals, repeats, models, config, search, cutoff, derive_seed(seed, "ml")
+        )
+        domains = run_domain_case(data, repeats[0], config, suspect_holes, derive_seed(seed, "ml"))
+    assays = unique_assays(intervals)
+    detection, anomalies = _empty(DETECTION_COLUMNS, [*ANOMALY_COLUMNS, *config.anomaly.elements])
+    if len(assays) > 2 * config.anomaly.neighbors:
+        detection = detection_table(
+            assays, config.anomaly, config.log_floor, derive_seed(seed, "ml", "detection")
+        )
+        anomalies = find_anomalies(
+            assays, config.anomaly, config.log_floor, derive_seed(seed, "ml", "anomalies")
+        )
+    return MlResult(
+        grade_metrics=grade.metrics,
+        grade_predictions=grade.predictions,
+        grade_intervals=grade.intervals,
+        grade_shap=grade.shap,
+        domain_metrics=domains.metrics,
+        domain_confusion=domains.confusion,
+        domain_review=domains.review,
+        anomaly_detection=detection,
+        anomalies=anomalies,
+    )
+
+
+def total_metric(
+    metrics: pd.DataFrame, metric: str, how: str = "mean", place: str = ALL_DOMAINS
+) -> pd.DataFrame:
+    """Una métrica del caso 1 para todo el depósito, por modelo (filas) y esquema (columnas).
+
+    Args:
+        metrics: tabla `ml_grade_metrics`.
+        metric: columna.
+        how: resumen entre repartos de los grupos (`mean`, `min` o `max`).
+        place: `ALL_DOMAINS`, `EVERYWHERE` o un dominio.
+
+    Returns:
+        Tabla en el orden de `MODELS` y `SCHEMES`; NaN si un modelo no estima en un esquema.
+    """
+    total = metrics[metrics["domain"] == place]
+    wide = total.groupby(["model", "scheme"])[metric].agg(how).unstack("scheme")
+    return wide.reindex(
+        index=[m for m in MODELS if m in wide.index], columns=[s for s in SCHEMES if s in wide]
+    )
+
+
+def shap_importance(shap: pd.DataFrame) -> pd.Series:
+    """Importancia de cada variable: factor medio por el que mueve la ley, de mayor a menor.
+
+    Args:
+        shap: tabla `ml_grade_shap`.
+
+    Returns:
+        `exp(|aporte| medio)` por variable: 1 = no mueve la predicción.
+    """
+    size = shap["contribution"].abs().groupby(shap["feature"]).mean()
+    factor = pd.Series(np.exp(size.to_numpy()), index=size.index)
+    return factor.sort_values(ascending=False)
+
+
+def _n(value: float, digits: int = 0) -> str:
+    return f"{value:,.{digits}f}".replace(",", " ") if np.isfinite(value) else "—"
+
+
+def _percent(value: float) -> str:
+    return f"{100 * value:+.0f} %" if np.isfinite(value) else "—"
+
+
+def position_gain(metrics: pd.DataFrame) -> tuple[float, float]:
+    """Cuánto cambia el R² al agregar la posición, sobre todos los compósitos.
+
+    Args:
+        metrics: tabla `ml_grade_metrics`.
+
+    Returns:
+        Cambio con validación al azar y con bloques (media de los repartos).
+    """
+    r2 = total_metric(metrics, "r2", place=EVERYWHERE).T
+    gain = (r2["geochem_position"] - r2["geochem"]).to_dict()
+    return float(gain["random"]), float(gain[OFFICIAL_SCHEME])
+
+
+def _position_note(metrics: pd.DataFrame, config: MlConfig) -> str:
+    """Efecto de la posición en todos los compósitos, también en los que el kriging no alcanza."""
+    near, far = position_gain(metrics)
+    start = "Agregar la posición"
+    if (metrics["model"] == "kriging").any():
+        start = (
+            "La tabla deja fuera los compósitos que el kriging no alcanza, los más lejanos. Con "
+            "todos, agregar la posición"
+        )
+    text = f"{start} cambia el R² en {near:+.2f} al azar y en {far:+.2f} con bloques"
+    if near >= config.grade.noticeable_gain > far:
+        return f"{text}: la mejora que se ve al azar desaparece fuera del bloque."
+    return f"{text}."
+
+
+def far_note(metrics: pd.DataFrame, predictions: pd.DataFrame, block_m: float) -> str:
+    """Qué tan lejos queda la prueba con bloques y qué pasa más allá.
+
+    Args:
+        metrics: tabla `ml_grade_metrics`.
+        predictions: tabla `ml_grade_predictions`.
+        block_m: lado del bloque (m).
+
+    Returns:
+        Texto para el reporte y la web.
+    """
+    median = float(predictions["distance_m"].median())
+    text = (
+        f"Los bloques son vecinos: la mitad de los compósitos tiene un dato de entrenamiento a "
+        f"menos de {median:.0f} m."
+    )
+    row = metrics[(metrics["domain"] == FAR) & (metrics["model"] == "geochem")]
+    if row.empty or not (row["n"] > 1).all():
+        return text
+    mean = row[["n", "r2", "bias", "auc"]].astype(np.float64).mean()
+    return (
+        f"{text} En los que quedan a más de {block_m:g} m ({_n(mean['n'])} en promedio), el ML con "
+        f"geoquímica tiene R² {_n(mean['r2'], 2)}, sesgo {_percent(mean['bias'])} y AUC "
+        f"{_n(mean['auc'], 2)}. El AUC mide si ordena bien las leyes; el R² y el sesgo, si acierta "
+        "su valor."
+    )
+
+
+def bias_note(metrics: pd.DataFrame) -> str:
+    """Sesgo del ML con geoquímica, total y por dominio, con bloques.
+
+    Args:
+        metrics: tabla `ml_grade_metrics`.
+
+    Returns:
+        Texto para el reporte y la web.
+    """
+    row = metrics[(metrics["scheme"] == OFFICIAL_SCHEME) & (metrics["model"] == "geochem")]
+    bias = row.groupby("domain")["bias"].mean()
+    total = float(bias.loc[EVERYWHERE])
+    places = bias.drop([ALL_DOMAINS, EVERYWHERE, FAR], errors="ignore")
+    return (
+        f"El ML con geoquímica {'subestima' if total < 0 else 'sobrestima'} la ley media en "
+        f"{100 * abs(total):.0f} %, y por dominio el sesgo va de {_percent(places.min())} a "
+        f"{_percent(places.max())}: antes de completar Au faltante hay que corregirlo por dominio."
+    )
+
+
+def _domain_grade_rows(metrics: pd.DataFrame) -> list[list[str]]:
+    """R² y sesgo del ML con geoquímica por dominio, con bloques, junto al R² del kriging."""
+    official = metrics[metrics["scheme"] == OFFICIAL_SCHEME]
+    mean = official.groupby(["domain", "model"])[["n", "r2", "bias"]].mean()
+    places = [d for d in official["domain"].unique() if d not in (ALL_DOMAINS, EVERYWHERE, FAR)]
+    r2 = mean["r2"].to_dict()
+    return [
+        [
+            str(d),
+            _n(float(mean["n"].to_dict()[(d, "geochem")])),
+            _n(float(r2[(d, "geochem")]), 2),
+            _percent(float(mean["bias"].to_dict()[(d, "geochem")])),
+            _n(float(r2.get((d, "kriging"), np.nan)), 2),
+        ]
+        for d in places
+    ]
+
+
+def _missing_variograms(metrics: pd.DataFrame, intervals: pd.DataFrame) -> list[str]:
+    """Aviso de los dominios que la comparación deja fuera por no tener variograma."""
+    kriged = metrics[metrics["model"] == "kriging"]
+    missing = sorted(set(intervals["domain"]) - {ALL_DOMAINS} - set(kriged["domain"]))
+    if kriged.empty or not missing:
+        return []
+    return [f"Sin variograma o sin vecinos, fuera de la comparación: {', '.join(missing)}."]
+
+
+def _grade_sections(result: MlResult, config: MlConfig, cutoff: float) -> list[str]:
+    metrics = result.grade_metrics
+    r2, least, most = (total_metric(metrics, "r2", how) for how in ("mean", "min", "max"))
+    counts = total_metric(metrics, "n").iloc[0]
+    labels = [SCHEME_LABELS[str(s)] for s in r2.columns]
+    r2_rows = [
+        [
+            MODELS[str(m)],
+            *(
+                f"{_n(mean, 2)} ({_n(low, 2)} a {_n(high, 2)})"
+                for mean, low, high in zip(r2.loc[m], least.loc[m], most.loc[m], strict=True)
+            ),
+        ]
+        for m in r2.index
+    ]
+    r2_rows.append(["Compósitos comparados", *(_n(float(v)) for v in counts)])
+    bias, rmse, ranks, auc = (
+        total_metric(metrics, m)[OFFICIAL_SCHEME].astype(np.float64)
+        for m in ("bias", "rmse", "spearman", "auc")
+    )
+    detail = [
+        [MODELS[str(m)], _percent(bias[m]), _n(rmse[m]), _n(ranks[m], 2), _n(auc[m], 2)]
+        for m in bias.index
+    ]
+    ranges = [
+        [
+            str(r["domain"]),
+            f"{100 * float(r['raw_coverage']):.0f} %",
+            f"{100 * float(r['coverage']):.0f} %",
+            _n(float(r["median_ratio"])),
+        ]
+        for r in result.grade_intervals.to_dict("records")
+    ]
+    importance = [
+        [FEATURE_LABELS.get(str(name), str(name)), f"× {value:.2f}"]
+        for name, value in shap_importance(result.grade_shap).items()
+    ]
+    return [
+        "## 1. Ley de Au desde la geoquímica",
+        "Varianza explicada (R²; 1 es perfecto, 0 no mejora a la media) según qué se deja fuera al "
+        "validar. Todos los modelos usan los mismos grupos y se comparan en los mismos compósitos. "
+        f"Media de {config.cv.repeats} repartos de los grupos y, entre paréntesis, el rango.",
+        markdown_table(["Modelo", *labels], r2_rows),
+        'La columna "Al azar" está inflada: la muestra vecina, casi idéntica, queda en el '
+        "entrenamiento. Solo sirve para ver el tamaño del engaño. La cifra que se informa es la de "
+        f"bloques de {config.cv.block_m:g} m.",
+        *_missing_variograms(metrics, result.grade_intervals),
+        _position_note(metrics, config),
+        far_note(metrics, result.grade_predictions, config.cv.block_m),
+        f"Detalle con bloques (error en ppb; AUC para la ley de corte de {cutoff / 1000:g} g/t):",
+        markdown_table(["Modelo", "Sesgo", "RMSE (ppb)", "Rangos (ρ)", "AUC"], detail),
+        bias_note(metrics),
+        "Por dominio, con bloques. Un R² negativo es peor que usar la media del dominio:",
+        markdown_table(
+            ["Dominio", "Compósitos", "R² ML", "Sesgo ML", "R² kriging"],
+            _domain_grade_rows(metrics),
+        ),
+        "El ML y el kriging no hacen lo mismo. El ML necesita el ensayo de Ag, As, Cu y Zn de la "
+        "misma muestra: sirve para completar Au faltante o revisar ensayos. El kriging estima "
+        "donde no hay muestra, y por eso sigue siendo el que llena el modelo de bloques.",
+        "### Rango P10–P90",
+        f"Debe contener el {100 * config.grade.coverage:.0f} % de los valores. La última columna "
+        "es cuántas veces es P90 el valor de P10.",
+        markdown_table(["Dominio", "Sin corregir", "Corregido", "P90 / P10"], ranges),
+        "### Qué variables pesan",
+        "Factor medio por el que cada variable sube o baja la ley predicha (SHAP).",
+        markdown_table(["Variable", "Factor"], importance),
+    ]
+
+
+def _domain_sections(result: MlResult, config: MlConfig) -> list[str]:
+    metrics = [
+        [
+            SCHEME_LABELS[str(r["scheme"])],
+            _n(float(r["accuracy"]), 2),
+            _n(float(r["balanced_accuracy"]), 2),
+            _n(float(r["macro_f1"]), 2),
+        ]
+        for r in result.domain_metrics.to_dict("records")
+    ]
+    wide = result.domain_confusion.pivot(index="logged", columns="predicted", values="share")
+    confusion = [[str(a), *(f"{100 * v:.0f} %" for v in row)] for a, row in wide.iterrows()]
+    review = result.domain_review
+    c = config.domain
+    lines = [
+        "## 2. Dominio desde la geoquímica",
+        markdown_table(["Se deja fuera", "Aciertos", "Aciertos por clase", "F1"], metrics),
+        "Qué predice el modelo (columnas) para cada dominio logueado (filas), con bloques:",
+        markdown_table(["Logueado", *map(str, wide.columns)], confusion),
+        "### Tramos para revisar",
+        f"Tramos de {c.min_run_m:g} m o más donde la geoquímica da menos de "
+        f"{100 * c.max_logged_probability:.0f} % al dominio logueado y más de "
+        f"{100 * c.min_other_probability:.0f} % a otro. No prueban un error: indican dónde mirar "
+        "primero.",
+    ]
+    if review.empty:
+        return [*lines, "No hay tramos que cumplan esas condiciones."]
+    suspect = review[review["suspect_collar"]]
+    rows = [
+        [
+            str(r["hole_id"]),
+            f"{float(r['depth_from']):.1f}–{float(r['depth_to']):.1f}",
+            str(r["logged"]),
+            str(r["predicted"]),
+            _n(float(str(r["probability"])), 2),
+            "sí" if r["suspect_collar"] else "no",
+        ]
+        for r in review.head(20).to_dict("records")
+    ]
+    return [
+        *lines,
+        f"Son {len(review)} tramos y {_n(float(review['length_m'].sum()))} m. De ellos, "
+        f"{len(suspect)} tramos y {_n(float(suspect['length_m'].sum()))} m están en sondajes con "
+        "coordenadas sospechosas (Q12), aunque el modelo no usa coordenadas. Los más largos:",
+        markdown_table(
+            ["Sondaje", "Tramo (m)", "Logueado", "Geoquímica", "Prob.", "Collar sospechoso"], rows
+        ),
+    ]
+
+
+def _anomaly_sections(result: MlResult, config: MlConfig) -> list[str]:
+    c = config.anomaly
+    recall = result.anomaly_detection.pivot(index="error", columns="method", values="recall")
+    rows = [
+        [label, *(f"{100 * float(recall[m][kind]):.0f} %" for m in METHODS)]
+        for kind, label in ERROR_KINDS.items()
+    ]
+    top = [
+        [
+            str(r["hole_id"]),
+            f"{float(r['depth_from']):.1f}",
+            str(r["domain"]),
+            str(r["element"]).split("_")[0].capitalize(),
+            f"× {_n(float(r['times_neighbors']), 2)}",
+        ]
+        for r in result.anomalies.head(15).to_dict("records")
+    ]
+    return [
+        "## 3. Ensayos anómalos",
+        f"Cada muestra se compara con las {2 * c.neighbors} más cercanas de su sondaje. Para saber "
+        f"si sirve, se altera el {100 * c.injected_share:g} % de las muestras y se mira cuántas "
+        f"caen en el {100 * c.review_share:g} % que se alcanza a revisar (media de "
+        f"{c.repeats} sorteos). Al azar caería el {100 * c.review_share:g} %.",
+        markdown_table(["Error inyectado", *METHODS.values()], rows),
+        f"Las {len(result.anomalies)} muestras más raras están en `ml_anomalies`. Las primeras, "
+        "con el elemento que más se aparta y cuántas veces es el valor de sus vecinas:",
+        markdown_table(["Sondaje", "Desde (m)", "Dominio", "Elemento", "Frente a vecinas"], top),
+        "Un valor 0 cuenta como "
+        f"{config.log_floor:g}: de ahí vienen las razones de miles, sobre todo en Ag.",
+        "La lista junta los primeros de ambos métodos: cada uno ve errores que el otro no.",
+        "Una muestra rara no es un error: también puede ser una veta angosta de alta ley.",
+    ]
+
+
+def build_ml_report(result: MlResult, config: MlConfig, cutoff: float) -> str:
+    """Texto de `reports/ml.md` (puro y determinista, sin fecha de ejecución).
+
+    Args:
+        result: tablas de los tres casos.
+        config: `configs/ml.yaml`.
+        cutoff: ley de corte (ppb).
+
+    Returns:
+        Markdown del reporte.
+    """
+    head = ["# Casos de machine learning", f"> {DISCLAIMER}."]
+    few = "No hay suficientes grupos espaciales para validar los modelos de ley y de dominio."
+    supervised = (
+        [few]
+        if result.grade_metrics.empty
+        else [*_grade_sections(result, config, cutoff), *_domain_sections(result, config)]
+    )
+    anomalies = (
+        ["No hay suficientes ensayos para buscar anomalías."]
+        if result.anomaly_detection.empty
+        else _anomaly_sections(result, config)
+    )
+    limits = [
+        "## Límites",
+        "- Los modelos no tienen búsqueda de hiperparámetros.\n"
+        "- El tope de leyes y los variogramas se ajustaron con todos los datos, así que el error "
+        "real es algo mayor, también para el kriging.\n"
+        "- Un modelo entrenado en este depósito no sirve en otro sin validarlo de nuevo.",
+    ]
+    return "\n\n".join([*head, *supervised, *anomalies, *limits]) + "\n"
+
+
+def write_ml(root: Path) -> MlResult:
+    """Lee las entradas, corre los tres casos y escribe tablas y reporte.
+
+    Args:
+        root: raíz del repositorio.
+
+    Returns:
+        Tablas de los tres casos.
+
+    Raises:
+        FileNotFoundError: si falta alguna tabla de entrada.
+    """
+    configs = root / "configs"
+    project = load_project_config(configs / "project.yaml")
+    composites = load_composites_config(configs / "composites.yaml")
+    config = load_ml_config(configs / "ml.yaml")
+    cutoff = 1000 * load_contrast_config(configs / "contrast.yaml").cutoff_gpt
+    gold = project.paths.resolve("gold", root)
+    name = composites.table_name(composites.default_length_m)
+    sources = {
+        "make composites": gold / f"{name}.parquet",
+        "make viewer": gold / "intervals_merged.parquet",
+        "make variography": gold / "variogram_models.parquet",
+        "make silver": project.paths.resolve("silver", root) / "collar.parquet",
+    }
+    for command, path in sources.items():
+        if not path.is_file():
+            raise FileNotFoundError(f"falta {path}: corre antes `{command}`")
+    collars = pd.read_parquet(sources["make silver"], columns=["hole_id", "coord_quality"])
+    suspect = set(collars.loc[collars["coord_quality"] == "suspect", "hole_id"].astype(str))
+    result = build_ml(
+        pd.read_parquet(sources["make composites"]),
+        pd.read_parquet(sources["make viewer"]),
+        domain_models(pd.read_parquet(sources["make variography"]), config.grade.target),
+        config,
+        load_kriging_config(configs / "kriging.yaml").search,
+        cutoff,
+        project.seed,
+        suspect,
+    )
+    for table, frame in zip(TABLES, result_frames(result), strict=True):
+        write_parquet_atomic(frame, gold / f"{table}.parquet")
+    reports = project.paths.resolve("reports", root)
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / REPORT_NAME).write_text(
+        build_ml_report(result, config, cutoff), encoding="utf-8", newline="\n"
+    )
+    return result
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Punto de entrada de la línea de comandos (`make ml`).
+
+    Args:
+        argv: argumentos (sin el nombre del programa); `None` usa `sys.argv`.
+
+    Returns:
+        Código de salida: 0 si se escribió, 1 si falta una entrada.
+    """
+    parser = argparse.ArgumentParser(
+        prog="python -m minetwin.ml.ml_io",
+        description="Casos de machine learning → ml_* + reports/ml.md.",
+    )
+    parser.add_argument("--root", type=Path, default=None, help="raíz del repositorio")
+    args = parser.parse_args(argv)
+    root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
+    try:
+        result = write_ml(root)
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"ml: {len(result.grade_predictions)} compósitos validados, "
+        f"{len(result.domain_review)} tramos y {len(result.anomalies)} ensayos para revisar; "
+        f"reporte en reports/{REPORT_NAME}"
+    )
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

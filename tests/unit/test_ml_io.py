@@ -1,0 +1,307 @@
+"""Tests de los tres casos de ML de punta a punta, con datos sintéticos."""
+
+import dataclasses
+import functools
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from minetwin.config import (
+    MlConfig,
+    SearchConfig,
+    load_kriging_config,
+    load_ml_config,
+    load_project_config,
+)
+from minetwin.geostats.variography import Structure, VariogramModel
+from minetwin.ml.domains import run_domain_case
+from minetwin.ml.evaluate import regression_metrics
+from minetwin.ml.grade import GradeCase, run_grade_case
+from minetwin.ml.ml_io import TABLES, MlResult, build_ml, build_ml_report, main, result_frames
+from minetwin.ml.spatial_cv import cv_folds, spatial_groups
+from tests.fixtures.ml_data import ml_composites, ml_intervals
+
+ROOT = Path(__file__).parents[2]
+SEARCH: SearchConfig = load_kriging_config(ROOT / "configs" / "kriging.yaml").search
+
+
+def config() -> MlConfig:
+    """`configs/ml.yaml` con modelos chicos."""
+    base = load_ml_config(ROOT / "configs" / "ml.yaml")
+    return base.model_copy(
+        update={
+            "cv": base.cv.model_copy(update={"folds": 4, "repeats": 2}),
+            "model": base.model.model_copy(
+                update={"trees": 40, "learning_rate": 0.2, "min_leaf_samples": 10, "threads": 1}
+            ),
+            "grade": base.grade.model_copy(update={"shap_samples": 50}),
+            "anomaly": base.anomaly.model_copy(update={"trees": 20}),
+        }
+    )
+
+
+def models() -> dict[str, VariogramModel]:
+    structure = Structure(2e4, 60.0, 60.0, 60.0)
+    return {d: VariogramModel(nugget=1e4, structures=(structure,)) for d in ("BX", "MB", "SK")}
+
+
+def swapped() -> pd.DataFrame:
+    """Un tramo de 20 m de brecha logueado como mármol."""
+    data = ml_composites()
+    wrong = (data["hole_id"] == "H05A") & data["depth_from"].between(20, 38)
+    source = data[(data["hole_id"] == "H05B") & (data["domain"] == "SK")]
+    columns = ["cu_ppm_cap", "zn_ppm_cap", "as_ppm_cap", "au_ppb_cap"]
+    data.loc[wrong, columns] = source[columns].to_numpy()
+    return data
+
+
+@functools.cache
+def result() -> MlResult:
+    data = swapped()
+    return build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, {"H05A"})
+
+
+def _metric(model: str, scheme: str, column: str = "r2", domain: str = "TOTAL") -> float:
+    m = result().grade_metrics
+    row = m[(m["model"] == model) & (m["scheme"] == scheme) & (m["domain"] == domain)]
+    assert row["repeat"].tolist() == [0, 1]
+    return float(row[column].mean())
+
+
+def test_gold_is_predicted_from_arsenic_far_from_the_data() -> None:
+    assert _metric("geochem", "block") > 0.6
+    assert _metric("geochem", "block") > _metric("domain_mean", "block") + 0.3
+
+
+def test_every_model_is_compared_on_the_same_composites() -> None:
+    m = result().grade_metrics
+    assert (m.groupby(["repeat", "scheme", "domain"])["n"].nunique() == 1).all()
+    assert set(m["model"]) == {"kriging", "domain_mean", "geochem", "geochem_position"}
+
+
+def test_the_published_prediction_is_the_one_of_the_block_scheme() -> None:
+    p, m = result().grade_predictions, result().grade_metrics
+    row = m[(m["model"] == "geochem") & (m["domain"] == "TODOS") & (m["repeat"] == 0)]
+    row = row.set_index("scheme")
+    again = regression_metrics(p["true"].to_numpy(), p["estimate"].to_numpy(), 500.0)
+    for name in ("r2", "bias", "auc"):
+        assert again[name] == pytest.approx(float(row[name]["block"]))
+    assert again["r2"] != pytest.approx(float(row["r2"]["random"]))
+
+
+def _folds(seed: int) -> dict[str, np.ndarray]:
+    c = config().cv
+    return cv_folds(spatial_groups(swapped(), c), c, seed)
+
+
+def _grade(data: pd.DataFrame, folds: dict[str, np.ndarray]) -> GradeCase:
+    return run_grade_case(data, ml_intervals(swapped()), [folds], {}, config(), SEARCH, 500.0, 1)
+
+
+def test_what_is_published_depends_only_on_the_block_folds() -> None:
+    one, other = _folds(1), _folds(2)
+    mixed = {**other, "block": one["block"]}
+    p1, p2 = (_grade(swapped(), f).predictions for f in (one, mixed))
+    pd.testing.assert_frame_equal(p1, p2)
+    d1, d2 = (run_domain_case(swapped(), f, config(), set(), 1) for f in (one, mixed))
+    pd.testing.assert_frame_equal(d1.confusion, d2.confusion)
+    pd.testing.assert_frame_equal(d1.review, d2.review)
+    changed = {**one, "block": other["block"]}
+    assert not _grade(swapped(), changed).predictions["p90"].equals(p1["p90"])
+
+
+def test_the_geochemical_model_does_not_know_where_it_is() -> None:
+    data = swapped()
+    moved = data.copy()
+    order = np.random.default_rng(0).permutation(len(data))
+    for name in ("x_mid", "y_mid", "z_mid"):
+        moved[name] = data[name].to_numpy()[order]
+    one, two = (_grade(d, _folds(1)) for d in (data, moved))
+    columns = ["estimate", "p10", "p50", "p90"]
+    pd.testing.assert_frame_equal(one.predictions[columns], two.predictions[columns])
+
+
+def test_shap_explains_the_whole_prediction() -> None:
+    data = swapped()
+    every = config().grade.model_copy(update={"shap_samples": len(data)})
+    c = config().model_copy(update={"grade": every})
+    case = run_grade_case(data, ml_intervals(data), [_folds(1)], {}, c, SEARCH, 500.0, 1)
+    total = case.shap.groupby("sample")["contribution"].sum().to_numpy()
+    slope = np.polyfit(total, np.log(case.predictions["estimate"].to_numpy()), 1)[0]
+    assert slope == pytest.approx(1.0, abs=0.15)
+
+
+def test_unclassified_and_not_estimable_composites_stay_out() -> None:
+    data = swapped()
+    extra = data.head(60).assign(hole_id="X1", au_ppb_cap=1e6)
+    extra.loc[extra.index[:30], "domain"] = "NR"
+    extra.loc[extra.index[30:], "estimable"] = False
+    both = pd.concat([data, extra], ignore_index=True)
+    out = build_ml(both, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, {"H05A"})
+    pd.testing.assert_frame_equal(out.grade_metrics, result().grade_metrics)
+
+
+def test_far_composites_are_measured_apart() -> None:
+    m = result().grade_metrics
+    far = m[m["domain"] == "LEJOS"]
+    assert set(far["scheme"]) == {"block"}
+    p = result().grade_predictions
+    expected = (p["distance_m"] > config().cv.block_m).sum()
+    assert (far.loc[far["repeat"] == 0, "n"] == expected).all()
+    assert expected > 0
+
+
+def test_models_that_reach_everything_are_also_measured_everywhere() -> None:
+    m = result().grade_metrics
+    everywhere = m[(m["domain"] == "TODOS") & (m["scheme"] == "block")]
+    assert set(everywhere["model"]) == {"domain_mean", "geochem", "geochem_position"}
+    assert (everywhere["n"] == len(ml_composites())).all()
+
+
+def test_the_number_of_workers_does_not_change_the_result() -> None:
+    data = swapped()
+    model = config().model.model_copy(update={"workers": 1})
+    one = config().model_copy(update={"model": model})
+    again = build_ml(data, ml_intervals(data), models(), one, SEARCH, 500.0, 1, {"H05A"})
+    pd.testing.assert_frame_equal(result().grade_metrics, again.grade_metrics)
+
+
+def test_intervals_are_ordered_and_reach_the_coverage() -> None:
+    p = result().grade_predictions
+    assert (p["p10"] <= p["p50"]).all()
+    assert (p["p50"] <= p["p90"]).all()
+    assert p["true"].between(p["p10"], p["p90"]).mean() == pytest.approx(0.8, abs=0.06)
+    assert (p["p10"] > 0).all()
+
+
+def test_shap_ranks_arsenic_first() -> None:
+    shap = result().grade_shap
+    importance = shap.groupby("feature")["contribution"].apply(lambda s: s.abs().mean())
+    assert importance.idxmax() == "as_ppm_cap"
+    assert shap["sample"].nunique() == 50
+
+
+def test_domains_are_recognised_and_the_swap_is_reported() -> None:
+    m = result().domain_metrics.set_index("scheme")
+    assert float(m["balanced_accuracy"]["block"]) > 0.9
+    review = result().domain_review
+    assert len(review) == 1
+    row = review.iloc[0]
+    assert (row["hole_id"], row["logged"], row["predicted"]) == ("H05A", "MB", "SK")
+    assert row["depth_to"] - row["depth_from"] == 20.0
+    assert row["suspect_collar"]
+
+
+def test_confusion_counts_every_composite() -> None:
+    assert result().domain_confusion["n"].sum() == len(ml_composites())
+
+
+def test_anomalies_are_the_share_to_review() -> None:
+    anomalies = result().anomalies
+    assert len(anomalies) == round(0.02 * 2 * len(ml_composites()))
+    assert anomalies["score"].is_monotonic_decreasing
+    assert anomalies["element"].isin(config().anomaly.elements).all()
+
+
+def test_the_result_is_reproducible() -> None:
+    data = swapped()
+    again = build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, {"H05A"})
+    for one, two in zip(result_frames(result()), result_frames(again), strict=True):
+        pd.testing.assert_frame_equal(one, two)
+
+
+def test_too_few_groups_leave_empty_tables() -> None:
+    data = ml_composites(pads=1)
+    out = build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, set())
+    assert all(frame.empty and len(frame.columns) for frame in result_frames(out)[:-2])
+    assert "No hay suficientes" in build_ml_report(out, config(), 500.0)
+
+
+def test_report_puts_the_spatial_figure_next_to_the_random_one() -> None:
+    text = build_ml_report(result(), config(), 500.0)
+    assert "no es un reporte conforme" in text
+    for part in ("Al azar", "Bloque", "Kriging", "As", "H05A", "coordenadas sospechosas"):
+        assert part in text
+    assert "nan" not in text
+    assert "a más de 200 m" in text
+    assert "subestima" in text or "sobrestima" in text
+
+
+def test_report_names_the_domains_without_kriging() -> None:
+    data = swapped()
+    some = {d: m for d, m in models().items() if d != "SK"}
+    out = build_ml(data, ml_intervals(data), some, config(), SEARCH, 500.0, 1, set())
+    assert "Sin variograma" in build_ml_report(out, config(), 500.0)
+    none = build_ml(data, ml_intervals(data), {}, config(), SEARCH, 500.0, 1, set())
+    assert "que el kriging no alcanza" not in build_ml_report(none, config(), 500.0)
+    assert "Sin variograma" not in build_ml_report(result(), config(), 500.0)
+
+
+@pytest.mark.parametrize(
+    ("near", "far", "gone"), [(0.1, 0.0, True), (0.1, 0.05, False), (0.01, 0.0, False)]
+)
+def test_report_says_when_the_gain_from_position_disappears_far_away(
+    near: float, far: float, gone: bool
+) -> None:
+    metrics = result().grade_metrics.copy()
+    metrics["r2"] = 0.5
+    position = metrics["model"] == "geochem_position"
+    metrics.loc[position, "r2"] = 0.5 + far
+    metrics.loc[position & (metrics["scheme"] == "random"), "r2"] = 0.5 + near
+    changed = dataclasses.replace(result(), grade_metrics=metrics)
+    assert ("desaparece" in build_ml_report(changed, config(), 500.0)) == gone
+
+
+def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    shutil.copytree(ROOT / "configs", tmp_path / "configs")
+    (tmp_path / "pyproject.toml").touch()
+    assert main(["--root", str(tmp_path)]) == 1
+    assert "make composites" in capsys.readouterr().err
+    text = (tmp_path / "configs" / "ml.yaml").read_text(encoding="utf-8")
+    text = text.replace("trees: 300", "trees: 40").replace("folds: 10", "folds: 3")
+    text = text.replace("repeats: 5", "repeats: 1").replace("rate: 0.05", "rate: 0.2")
+    text = text.replace("min_leaf_samples: 50", "min_leaf_samples: 10")
+    (tmp_path / "configs" / "ml.yaml").write_text(text, encoding="utf-8")
+    gold, silver = tmp_path / "data" / "03_gold", tmp_path / "data" / "02_silver"
+    gold.mkdir(parents=True)
+    silver.mkdir(parents=True)
+    data = ml_composites(pads=6)
+    wrong = (data["hole_id"] == "H00A") & data["depth_from"].between(20, 38)
+    skarn = data[(data["hole_id"] == "H00B") & (data["domain"] == "SK")]
+    columns = ["cu_ppm_cap", "zn_ppm_cap", "as_ppm_cap", "au_ppb_cap"]
+    data.loc[wrong, columns] = skarn[columns].to_numpy()
+    data.to_parquet(gold / "composites_2m.parquet")
+    ml_intervals(data).to_parquet(gold / "intervals_merged.parquet")
+    pd.DataFrame({"domain": [], "variable": [], "model_json": []}).to_parquet(
+        gold / "variogram_models.parquet"
+    )
+    pd.DataFrame({"hole_id": ["H00A"], "coord_quality": ["suspect"]}).to_parquet(
+        silver / "collar.parquet"
+    )
+    assert main(["--root", str(tmp_path)]) == 0
+    assert all((gold / f"{name}.parquet").is_file() for name in TABLES)
+    metrics = pd.read_parquet(gold / "ml_grade_metrics.parquet")
+    assert "kriging" not in set(metrics["model"])  # sin variogramas no hay con qué comparar
+    assert np.isfinite(metrics["rmse"]).all()
+    here = load_ml_config(tmp_path / "configs" / "ml.yaml")
+    seed = load_project_config(tmp_path / "configs" / "project.yaml").seed
+    direct = build_ml(data, ml_intervals(data), {}, here, SEARCH, 500.0, seed, {"H00A"})
+    pd.testing.assert_frame_equal(metrics, direct.grade_metrics)
+    review = pd.read_parquet(gold / "ml_domain_review.parquet")
+    assert review["suspect_collar"].tolist() == (review["hole_id"] == "H00A").tolist()
+    assert review["suspect_collar"].any()
+    assert (tmp_path / "reports" / "ml.md").is_file()
+
+
+def test_report_without_far_composites_nor_runs_to_review() -> None:
+    base = result()
+    metrics = base.grade_metrics[base.grade_metrics["domain"] != "LEJOS"]
+    near = dataclasses.replace(
+        base, grade_metrics=metrics, domain_review=base.domain_review.iloc[0:0]
+    )
+    text = build_ml_report(near, config(), 500.0)
+    assert "a más de 200 m" not in text
+    assert "No hay tramos que cumplan" in text
