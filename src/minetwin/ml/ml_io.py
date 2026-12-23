@@ -126,6 +126,34 @@ def result_frames(result: MlResult) -> tuple[pd.DataFrame, ...]:
     )
 
 
+@dataclass(frozen=True)
+class MlInputs:
+    """Entradas de los tres casos.
+
+    Attributes:
+        composites: compósitos del largo principal.
+        intervals: gold `intervals_merged`.
+        models: variograma del Au por dominio.
+        config: `configs/ml.yaml`.
+        cutoff: ley de corte (ppb).
+        seed: semilla global.
+    """
+
+    composites: pd.DataFrame
+    intervals: pd.DataFrame
+    models: Mapping[str, VariogramModel]
+    config: MlConfig
+    cutoff: float
+    seed: int
+
+
+def usable_composites(composites: pd.DataFrame, target: str) -> pd.DataFrame:
+    """Compósitos con que se entrenan los modelos: estimables, con Au > 0 y dominio conocido."""
+    usable = composites["estimable"] & (composites[target] > 0)
+    usable &= composites["domain"] != UNCLASSIFIED
+    return composites[usable].reset_index(drop=True)
+
+
 def _empty(*columns: Sequence[str]) -> list[pd.DataFrame]:
     return [pd.DataFrame(columns=list(names)) for names in columns]
 
@@ -153,10 +181,7 @@ def build_ml(
     Returns:
         Tablas de los tres casos.
     """
-    target = config.grade.target
-    usable = composites["estimable"] & (composites[target] > 0)
-    usable &= composites["domain"] != UNCLASSIFIED
-    data = composites[usable].reset_index(drop=True)
+    data = usable_composites(composites, config.grade.target)
     grade = GradeCase(*_empty(METRIC_COLUMNS, PREDICTION_COLUMNS, INTERVAL_COLUMNS, SHAP_COLUMNS))
     domains = DomainCase(*_empty(DOMAIN_METRIC_COLUMNS, CONFUSION_COLUMNS, REVIEW_COLUMNS))
     groups = spatial_groups(data, config.cv) if len(data) else {}
@@ -541,14 +566,20 @@ def build_ml_report(result: MlResult, config: MlConfig, cutoff: float) -> str:
     return "\n\n".join([*head, *supervised, *anomalies, *limits]) + "\n"
 
 
-def write_ml(root: Path) -> MlResult:
-    """Lee las entradas, corre los tres casos y escribe tablas y reporte.
+def report_path(root: Path) -> Path:
+    """Ruta de `reports/ml.md`."""
+    project = load_project_config(root / "configs" / "project.yaml")
+    return project.paths.resolve("reports", root) / REPORT_NAME
+
+
+def read_inputs(root: Path) -> MlInputs:
+    """Lee la configuración y las tablas de entrada.
 
     Args:
         root: raíz del repositorio.
 
     Returns:
-        Tablas de los tres casos.
+        Entradas de los tres casos.
 
     Raises:
         FileNotFoundError: si falta alguna tabla de entrada.
@@ -568,23 +599,59 @@ def write_ml(root: Path) -> MlResult:
     for command, path in sources.items():
         if not path.is_file():
             raise FileNotFoundError(f"falta {path}: corre antes `{command}`")
-    result = build_ml(
+    return MlInputs(
         pd.read_parquet(sources["make composites"]),
         pd.read_parquet(sources["make viewer"]),
         domain_models(pd.read_parquet(sources["make variography"]), config.grade.target),
         config,
-        load_kriging_config(configs / "kriging.yaml").search,
         cutoff,
         project.seed,
     )
+
+
+def write_result(root: Path, inputs: MlInputs) -> MlResult:
+    """Corre los tres casos y escribe tablas y reporte.
+
+    Args:
+        root: raíz del repositorio.
+        inputs: salida de `read_inputs`.
+
+    Returns:
+        Tablas de los tres casos.
+    """
+    result = build_ml(
+        inputs.composites,
+        inputs.intervals,
+        inputs.models,
+        inputs.config,
+        load_kriging_config(root / "configs" / "kriging.yaml").search,
+        inputs.cutoff,
+        inputs.seed,
+    )
+    gold = load_project_config(root / "configs" / "project.yaml").paths.resolve("gold", root)
     for table, frame in zip(TABLES, result_frames(result), strict=True):
         write_parquet_atomic(frame, gold / f"{table}.parquet")
-    reports = project.paths.resolve("reports", root)
-    reports.mkdir(parents=True, exist_ok=True)
-    (reports / REPORT_NAME).write_text(
-        build_ml_report(result, config, cutoff), encoding="utf-8", newline="\n"
+    report = report_path(root)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(
+        build_ml_report(result, inputs.config, inputs.cutoff), encoding="utf-8", newline="\n"
     )
     return result
+
+
+def write_ml(root: Path) -> MlResult:
+    """Lee las entradas, corre los tres casos y escribe tablas y reporte.
+
+    Args:
+        root: raíz del repositorio.
+
+    Returns:
+        Tablas de los tres casos.
+
+    Raises:
+        FileNotFoundError: si falta alguna tabla de entrada.
+    """
+    return write_result(root, read_inputs(root))
 
 
 def main(argv: Sequence[str] | None = None) -> int:

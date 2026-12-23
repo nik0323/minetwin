@@ -1467,6 +1467,22 @@ class AnomalyConfig(_FrozenModel):
         return self
 
 
+class RegistryConfig(_FrozenModel):
+    """Registro de experimentos y modelo que sirve la API (tarea 7.2, ADR-034).
+
+    Attributes:
+        experiment: nombre del experimento en MLflow.
+        model: nombre del modelo registrado.
+        alias: alias de la versión que sirve la API.
+        refresh_s: cada cuánto la API revisa si cambió la versión (s).
+    """
+
+    experiment: str = Field(min_length=1)
+    model: str = Field(min_length=1)
+    alias: str = Field(min_length=1)
+    refresh_s: float = Field(ge=0)
+
+
 class MlConfig(_FrozenModel):
     """Casos de machine learning (`configs/ml.yaml`, tarea 7.1, ADR-012 y ADR-032).
 
@@ -1477,6 +1493,7 @@ class MlConfig(_FrozenModel):
         grade: caso 1, ley de Au.
         domain: caso 2, dominio.
         anomaly: caso 3, ensayos anómalos.
+        registry: registro en MLflow y modelo que sirve la API.
     """
 
     log_floor: float = Field(gt=0)
@@ -1485,6 +1502,7 @@ class MlConfig(_FrozenModel):
     grade: GradeModelConfig
     domain: DomainModelConfig
     anomaly: AnomalyConfig
+    registry: RegistryConfig
 
 
 def load_project_config(path: Path) -> ProjectConfig:
