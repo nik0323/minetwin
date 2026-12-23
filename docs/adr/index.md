@@ -34,3 +34,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 027 | [Sólidos de dominio con RBF de distancia con signo, scipy + scikit-image y VTK propio](027-solidos-implicitos-vtk-propio.md) | aceptado |
 | 028 | [Realizaciones SGS en Zarr con dimensiones (bloque, realización)](028-zarr-bloque-realizacion.md) | aceptado |
 | 029 | [Pseudoflow propio en numba para el límite del rajo](029-pseudoflow-propio.md) | aceptado |
+| 030 | [Plan minero por búsqueda entre fases y simulación anual](030-plan-por-busqueda-de-fases.md) | aceptado |
