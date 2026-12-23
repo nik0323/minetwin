@@ -196,8 +196,62 @@ def _main_html(app: AppTest) -> str:
     return " ".join(str(el.proto.body) for el in app.main.get("html"))
 
 
+def _viewer() -> AppTest:
+    """Página del visor 3D, ya dibujada."""
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    return app.switch_page("views/visor.py").run()
+
+
+def _overview() -> AppTest:
+    """Página de entrada, ya dibujada."""
+    return AppTest.from_file(str(APP), default_timeout=60).run()
+
+
+def test_overview_is_the_landing_page(project: Path) -> None:
+    app = _overview()
+    assert not app.exception
+    assert app.title[0].value == "Resumen del proyecto"
+    assert DISCLAIMER in app.warning[0].value
+    assert DISCLAIMER in _main_html(app)
+    assert len(app.get("plotly_chart")) == 4
+    assert len(app.get("page_link")) == 4
+    assert "de VAN, P50" in _main_html(app)
+    assert "USD/oz" in _main_html(app)
+    assert not app.info
+
+
+@pytest.mark.parametrize(
+    ("table", "command", "charts"),
+    [
+        ("grade_tonnage_summary", "make resources", 3),
+        ("plan_summary", "make plan", 2),
+        ("price_summary", "make prices", 3),
+    ],
+)
+def test_overview_shows_the_rest_when_a_table_is_missing(
+    project: Path, table: str, command: str, charts: int
+) -> None:
+    (project / "data" / "03_gold" / f"{table}.parquet").unlink()
+    app = _overview()
+    assert not app.exception
+    assert any(command in box.value for box in app.info)
+    assert len(app.get("plotly_chart")) == charts
+
+
+def test_overview_without_plan_nor_resources_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    for name in ("plan_summary", "grade_tonnage_summary"):
+        path = gold / f"{name}.parquet"
+        pd.read_parquet(path).iloc[:0].to_parquet(path)
+    app = _overview()
+    assert not app.exception
+    assert any("Ningún rajo" in box.value for box in app.info)
+    assert any("No hay bloques simulados" in box.value for box in app.info)
+    assert len(app.get("plotly_chart")) == 1
+
+
 def test_viewer_page_renders(project: Path) -> None:
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     assert not app.exception
     assert app.title[0].value == "Visor de sondajes"
     assert len(app.get("plotly_chart")) == 2
@@ -208,7 +262,7 @@ def test_viewer_page_renders(project: Path) -> None:
 
 
 def test_viewer_filters_and_modes(project: Path) -> None:
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     app.select_slider(key="min_au").set_value(1.0).run()
     assert not app.exception
     app.segmented_control(key="mode").set_value("Dominio").run()
@@ -224,13 +278,13 @@ def test_all_selected_keeps_segments_without_lithology(project: Path) -> None:
     segments = pd.read_parquet(gold / "viewer_segments.parquet")
     segments.loc[segments["hole_id"] == "B", "domain"] = None
     segments.to_parquet(gold / "viewer_segments.parquet")
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     # 16 m ensayados (A: 2 + 4, B: 10): el tramo de B sin litología no se pierde.
     assert 'mt-value">16<span class="mt-unit">m' in _html(app)
 
 
 def test_empty_selection_renders(project: Path) -> None:
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     app.pills(key="campaigns").set_value([]).run()
     assert not app.exception
     app.pills(key="campaigns").set_value([2005]).run()
@@ -240,7 +294,7 @@ def test_empty_selection_renders(project: Path) -> None:
 
 
 def test_viewer_without_solids_has_no_solid_control(project: Path) -> None:
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     assert not app.exception
     assert not [p for p in app.get("button_group") if p.proto.label == "Sólidos de dominio"]
 
@@ -253,7 +307,7 @@ def test_viewer_draws_domain_solids(project: Path) -> None:
         gold / "domain_solids.parquet"
     )
     st.cache_resource.clear()
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     assert not app.exception
     assert app.pills(key="solids").value == ["BX"]  # brecha encendida por defecto
     assert _scene_meshes(app) == ["Sólido BX"]
@@ -270,7 +324,7 @@ def _scene_names(app: AppTest) -> list[str]:
 
 
 def test_viewer_draws_the_block_model_on_demand(project: Path) -> None:
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     assert not app.exception
     assert not any(n.startswith("Bloques") for n in _scene_names(app))  # oculto por defecto
     app.selectbox(key="blocks").set_value("Ley OK").run()
@@ -294,7 +348,7 @@ def test_viewer_draws_the_block_model_on_demand(project: Path) -> None:
 
 def test_viewer_without_block_model_has_no_block_control(project: Path) -> None:
     (project / "data" / "03_gold" / "block_model.parquet").unlink()
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     assert not app.exception
     assert all(s.key != "blocks" for s in app.selectbox)
 
@@ -655,7 +709,7 @@ def test_prices_page_without_tables_explains_how_to_fix(project: Path) -> None:
 
 
 def test_viewer_adds_the_pit_by_phases(project: Path) -> None:
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     assert "Rajo por fases" not in app.get("plotly_chart")[0].proto.spec
     app.toggle(key="pit").set_value(True).run()
     assert not app.exception
@@ -678,5 +732,5 @@ def test_viewer_without_tables_explains_how_to_fix(
         shutil.copy(ROOT / "configs" / name, tmp_path / "configs" / name)
     monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
     st.cache_data.clear()
-    app = AppTest.from_file(str(APP), default_timeout=60).run()
+    app = _viewer()
     assert "make viewer" in app.error[0].value

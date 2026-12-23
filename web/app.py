@@ -3,7 +3,7 @@
 import streamlit as st
 
 st.set_page_config(
-    page_title="Visor de sondajes | minetwin",
+    page_title="minetwin",
     page_icon=":material/landscape:",
     layout="wide",
     initial_sidebar_state="auto",
@@ -11,7 +11,8 @@ st.set_page_config(
 
 navigation = st.navigation(
     [
-        st.Page("views/visor.py", title="Visor 3D", icon=":material/view_in_ar:", default=True),
+        st.Page("views/resumen.py", title="Resumen", icon=":material/dashboard:", default=True),
+        st.Page("views/visor.py", title="Visor 3D", icon=":material/view_in_ar:"),
         st.Page("views/dominios.py", title="Dominios", icon=":material/layers:"),
         st.Page("views/variografia.py", title="Variografía", icon=":material/scatter_plot:"),
         st.Page("views/estimacion.py", title="Estimación", icon=":material/grid_on:"),
