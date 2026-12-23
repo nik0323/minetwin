@@ -154,6 +154,18 @@ PIT_KEYS = {
     dg.AssetKey(name)
     for name in ("block_value", "pit_scenarios", "pit_sensitivity", "pit_surface", "pit_report")
 }
+PLAN_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "nested_pits",
+        "mine_plan",
+        "plan_summary",
+        "npv_distribution",
+        "plan_sensitivity",
+        "plan_surface",
+        "plan_report",
+    )
+}
 GEOMET_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -194,6 +206,7 @@ ALL_KEYS = (
     | RESOURCES_KEYS
     | GEOMET_KEYS
     | PIT_KEYS
+    | PLAN_KEYS
 )
 
 

@@ -18,7 +18,7 @@ from minetwin.geology.benchmark import SEDIMENT_HOSTED_MEMBER
 from minetwin.io.external import download_sources
 
 SKARN_CSV = "deposit,au_gpt,ag_gpt,tonnage_t,source_page\nA,8,5,200000,41\nB,2,,1500000,43\n"
-PINK_MONTHS = ("2025-01", "2026-11")
+PINK_MONTHS = ("2005-01", "2026-11")
 
 
 def sediment_zip() -> bytes:
@@ -42,7 +42,7 @@ def sediment_zip() -> bytes:
 
 
 def pink_sheet() -> bytes:
-    """Pink Sheet con oro y plata constantes (3000 y 30 USD/oz) de 2025-01 a 2026-11."""
+    """Pink Sheet con oro y plata constantes (3000 y 30 USD/oz) de 2005-01 a 2026-11."""
     wb = Workbook()
     ws = wb.active
     assert ws is not None
