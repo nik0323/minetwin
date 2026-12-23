@@ -93,4 +93,5 @@ nav:
       - "031 Precios como asset programado, con la descarga fuera del job pipeline": adr/031-precios-asset-programado.md
       - "032 Casos de ML: comparación con kriging, fuga e intervalos": adr/032-casos-ml-validacion.md
       - "033 Los sondajes con coordenadas sospechosas no entran a la estimación": adr/033-sondajes-sospechosos-fuera-de-la-estimacion.md
+      - "034 Registro de modelos en MLflow y API de predicción": adr/034-registro-mlflow-y-api-de-prediccion.md
   - Referencia del código: referencia.md
