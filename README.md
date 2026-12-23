@@ -9,6 +9,8 @@ geoestadística, simulación, optimización de pit y ML, con prácticas de ingen
 
 ![Sólidos de dominio BX, MB y QDP modelados entre sondajes (tarea 3.2)](docs/img/visor-solidos.png)
 
+![Distribución del VAN del plan minero (tarea 6.3)](docs/img/plan-van.png)
+
 ## Quickstart
 
 Requisitos: [uv](https://docs.astral.sh/uv/), GNU Make y Docker (con Compose v2).

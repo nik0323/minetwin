@@ -1,16 +1,18 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-22
+> Última actualización: 2026-12-23
 
 ## Posición actual
 - **Fase activa:** 6 — Geometalurgia, economía y optimización (`docs/PLAN_MAESTRO.md` §10, §6
   M7–M8).
-- **Tarea activa:** 6.3 — Rajos anidados, ley de corte y VAN bajo incertidumbre (realizaciones ×
-  precio). Falta el diseño corto. Parte de `minetwin.economics` (6.2): `optimal_pit` entrega el
-  rajo más chico entre los de igual valor, que es lo que piden los anidados.
-- **6.1 integrada** en `master` por fast-forward (PR #26 → 26df075). **6.2 cerrada** en su rama; falta
-  integrarla (PR abierto).
+- **Tarea activa:** 6.4 — Ingesta de precios (Banco Central/Cochilco/LBMA) como asset programado. Falta
+  el diseño corto. Hoy el precio sale del Pink Sheet (`gold_price_monthly`, 2.5) y el precio base de
+  2 750 USD/oz está fijo en `configs/economics.yaml`.
+- **6.1 y 6.2 integradas** en `master` por fast-forward (PR #26 → 26df075, PR #27 → 997fb9c).
+  **6.3 cerrada** en su rama; falta integrarla (PR abierto).
+- **DoD de la Fase 6:** pit shell en 3D, listo (visor y páginas Rajo y Plan). Distribución del VAN,
+  lista en "Plan y VAN"; el panel ejecutivo del PLAN §8 todavía no existe y debe mostrarla.
 - **Fase 5 cerrada** (2026-12-22): 5.1, 5.2 y 5.3 en `master` (PR #23, #24 y #25). Sin ramas ni PR
   pendientes.
 - **Para la Fase 6:** llevar OK y SGS en paralelo (sus onzas difieren en los cinco dominios) y
@@ -627,6 +629,28 @@
     otra (ni de giros de control): se mantiene la convención actual hasta que lo aclare la fuente.
   - Sin fuente: densidades de BX y SK (±10 % mueve ±470 MUSD), pagable, tratamiento y flete.
 
+- 2026-12-23: **tarea 6.3 cerrada** (rama `feat/6.3-rajos-anidados-van`; diseño en
+  `docs/superpowers/specs/2026-12-22-rajos-anidados-van-design.md`, ADR-030). `configs/mine_plan.yaml`
+  (capacidades, inversión, riesgo de precio, todo `[SUPUESTO]`), `minetwin.economics`: `schedule`
+  (programa anual en numba), `npv` (VAN, TIR, trayectorias de precio) y `plan_io`; gold
+  `nested_pits`, `mine_plan`, `plan_summary`, `npv_distribution`, `plan_sensitivity`, `plan_surface`;
+  `reports/plan_minero.md`; `make plan` (~80 s); asset `mine_planning`. Web: página "Plan y VAN", rajo
+  por fases en el visor 3D, capturas `docs/img/plan-van.png` y `rajo.png`.
+- **Resultados de la 6.3** (2 750 USD/oz, 5 %, planta 5 Mt/año, mina 50 Mt/año, inversión 718 MUSD; antes
+  de impuestos):
+  - SGS: 47 Mt, 2 099 koz, VAN base 825 MUSD, TIR 16.3 %. Con ley y precio inciertos: P50 469 (P10–P90
+    −772 a 2 930) y 36 % de casos con VAN negativo. OK: base 1 135, P50 206, 44 %.
+  - El precio explica el 99 % de la varianza; la ley, el 1 %.
+  - Sin vender el As alto no hay proyecto: −140 (OK) y −341 MUSD (SGS).
+  - El plan llega hasta el factor de ingreso 0.80 (SGS) y 0.65 (OK), no hasta el rajo de la 6.2.
+  - Sensibilidad (SGS): precio 2 100 → 140 y 3 350 → 1 488; 6 o 20 bancos por año → 593 y 971.
+- **Corregido durante la 6.3** (con test): la planta se pagaba varios años antes del primer mineral; ahora se
+  construye en paralelo al destape. La revisión independiente encontró que los bancos por año, sin
+  fuente, eran un supuesto decisivo no declarado, textos que confundían VAN negativo con pérdida y un
+  corte de año injustificado.
+- **Pendientes de la 6.3:** sin acopios, impuestos ni costos fijos por año; el plan no se adapta al precio;
+  la volatilidad es de precios nominales; el último precio (3 821 USD/oz) supera el base.
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -649,7 +673,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 030); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 031); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
