@@ -22,6 +22,7 @@ from minetwin.ml.ml_io import (
     bias_note,
     far_note,
     position_gain,
+    scarce_domain_note,
     total_metric,
 )
 from minetwin.ml.spatial_cv import OFFICIAL_SCHEME
@@ -177,7 +178,10 @@ else:
     left, right = st.columns([2, 3])
     with left:
         st.subheader("Qué confunde")
-        _note("Porcentaje de cada dominio logueado (fila), con bloques fuera.")
+        _note(
+            "Porcentaje de cada dominio logueado (fila), con bloques fuera. "
+            + scarce_domain_note(tables[CONFUSION_TABLE])
+        )
         st.plotly_chart(
             confusion_figure(tables[CONFUSION_TABLE]),
             width="stretch",
@@ -187,12 +191,10 @@ else:
     with right:
         st.subheader("Tramos para revisar")
         rule = config.domain
-        suspect = review[review["suspect_collar"]]
         _note(
             f"Tramos de {rule.min_run_m:g} m o más donde la geoquímica da menos de "
             f"{100 * rule.max_logged_probability:.0f} % al dominio logueado y más de "
-            f"{100 * rule.min_other_probability:.0f} % a otro. {len(suspect)} de {len(review)} "
-            "están en sondajes con coordenadas sospechosas, aunque el modelo no usa coordenadas."
+            f"{100 * rule.min_other_probability:.0f} % a otro."
         )
         st.dataframe(
             review.assign(probability=100 * review["probability"].astype(float)),
@@ -205,7 +207,6 @@ else:
                 "length_m",
                 "logged",
                 "predicted",
-                "suspect_collar",
                 "probability",
                 "depth_to",
             ),
@@ -217,7 +218,6 @@ else:
                 "logged": "Logueado",
                 "predicted": "Geoquímica",
                 "probability": NUM("Prob. (%)", format="%.0f"),
-                "suspect_collar": st.column_config.CheckboxColumn("Collar sospechoso"),
             },
         )
 

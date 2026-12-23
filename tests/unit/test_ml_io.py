@@ -20,7 +20,15 @@ from minetwin.geostats.variography import Structure, VariogramModel
 from minetwin.ml.domains import run_domain_case
 from minetwin.ml.evaluate import regression_metrics
 from minetwin.ml.grade import GradeCase, run_grade_case
-from minetwin.ml.ml_io import TABLES, MlResult, build_ml, build_ml_report, main, result_frames
+from minetwin.ml.ml_io import (
+    TABLES,
+    MlResult,
+    build_ml,
+    build_ml_report,
+    main,
+    result_frames,
+    scarce_domain_note,
+)
 from minetwin.ml.spatial_cv import cv_folds, spatial_groups
 from tests.fixtures.ml_data import ml_composites, ml_intervals
 
@@ -61,7 +69,7 @@ def swapped() -> pd.DataFrame:
 @functools.cache
 def result() -> MlResult:
     data = swapped()
-    return build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, {"H05A"})
+    return build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1)
 
 
 def _metric(model: str, scheme: str, column: str = "r2", domain: str = "TOTAL") -> float:
@@ -106,7 +114,7 @@ def test_what_is_published_depends_only_on_the_block_folds() -> None:
     mixed = {**other, "block": one["block"]}
     p1, p2 = (_grade(swapped(), f).predictions for f in (one, mixed))
     pd.testing.assert_frame_equal(p1, p2)
-    d1, d2 = (run_domain_case(swapped(), f, config(), set(), 1) for f in (one, mixed))
+    d1, d2 = (run_domain_case(swapped(), f, config(), 1) for f in (one, mixed))
     pd.testing.assert_frame_equal(d1.confusion, d2.confusion)
     pd.testing.assert_frame_equal(d1.review, d2.review)
     changed = {**one, "block": other["block"]}
@@ -140,7 +148,7 @@ def test_unclassified_and_not_estimable_composites_stay_out() -> None:
     extra.loc[extra.index[:30], "domain"] = "NR"
     extra.loc[extra.index[30:], "estimable"] = False
     both = pd.concat([data, extra], ignore_index=True)
-    out = build_ml(both, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, {"H05A"})
+    out = build_ml(both, ml_intervals(data), models(), config(), SEARCH, 500.0, 1)
     pd.testing.assert_frame_equal(out.grade_metrics, result().grade_metrics)
 
 
@@ -165,7 +173,7 @@ def test_the_number_of_workers_does_not_change_the_result() -> None:
     data = swapped()
     model = config().model.model_copy(update={"workers": 1})
     one = config().model_copy(update={"model": model})
-    again = build_ml(data, ml_intervals(data), models(), one, SEARCH, 500.0, 1, {"H05A"})
+    again = build_ml(data, ml_intervals(data), models(), one, SEARCH, 500.0, 1)
     pd.testing.assert_frame_equal(result().grade_metrics, again.grade_metrics)
 
 
@@ -192,7 +200,34 @@ def test_domains_are_recognised_and_the_swap_is_reported() -> None:
     row = review.iloc[0]
     assert (row["hole_id"], row["logged"], row["predicted"]) == ("H05A", "MB", "SK")
     assert row["depth_to"] - row["depth_from"] == 20.0
-    assert row["suspect_collar"]
+
+
+def test_holes_with_only_gold_are_not_reported_as_mislogged() -> None:
+    """Sin Ag, As, Cu ni Zn no hay geoquímica que contradiga el logueo."""
+    data = swapped()
+    fold = cv_folds(spatial_groups(data, config().cv), config().cv, 1)
+    assert "H05A" in set(run_domain_case(data, fold, config(), 1).review["hole_id"])
+    data.loc[data["hole_id"] == "H05A", list(config().grade.elements)] = np.nan
+    assert "H05A" not in set(run_domain_case(data, fold, config(), 1).review["hole_id"])
+
+
+def test_the_scarcest_domain_is_named_with_the_average_without_it() -> None:
+    confusion = pd.DataFrame(
+        {
+            "logged": ["A", "A", "B", "B", "C", "C"],
+            "predicted": ["A", "B", "A", "B", "A", "C"],
+            "n": [80, 20, 40, 60, 5, 0],
+            "share": [0.8, 0.2, 0.4, 0.6, 1.0, 0.0],
+        }
+    )
+    note = scarce_domain_note(confusion)
+    assert "C es el dominio con menos datos (5 compósitos)" in note
+    assert "acierta el 0 %" in note
+    assert "Sin él, el promedio por dominio es 70 %" in note
+    assert scarce_domain_note(confusion[confusion["logged"] == "A"]) == ""
+    assert scarce_domain_note(result().domain_confusion) in build_ml_report(
+        result(), config(), 500.0
+    )
 
 
 def test_confusion_counts_every_composite() -> None:
@@ -208,14 +243,14 @@ def test_anomalies_are_the_share_to_review() -> None:
 
 def test_the_result_is_reproducible() -> None:
     data = swapped()
-    again = build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, {"H05A"})
+    again = build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1)
     for one, two in zip(result_frames(result()), result_frames(again), strict=True):
         pd.testing.assert_frame_equal(one, two)
 
 
 def test_too_few_groups_leave_empty_tables() -> None:
     data = ml_composites(pads=1)
-    out = build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1, set())
+    out = build_ml(data, ml_intervals(data), models(), config(), SEARCH, 500.0, 1)
     assert all(frame.empty and len(frame.columns) for frame in result_frames(out)[:-2])
     assert "No hay suficientes" in build_ml_report(out, config(), 500.0)
 
@@ -223,7 +258,7 @@ def test_too_few_groups_leave_empty_tables() -> None:
 def test_report_puts_the_spatial_figure_next_to_the_random_one() -> None:
     text = build_ml_report(result(), config(), 500.0)
     assert "no es un reporte conforme" in text
-    for part in ("Al azar", "Bloque", "Kriging", "As", "H05A", "coordenadas sospechosas"):
+    for part in ("Al azar", "Bloque", "Kriging", "As", "H05A"):
         assert part in text
     assert "nan" not in text
     assert "a más de 200 m" in text
@@ -233,9 +268,9 @@ def test_report_puts_the_spatial_figure_next_to_the_random_one() -> None:
 def test_report_names_the_domains_without_kriging() -> None:
     data = swapped()
     some = {d: m for d, m in models().items() if d != "SK"}
-    out = build_ml(data, ml_intervals(data), some, config(), SEARCH, 500.0, 1, set())
+    out = build_ml(data, ml_intervals(data), some, config(), SEARCH, 500.0, 1)
     assert "Sin variograma" in build_ml_report(out, config(), 500.0)
-    none = build_ml(data, ml_intervals(data), {}, config(), SEARCH, 500.0, 1, set())
+    none = build_ml(data, ml_intervals(data), {}, config(), SEARCH, 500.0, 1)
     assert "que el kriging no alcanza" not in build_ml_report(none, config(), 500.0)
     assert "Sin variograma" not in build_ml_report(result(), config(), 500.0)
 
@@ -265,9 +300,8 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     text = text.replace("repeats: 5", "repeats: 1").replace("rate: 0.05", "rate: 0.2")
     text = text.replace("min_leaf_samples: 50", "min_leaf_samples: 10")
     (tmp_path / "configs" / "ml.yaml").write_text(text, encoding="utf-8")
-    gold, silver = tmp_path / "data" / "03_gold", tmp_path / "data" / "02_silver"
+    gold = tmp_path / "data" / "03_gold"
     gold.mkdir(parents=True)
-    silver.mkdir(parents=True)
     data = ml_composites(pads=6)
     wrong = (data["hole_id"] == "H00A") & data["depth_from"].between(20, 38)
     skarn = data[(data["hole_id"] == "H00B") & (data["domain"] == "SK")]
@@ -278,9 +312,6 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     pd.DataFrame({"domain": [], "variable": [], "model_json": []}).to_parquet(
         gold / "variogram_models.parquet"
     )
-    pd.DataFrame({"hole_id": ["H00A"], "coord_quality": ["suspect"]}).to_parquet(
-        silver / "collar.parquet"
-    )
     assert main(["--root", str(tmp_path)]) == 0
     assert all((gold / f"{name}.parquet").is_file() for name in TABLES)
     metrics = pd.read_parquet(gold / "ml_grade_metrics.parquet")
@@ -288,11 +319,10 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     assert np.isfinite(metrics["rmse"]).all()
     here = load_ml_config(tmp_path / "configs" / "ml.yaml")
     seed = load_project_config(tmp_path / "configs" / "project.yaml").seed
-    direct = build_ml(data, ml_intervals(data), {}, here, SEARCH, 500.0, seed, {"H00A"})
+    direct = build_ml(data, ml_intervals(data), {}, here, SEARCH, 500.0, seed)
     pd.testing.assert_frame_equal(metrics, direct.grade_metrics)
     review = pd.read_parquet(gold / "ml_domain_review.parquet")
-    assert review["suspect_collar"].tolist() == (review["hole_id"] == "H00A").tolist()
-    assert review["suspect_collar"].any()
+    assert "H00A" in set(review["hole_id"])
     assert (tmp_path / "reports" / "ml.md").is_file()
 
 
