@@ -110,7 +110,7 @@ services:
       start_period: 40s
 
   web:
-    # Web Streamlit (tarea 2.6): lee data/03_gold/viewer_*.parquet (`make viewer`).
+    # Web Streamlit (tarea 2.6): lee data/03_gold/; cada página dice qué comando le falta.
     build:
       context: .
       dockerfile: docker/web/Dockerfile

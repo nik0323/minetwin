@@ -250,11 +250,12 @@ def test_report_states_sources_base_price_and_limits(tmp_path: Path) -> None:
 
 
 def test_report_says_when_the_market_is_above_the_sensitivity(tmp_path: Path) -> None:
+    prices = ECONOMICS.sensitivity.price_usd_oz
     web = FakeWeb(CONFIG)
     inside = build_price_report(result(web, tmp_path / "a"), CONFIG, ECONOMICS)
-    web.pages[PINK_LINK] = pink_sheet(gold=3800.0)
+    web.pages[PINK_LINK] = pink_sheet(gold=max(prices) + 1)
     above = build_price_report(result(web, tmp_path / "b"), CONFIG, ECONOMICS)
-    web.pages[PINK_LINK] = pink_sheet(gold=1500.0)
+    web.pages[PINK_LINK] = pink_sheet(gold=min(prices) - 1)
     below = build_price_report(result(web, tmp_path / "c"), CONFIG, ECONOMICS)
     assert "dentro del rango" in inside
     assert "sobre el caso más alto" in above

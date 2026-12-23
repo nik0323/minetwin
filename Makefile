@@ -127,7 +127,7 @@ pit:  ## Valor de bloque y rajo óptimo por pseudoflow → data/03_gold/{block_v
 plan:  ## Rajos anidados, plan minero y VAN → data/03_gold/{nested_pits,mine_plan,plan_*,npv_distribution}.parquet + reports/plan_minero.md (requiere make geomet, make viewer y make prices)
 	uv run python -m minetwin.economics.plan_io
 
-web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (requiere make viewer)
+web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (cada página usa sus tablas: la portada, make resources, make plan y make prices)
 	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
 
 pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold → dbt)
