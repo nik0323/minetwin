@@ -1348,6 +1348,142 @@ class MinePlanConfig(_FrozenModel):
         return self
 
 
+class CrossValidationConfig(_FrozenModel):
+    """Grupos de la validación cruzada de los modelos de ML (tarea 7.1).
+
+    Attributes:
+        folds: grupos de validación; con menos grupos espaciales se usan los que haya.
+        repeats: repartos distintos de los grupos en el caso 1.
+        pad_m: distancia máxima entre collares de una plataforma (m).
+        block_m: lado del bloque espacial en planta (m).
+    """
+
+    folds: int = Field(ge=2)
+    repeats: int = Field(ge=1)
+    pad_m: float = Field(gt=0)
+    block_m: float = Field(gt=0)
+
+
+class BoostingConfig(_FrozenModel):
+    """Parámetros de LightGBM (tarea 7.1).
+
+    Attributes:
+        trees: número de árboles.
+        learning_rate: aporte de cada árbol (fracción).
+        leaves: hojas por árbol.
+        min_leaf_samples: muestras mínimas por hoja.
+        row_fraction: filas al azar por árbol (fracción).
+        column_fraction: variables al azar por árbol (fracción).
+        threads: hilos de cálculo por ajuste; no cambia el resultado.
+        workers: ajustes simultáneos; no cambia el resultado.
+    """
+
+    trees: int = Field(ge=1)
+    learning_rate: float = Field(gt=0, le=1)
+    leaves: int = Field(ge=2)
+    min_leaf_samples: int = Field(ge=1)
+    row_fraction: float = Field(gt=0, le=1)
+    column_fraction: float = Field(gt=0, le=1)
+    threads: int = Field(ge=1)
+    workers: int = Field(ge=1)
+
+
+class GradeModelConfig(_FrozenModel):
+    """Caso 1: ley de Au desde la geoquímica (tarea 7.1).
+
+    Attributes:
+        target: columna de Au de los compósitos (ppb).
+        elements: columnas de los elementos que la explican (ppm).
+        coverage: cobertura del rango P10–P90 (fracción).
+        shap_samples: compósitos con que se calcula la importancia de cada variable.
+        min_calibration: compósitos mínimos para corregir el rango de un dominio por separado.
+        noticeable_gain: cambio de R² desde el que una mejora se considera real.
+    """
+
+    target: str
+    elements: tuple[str, ...] = Field(min_length=1)
+    coverage: float = Field(gt=0, lt=1)
+    shap_samples: int = Field(ge=1)
+    min_calibration: int = Field(ge=1)
+    noticeable_gain: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _target_is_not_a_feature(self) -> Self:
+        if self.target in self.elements:
+            raise ValueError("target no puede estar entre los elementos que lo explican")
+        return self
+
+
+class DomainModelConfig(_FrozenModel):
+    """Caso 2: dominio desde la geoquímica (tarea 7.1).
+
+    Attributes:
+        max_logged_probability: probabilidad máxima del dominio logueado para avisar (fracción).
+        min_other_probability: probabilidad mínima del otro dominio para avisar (fracción).
+        min_run_m: largo mínimo del tramo que se informa (m).
+    """
+
+    max_logged_probability: float = Field(gt=0, lt=1)
+    min_other_probability: float = Field(gt=0, lt=1)
+    min_run_m: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _contradicts(self) -> Self:
+        if self.min_other_probability <= self.max_logged_probability:
+            raise ValueError("min_other_probability debe superar max_logged_probability")
+        return self
+
+
+class AnomalyConfig(_FrozenModel):
+    """Caso 3: ensayos anómalos (tarea 7.1).
+
+    Attributes:
+        elements: columnas de `intervals_merged` (Au en ppb; el resto en ppm).
+        neighbors: muestras vecinas a cada lado, en el mismo sondaje.
+        trees: árboles del Isolation Forest.
+        samples_per_tree: muestras al azar por árbol.
+        review_share: parte de las muestras que se entrega para revisar (fracción).
+        injected_share: parte de las muestras que se altera para medir la detección (fracción).
+        min_scale: dispersión mínima de un elemento (log10).
+        repeats: sorteos de errores que se promedian.
+    """
+
+    elements: tuple[str, ...]
+    neighbors: int = Field(ge=1)
+    trees: int = Field(ge=1)
+    samples_per_tree: int = Field(ge=2)
+    review_share: float = Field(gt=0, lt=1)
+    injected_share: float = Field(gt=0, le=0.5)
+    min_scale: float = Field(gt=0)
+    repeats: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _can_inject(self) -> Self:
+        if not {"au_ppb", "as_ppm", "cu_ppm"} <= set(self.elements):
+            raise ValueError("los elementos deben incluir au_ppb, as_ppm y cu_ppm")
+        return self
+
+
+class MlConfig(_FrozenModel):
+    """Casos de machine learning (`configs/ml.yaml`, tarea 7.1, ADR-012 y ADR-032).
+
+    Attributes:
+        log_floor: piso antes del logaritmo (unidad del elemento).
+        cv: grupos de la validación cruzada.
+        model: parámetros de LightGBM.
+        grade: caso 1, ley de Au.
+        domain: caso 2, dominio.
+        anomaly: caso 3, ensayos anómalos.
+    """
+
+    log_floor: float = Field(gt=0)
+    cv: CrossValidationConfig
+    model: BoostingConfig
+    grade: GradeModelConfig
+    domain: DomainModelConfig
+    anomaly: AnomalyConfig
+
+
 def load_project_config(path: Path) -> ProjectConfig:
     """Carga `configs/project.yaml`.
 
@@ -1562,6 +1698,18 @@ def load_prices_config(path: Path) -> PricesConfig:
         Fuentes, avisos y programación de los precios, validados e inmutables.
     """
     return PricesConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_ml_config(path: Path) -> MlConfig:
+    """Carga `configs/ml.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Parámetros de los casos de ML, validados e inmutables.
+    """
+    return MlConfig.model_validate(_read_yaml_mapping(path))
 
 
 def load_mine_plan_config(path: Path) -> MinePlanConfig:

@@ -1,0 +1,70 @@
+# Casos de machine learning con validación espacial (tarea 7.1, PLAN §6 M9, ADR-012 y ADR-032).
+# Esquema: minetwin.config.MlConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-23-casos-ml-design.md
+# Entradas: compósitos del largo principal, `intervals_merged` y `variogram_models`.
+
+# Piso antes del logaritmo (ppm o ppb). [SUPUESTO: bajo cualquier límite de detección; solo cambia
+# los ceros.]
+log_floor: 0.001
+
+cv:
+  # [SUPUESTO: valor habitual; con menos grupos espaciales se usan los que haya.]
+  folds: 10
+  # Repartos distintos de los grupos en el caso 1: con pocos bloques, el resultado depende de cuáles
+  # quedan juntos. [SUPUESTO: 5; en la exploración, R² cambió hasta 0.2 entre repartos.]
+  repeats: 5
+  # Igual que configs/validation.yaml: collares a 15 m o menos son la misma plataforma.
+  pad_m: 15.0
+  # [SUPUESTO: lado del bloque espacial igual al radio máximo de búsqueda del kriging (200 m).]
+  block_m: 200.0
+
+# LightGBM. [SUPUESTO: valores moderados, sin búsqueda de hiperparámetros.]
+model:
+  trees: 300
+  learning_rate: 0.05
+  leaves: 31
+  min_leaf_samples: 50
+  row_fraction: 0.8
+  column_fraction: 0.8
+  # Hilos de cálculo; no cambia el resultado (modo determinista).
+  threads: 2
+  # Ajustes simultáneos (un grupo de validación cada uno); tampoco cambia el resultado.
+  workers: 5
+
+grade:
+  # Ley de Au que se predice y elementos que la explican (columnas de los compósitos).
+  target: au_ppb_cap
+  elements: [ag_ppm_cap, as_ppm_cap, cu_ppm_cap, zn_ppm_cap]
+  # Cobertura del rango P10–P90. [SUPUESTO: 80 %, lo que su nombre promete.]
+  coverage: 0.8
+  # Compósitos mínimos para corregir el rango de un dominio por separado. [SUPUESTO: con menos, el
+  # cuantil de los errores es inestable.]
+  min_calibration: 30
+  # Cambio de R² desde el que una mejora se considera real. [SUPUESTO: bajo eso cambia con el reparto.]
+  noticeable_gain: 0.02
+  # [SUPUESTO: compósitos al azar bastan para la importancia de cada variable.]
+  shap_samples: 3000
+
+domain:
+  # [SUPUESTO: se avisa si la geoquímica da menos de 10 % al dominio logueado y más de 70 % a otro,
+  #  en un tramo continuo de al menos 10 m.]
+  max_logged_probability: 0.1
+  min_other_probability: 0.7
+  min_run_m: 10.0
+
+anomaly:
+  elements: [au_ppb, ag_ppm, as_ppm, cu_ppm, zn_ppm]
+  # Muestras vecinas a cada lado en el mismo sondaje. [SUPUESTO: 2, unos 2 a 4 m a cada lado.]
+  neighbors: 2
+  # [SUPUESTO: valores habituales de Isolation Forest, con más muestras por árbol.]
+  trees: 200
+  samples_per_tree: 1024
+  # Dispersión mínima de un elemento en la regla de mayor diferencia (log10). [SUPUESTO: la Ag está
+  # casi siempre bajo detección y su dispersión da 0; este valor fija su escala.]
+  min_scale: 0.15
+  # [SUPUESTO: parte de las muestras que se alcanza a revisar a mano.]
+  review_share: 0.02
+  # [SUPUESTO: parte de las muestras que se altera para medir la detección.]
+  injected_share: 0.01
+  # Sorteos de errores que se promedian. [SUPUESTO: 5; entre sorteos cambia hasta 10 puntos.]
+  repeats: 5

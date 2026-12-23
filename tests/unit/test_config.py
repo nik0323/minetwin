@@ -19,6 +19,7 @@ from minetwin.config import (
     load_ingest_config,
     load_kriging_config,
     load_mine_plan_config,
+    load_ml_config,
     load_prices_config,
     load_project_config,
     load_resources_config,
@@ -794,3 +795,26 @@ def test_mine_plan_yaml_is_valid_and_rejects_inconsistencies(
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
     with pytest.raises(ValidationError, match=match):
         load_mine_plan_config(path)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "match"),
+    [
+        ("folds: 10", "folds: 1", "folds"),
+        ("elements: [ag_ppm_cap,", "elements: [au_ppb_cap,", "target"),
+        ("max_logged_probability: 0.1", "max_logged_probability: 0.8", "superar"),
+        ("injected_share: 0.01", "injected_share: 0.6", "injected_share"),
+        ("[au_ppb, ag_ppm, as_ppm, cu_ppm, zn_ppm]", "[au_ppb, ag_ppm]", "au_ppb, as_ppm y cu_ppm"),
+    ],
+)
+def test_ml_yaml_is_valid_and_rejects_inconsistencies(
+    tmp_path: Path, old: str, new: str, match: str
+) -> None:
+    source = find_project_root(Path(__file__).parent) / "configs" / "ml.yaml"
+    assert load_ml_config(source).cv.block_m == 200.0
+    text = source.read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "ml.yaml"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ValidationError, match=match):
+        load_ml_config(path)
