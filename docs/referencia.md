@@ -108,3 +108,20 @@ está en `dbt/models/gold/schema.yml`.
 ## Esquemas silver
 
 ::: minetwin.schemas.silver
+
+## Modelo de ley: registro y API
+
+`make ml-track` corre los casos de ML y registra la corrida y el modelo en MLflow. `make api` levanta
+la API en `http://127.0.0.1:8080/docs` (en Docker, el servicio `api`):
+
+- `GET /health`: el servicio responde.
+- `GET /ml/models`: versiones registradas y lo que conoce la vigente.
+- `POST /ml/predict/au`: ley de Au (g/t) con su rango, desde Ag, As, Cu y Zn (ppm), dominio y roca.
+
+::: minetwin.ml.grade_model
+
+::: minetwin.ml.tracking
+
+::: minetwin.ml.serving
+
+::: minetwin.io.api_client

@@ -38,3 +38,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 031 | [Precios como asset programado, con la descarga fuera del job pipeline](031-precios-asset-programado.md) | aceptado |
 | 032 | [Casos de ML: comparación con kriging, fuga e intervalos](032-casos-ml-validacion.md) | aceptado |
 | 033 | [Los sondajes con coordenadas sospechosas no entran a la estimación](033-sondajes-sospechosos-fuera-de-la-estimacion.md) | aceptado |
+| 034 | [Registro de modelos en MLflow y API de predicción](034-registro-mlflow-y-api-de-prediccion.md) | aceptado |

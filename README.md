@@ -20,7 +20,7 @@ Requisitos: [uv](https://docs.astral.sh/uv/), GNU Make y Docker (con Compose v2)
 ```bash
 make install   # crea .venv con Python 3.12 e instala hooks de pre-commit
 make check     # ruff + mypy + pytest
-make up        # crea .env desde .env.example y levanta PostGIS, MLflow y Dagster
+make up        # crea .env desde .env.example y levanta PostGIS, MLflow, Dagster, la API y la web
 make smoke     # prueba de humo contra el stack levantado
 make down      # baja el stack (los volúmenes se conservan)
 make docs      # sirve la documentación en http://127.0.0.1:8000
@@ -34,6 +34,7 @@ Los datos no se versionan. Con el `.zip` entregado en `data/`:
 make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
 make external  # descarga las fuentes públicas (USGS, Banco Mundial, Cochilco) a data/external (una vez)
 make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → gold → contraste
+make ml-track  # registra los casos de ML y el modelo de ley en MLflow (requiere make up)
 make web       # web (resumen, visor 3D, recursos, plan, ML Lab) en http://127.0.0.1:8501
 ```
 
@@ -47,6 +48,8 @@ actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make pric
 |---|---|
 | Dagster | http://127.0.0.1:3000 |
 | MLflow | http://127.0.0.1:5000 |
+| API (contrato interactivo) | http://127.0.0.1:8080/docs |
+| Web | http://127.0.0.1:8501 |
 | PostgreSQL + PostGIS | `127.0.0.1:5432` (credenciales en `.env`) |
 
 ## Documentación

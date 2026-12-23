@@ -5,8 +5,8 @@
 
 ## Posición actual
 - **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). 7.1 en `master`
-  (PR #31). Los 17 sondajes de Q12 salieron de la estimación en la rama
-  `fix/q12-excluir-sospechosos` (ADR-033); sigue la 7.2 (MLflow y registro de modelos).
+  (PR #31), igual que la salida de los 17 sondajes de Q12 de la estimación (PR #32, ADR-033). 7.2 en la
+  rama `feat/7.2-mlflow-api` (ADR-034); sigue la 7.3 (DVC).
 - **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
   las de su fecha, con esos sondajes adentro.
 - **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel entró
@@ -726,6 +726,20 @@
   logueados en sondajes sin ensayos de Ag, As, Cu ni Zn (07QDR-480, 05QD-202 y 07QD-505). Quedan 21
   tramos (299 m) para revisar.
 
+- 2026-12-23: **tarea 7.2** (rama `feat/7.2-mlflow-api`, ADR-034; diseño en
+  `docs/superpowers/specs/2026-12-23-mlflow-api-design.md`).
+  - `make ml-track` corre los tres casos y registra parámetros, métricas, reporte, figura y modelo de ley
+    en MLflow. En Dagster lo hace el asset `ml_grade_model` si existe `MLFLOW_TRACKING_URI`.
+  - API en `api/` (`make api`, servicio `api` de Docker, puerto 8080): `GET /health`, `GET /ml/models` y
+    `POST /ml/predict/au`, con rango P10–P90, sesgo del dominio, avisos y versión. Errores RFC 7807.
+  - La API sirve la versión con el alias `champion`; una versión peor queda registrada sin reemplazarla.
+  - ML Lab suma "Probar el modelo" y las versiones registradas; sin la API lo dice y sigue funcionando.
+  - `ml_grade_intervals` agrega `bias` y `widening`. Las demás tablas y `reports/ml.md` no cambian.
+  - Con los datos reales: R² 0.59 con bloques sobre todos los compósitos (0.57 sobre los que el kriging
+    también alcanza). Responde 1 000 muestras en 0.2 s.
+  - **Pendiente del usuario:** `make up && make ml-track` para dejar el modelo en su MLflow; las pruebas
+    con datos reales se hicieron en un servidor temporal.
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -748,7 +762,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 034); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 035); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
