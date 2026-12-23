@@ -9,8 +9,8 @@
 - **Tarea activa:** 6.4 — Ingesta de precios (Banco Central/Cochilco/LBMA) como asset programado. Falta
   el diseño corto. Hoy el precio sale del Pink Sheet (`gold_price_monthly`, 2.5) y el precio base de
   2 750 USD/oz está fijo en `configs/economics.yaml`.
-- **6.1 y 6.2 integradas** en `master` por fast-forward (PR #26 → 26df075, PR #27 → 997fb9c).
-  **6.3 cerrada** en su rama; falta integrarla (PR abierto).
+- **6.1, 6.2 y 6.3 integradas** en `master` por fast-forward (PR #26, #27 y #28). Sin ramas ni PR
+  pendientes.
 - **DoD de la Fase 6:** pit shell en 3D, listo (visor y páginas Rajo y Plan). Distribución del VAN,
   lista en "Plan y VAN"; el panel ejecutivo del PLAN §8 todavía no existe y debe mostrarla.
 - **Fase 5 cerrada** (2026-12-22): 5.1, 5.2 y 5.3 en `master` (PR #23, #24 y #25). Sin ramas ni PR
