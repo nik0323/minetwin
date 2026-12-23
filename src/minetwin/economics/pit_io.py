@@ -296,7 +296,7 @@ def build_pit_grid(inputs: PitInputs, terrain: Terrain, config: EconomicsConfig)
     return PitGrid((nx, ny, nz), corner, cell_m, rock_t, rock_t * cost, column, cell, in_rock)
 
 
-def _margins(
+def plant_margins(
     inputs: PitInputs, grade: FloatArray, economics: EconomicsConfig, geomet: GeometConfig
 ) -> FloatArray:
     """Margen de planta de cada bloque (USD/t); NaN sin ley."""
@@ -310,7 +310,7 @@ def _margins(
     return np.asarray(grade * grade_value(recovery, economics.revenue) - fixed, dtype=np.float64)
 
 
-def _high_arsenic(inputs: PitInputs, geomet: GeometConfig) -> BoolArray:
+def over_arsenic_limit(inputs: PitInputs, geomet: GeometConfig) -> BoolArray:
     """Bloques cuyo concentrado supera el As que se negocia caso a caso."""
     concentrate = arsenic_in_concentrate(inputs.as_ppm, geomet.penalty)
     return np.asarray(concentrate > geomet.penalty.case_by_case_pct, dtype=np.bool_)
@@ -322,6 +322,7 @@ def find_pit(
     margin_usd_t: FloatArray,
     saleable: BoolArray,
     offsets: IntArray,
+    within: BoolArray | None = None,
 ) -> Pit:
     """Rajo de mayor valor para un juego de márgenes.
 
@@ -331,6 +332,8 @@ def find_pit(
         margin_usd_t: margen de planta por bloque del modelo (USD/t; NaN = sin ley).
         saleable: bloques que se pueden vender.
         offsets: precedencias del talud.
+        within: rajo que contiene al que se busca, si se conoce. No cambia el resultado; lo
+            acelera.
 
     Returns:
         Rajo óptimo; vacío si nada paga su desmonte.
@@ -342,7 +345,9 @@ def find_pit(
         minlength=int(np.prod(grid.shape)),
     ).reshape(grid.shape)
     value = gain - grid.mining_usd
-    mined = optimal_pit(np.rint(value).astype(np.int64), grid.rock_t > 0, offsets, margin=True)
+    rock = grid.rock_t > 0 if within is None else within
+    whole = np.where(rock, np.rint(value), 0).astype(np.int64)
+    mined = optimal_pit(whole, rock, offsets, margin=True)
     inside = mined.ravel()[grid.cell] & grid.in_rock
     return Pit(mined, inside, ore & inside, float(value[mined].sum()))
 
@@ -361,14 +366,16 @@ def _describe(
     total, ore_t = float(grid.rock_t[pit.mined].sum()), float(tonnes.sum())
     recovery = gold_recovery(inputs.as_ppm[ore], geomet.recovery)
     metal = tonnes * inputs.grades[source][ore] / GRAMS_PER_OZ
-    ok = np.nan_to_num(_margins(inputs, inputs.grades["ok"], economics, geomet)[ore])
+    ok = np.nan_to_num(plant_margins(inputs, inputs.grades["ok"], economics, geomet)[ore])
     haul = float(grid.mining_usd[pit.mined].sum())
     # Con rajo y destinos fijos, el valor de cada realización es lineal en sus leyes.
     rows = np.flatnonzero(ore[inputs.classified])
     simulated = inputs.realizations[rows].astype(np.float64)
     ounces = (tonnes * recovery / GRAMS_PER_OZ) @ simulated
     per_ounce = float(grade_value(np.ones(1), economics.revenue)[0]) * GRAMS_PER_OZ
-    costs = -float(_margins(inputs, np.zeros(len(ore)), economics, geomet)[ore] @ tonnes) + haul
+    costs = (
+        -float(plant_margins(inputs, np.zeros(len(ore)), economics, geomet)[ore] @ tonnes) + haul
+    )
     values = ounces * per_ounce - costs
     oz10, oz50, oz90 = np.percentile(ounces, [10, 50, 90])
     v10, v50, v90 = np.percentile(values, [10, 50, 90])
@@ -398,7 +405,7 @@ def _describe(
         "value_p90_usd": float(v90),
         "as_ppm": as_ppm,
         "as_concentrate_pct": float(arsenic_in_concentrate(np.array([as_ppm]), geomet.penalty)[0]),
-        "high_arsenic_share": float(tonnes[_high_arsenic(inputs, geomet)[ore]].sum()) / ore_t
+        "high_arsenic_share": float(tonnes[over_arsenic_limit(inputs, geomet)[ore]].sum()) / ore_t
         if ore_t > 0
         else np.nan,
         "floor_msnm": np.nan if empty else float(bench[pit.mined.any(axis=(0, 1))].min()),
@@ -407,7 +414,8 @@ def _describe(
     }
 
 
-def _scaled_costs(costs: CostsConfig, factor: float) -> CostsConfig:
+def scaled_costs(costs: CostsConfig, factor: float) -> CostsConfig:
+    """Todos los costos multiplicados por `factor` (adimensional)."""
     return CostsConfig(**{key: value * factor for key, value in costs.model_dump().items()})
 
 
@@ -426,7 +434,7 @@ def _variant(
         pit = economics.pit.model_copy(update={"slope_deg": value})
         return inputs, terrain, economics.model_copy(update={"pit": pit})
     if parameter == "cost_factor":
-        costs = _scaled_costs(economics.costs, value)
+        costs = scaled_costs(economics.costs, value)
         return inputs, terrain, economics.model_copy(update={"costs": costs})
     if parameter == "density_factor":
         scaled = np.isin(inputs.domain.astype(str), economics.sensitivity.density_domains)
@@ -443,7 +451,7 @@ def _current(parameter: str, economics: EconomicsConfig) -> float:
     }.get(parameter, 1.0)
 
 
-def _offsets(grid: PitGrid, economics: EconomicsConfig) -> IntArray:
+def slope_offsets(grid: PitGrid, economics: EconomicsConfig) -> IntArray:
     """Precedencias con el cono exacto en toda la altura de la grilla."""
     return precedence_offsets(grid.cell_m.tolist(), economics.pit.slope_deg, grid.shape[2])
 
@@ -488,9 +496,9 @@ def _sensitivity(
         for value in getattr(economics.sensitivity, parameter):
             used, ground, varied = _variant(parameter, value, inputs, terrain, economics)
             changed = build_pit_grid(used, ground, varied)
-            offsets = _offsets(changed, varied)
+            offsets = slope_offsets(changed, varied)
             for source in base:
-                margin = _margins(used, used.grades[source], varied, geomet)
+                margin = plant_margins(used, used.grades[source], varied, geomet)
                 pit = find_pit(used, changed, margin, saleable, offsets)
                 add(source, parameter, value, pit, used, changed)
     out = pd.DataFrame(rows, columns=list(SENSITIVITY_COLUMNS))
@@ -499,12 +507,23 @@ def _sensitivity(
     return out[list(SENSITIVITY_COLUMNS)].reset_index(drop=True)
 
 
-def _surface(pits: dict[str, Pit], grid: PitGrid) -> pd.DataFrame:
-    """Terreno y fondo de cada rajo por columna, en la caja que contiene a todos."""
-    touched = np.any([pit.mined.any(axis=2) for pit in pits.values()], axis=0)
-    columns = ["ix", "iy", "x", "y", "terrain_m", *(f"{name}_m" for name in pits)]
+def pit_surface(
+    mined: dict[str, BoolArray], grid: PitGrid, labels: dict[str, IntArray] | None = None
+) -> pd.DataFrame:
+    """Terreno y fondo de cada rajo por columna, en la caja que contiene a todos.
+
+    Args:
+        mined: bloques extraídos de cada rajo, en la grilla.
+        grid: grilla de rajo.
+        labels: por rajo, un número por bloque (p. ej. su fase); se toma el del bloque más alto.
+
+    Returns:
+        `ix`, `iy`, `x`, `y`, `terrain_m`, `<rajo>_m` y, con `labels`, `<rajo>_phase` (0 = intacto).
+    """
+    touched = np.any([m.any(axis=2) for m in mined.values()], axis=0)
+    names = [f"{name}_m" for name in mined] + [f"{name}_phase" for name in labels or {}]
     if not touched.any():
-        return pd.DataFrame(columns=columns)
+        return pd.DataFrame(columns=["ix", "iy", "x", "y", "terrain_m", *names])
     where = np.argwhere(touched)
     low = np.maximum(where.min(axis=0) - 6, 0)
     high = np.minimum(where.max(axis=0) + 7, touched.shape)
@@ -518,11 +537,15 @@ def _surface(pits: dict[str, Pit], grid: PitGrid) -> pd.DataFrame:
         "y": (grid.corner[1] + (iy.ravel() + 0.5) * grid.cell_m[1]),
         "terrain_m": terrain.ravel(),
     }
-    for name, pit in pits.items():
-        mined = pit.mined[box]
-        floor = grid.corner[2] + mined.argmax(axis=2) * grid.cell_m[2]
+    for name, cells in mined.items():
+        inside, lowest = cells[box].any(axis=2), cells[box].argmax(axis=2)
+        floor = grid.corner[2] + lowest * grid.cell_m[2]
         # En el borde, un banco con apenas roca puede tener su piso sobre la cota media.
-        data[f"{name}_m"] = np.where(mined.any(axis=2), np.minimum(floor, terrain), terrain).ravel()
+        data[f"{name}_m"] = np.where(inside, np.minimum(floor, terrain), terrain).ravel()
+        if labels is not None:
+            highest = cells.shape[2] - 1 - cells[box][:, :, ::-1].argmax(axis=2)
+            label = np.take_along_axis(labels[name][box], highest[:, :, None], axis=2)[:, :, 0]
+            data[f"{name}_phase"] = np.where(inside, label, 0).ravel()
     return pd.DataFrame(data)
 
 
@@ -559,12 +582,12 @@ def build_pits(
         Tablas del rajo.
     """
     grid = build_pit_grid(inputs, terrain, economics)
-    offsets = _offsets(grid, economics)
-    margins = {s: _margins(inputs, g, economics, geomet) for s, g in inputs.grades.items()}
-    high_arsenic = _high_arsenic(inputs, geomet)
+    offsets = slope_offsets(grid, economics)
+    margins = {s: plant_margins(inputs, g, economics, geomet) for s, g in inputs.grades.items()}
+    too_high = over_arsenic_limit(inputs, geomet)
     pits: dict[str, Pit] = {}
     for name, (source, unsaleable) in SCENARIOS.items():
-        saleable = ~high_arsenic if unsaleable else np.ones(len(high_arsenic), dtype=np.bool_)
+        saleable = ~too_high if unsaleable else np.ones(len(too_high), dtype=np.bool_)
         pits[name] = find_pit(inputs, grid, margins[source], saleable, offsets)
     blocks = pd.DataFrame(inputs.index, columns=["i", "j", "k"]).assign(
         domain=inputs.domain,
@@ -591,7 +614,7 @@ def build_pits(
         _sensitivity(
             {"ok": pits["ok"], "sgs": pits["sgs"]}, grid, inputs, terrain, economics, geomet
         ),
-        _surface(pits, grid),
+        pit_surface({name: pit.mined for name, pit in pits.items()}, grid),
         float(np.abs(errors).mean()),
         len(terrain.pads),
         len(terrain.contacts),
@@ -663,14 +686,14 @@ def pit_inputs(
     )
 
 
-def _n(value: float, digits: int = 0) -> str:
+def fmt(value: float, digits: int = 0) -> str:
     """Número con espacio como separador de miles (— si no es finito)."""
     if not np.isfinite(value):
         return "—"
     return f"{value:,.{digits}f}".replace(",", " ")
 
 
-def _markdown(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
+def markdown_table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     """Tabla Markdown con la primera columna a la izquierda."""
     align = ["---", *["---:"] * (len(header) - 1)]
     return "\n".join("| " + " | ".join(r) + " |" for r in (header, align, *rows))
@@ -688,7 +711,7 @@ def parameter_label(parameter: str, value: float, economics: EconomicsConfig) ->
         Texto para tablas y figuras.
     """
     if parameter == "price_usd_oz":
-        return f"Precio {_n(value)} USD/oz"
+        return f"Precio {fmt(value)} USD/oz"
     if parameter == "slope_deg":
         return f"Talud {value:g}°"
     if parameter == "terrain_shift_m":
@@ -717,7 +740,7 @@ def build_pit_report(
     rows = {str(x["scenario"]): x for x in result.scenarios.to_dict("records")}
 
     def f(name: str, column: str, scale: float = 1.0, digits: int = 0) -> str:
-        return _n(float(rows[name][column]) / scale, digits)
+        return fmt(float(rows[name][column]) / scale, digits)
 
     table = [
         [
@@ -752,7 +775,7 @@ def build_pit_report(
             parameter_label(parameter, float(value), economics)
             + (" (vigente)" if value == _current(parameter, economics) else ""),
             *(
-                _n(float(pairs.loc[(parameter, value), (column, source)]) / scale, digits)
+                fmt(float(pairs.loc[(parameter, value), (column, source)]) / scale, digits)
                 for source in ("ok", "sgs")
                 for column, scale, digits in (
                     ("ore_t", 1e6, 1),
@@ -782,14 +805,14 @@ def build_pit_report(
     lost_sgs, total_sgs = result.airborne["sgs"]
     conflicts = (
         f"En {len(result.conflicts_m)} plataformas los datos se contradicen: un sondaje vecino "
-        f"cortó roca hasta {_n(float(result.conflicts_m.max()))} m más arriba, casi encima; puede "
+        f"cortó roca hasta {fmt(float(result.conflicts_m.max()))} m más arriba, casi encima; puede "
         "ser un error de collar o de desviación. "
         if len(result.conflicts_m)
         else ""
     )
 
     def share(part: float, whole: float) -> str:
-        return _n(100 * part / whole, 1) if whole > 0 else "—"
+        return fmt(100 * part / whole, 1) if whole > 0 else "—"
 
     sections = [
         "# Valor de bloque y rajo óptimo (tarea 6.2)",
@@ -798,7 +821,7 @@ def build_pit_report(
         "descuenta el tiempo ni resta la inversión.",
         "## Método\n\n"
         "**Valor de bloque.** Cada bloque clasificado de 10 × 10 × 5 m va a planta si su margen es "
-        f"positivo: `[Au × rec × {r.payable:g} × ({_n(r.price_usd_oz)} − {r.refining_usd_oz:g}) − "
+        f"positivo: `[Au × rec × {r.payable:g} × ({fmt(r.price_usd_oz)} − {r.refining_usd_oz:g}) − "
         f"{geomet.penalty.mass_pull:g} × {r.concentrate_usd_t:g} − penalidad As] × "
         f"(1 − {r.royalty:g}) − {c.processing_usd_t:g} − {c.ga_usd_t:g}` (USD/t). Si no, va a "
         f"botadero. Extraer cuesta {c.mining_usd_t:g} USD/t más {c.mining_depth_usd_t_m:g} por "
@@ -809,15 +832,15 @@ def build_pit_report(
         "bloques de 20 × 20 × 10 m que suman el valor de sus ocho bloques. Lo que está fuera de "
         f"los sólidos es estéril de {p.waste_density_t_m3:g} t/m³.\n\n"
         f"**Terreno.** Interpolado desde {result.pads} plataformas de sondajes. Al predecir cada "
-        f"una con las demás, el error absoluto medio es {_n(result.terrain_mae_m)} m. Donde un "
+        f"una con las demás, el error absoluto medio es {fmt(result.terrain_mae_m)} m. Donde un "
         "sondaje cortó roca sobre esa superficie, se sube hasta la muestra "
-        f"({_n(result.contacts)} puntos): es la superficie más suave que respeta los datos, no el "
+        f"({fmt(result.contacts)} puntos): es la superficie más suave que respeta los datos, no el "
         f"terreno real. {conflicts}Los "
         "bloques del modelo que quedan sobre esa superficie son aire: "
-        f"{_n(lost / 1e3)} koz del OK ({share(lost, total)} % del recurso sobre {cutoff_gpt:g} "
-        f"g/t) y {_n(lost_sgs / 1e3)} koz de la SGS ({share(lost_sgs, total_sgs)} %).",
+        f"{fmt(lost / 1e3)} koz del OK ({share(lost, total)} % del recurso sobre {cutoff_gpt:g} "
+        f"g/t) y {fmt(lost_sgs / 1e3)} koz de la SGS ({share(lost_sgs, total_sgs)} %).",
         "## Rajos\n\n"
-        + _markdown(
+        + markdown_table(
             [
                 "Escenario",
                 "Total (Mt)",
@@ -835,10 +858,10 @@ def build_pit_report(
         + "\n\nLeyes, onzas y valor con las leyes de diseño de cada escenario. *Sin vender As "
         f"alto*: el material cuyo concentrado supera {geomet.penalty.case_by_case_pct:g} % de As "
         "va a botadero. Es un extremo, porque mezclar podría salvar una parte. En los rajos que "
-        f"sí lo venden es el {_n(100 * float(rows['ok']['high_arsenic_share']))} % del mineral "
-        f"(OK) y el {_n(100 * float(rows['sgs']['high_arsenic_share']))} % (SGS).",
+        f"sí lo venden es el {fmt(100 * float(rows['ok']['high_arsenic_share']))} % del mineral "
+        f"(OK) y el {fmt(100 * float(rows['sgs']['high_arsenic_share']))} % (SGS).",
         "## Cada rajo con las otras leyes\n\n"
-        + _markdown(
+        + markdown_table(
             [
                 "Rajo diseñado con",
                 "Valor OK (MUSD)",
@@ -852,12 +875,12 @@ def build_pit_report(
         "la variabilidad del Au con el resto conocido: no incluye precio, terreno, densidad ni As."
         "\n\n**Por qué el recurso de la SGS no se ve aquí.** `reports/recursos.md` elige los "
         f"bloques sobre {cutoff_gpt:g} g/t en cada realización, como si se conociera su ley: "
-        f"{_n(result.selected['each'] / 1e3)} koz (P50). Un rajo fija el destino una sola vez, con "
-        f"la media, y así sobre el mismo corte quedan {_n(result.selected['mean'] / 1e3)} koz. El "
-        "control de leyes durante la operación recuperaría parte de esa diferencia.",
+        f"{fmt(result.selected['each'] / 1e3)} koz (P50). Un rajo fija el destino una sola vez, "
+        f"con la media, y sobre el mismo corte quedan {fmt(result.selected['mean'] / 1e3)} koz. "
+        "El control de leyes durante la operación recuperaría parte de esa diferencia.",
         "## Sensibilidad\n\nUn parámetro a la vez, volviendo a optimizar el rajo (As con "
         "penalidad).\n\n"
-        + _markdown(
+        + markdown_table(
             [
                 "Caso",
                 *(
@@ -880,14 +903,39 @@ def build_pit_report(
     return "\n\n".join(sections) + "\n"
 
 
-def write_pits(root: Path) -> PitResult:
-    """Lee las entradas gold, optimiza los rajos y escribe tablas y reporte.
+@dataclass(frozen=True)
+class PitProject:
+    """Todo lo que se lee del repositorio para optimizar el rajo.
+
+    Attributes:
+        inputs: bloques del modelo.
+        terrain: superficie del terreno.
+        economics: `configs/economics.yaml`.
+        geomet: `configs/geomet.yaml`.
+        cutoff_gpt: ley de corte del proyecto (g/t).
+        gold: carpeta gold.
+        reports: carpeta de reportes.
+        seed: semilla global.
+    """
+
+    inputs: PitInputs
+    terrain: Terrain
+    economics: EconomicsConfig
+    geomet: GeometConfig
+    cutoff_gpt: float
+    gold: Path
+    reports: Path
+    seed: int
+
+
+def load_pit_project(root: Path) -> PitProject:
+    """Lee configuraciones y tablas gold.
 
     Args:
         root: raíz del repositorio.
 
     Returns:
-        Tablas del rajo.
+        Entradas del rajo.
 
     Raises:
         FileNotFoundError: si falta alguna entrada.
@@ -929,13 +977,40 @@ def write_pits(root: Path) -> PitResult:
     ).dropna()
     spacing_m = float(inputs.size_m[0] * economics.pit.block_factor[0])
     terrain = raise_over_samples(terrain, samples.to_numpy(dtype=np.float64), spacing_m)
-    result = build_pits(inputs, terrain, economics, geomet, cutoff_gpt)
+    return PitProject(
+        inputs,
+        terrain,
+        economics,
+        geomet,
+        cutoff_gpt,
+        gold,
+        project.paths.resolve("reports", root),
+        project.seed,
+    )
+
+
+def write_pits(root: Path) -> PitResult:
+    """Lee las entradas gold, optimiza los rajos y escribe tablas y reporte.
+
+    Args:
+        root: raíz del repositorio.
+
+    Returns:
+        Tablas del rajo.
+
+    Raises:
+        FileNotFoundError: si falta alguna entrada.
+        ValueError: si las entradas son de modelos de bloques distintos.
+    """
+    p = load_pit_project(root)
+    result = build_pits(p.inputs, p.terrain, p.economics, p.geomet, p.cutoff_gpt)
     for table_name, frame in zip(TABLES, result_frames(result), strict=True):
-        write_parquet_atomic(frame, gold / f"{table_name}.parquet")
-    reports = project.paths.resolve("reports", root)
-    reports.mkdir(parents=True, exist_ok=True)
-    (reports / REPORT_NAME).write_text(
-        build_pit_report(result, economics, geomet, cutoff_gpt), encoding="utf-8", newline="\n"
+        write_parquet_atomic(frame, p.gold / f"{table_name}.parquet")
+    p.reports.mkdir(parents=True, exist_ok=True)
+    (p.reports / REPORT_NAME).write_text(
+        build_pit_report(result, p.economics, p.geomet, p.cutoff_gpt),
+        encoding="utf-8",
+        newline="\n",
     )
     return result
 
@@ -968,10 +1043,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     for row in result.scenarios.to_dict("records"):
         print(
-            f"rajo {row['scenario']}: {_n(float(row['ore_t']) / 1e6, 1)} Mt de mineral, "
-            f"E/M {_n(float(row['strip_ratio']), 2)}, "
-            f"{_n(float(row['recovered_ounces']) / 1e3)} koz recuperables, "
-            f"{_n(float(row['value_usd']) / 1e6)} MUSD"
+            f"rajo {row['scenario']}: {fmt(float(row['ore_t']) / 1e6, 1)} Mt de mineral, "
+            f"E/M {fmt(float(row['strip_ratio']), 2)}, "
+            f"{fmt(float(row['recovered_ounces']) / 1e3)} koz recuperables, "
+            f"{fmt(float(row['value_usd']) / 1e6)} MUSD"
         )
     print(f"reporte en reports/{REPORT_NAME}")
     return 0

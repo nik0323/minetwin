@@ -44,6 +44,19 @@ def test_scene_colours_the_excavation_by_depth() -> None:
     assert positions[-1] == 1
 
 
+def test_camera_looks_at_the_excavation() -> None:
+    surface = result().surface
+    # El mineral está en la mitad oeste: el centro de lo excavado también.
+    west = pit_scene_figure(surface, "ok").layout.scene.camera.center
+    assert west.x < 0
+    assert west.y == pytest.approx(0)
+    # Con el rajo corrido hacia el este, la cámara lo sigue.
+    east = surface.assign(ok_m=surface["ok_m"].where(surface["ix"] >= 5, surface["terrain_m"]))
+    assert pit_scene_figure(east, "ok").layout.scene.camera.center.x > west.x
+    intact = surface.assign(ok_m=surface["terrain_m"])
+    assert pit_scene_figure(intact, "ok").layout.scene.camera.center.x == 0
+
+
 def test_section_shows_terrain_and_both_pits() -> None:
     fig = add_pit_lines(section(), result().surface, "ew", 10.0)
     names = [t.name for t in fig.data]

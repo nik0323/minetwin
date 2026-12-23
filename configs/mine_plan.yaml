@@ -1,0 +1,59 @@
+# Rajos anidados, plan minero y VAN (tarea 6.3, PLAN §6 M8).
+# Esquema: minetwin.config.MinePlanConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-22-rajos-anidados-van-design.md
+# Precio, costos y talud vienen de configs/economics.yaml. TODO ES [SUPUESTO]. Referencias:
+#  - Spanish Mountain: PEA 2025, comunicado del 2025-07-03 (Business Wire). 26 ktpd (9.5 Mt/año), 229 Mt
+#    de mineral y 458 Mt de estéril; 1.35 CAD por USD.
+#  - Fenix: Fenix Gold (Chile), PFS NI 43-101 de 2019.
+
+nested:
+  # Factores sobre el precio, de menor a mayor; debe incluir 1. Fenix usó 0.30 a 1.14.
+  revenue_factors: [0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15, 1.20, 1.25, 1.30]
+
+schedule:
+  # [SUPUESTO: ~14 ktpd, cerca de la regla de Taylor (0.0143 · T^0.75 en t cortas) para ~100 Mt.]
+  plant_mt_y: 5.0
+  # [SUPUESTO sin fuente: capacidad de mina, mineral y estéril.]
+  mining_mt_y: 50.0
+  # [SUPUESTO sin fuente: 10 bancos de 10 m por fase y año.]
+  max_benches_y: 10
+  # Alternativas que se prueban: número de fases, desfase en bancos y margen mínimo (USD/t de mineral).
+  # Además, con la planta llena, seguir o no con el estéril de otras fases.
+  max_phases: 4
+  lag_benches: [0, 5, 10, 20, 40, 200]
+  min_margin_usd_t: [0.0, 2.5, 5.0, 10.0, 15.0, 20.0, 30.0]
+
+finance:
+  # [SUPUESTO con referencia: 5 % (Fenix y Spanish Mountain), antes de impuestos.]
+  discount_rate: 0.05
+  # [SUPUESTO con referencia: dos años para construir la planta (Fenix). El destape inicial va en paralelo.]
+  build_years: 2
+  # [SUPUESTO con referencia: 1 250 MCAD menos 113 de mina = 842 MUSD para 9.5 Mt/año (Spanish Mountain).]
+  plant_capex_usd: 842.0e+6
+  plant_capex_mt_y: 9.5
+  # [SUPUESTO: regla de los seis décimos.]
+  plant_capex_exponent: 0.6
+  # [SUPUESTO con referencia: 113 MCAD = 84 MUSD para mover 28.5 Mt/año (Spanish Mountain).]
+  mine_capex_usd_t_y: 2.9
+  # [SUPUESTO con referencia: 443 − 163 MCAD = 207 MUSD sobre 687 Mt movidas (Spanish Mountain).]
+  sustaining_usd_t: 0.30
+  # [SUPUESTO con referencia: 163 MCAD = 121 MUSD sobre 687 Mt movidas (Spanish Mountain).]
+  closure_usd_t: 0.18
+
+price_risk:
+  # La volatilidad se mide en la serie del Pink Sheet: variaciones a `horizon_years` de los últimos
+  # `window_years` años. [SUPUESTO: ventana y horizonte.]
+  window_years: 20
+  horizon_years: 5
+  paths: 1000
+
+# Un parámetro a la vez, eligiendo de nuevo el plan entre los mismos rajos anidados. El valor vigente no
+# se repite en las listas.
+sensitivity:
+  # [SUPUESTO: promedios de 10 y 3 años del Pink Sheet.]
+  price_usd_oz: [2100.0, 3350.0]
+  cost_factor: [0.8, 1.2]
+  capex_factor: [0.75, 1.25]
+  discount_rate: [0.03, 0.08]
+  plant_mt_y: [3.5, 7.0]
+  mining_mt_y: [35.0, 65.0]
