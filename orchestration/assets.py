@@ -38,12 +38,14 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `block_class`, `grade_tonnage`, `grade_tonnage_summary`, `probability_tonnage`,
   `resources_report`: clasificación y curvas tonelaje-ley con bandas (5.3).
 - `ml_*`, `ml_report`: ley de Au, dominio y ensayos anómalos con validación espacial (7.1).
+- `ml_grade_model`: modelo de ley en el registro de MLflow, si hay servidor (7.2).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
 Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
 
+import os
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -116,8 +118,8 @@ from minetwin.io.bronze import ingest_bronze
 from minetwin.io.manifest import read_manifest, verify_raw
 from minetwin.ml.ml_io import REPORT_NAME as ML_REPORT_NAME
 from minetwin.ml.ml_io import TABLES as ML_TABLES
+from minetwin.ml.ml_io import read_inputs, write_result
 from minetwin.ml.ml_io import result_frames as ml_frames
-from minetwin.ml.ml_io import write_ml
 from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze
 from minetwin.silver.duckdb_load import DUCKDB_NAME, load_silver_duckdb
 from minetwin.silver.report import REPORT_NAME, read_silver_tables, write_quality_report
@@ -1238,12 +1240,21 @@ _ML_DEPS = [COMPOSITE_DEFAULT_TABLE, "intervals_merged", "variogram_models"]
             group_name="reports",
             description="Reporte de machine learning (reports/ml.md).",
         ),
+        dg.AssetSpec(
+            "ml_grade_model",
+            deps=_ML_DEPS,
+            group_name="ml",
+            skippable=True,
+            description="Modelo de ley en el registro de MLflow (7.2). Solo se materializa si "
+            "existe `MLFLOW_TRACKING_URI`.",
+        ),
     ]
 )
 def machine_learning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     """Ley de Au, dominio y ensayos anómalos con validación cruzada espacial (tarea 7.1)."""
     gold, reports = paths.layer("gold"), paths.layer("reports")
-    result = write_ml(paths.root_path())
+    inputs = read_inputs(paths.root_path())
+    result = write_result(paths.root_path(), inputs)
     for name, frame in zip(ML_TABLES, ml_frames(result), strict=True):
         yield dg.MaterializeResult(
             asset_key=name,
@@ -1260,6 +1271,23 @@ def machine_learning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
             "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
         },
     )
+    uri = os.environ.get("MLFLOW_TRACKING_URI")
+    if not uri:
+        return
+    # Se importa aquí: cargar MLflow tarda segundos y solo hace falta al registrar.
+    from minetwin.ml.tracking import check_server, track_run
+
+    check_server(uri)
+    run = track_run(inputs, result, out.read_text(encoding="utf-8"), uri)
+    if run.version is not None:
+        yield dg.MaterializeResult(
+            asset_key="ml_grade_model",
+            metadata={
+                "version": run.version,
+                "la_sirve_la_api": run.champion,
+                "corrida": run.run_id,
+            },
+        )
 
 
 phase1_assets: list[dg.AssetsDefinition] = [

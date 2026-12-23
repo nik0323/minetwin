@@ -185,6 +185,29 @@ def test_intervals_are_ordered_and_reach_the_coverage() -> None:
     assert (p["p10"] > 0).all()
 
 
+def test_the_final_range_and_the_bias_of_each_domain_come_from_unseen_blocks() -> None:
+    table = result().grade_intervals.set_index("domain")
+    assert table["bias"].to_dict()["TOTAL"] == pytest.approx(
+        _metric("geochem", "block", "bias", "TODOS")  # media de los repartos
+    )
+    case = _grade(swapped(), _folds(1))
+    one, p = case.intervals.set_index("domain"), case.predictions
+    for domain in ("BX", "MB", "SK"):
+        here = p[p["domain"] == domain]
+        bias = here["estimate"].mean() / here["true"].mean() - 1
+        assert one["bias"].to_dict()[domain] == pytest.approx(bias)
+    assert np.isfinite(table["widening"].astype(float)).all()
+    assert table["widening"].nunique() == 4
+
+
+def test_a_domain_with_few_composites_borrows_the_range_of_the_rest() -> None:
+    grade = config().grade.model_copy(update={"min_calibration": 10_000})
+    c = config().model_copy(update={"grade": grade})
+    data = swapped()
+    case = run_grade_case(data, ml_intervals(data), [_folds(1)], {}, c, SEARCH, 500.0, 1)
+    assert case.intervals["widening"].nunique() == 1
+
+
 def test_shap_ranks_arsenic_first() -> None:
     shap = result().grade_shap
     importance = shap.groupby("feature")["contribution"].apply(lambda s: s.abs().mean())

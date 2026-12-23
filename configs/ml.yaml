@@ -68,3 +68,13 @@ anomaly:
   injected_share: 0.01
   # Sorteos de errores que se promedian. [SUPUESTO: 5; entre sorteos cambia hasta 10 puntos.]
   repeats: 5
+
+# Registro en MLflow y modelo que sirve la API (tarea 7.2, ADR-034).
+registry:
+  experiment: ley-au-geoquimica
+  model: minetwin-ley-au
+  # Alias de la versión que sirve la API.
+  alias: champion
+  # Cada cuánto la API revisa si cambió la versión (s). [SUPUESTO: medio minuto; revisar en cada
+  # predicción agregaría una consulta a MLflow por llamada.]
+  refresh_s: 30.0

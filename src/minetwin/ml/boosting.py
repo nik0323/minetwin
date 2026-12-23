@@ -56,12 +56,19 @@ def mean_predictor(config: BoostingConfig, seed: int) -> Predict:
     return predict
 
 
+def fit_quantile(
+    x: pd.DataFrame, y: NDArray[np.generic], level: float, config: BoostingConfig, seed: int
+) -> lgb.LGBMRegressor:
+    """Modelo del cuantil `level` (fracción) de `y`."""
+    model = lgb.LGBMRegressor(objective="quantile", alpha=level, **_parameters(config, seed))
+    return model.fit(x, y)
+
+
 def quantile_predictor(level: float, config: BoostingConfig, seed: int) -> Predict:
     """Ajusta y predice el cuantil `level` (fracción), para `out_of_fold`."""
 
     def predict(x: pd.DataFrame, y: NDArray[np.generic], new: pd.DataFrame) -> FloatArray:
-        model = lgb.LGBMRegressor(objective="quantile", alpha=level, **_parameters(config, seed))
-        return np.asarray(model.fit(x, y).predict(new), dtype=np.float64)
+        return np.asarray(fit_quantile(x, y, level, config, seed).predict(new), dtype=np.float64)
 
     return predict
 

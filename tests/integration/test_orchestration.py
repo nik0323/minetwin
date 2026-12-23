@@ -13,7 +13,7 @@ import duckdb
 import pandas as pd
 import pytest
 from dagster_dbt import DbtCliResource
-from orchestration.assets import BRONZE_KEYS, SILVER_KEYS, intervals_merged
+from orchestration.assets import BRONZE_KEYS, SILVER_KEYS, intervals_merged, machine_learning
 from orchestration.dbt_assets import DBT_PROJECT
 from orchestration.definitions import all_assets, defs
 from orchestration.resources import HttpClient, ProjectPaths
@@ -26,8 +26,11 @@ from minetwin.config import (
 )
 from minetwin.drillholes.desurvey import build_traces
 from minetwin.io.manifest import build_manifest, write_manifest
+from tests.fixtures.ml_registry import empty_registry
+from tests.fixtures.ml_registry import inputs as ml_inputs
 from tests.fixtures.public_sources import GOLD_LINK, FakeWeb, register_fake_sources
 from tests.unit.test_intervals_merged import COLLAR, SURVEY, silver_assay, silver_lithology
+from tests.unit.test_ml_io import result as ml_run
 
 pytestmark = pytest.mark.integration
 
@@ -204,6 +207,7 @@ ML_KEYS = {
         "ml_anomaly_detection",
         "ml_anomalies",
         "ml_report",
+        "ml_grade_model",
     )
 }
 COMPOSITE_KEYS = {
@@ -478,3 +482,35 @@ def test_intervals_merged_follows_the_suspect_collar_setting(tmp_path: Path, exc
     assert result.success
     merged = pd.read_parquet(gold / "intervals_merged.parquet")
     assert set(merged.loc[~merged["for_estimation"], "hole_id"]) == ({"E"} if exclude else set())
+
+
+@pytest.mark.parametrize("tracked", [True, False])
+def test_machine_learning_registers_the_model_only_with_a_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tracked: bool
+) -> None:
+    """Sin `MLFLOW_TRACKING_URI` el pipeline corre igual y el modelo queda sin materializar."""
+    (tmp_path / "pyproject.toml").touch()
+    shutil.copytree(ROOT / "configs", tmp_path / "configs")
+    (tmp_path / "reports").mkdir()
+    (tmp_path / "reports" / "ml.md").write_text("# Reporte", encoding="utf-8")
+    monkeypatch.setattr("orchestration.assets.read_inputs", lambda root: ml_inputs())
+    monkeypatch.setattr("orchestration.assets.write_result", lambda root, given: ml_run())
+    if tracked:
+        monkeypatch.setenv("MLFLOW_TRACKING_URI", empty_registry(tmp_path))
+    else:
+        monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    result = dg.materialize(
+        [machine_learning], resources={"paths": ProjectPaths(root=str(tmp_path))}
+    )
+    assert result.success
+    done = {
+        e.asset_key.to_user_string(): e
+        for e in result.get_asset_materialization_events()
+        if e.asset_key is not None
+    }
+    assert "ml_report" in done
+    assert ("ml_grade_model" in done) is tracked
+    if tracked:
+        metadata = done["ml_grade_model"].materialization.metadata
+        assert metadata["version"].value == 1
+        assert metadata["la_sirve_la_api"].value is True

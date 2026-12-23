@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
-from minetwin.config import MlConfig, SearchConfig
+from minetwin.config import GradeModelConfig, MlConfig, SearchConfig
 from minetwin.geostats.validation import cross_validate
 from minetwin.geostats.variography import VariogramModel
 from minetwin.ml.boosting import contributions, fit_mean, mean_predictor, quantile_predictor
@@ -45,7 +45,16 @@ PREDICTION_COLUMNS: Final = (
     "distance_m",
 )
 SHAP_COLUMNS: Final = ("sample", "feature", "value", "contribution")
-INTERVAL_COLUMNS: Final = ("domain", "n", "raw_coverage", "coverage", "median_ratio")
+INTERVAL_COLUMNS: Final = (
+    "domain",
+    "n",
+    "raw_coverage",
+    "coverage",
+    "median_ratio",
+    "bias",
+    "widening",
+)
+QUANTILES: Final = (0.1, 0.5, 0.9)
 
 
 @dataclass(frozen=True)
@@ -56,7 +65,9 @@ class GradeCase:
         metrics: `METRIC_COLUMNS` por reparto de los grupos, esquema, modelo y dominio.
         predictions: `PREDICTION_COLUMNS` (ppb), fuera de grupo con el esquema oficial
             y el primer reparto; `distance_m` es la distancia al dato de entrenamiento más cercano.
-        intervals: `INTERVAL_COLUMNS`, cobertura del rango P10–P90 antes y después de corregirlo.
+        intervals: `INTERVAL_COLUMNS`, cobertura del rango P10–P90 antes y después de corregirlo,
+            sesgo relativo de la media (promedio de los repartos) y ampliación del rango (log10)
+            para muestras nuevas.
         shap: `SHAP_COLUMNS`, aporte de cada variable en una muestra de compósitos.
     """
 
@@ -140,7 +151,17 @@ def _intervals(
     raw: tuple[FloatArray, FloatArray],
     fixed: tuple[FloatArray, FloatArray],
     log_true: FloatArray,
+    estimates: Sequence[FloatArray],
+    grade: GradeModelConfig,
 ) -> pd.DataFrame:
+    """Cobertura, sesgo y ampliación final por dominio, con predicciones fuera de grupo.
+
+    La ampliación final usa los errores de todos los grupos: es la que corresponde a una muestra
+    nueva. Un dominio con menos de `min_calibration` compósitos toma la del total.
+    """
+    true = 10**log_true
+    miss = np.maximum(raw[0] - log_true, log_true - raw[1])
+    general = float(np.quantile(miss, grade.coverage))
     domain = data["domain"].astype(str).to_numpy()
     rows = []
     for place in (ALL_DOMAINS, *np.unique(domain)):
@@ -150,7 +171,10 @@ def _intervals(
             for low, high in (raw, fixed)
         ]
         ratio = float(np.median(10 ** (fixed[1] - fixed[0])[here]))
-        rows.append((str(place), int(here.sum()), *covered, ratio))
+        bias = float(np.mean([e[here].mean() for e in estimates]) / true[here].mean() - 1)
+        own = here.sum() >= grade.min_calibration
+        widening = float(np.quantile(miss[here], grade.coverage)) if own else general
+        rows.append((str(place), int(here.sum()), *covered, ratio, bias, widening))
     return pd.DataFrame(rows, columns=list(INTERVAL_COLUMNS))
 
 
@@ -190,7 +214,7 @@ def run_grade_case(
         "geochem_position": (boosted, located),
     }
     rows: list[tuple[object, ...]] = []
-    official = np.empty(len(y))
+    official: list[FloatArray] = []
     points = composites[list(POSITION)].to_numpy(dtype=np.float64)
     distances = [distance_to_training(points, folds[OFFICIAL_SCHEME]) for folds in repeats]
     for repeat, folds in enumerate(repeats):
@@ -201,8 +225,8 @@ def run_grade_case(
             far = distances[repeat] > config.cv.block_m if scheme == OFFICIAL_SCHEME else None
             found = _metrics(scheme, estimates, composites, target, cutoff, far)
             rows += [(repeat, *row) for row in found]
-            if scheme == OFFICIAL_SCHEME and repeat == 0:
-                official = estimates["geochem"]
+            if scheme == OFFICIAL_SCHEME:
+                official.append(estimates["geochem"])
 
     log_y, fold = np.log10(y), repeats[0][OFFICIAL_SCHEME]
     low, middle, high = (
@@ -213,7 +237,7 @@ def run_grade_case(
             fold,
             workers,
         )
-        for k, level in enumerate((0.1, 0.5, 0.9))
+        for k, level in enumerate(QUANTILES)
     )
     strata = composites["domain"].to_numpy(dtype=np.str_)
     extra = conformal_widening(
@@ -222,7 +246,7 @@ def run_grade_case(
     # Los tres cuantiles se ajustan por separado y pueden cruzarse: se ordenan por fila.
     p10, p50, p90 = np.sort(np.column_stack([low - extra, middle, high + extra]), axis=1).T
     predictions = composites[["hole_id", "depth_from", "depth_to", "domain"]].assign(
-        true=y, estimate=official, p10=10**p10, p50=10**p50, p90=10**p90, distance_m=distances[0]
+        true=y, estimate=official[0], p10=10**p10, p50=10**p50, p90=10**p90, distance_m=distances[0]
     )
 
     chosen = np.sort(make_rng(seed, "shap").permutation(len(x))[: config.grade.shap_samples])
@@ -243,6 +267,6 @@ def run_grade_case(
     return GradeCase(
         metrics=pd.DataFrame(rows, columns=list(METRIC_COLUMNS)),
         predictions=predictions[list(PREDICTION_COLUMNS)].reset_index(drop=True),
-        intervals=_intervals(composites, (low, high), (p10, p90), log_y),
+        intervals=_intervals(composites, (low, high), (p10, p90), log_y, official, config.grade),
         shap=pd.concat(parts, ignore_index=True)[list(SHAP_COLUMNS)],
     )
