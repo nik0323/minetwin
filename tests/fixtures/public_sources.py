@@ -4,6 +4,7 @@ Reproducen el formato de los archivos reales con pocas filas; se registran en `d
 con `download_sources` y un `fetch` falso (sin red).
 """
 
+import functools
 import io
 import zipfile
 from collections.abc import Collection, Iterable
@@ -23,8 +24,12 @@ PINK_MONTHS = ("2005-01", "2026-11")
 COCHILCO_MONTHS = ("2005-01", "2024-12")
 
 
+@functools.cache
 def sediment_zip() -> bytes:
-    """Zip con el apéndice 2 del OFR 2014-1074 (dos depósitos: Carlin y chino)."""
+    """Zip con el apéndice 2 del OFR 2014-1074 (dos depósitos: Carlin y chino).
+
+    Se arma una vez por proceso: el Excel y el zip guardan la hora, y los reportes citan su huella.
+    """
     table = pd.DataFrame(
         {
             "NameDeposit": ["Uno", "Dos"],
