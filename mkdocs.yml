@@ -92,4 +92,5 @@ nav:
       - "030 Plan minero por búsqueda entre fases y simulación anual": adr/030-plan-por-busqueda-de-fases.md
       - "031 Precios como asset programado, con la descarga fuera del job pipeline": adr/031-precios-asset-programado.md
       - "032 Casos de ML: comparación con kriging, fuga e intervalos": adr/032-casos-ml-validacion.md
+      - "033 Los sondajes con coordenadas sospechosas no entran a la estimación": adr/033-sondajes-sospechosos-fuera-de-la-estimacion.md
   - Referencia del código: referencia.md
