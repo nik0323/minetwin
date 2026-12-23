@@ -301,7 +301,7 @@ def test_main_writes_tables_and_report(
     monkeypatch.setattr(plan_io, "load_pit_project", lambda root: project)
     monkeypatch.setattr(plan_io, "load_mine_plan_config", lambda path: config())
     assert main(["--root", str(tmp_path)]) == 1
-    assert "make contrast" in capsys.readouterr().err
+    assert "make prices" in capsys.readouterr().err
     prices().rename("gold_usd_oz").rename_axis("month").reset_index().to_parquet(
         gold / "gold_price_monthly.parquet"
     )

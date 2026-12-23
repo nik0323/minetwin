@@ -13,9 +13,13 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `drillhole_traces`: trazas desurveyadas por curvatura mínima (gold, tarea 2.1).
 - `intervals_merged`: assay ∪ litología divididos en contactos, con punto medio 3D (gold, 2.2).
 - `eda_stats`, `grade_caps`, `eda_report`: EDA por dominio, topes y `reports/eda.md` (2.4).
-- `gold_price_monthly`, `public_contrast`, `public_contrast_report`: contraste con datos públicos
-  (2.5). Leen `data/external/`, que se descarga aparte con `make external` (ADR-025): sin esas
-  fuentes, o si no calzan con su SHA-256, el asset falla con un mensaje que lo dice.
+- `public_contrast`, `public_contrast_report`: contraste con datos públicos (2.5). Leen
+  `data/external/`, que se descarga aparte con `make external` (ADR-025): sin esas fuentes, o si no
+  calzan con su SHA-256, el asset falla con un mensaje que lo dice.
+- `price_files`: descarga las planillas de precios. Es el único asset que usa la red: queda fuera
+  del job `pipeline` y lo corre el job `precios`, programado cada mes (6.4, ADR-031).
+- `gold_price_monthly`, `price_summary`, `price_crosscheck`, `price_sources`, `price_report`:
+  precios desde las planillas registradas, con tres checks que avisan sin bloquear (6.4).
 - `viewer_segments`, `viewer_collars`: tablas del visor 3D de la web (2.6).
 - `domain_contacts`, `contact_profiles`, `contact_classes`, `domain_grade_stats`,
   `domain_report`: validación de dominios y contactos duros/blandos (3.1).
@@ -40,6 +44,7 @@ Los modelos dbt gold (2.3) están en `orchestration.dbt_assets`.
 """
 
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import dagster as dg
@@ -63,7 +68,16 @@ from minetwin.economics.plan_io import REPORT_NAME as PLAN_REPORT_NAME
 from minetwin.economics.plan_io import TABLES as PLAN_TABLES
 from minetwin.economics.plan_io import result_frames as plan_frames
 from minetwin.economics.plan_io import write_plans
-from minetwin.geology.contrast_io import POSITIONS_TABLE, PRICES_TABLE, write_contrast
+from minetwin.economics.prices_io import (
+    PRICES_TABLE,
+    price_status,
+    refresh_prices,
+    write_prices,
+)
+from minetwin.economics.prices_io import REPORT_NAME as PRICE_REPORT_NAME
+from minetwin.economics.prices_io import TABLES as PRICE_TABLES
+from minetwin.economics.prices_io import result_frames as price_frames
+from minetwin.geology.contrast_io import POSITIONS_TABLE, write_contrast
 from minetwin.geology.contrast_io import REPORT_NAME as CONTRAST_REPORT_NAME
 from minetwin.geology.domain_validation import REPORT_NAME as DOMAINS_REPORT_NAME
 from minetwin.geology.domain_validation import TABLES as DOMAIN_TABLES
@@ -104,7 +118,7 @@ from minetwin.silver.duckdb_load import DUCKDB_NAME, load_silver_duckdb
 from minetwin.silver.report import REPORT_NAME, read_silver_tables, write_quality_report
 from minetwin.silver.tables import TABLES, validate_silver
 from minetwin.viz.viewer_data import COLLARS_TABLE, SEGMENTS_TABLE, write_viewer_data
-from orchestration.resources import ProjectPaths
+from orchestration.resources import HttpClient, ProjectPaths
 
 # Las claves de los assets se fijan al cargar las definiciones, con las tablas de
 # `configs/ingest.yaml` del repositorio (montado en el contenedor de Dagster).
@@ -358,11 +372,6 @@ def eda(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
 @dg.multi_asset(
     specs=[
         dg.AssetSpec(
-            "gold_price_monthly",
-            group_name="gold",
-            description="Precio mensual nominal del oro y la plata (USD/oz troy, Pink Sheet).",
-        ),
-        dg.AssetSpec(
             "public_contrast",
             deps=["intervals_merged", "grade_caps"],
             group_name="gold",
@@ -381,13 +390,6 @@ def public_contrast(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     gold, reports = paths.layer("gold"), paths.layer("reports")
     result = write_contrast(paths.root_path())
     yield dg.MaterializeResult(
-        asset_key="gold_price_monthly",
-        metadata={
-            "meses": len(result.prices),
-            "ruta": dg.MetadataValue.path(str(gold / f"{PRICES_TABLE}.parquet")),
-        },
-    )
-    yield dg.MaterializeResult(
         asset_key="public_contrast",
         metadata={
             "filas": len(result.positions),
@@ -397,6 +399,104 @@ def public_contrast(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     out = reports / CONTRAST_REPORT_NAME
     yield dg.MaterializeResult(
         asset_key="public_contrast_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
+@dg.asset(group_name="external")
+def price_files(paths: ProjectPaths, http: HttpClient) -> dg.MaterializeResult:
+    """Planillas de precios vigentes en `data/external/` (usa la red; tarea 6.4, ADR-031)."""
+    updates = refresh_prices(paths.prices(), paths.layer("external"), http.get)
+    return dg.MaterializeResult(
+        metadata={
+            u.name: f"no se actualizó, se conserva la copia: {u.error}"
+            if u.status == "failed"
+            else f"{'sin cambios' if u.status == 'unchanged' else 'actualizada'}, hasta "
+            f"{u.last_month:%Y-%m}; {u.new_months} meses nuevos, {u.revised_months} corregidos"
+            for u in updates
+        }
+    )
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=["price_files"],
+                group_name="gold",
+                description="Precios mensuales nominales del oro y la plata, USD/oz troy (6.4).",
+            )
+            for name in PRICE_TABLES
+        ),
+        dg.AssetSpec(
+            "price_report",
+            deps=["price_files"],
+            group_name="reports",
+            description="Reporte de precios (reports/precios.md).",
+        ),
+    ],
+    check_specs=[
+        dg.AssetCheckSpec(
+            "serie_al_dia",
+            asset=PRICES_TABLE,
+            description="El último precio no está más atrasado que lo normal de la fuente.",
+        ),
+        dg.AssetCheckSpec(
+            "coincide_con_cochilco",
+            asset=PRICES_TABLE,
+            description="Pink Sheet y Cochilco coinciden en los últimos años comunes.",
+        ),
+        dg.AssetCheckSpec(
+            "precio_base_vigente",
+            asset=PRICES_TABLE,
+            description="El precio base sigue cerca del promedio con que se fijó.",
+        ),
+    ],
+)
+def metal_prices(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Tablas de precios, contraste con Cochilco y avisos (sin red; tarea 6.4)."""
+    gold, reports, config = paths.layer("gold"), paths.layer("reports"), paths.prices()
+    result = write_prices(paths.root_path())
+    status = price_status(result, config, paths.economics().revenue.price_usd_oz, date.today())
+    checks = [
+        dg.AssetCheckResult(
+            check_name=name,
+            passed=passed,
+            severity=dg.AssetCheckSeverity.WARN,
+            metadata={label: value},
+        )
+        for name, passed, label, value in (
+            ("serie_al_dia", status.up_to_date, "meses_de_atraso", status.months_behind),
+            (
+                "coincide_con_cochilco",
+                status.crosscheck_ok,
+                "diferencia_maxima",
+                status.max_difference,
+            ),
+            (
+                "precio_base_vigente",
+                status.base_ok,
+                "diferencia_con_el_promedio",
+                status.base_gap,
+            ),
+        )
+    ]
+    for name, frame in zip(PRICE_TABLES, price_frames(result), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+            check_results=checks if name == PRICES_TABLE else [],
+        )
+    out = reports / PRICE_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="price_report",
         metadata={
             "ruta": dg.MetadataValue.path(str(out)),
             "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
@@ -1116,6 +1216,8 @@ phase1_assets: list[dg.AssetsDefinition] = [
     intervals_merged,
     eda,
     public_contrast,
+    price_files,
+    metal_prices,
     viewer_data,
     domain_validation,
     domain_solids,

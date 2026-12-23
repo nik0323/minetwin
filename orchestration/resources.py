@@ -9,18 +9,23 @@ import dagster as dg
 
 from minetwin.config import (
     DataLayer,
+    EconomicsConfig,
     EdaConfig,
     IngestConfig,
+    PricesConfig,
     ProjectConfig,
     SilverConfig,
     VariographyConfig,
     find_project_root,
+    load_economics_config,
     load_eda_config,
     load_ingest_config,
+    load_prices_config,
     load_project_config,
     load_silver_config,
     load_variography_config,
 )
+from minetwin.io.external import http_get
 
 
 class ProjectPaths(dg.ConfigurableResource):
@@ -57,6 +62,22 @@ class ProjectPaths(dg.ConfigurableResource):
         """`configs/variography.yaml`."""
         return load_variography_config(self.root_path() / "configs" / "variography.yaml")
 
+    def prices(self) -> PricesConfig:
+        """`configs/prices.yaml`."""
+        return load_prices_config(self.root_path() / "configs" / "prices.yaml")
+
+    def economics(self) -> EconomicsConfig:
+        """`configs/economics.yaml`."""
+        return load_economics_config(self.root_path() / "configs" / "economics.yaml")
+
     def layer(self, name: DataLayer) -> Path:
         """Ruta absoluta de una capa de datos (`raw`, `bronze`, `silver`, …)."""
         return self.project().paths.resolve(name, self.root_path())
+
+
+class HttpClient(dg.ConfigurableResource):
+    """Acceso a la red; en los tests se reemplaza por páginas en memoria."""
+
+    def get(self, url: str) -> bytes:
+        """Contenido completo de una URL."""
+        return http_get(url)
