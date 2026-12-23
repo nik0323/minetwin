@@ -108,6 +108,17 @@ def test_the_same_hole_would_matter_if_it_were_usable(case: str, tmp_path: Path)
     assert _outputs(tmp_path / "b", prepare, everything, main) != clean
 
 
+@pytest.mark.parametrize("case", CASES)
+def test_a_table_from_before_the_rule_is_an_error_with_a_way_out(
+    case: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    prepare, frame, main = CASES[case]
+    repo = prepare(tmp_path / "a")
+    frame().to_parquet(repo / "data" / "03_gold" / "intervals_merged.parquet")
+    assert main(["--root", str(repo)]) == 1
+    assert "make pipeline" in capsys.readouterr().err
+
+
 def test_estimation_intervals_keeps_the_usable_rows() -> None:
     merged = with_excluded_hole(test_solids_io.merged())
     kept = estimation_intervals(merged)
@@ -138,6 +149,8 @@ def test_the_terrain_ignores_the_collar_and_the_samples_of_excluded_holes() -> N
             "for_estimation": [True, True, False],
         }
     )
+    with pytest.raises(ValueError, match="make pipeline"):
+        terrain_points(collars, merged.drop(columns="for_estimation"))
     pads, samples = terrain_points(collars, merged)
     assert pads.tolist() == [[0.0, 0.0, 100.0], [10.0, 20.0, 110.0]]
     assert samples.tolist() == [[0.0, 0.0, 95.0]]

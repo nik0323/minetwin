@@ -284,7 +284,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         dl = load_silver_config(root / "configs" / "silver.yaml").au_detection_limit_ppb
         result = write_eda(paths.resolve("gold", root), paths.resolve("reports", root), config, dl)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     n_caps = int(result.caps["cap_needed"].sum()) if not result.caps.empty else 0

@@ -1,7 +1,6 @@
 """Casos de machine learning: tablas gold y reporte (tarea 7.1, ADR-032).
 
-Entradas: compósitos del largo principal (3.3), `intervals_merged` (2.2), `variogram_models` (4.1) y
-silver `collar` (coordenadas sospechosas).
+Entradas: compósitos del largo principal (3.3), `intervals_merged` (2.2) y `variogram_models` (4.1).
 
 Salidas: gold `ml_grade_metrics`, `ml_grade_predictions`, `ml_grade_intervals`, `ml_grade_shap`,
 `ml_domain_metrics`, `ml_domain_confusion`, `ml_domain_review`, `ml_anomaly_detection`,

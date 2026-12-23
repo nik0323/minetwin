@@ -13,7 +13,7 @@ import duckdb
 import pandas as pd
 import pytest
 from dagster_dbt import DbtCliResource
-from orchestration.assets import BRONZE_KEYS, SILVER_KEYS
+from orchestration.assets import BRONZE_KEYS, SILVER_KEYS, intervals_merged
 from orchestration.dbt_assets import DBT_PROJECT
 from orchestration.definitions import all_assets, defs
 from orchestration.resources import HttpClient, ProjectPaths
@@ -24,8 +24,10 @@ from minetwin.config import (
     load_ingest_config,
     load_prices_config,
 )
+from minetwin.drillholes.desurvey import build_traces
 from minetwin.io.manifest import build_manifest, write_manifest
 from tests.fixtures.public_sources import GOLD_LINK, FakeWeb, register_fake_sources
+from tests.unit.test_intervals_merged import COLLAR, SURVEY, silver_assay, silver_lithology
 
 pytestmark = pytest.mark.integration
 
@@ -451,3 +453,28 @@ def test_modified_raw_blocks_the_pipeline(tmp_path: Path) -> None:
     ]
     assert [(e.check_name, e.passed) for e in evaluations] == [("coincide_con_manifiesto", False)]
     assert not (root / "data" / "01_bronze").exists()
+
+
+@pytest.mark.parametrize("exclude", [True, False])
+def test_intervals_merged_follows_the_suspect_collar_setting(tmp_path: Path, exclude: bool) -> None:
+    """El asset pasa `exclude_from_estimation` de `configs/silver.yaml` (ADR-033)."""
+    (tmp_path / "pyproject.toml").touch()
+    shutil.copytree(ROOT / "configs", tmp_path / "configs")
+    config = tmp_path / "configs" / "silver.yaml"
+    line = "exclude_from_estimation: true"
+    text = config.read_text(encoding="utf-8")
+    assert line in text
+    config.write_text(text.replace(line, f"exclude_from_estimation: {exclude}"), encoding="utf-8")
+    silver, gold = tmp_path / "data" / "02_silver", tmp_path / "data" / "03_gold"
+    silver.mkdir(parents=True)
+    gold.mkdir(parents=True)
+    COLLAR.assign(coord_quality=["ok", "suspect"]).to_parquet(silver / "collar.parquet")
+    silver_assay().to_parquet(silver / "assay.parquet")
+    silver_lithology().to_parquet(silver / "lithology.parquet")
+    build_traces(COLLAR, SURVEY).to_parquet(gold / "drillhole_traces.parquet")
+    result = dg.materialize(
+        [intervals_merged], resources={"paths": ProjectPaths(root=str(tmp_path))}
+    )
+    assert result.success
+    merged = pd.read_parquet(gold / "intervals_merged.parquet")
+    assert set(merged.loc[~merged["for_estimation"], "hole_id"]) == ({"E"} if exclude else set())

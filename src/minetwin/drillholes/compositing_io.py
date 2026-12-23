@@ -429,12 +429,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
     try:
         result = write_composites(root)
-    except FileNotFoundError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    except MetalBalanceError as exc:
+    except MetalBalanceError as exc:  # es un ValueError: va primero
         print(f"error: {exc}; no se escribió ninguna tabla", file=sys.stderr)
         return 2
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     counts = ", ".join(f"{len(t)} de {length:g} m" for length, t in result.tables.items())
     print(f"compósitos: {counts}; reporte en reports/{REPORT_NAME}")
     return 0

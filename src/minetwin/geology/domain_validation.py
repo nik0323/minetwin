@@ -370,7 +370,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
     try:
         result = write_domain_validation(root)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     lith = result.classes[result.classes["level"] == "litológico"]

@@ -29,13 +29,13 @@ from minetwin.economics.pit_io import (
     build_pit_grid,
     build_pit_report,
     build_pits,
+    load_pit_project,
     main,
     parameter_label,
     pit_inputs,
 )
 from minetwin.economics.terrain import Terrain
 from minetwin.geostats.sgs_io import ZARR_NAME, to_dataset, write_zarr
-from tests.fixtures.excluded_hole import usable
 from tests.unit.test_geomet_io import block_model, resources_run, sgs_run
 from tests.unit.test_geomet_io import run as geomet_run
 
@@ -304,16 +304,22 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     top = float(blocks["z"].max())
     pd.DataFrame(
         {
-            "hole_id": ["A", "B"],
-            "x_m": [0.0, 400.0],
-            "y_m": [0.0, 0.0],
-            "z_msnm": [top + 30, top + 40],
+            "hole_id": ["A", "B", "Q12"],
+            "x_m": [0.0, 400.0, 200.0],
+            "y_m": [0.0, 0.0, 200.0],
+            "z_msnm": [top + 30, top + 40, top + 900],
         }
     ).to_parquet(gold / "viewer_collars.parquet")
     samples = pd.DataFrame(
-        {"hole_id": ["A"], "x_mid": [200.0], "y_mid": [0.0], "z_mid": [top + 38]}
+        {
+            "hole_id": ["A", "Q12"],
+            "x_mid": [200.0, 200.0],
+            "y_mid": [0.0, 200.0],
+            "z_mid": [top + 38, top + 800],
+            "for_estimation": [True, False],
+        }
     )
-    usable(samples).to_parquet(gold / "intervals_merged.parquet")
+    samples.to_parquet(gold / "intervals_merged.parquet")
     blocks.to_parquet(gold / "block_model.parquet")
     write_zarr(to_dataset(sgs_run(), "au_ppb_sgs"), gold / ZARR_NAME)
     resources_run().blocks.to_parquet(gold / "block_class.parquet")
@@ -323,3 +329,6 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     for name in TABLES:
         assert (gold / f"{name}.parquet").is_file()
     assert (tmp_path / "reports" / REPORT_NAME).is_file()
+    terrain = load_pit_project(tmp_path).terrain  # sin el collar ni la muestra de Q12
+    assert len(terrain.pads) == 2
+    assert np.concatenate([terrain.pads, terrain.contacts])[:, 2].max() == top + 40

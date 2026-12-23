@@ -25,3 +25,10 @@ def test_notebook_has_no_outputs(path: Path) -> None:
 def test_notebook_is_numbered(path: Path) -> None:
     assert path.name[:2].isdigit()
     assert path.name[2] == "_"
+
+
+@pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.name)
+def test_notebook_uses_the_same_samples_as_the_pipeline(path: Path) -> None:
+    """Quien lee `intervals_merged` deja fuera los sondajes de posición dudosa (ADR-033)."""
+    text = path.read_text(encoding="utf-8")
+    assert "intervals_merged.parquet" not in text or "estimation_intervals(" in text
