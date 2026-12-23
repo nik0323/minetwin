@@ -27,8 +27,8 @@ BAND_COLOR: Final = "rgba(163, 171, 173, 0.14)"
 
 
 def prices_stamp(gold_dir: Path) -> float:
-    """Marca de versión de los precios (fecha de `price_summary`; 0 si no existe)."""
-    path = gold_dir / f"{SUMMARY_TABLE}.parquet"
+    """Marca de versión: fecha de `price_sources`, la última en escribirse (0 si no existe)."""
+    path = gold_dir / f"{SOURCES_TABLE}.parquet"
     return path.stat().st_mtime if path.is_file() else 0.0
 
 
@@ -83,8 +83,9 @@ def price_figure(
     Returns:
         Dos líneas y una referencia horizontal.
     """
-    data = prices[["month", "gold_usd_oz"]].dropna().reset_index(drop=True)
+    data = prices[["month", "gold_usd_oz"]].set_index("month").asfreq("MS").reset_index()
     data["average"] = data["gold_usd_oz"].rolling(12 * average_years).mean()
+    data = data[data["month"] <= data.dropna(subset="gold_usd_oz")["month"].max()]
     data = data[_since(data["month"], last_years)]
     fig = go.Figure()
     for column, name, color, dash in (
@@ -194,7 +195,7 @@ def averages_figure(
 def crosscheck_figure(
     crosscheck: pd.DataFrame, window_years: int, tolerance: float, height: int = 260
 ) -> go.Figure:
-    """Diferencia mensual del oro entre el Pink Sheet y Cochilco.
+    """Diferencia mensual del oro entre el Banco Mundial y Cochilco (positiva: el primero es mayor).
 
     Args:
         crosscheck: tabla `price_crosscheck`.
@@ -215,7 +216,7 @@ def crosscheck_figure(
             mode="lines",
             line={"color": DIFFERENCE_COLOR, "width": 2},
             customdata=np.column_stack([gold["price_usd_oz"], gold["reference_usd_oz"]]),
-            hovertemplate="%{x|%m-%Y}: %{y:+.2f} %<br>Pink Sheet %{customdata[0]:,.0f}, "
+            hovertemplate="%{x|%m-%Y}: %{y:+.2f} %<br>Banco Mundial %{customdata[0]:,.0f}, "
             "Cochilco %{customdata[1]:,.0f} USD/oz<extra></extra>",
             showlegend=False,
         )

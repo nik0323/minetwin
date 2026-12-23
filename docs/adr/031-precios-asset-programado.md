@@ -8,7 +8,8 @@ cada mes, en una dirección que cambia. El PLAN nombra tres fuentes: Banco Centr
 
 ## Decisión
 - Un asset nuevo, `price_files`, es el único que usa la red. Busca el enlace vigente en la página de
-  cada fuente, lee el archivo y solo entonces reemplaza el registrado en `data/external/`.
+  cada fuente, valida el archivo y solo entonces cambia el registro de `data/external/`. Cada versión queda en su
+  propio archivo, con parte del SHA-256 en el nombre.
 - `price_files` queda fuera del job `pipeline`. El job `precios` lo corre junto con las tablas de
   precios, con una programación mensual activa por defecto en `orchestration/definitions.py`.
 - Serie principal: Pink Sheet del Banco Mundial. Contraste: planillas históricas de Cochilco.
@@ -29,5 +30,6 @@ cada mes, en una dirección que cambia. El PLAN nombra tres fuentes: Banco Centr
 - (+) Pipeline y CI siguen sin red.
 - (−) La programación solo corre con el stack levantado (`make up`); si estuvo abajo, Dagster lanza al
   volver la corrida pendiente más reciente.
-- (−) Las dos fuentes copian el precio de Londres: no son mediciones independientes.
+- (−) Las dos fuentes salen del mercado de Londres: no son mediciones independientes.
+- (−) Desde junio de 2025 el Banco Mundial publica precio spot en vez de la fijación de la tarde.
 - (−) Cochilco llega hasta 2024-12: los meses posteriores no tienen contraste.

@@ -630,6 +630,23 @@ def test_prices_page_warns_when_the_base_price_is_far(project: Path) -> None:
     assert any("precio base" in box.value for box in app.info)
 
 
+def test_prices_page_warns_when_the_sources_disagree(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    path = gold / "price_crosscheck.parquet"
+    pd.read_parquet(path).assign(relative_difference=0.3).to_parquet(path)
+    # La plata va un mes atrás: el rótulo del precio debe seguir al oro.
+    sources = pd.read_parquet(gold / "price_sources.parquet")
+    sources["last_month"] = pd.Timestamp("2026-10-01")
+    sources.to_parquet(gold / "price_sources.parquet")
+    st.cache_data.clear()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/precios.py").run()
+    assert not app.exception
+    assert any("no coinciden" in box.value for box in app.info)
+    assert "descarta errores" not in _main_html(app)
+    assert "en 11-2026" in _main_html(app)
+
+
 def test_prices_page_without_tables_explains_how_to_fix(project: Path) -> None:
     (project / "data" / "03_gold" / "price_summary.parquet").unlink()
     app = AppTest.from_file(str(APP), default_timeout=60)

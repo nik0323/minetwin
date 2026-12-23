@@ -8,14 +8,22 @@ import pytest
 from minetwin.config import find_project_root, load_prices_config
 from minetwin.economics.prices import crosscheck_summary
 from minetwin.economics.prices_io import read_prices
+from minetwin.io.external import require_external
 
 ROOT = find_project_root(Path(__file__).parent)
 EXTERNAL = ROOT / "data" / "external"
 CONFIG = load_prices_config(ROOT / "configs" / "prices.yaml")
 
+
+def _registered() -> bool:
+    try:
+        return bool(require_external(EXTERNAL, [s.name for s in CONFIG.sources]))
+    except FileNotFoundError:
+        return False
+
+
 pytestmark = pytest.mark.skipif(
-    not all((EXTERNAL / s.filename).is_file() for s in CONFIG.sources),
-    reason="sin precios en data/external (make prices)",
+    not _registered(), reason="sin precios en data/external (make prices)"
 )
 
 

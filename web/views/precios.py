@@ -39,6 +39,8 @@ status = price_status(tables, config, base, date.today())
 last = gold_statistic(tables.summary, "last")
 mean = gold_statistic(tables.summary, f"mean_{years}y")
 main_source = tables.sources.iloc[0]
+is_last = (tables.summary["metal"] == "gold") & (tables.summary["statistic"] == "last")
+last_month = tables.summary[is_last]["end"].iloc[0]
 
 st.title("Precio del oro")
 st.html(
@@ -53,6 +55,11 @@ if not status.up_to_date:
     st.info(
         f"El último precio es de hace {status.months_behind} meses. Se actualiza con `make prices`."
     )
+if not status.crosscheck_ok:
+    st.info(
+        "Las dos fuentes no coinciden en los últimos años comunes: revisa `reports/precios.md` "
+        "antes de usar estos precios."
+    )
 if not status.base_ok:
     st.info(
         f"El precio base está a {100 * status.base_gap:+.0f} % del promedio de {years} años, más "
@@ -61,7 +68,7 @@ if not status.base_ok:
 
 ui.figures(
     [
-        (_number(last), "USD/oz", f"en {main_source['last_month']:%m-%Y}, promedio del mes"),
+        (_number(last), "USD/oz", f"en {last_month:%m-%Y}, promedio del mes"),
         (_number(mean), "USD/oz", f"de promedio en los últimos {years} años"),
         (
             _number(base),
@@ -106,10 +113,12 @@ gold_gap = gaps[gaps["metal"] == "gold"].to_dict("records")
 if gold_gap:
     st.html(
         '<p class="mt-hole">Diferencia mes a mes entre el Banco Mundial y Cochilco, que llega '
-        f"hasta {gold_gap[0]['end']:%m-%Y}. La mayor es de "
-        f"{100 * float(gold_gap[0]['max_difference']):.1f} %; la banda es la tolerancia. Ambas "
-        "fuentes copian el precio de Londres: esto descarta errores de lectura, no de origen, y "
-        "los meses posteriores no tienen contraste.</p>"
+        f"hasta {gold_gap[0]['end']:%m-%Y}; sobre cero, el Banco Mundial es más alto. La "
+        f"mayor es de {100 * float(gold_gap[0]['max_difference']):.1f} % y la banda es la "
+        "tolerancia. "
+        + ("Esto descarta errores de lectura, no de origen. " if status.crosscheck_ok else "")
+        + "Los meses posteriores no tienen contraste, y desde junio de 2025 el Banco Mundial "
+        "publica el precio spot en vez de la fijación de Londres.</p>"
     )
     st.plotly_chart(
         crosscheck_figure(

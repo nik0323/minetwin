@@ -3,13 +3,14 @@
 Dos pasos separados (ADR-031):
 
 1. `refresh_prices` usa la red. Busca en la página de cada fuente la dirección vigente de su
-   planilla, la lee y solo entonces reemplaza la registrada en `data/external/`.
+   planilla, la valida y solo entonces la registra en `data/external/` en lugar de la anterior.
 2. `write_prices` no usa la red. Lee las planillas verificadas con su SHA-256 y escribe las tablas.
 
 El precio base del proyecto (`configs/economics.yaml`) nunca se cambia aquí: `price_status` avisa.
 """
 
 import argparse
+import hashlib
 import html
 import re
 import sys
@@ -20,8 +21,8 @@ from http.client import HTTPException
 from io import BytesIO
 from pathlib import Path
 from typing import IO, Final, Literal
-from zipfile import BadZipFile
 
+import numpy as np
 import pandas as pd
 
 from minetwin.config import (
@@ -51,7 +52,6 @@ from minetwin.io.external import (
     write_atomic,
     write_registry,
 )
-from minetwin.io.manifest import sha256_file
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.schemas.gold import GOLD_PRICE_MONTHLY
 
@@ -151,14 +151,20 @@ def find_link(page: str, pattern: str) -> str:
 
 
 def _read_series(source: PriceSource, config: PricesConfig, file: Path | IO[bytes]) -> pd.DataFrame:
-    """Serie de una planilla, con el mes como índice; falla si no trae precios válidos."""
-    reader = read_pink_sheet if source == config.primary else read_cochilco
+    """Serie de una planilla, con el mes como índice; falla si no sirve para las tablas gold."""
+    primary = source == config.primary
     try:
-        series = reader(file).set_index("month")
-    except (ValueError, KeyError, IndexError, OSError, BadZipFile) as exc:
+        series = (read_pink_sheet if primary else read_cochilco)(file).set_index("month")
+    except Exception as exc:  # una planilla ajena puede romper el lector de muchas formas
         raise ValueError(f"no se pudo leer la planilla ({exc})") from exc
-    if series.empty or series.isna().all().any() or (series <= 0).any(axis=None):
+    if not series.index.is_unique:
+        raise ValueError("la planilla trae meses repetidos")
+    known = series.notna()
+    valid = (series > 0) & np.isfinite(series)
+    if series.empty or not known.any().all() or not (valid | ~known).all(axis=None):
         raise ValueError("la planilla no trae precios válidos")
+    if primary:
+        price_summary(series.reset_index(), config.windows_years)
     return series
 
 
@@ -177,6 +183,21 @@ def _registered(source: PriceSource, config: PricesConfig, dest: Path) -> pd.Dat
         return None
 
 
+def _check_continuity(old: pd.DataFrame, new: pd.DataFrame) -> None:
+    """Falla si la planilla nueva termina antes que la registrada o pierde precios de ella."""
+    last, before = _last_month(new), _last_month(old)
+    if last < before:
+        raise ValueError(
+            f"la planilla nueva termina en {last:%Y-%m}, antes que la registrada ({before:%Y-%m})"
+        )
+    lost = int((old.notna() & new.reindex(old.index).isna()).any(axis=1).sum())
+    if lost:
+        raise ValueError(
+            f"la planilla nueva pierde {lost} {'mes' if lost == 1 else 'meses'} con precio de la "
+            "registrada"
+        )
+
+
 def _refresh(
     source: PriceSource,
     config: PricesConfig,
@@ -185,37 +206,36 @@ def _refresh(
     today: date,
     old: pd.DataFrame | None,
 ) -> SourceUpdate:
+    """Descarga y valida una planilla; el registro cambia al final, cuando ya no puede fallar.
+
+    El nombre del archivo lleva parte de su SHA-256: una descarga interrumpida no toca la copia
+    vigente, y las versiones anteriores quedan para rehacer un reporte viejo.
+    """
     url = find_link(fetch(source.page).decode("utf-8", errors="replace"), source.link_pattern)
     data = fetch(url)
     new = _read_series(source, config, BytesIO(data))
-    last = _last_month(new)
-    if old is not None and last < _last_month(old):
-        raise ValueError(
-            f"la planilla nueva termina en {last:%Y-%m}, antes que la registrada "
-            f"({_last_month(old):%Y-%m})"
-        )
+    added, revised = len(new), 0
+    if old is not None:
+        _check_continuity(old, new)
+        added, revised = series_changes(old, new)
     try:
         registry = read_registry(dest)
     except FileNotFoundError:
         registry = {}
-    target = dest / source.filename
+    digest = hashlib.sha256(data).hexdigest()
+    entry = {"url": url, "sha256": digest, "checked": today.isoformat()}
     before = registry.get(source.name)
-    write_atomic(target, data)
-    entry = {
-        "url": url,
-        "filename": source.filename,
-        "sha256": sha256_file(target),
-        "downloaded": today.isoformat(),
-        "checked": today.isoformat(),
-    }
-    same = old is not None and before is not None and before["sha256"] == entry["sha256"]
+    same = old is not None and before is not None and before["sha256"] == digest
     if same and before is not None:
-        entry["downloaded"] = before["downloaded"]
+        entry |= {"filename": before["filename"], "downloaded": before["downloaded"]}
+    else:
+        name = Path(source.filename)
+        filename = f"{name.stem}-{digest[:12]}{name.suffix}"
+        entry |= {"filename": filename, "downloaded": today.isoformat()}
+        write_atomic(dest / filename, data)
     write_registry(dest, {**registry, source.name: entry})
-    if same:
-        return SourceUpdate(source.name, "unchanged", last)
-    added, revised = (len(new), 0) if old is None else series_changes(old, new)
-    return SourceUpdate(source.name, "updated", last, added, revised)
+    status: Literal["updated", "unchanged"] = "unchanged" if same else "updated"
+    return SourceUpdate(source.name, status, _last_month(new), added, revised)
 
 
 def refresh_prices(
@@ -223,7 +243,8 @@ def refresh_prices(
 ) -> tuple[SourceUpdate, ...]:
     """Actualiza las planillas de precios de `data/external/` (usa la red).
 
-    Cada planilla se lee antes de reemplazar a la registrada. Si falla una fuente de contraste con
+    Una planilla que no se puede leer, trae meses repetidos o pierde precios ya registrados no
+    reemplaza a la vigente. Si falla una fuente de contraste con
     copia registrada, se conserva la copia; si falla la principal, es un error.
 
     Args:
@@ -473,9 +494,11 @@ def build_price_report(
                 crosscheck,
                 outliers,
                 "## 5. Qué no dice este contraste",
-                "- Las dos fuentes copian el precio de Londres. El contraste detecta errores de "
+                "- Hasta mayo de 2025 las dos fuentes usan la fijación de Londres: la de la tarde, "
+                "el Banco Mundial, y la de la mañana, Cochilco. El contraste detecta errores de "
                 "copia, de unidades o de lectura, no un error de origen.\n"
-                "- Los meses posteriores al último de Cochilco no tienen contraste.\n"
+                "- Desde junio de 2025 el Banco Mundial publica el precio spot del oro. Ese cambio "
+                "y todo lo posterior al último mes de Cochilco no tienen contraste.\n"
                 "- Son promedios mensuales: no muestran la variación dentro del mes.",
             ]
         )
