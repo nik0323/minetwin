@@ -305,11 +305,13 @@ def test_an_unseen_class_has_no_probability() -> None:
 RULE = DomainModelConfig(max_logged_probability=0.1, min_other_probability=0.7, min_run_m=10.0)
 
 
-def _runs(depth_from: list[float], own: float) -> pd.DataFrame:
+def _runs(depth_from: list[float], own: float, measured: bool = True) -> pd.DataFrame:
     data = pd.DataFrame({"hole_id": "A", "depth_from": depth_from, "domain": "MB"})
     data["depth_to"] = data["depth_from"] + 2.0
     probability = np.tile([1.0 if np.isnan(own) else 1.0 - own, own], (len(data), 1))
-    return review_runs(data, np.array(["BX", "MB"]), probability, RULE, set())
+    return review_runs(
+        data, np.array(["BX", "MB"]), probability, RULE, np.full(len(data), measured)
+    )
 
 
 def test_review_runs_do_not_cross_a_gap() -> None:
@@ -319,3 +321,7 @@ def test_review_runs_do_not_cross_a_gap() -> None:
 
 def test_a_domain_the_model_never_saw_is_not_reported() -> None:
     assert _runs([0, 2, 4, 6, 8], float("nan")).empty
+
+
+def test_a_run_without_geochemistry_is_not_reported() -> None:
+    assert _runs([0, 2, 4, 6, 8], 0.02, measured=False).empty

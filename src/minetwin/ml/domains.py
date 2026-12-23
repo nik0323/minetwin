@@ -1,6 +1,6 @@
 """Caso 2 (tarea 7.1): dominio desde la geoquímica, para revisar el logueo."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
@@ -27,7 +27,6 @@ REVIEW_COLUMNS: Final = (
     "logged",
     "predicted",
     "probability",
-    "suspect_collar",
 )
 
 
@@ -51,7 +50,7 @@ def review_runs(
     classes: NDArray[np.str_],
     probability: FloatArray,
     config: DomainModelConfig,
-    suspect_holes: Collection[str],
+    measured: NDArray[np.bool_],
 ) -> pd.DataFrame:
     """Tramos continuos donde la geoquímica contradice el dominio logueado.
 
@@ -61,7 +60,8 @@ def review_runs(
         probability: probabilidad de cada dominio, fuera de grupo; NaN si el modelo no lo vio, y
             entonces no se avisa.
         config: umbrales del aviso y largo mínimo (m).
-        suspect_holes: sondajes con coordenadas sospechosas.
+        measured: compósitos con algún elemento ensayado además del Au. Sin ellos no hay geoquímica
+            que contradiga el logueo, y no se avisa.
 
     Returns:
         `REVIEW_COLUMNS`, del tramo más largo al más corto; `probability` es la media del dominio
@@ -78,7 +78,9 @@ def review_runs(
             "logged": logged,
             "predicted": classes[np.nanargmax(probability, axis=1)],
             "probability": best,
-            "flag": (own < config.max_logged_probability) & (best > config.min_other_probability),
+            "flag": measured
+            & (own < config.max_logged_probability)
+            & (best > config.min_other_probability),
         }
     ).sort_values(["hole_id", "depth_from"], ignore_index=True)
     same = ["hole_id", "logged", "predicted", "flag"]
@@ -97,7 +99,6 @@ def review_runs(
         )
     )
     runs["length_m"] = runs["depth_to"] - runs["depth_from"]
-    runs["suspect_collar"] = runs["hole_id"].isin(list(suspect_holes))
     runs = runs[runs["length_m"] >= config.min_run_m - 1e-9]
     ordered = runs.sort_values(["length_m", "hole_id", "depth_from"], ascending=[False, True, True])
     return ordered[list(REVIEW_COLUMNS)].reset_index(drop=True)
@@ -107,7 +108,6 @@ def run_domain_case(
     composites: pd.DataFrame,
     folds: Mapping[str, IntArray],
     config: MlConfig,
-    suspect_holes: Collection[str],
     seed: int,
 ) -> DomainCase:
     """Valida el clasificador de dominio y busca tramos mal logueados.
@@ -116,7 +116,6 @@ def run_domain_case(
         composites: compósitos con dominio de estimación.
         folds: salida de `cv_folds` para `composites`.
         config: `configs/ml.yaml`.
-        suspect_holes: sondajes con coordenadas sospechosas.
         seed: semilla.
 
     Returns:
@@ -142,8 +141,9 @@ def run_domain_case(
         [(a, b, int(counts.loc[a, b]), float(share.loc[a, b])) for a in classes for b in classes],
         columns=list(CONFUSION_COLUMNS),
     )
+    measured = composites[list(config.grade.elements)].notna().any(axis=1).to_numpy()
     return DomainCase(
         metrics=pd.DataFrame(rows, columns=list(METRIC_COLUMNS)),
         confusion=confusion,
-        review=review_runs(composites, classes, official, config.domain, suspect_holes),
+        review=review_runs(composites, classes, official, config.domain, measured),
     )

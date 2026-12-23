@@ -10,7 +10,7 @@ Salidas: gold `ml_grade_metrics`, `ml_grade_predictions`, `ml_grade_intervals`, 
 
 import argparse
 import sys
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -139,7 +139,6 @@ def build_ml(
     search: SearchConfig,
     cutoff: float,
     seed: int,
-    suspect_holes: Collection[str],
 ) -> MlResult:
     """Corre los tres casos (determinista).
 
@@ -151,7 +150,6 @@ def build_ml(
         search: vecindario del kriging.
         cutoff: ley de corte (ppb).
         seed: semilla global.
-        suspect_holes: sondajes con coordenadas sospechosas.
 
     Returns:
         Tablas de los tres casos.
@@ -171,7 +169,7 @@ def build_ml(
         grade = run_grade_case(
             data, intervals, repeats, models, config, search, cutoff, derive_seed(seed, "ml")
         )
-        domains = run_domain_case(data, repeats[0], config, suspect_holes, derive_seed(seed, "ml"))
+        domains = run_domain_case(data, repeats[0], config, derive_seed(seed, "ml"))
     assays = unique_assays(intervals)
     detection, anomalies = _empty(DETECTION_COLUMNS, [*ANOMALY_COLUMNS, *config.anomaly.elements])
     if len(assays) > 2 * config.anomaly.neighbors:
@@ -291,6 +289,27 @@ def far_note(metrics: pd.DataFrame, predictions: pd.DataFrame, block_m: float) -
         f"geoquímica tiene R² {_n(mean['r2'], 2)}, sesgo {_percent(mean['bias'])} y AUC "
         f"{_n(mean['auc'], 2)}. El AUC mide si ordena bien las leyes; el R² y el sesgo, si acierta "
         "su valor."
+    )
+
+
+def scarce_domain_note(confusion: pd.DataFrame) -> str:
+    """El dominio con menos compósitos y cuánto pesa en el promedio por dominio.
+
+    Args:
+        confusion: tabla `ml_domain_confusion`.
+
+    Returns:
+        Texto para el reporte y la web; vacío si hay un solo dominio.
+    """
+    counts = confusion.groupby("logged")["n"].sum()
+    right = confusion[confusion["logged"] == confusion["predicted"]].set_index("logged")["share"]
+    if len(counts) < 2:
+        return ""
+    scarce = str(counts.idxmin())
+    return (
+        f"{scarce} es el dominio con menos datos ({_n(float(counts[scarce]))} compósitos) y el "
+        f"modelo acierta el {100 * float(right[scarce]):.0f} %. Sin él, el promedio por dominio es "
+        f"{100 * float(right.drop(scarce).mean()):.0f} %."
     )
 
 
@@ -430,15 +449,15 @@ def _domain_sections(result: MlResult, config: MlConfig) -> list[str]:
         markdown_table(["Se deja fuera", "Aciertos", "Aciertos por clase", "F1"], metrics),
         "Qué predice el modelo (columnas) para cada dominio logueado (filas), con bloques:",
         markdown_table(["Logueado", *map(str, wide.columns)], confusion),
+        *filter(None, [scarce_domain_note(result.domain_confusion)]),
         "### Tramos para revisar",
         f"Tramos de {c.min_run_m:g} m o más donde la geoquímica da menos de "
         f"{100 * c.max_logged_probability:.0f} % al dominio logueado y más de "
         f"{100 * c.min_other_probability:.0f} % a otro. No prueban un error: indican dónde mirar "
-        "primero.",
+        "primero. Los sondajes sin Ag, As, Cu ni Zn no se revisan.",
     ]
     if review.empty:
         return [*lines, "No hay tramos que cumplan esas condiciones."]
-    suspect = review[review["suspect_collar"]]
     rows = [
         [
             str(r["hole_id"]),
@@ -446,18 +465,13 @@ def _domain_sections(result: MlResult, config: MlConfig) -> list[str]:
             str(r["logged"]),
             str(r["predicted"]),
             _n(float(str(r["probability"])), 2),
-            "sí" if r["suspect_collar"] else "no",
         ]
         for r in review.head(20).to_dict("records")
     ]
     return [
         *lines,
-        f"Son {len(review)} tramos y {_n(float(review['length_m'].sum()))} m. De ellos, "
-        f"{len(suspect)} tramos y {_n(float(suspect['length_m'].sum()))} m están en sondajes con "
-        "coordenadas sospechosas (Q12), aunque el modelo no usa coordenadas. Los más largos:",
-        markdown_table(
-            ["Sondaje", "Tramo (m)", "Logueado", "Geoquímica", "Prob.", "Collar sospechoso"], rows
-        ),
+        f"Son {len(review)} tramos y {_n(float(review['length_m'].sum()))} m. Los más largos:",
+        markdown_table(["Sondaje", "Tramo (m)", "Logueado", "Geoquímica", "Prob."], rows),
     ]
 
 
@@ -551,13 +565,10 @@ def write_ml(root: Path) -> MlResult:
         "make composites": gold / f"{name}.parquet",
         "make viewer": gold / "intervals_merged.parquet",
         "make variography": gold / "variogram_models.parquet",
-        "make silver": project.paths.resolve("silver", root) / "collar.parquet",
     }
     for command, path in sources.items():
         if not path.is_file():
             raise FileNotFoundError(f"falta {path}: corre antes `{command}`")
-    collars = pd.read_parquet(sources["make silver"], columns=["hole_id", "coord_quality"])
-    suspect = set(collars.loc[collars["coord_quality"] == "suspect", "hole_id"].astype(str))
     result = build_ml(
         pd.read_parquet(sources["make composites"]),
         pd.read_parquet(sources["make viewer"]),
@@ -566,7 +577,6 @@ def write_ml(root: Path) -> MlResult:
         load_kriging_config(configs / "kriging.yaml").search,
         cutoff,
         project.seed,
-        suspect,
     )
     for table, frame in zip(TABLES, result_frames(result), strict=True):
         write_parquet_atomic(frame, gold / f"{table}.parquet")
