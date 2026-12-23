@@ -14,7 +14,7 @@ import yaml
 from minetwin.config import find_project_root
 
 ROOT = find_project_root(Path(__file__).parent)
-EXPECTED_SERVICES = {"db", "mlflow", "dagster-webserver", "dagster-daemon", "web"}
+EXPECTED_SERVICES = {"db", "mlflow", "dagster-webserver", "dagster-daemon", "web", "api"}
 VAR_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)")
 
 
@@ -97,3 +97,27 @@ def test_dagster_image_installs_groups_its_assets_import() -> None:
     dockerfile = (ROOT / "docker" / "dagster" / "Dockerfile").read_text(encoding="utf-8")
     assert "--group orchestration" in dockerfile
     assert "--group web" in dockerfile
+    assert "--group mlops" in dockerfile
+
+
+def test_mlflow_client_and_server_have_the_same_version_and_report_nothing(
+    compose: dict[str, Any],
+) -> None:
+    server = (ROOT / "docker" / "mlflow" / "Dockerfile").read_text(encoding="utf-8")
+    client = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    version = re.search(r"mlflow==([\d.]+)", server)
+    assert version is not None
+    assert f"mlflow-skinny=={version[1]}" in client
+    for name in ("mlflow", "dagster-daemon"):
+        environment = compose["services"][name]["environment"]
+        assert environment["MLFLOW_DISABLE_TELEMETRY"] == "true"
+    api = (ROOT / "docker" / "api" / "Dockerfile").read_text(encoding="utf-8")
+    assert "MLFLOW_DISABLE_TELEMETRY=true" in api
+
+
+def test_every_client_of_the_registry_uses_an_allowed_host(compose: dict[str, Any]) -> None:
+    services = compose["services"]
+    allowed = services["mlflow"]["command"][-1].split(",")
+    for name in ("api", "dagster-daemon", "dagster-webserver"):
+        host = services[name]["environment"]["MLFLOW_TRACKING_URI"].split("//")[1].split(":")[0]
+        assert f"{host}:*" in allowed

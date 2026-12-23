@@ -20,6 +20,9 @@ x-dagster: &dagster
     DBT_TARGET_PATH: /opt/dagster/storage/dbt-target
     DBT_LOG_PATH: /opt/dagster/storage/dbt-logs
     DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    # Con esta variable, el asset de machine learning registra la corrida y el modelo (7.2).
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    MLFLOW_DISABLE_TELEMETRY: "true"
   volumes:
     - ./orchestration:/opt/minetwin/orchestration:ro
     - ./configs:/opt/minetwin/configs:ro
@@ -57,6 +60,8 @@ services:
     build:
       context: docker/mlflow
     image: minetwin/mlflow:dev
+    environment:
+      MLFLOW_DISABLE_TELEMETRY: "true"
     command:
       - mlflow
       - server
@@ -109,6 +114,27 @@ services:
       retries: 5
       start_period: 40s
 
+  api:
+    # API FastAPI (tarea 7.2): sirve el modelo de ley con el alias vigente en MLflow.
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: minetwin-api:0.1
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
   web:
     # Web Streamlit (tarea 2.6): lee data/03_gold/; cada página dice qué comando le falta.
     build:
@@ -117,6 +143,7 @@ services:
     image: minetwin-web:0.1
     environment:
       MINETWIN_ROOT: /opt/minetwin
+      MINETWIN_API_URL: http://api:8000
     volumes:
       - ./data:/opt/minetwin/data:ro
     ports:

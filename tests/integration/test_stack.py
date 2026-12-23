@@ -12,7 +12,7 @@ import pytest
 
 pytestmark = pytest.mark.docker
 
-SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon", "web")
+SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon", "web", "api")
 
 
 def compose(*args: str) -> str:
@@ -57,6 +57,15 @@ def test_mlflow_health() -> None:
 def test_web_health() -> None:
     port = os.environ.get("WEB_PORT", "8501")
     assert http_status(f"http://127.0.0.1:{port}/_stcore/health") == 200
+
+
+def test_the_api_reads_the_mlflow_registry() -> None:
+    port = os.environ.get("API_PORT", "8080")
+    assert http_status(f"http://127.0.0.1:{port}/health") == 200
+    # 200 con lista vacía o no: la API llegó a MLflow por la red interna.
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/ml/models", timeout=60) as response:
+        body = json.loads(response.read())
+    assert set(body) == {"versions", "serving"}
 
 
 def test_dagster_webserver_responds() -> None:
