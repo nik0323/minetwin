@@ -19,6 +19,7 @@ navigation = st.navigation(
         st.Page("views/simulacion.py", title="Simulación", icon=":material/stacks:"),
         st.Page("views/recursos.py", title="Recursos", icon=":material/bar_chart:"),
         st.Page("views/geometalurgia.py", title="Geometalurgia", icon=":material/science:"),
+        st.Page("views/rajo.py", title="Rajo", icon=":material/terrain:"),
         st.Page("views/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
     ]
 )

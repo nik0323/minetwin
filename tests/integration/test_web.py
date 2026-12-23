@@ -12,6 +12,8 @@ from streamlit.testing.v1 import AppTest
 
 from minetwin.block_model.grid import blocks_from_cells
 from minetwin.config import find_project_root
+from minetwin.economics.pit_io import TABLES as PIT_TABLES
+from minetwin.economics.pit_io import result_frames as pit_frames
 from minetwin.geology.domain_validation import TABLES, build_domain_validation
 from minetwin.geomet.geomet_io import TABLES as GEOMET_TABLES
 from minetwin.geomet.geomet_io import result_frames as geomet_frames
@@ -35,6 +37,7 @@ from tests.unit.test_kriging_io import composites as kriging_composites
 from tests.unit.test_kriging_io import config as kriging_config
 from tests.unit.test_kriging_io import declustering as kriging_declustering
 from tests.unit.test_kriging_io import models as kriging_models
+from tests.unit.test_pit_io import result as pit_run
 from tests.unit.test_resources_io import run as resources_run
 from tests.unit.test_sgs_io import run as sgs_run
 from tests.unit.test_sgs_validation_io import run as sgs_validation_run
@@ -101,6 +104,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "solids.yaml",
         "resources.yaml",
         "geomet.yaml",
+        "economics.yaml",
         "composites.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
@@ -139,6 +143,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name, frame in zip(GEOMET_TABLES, geomet_frames(geomet_run()), strict=True):
         if name in ("geomet_summary", "geomet_arsenic_bins"):  # la web usa el corte del proyecto
             frame = frame.replace({"cutoff_gpt": {0.3: 0.5}}) if "cutoff_gpt" in frame else frame
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
+    for name, frame in zip(PIT_TABLES, pit_frames(pit_run()), strict=True):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
     simulated = sgs_validation_run()
     for name, frame in zip(
@@ -504,6 +510,45 @@ def test_geomet_page_without_tables_explains_how_to_fix(
     (project / "data" / "03_gold" / f"{table}.parquet").unlink()
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/geometalurgia.py").run()
+    assert command in app.error[0].value
+
+
+def test_pit_page_renders_and_switches(project: Path) -> None:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/rajo.py").run()
+    assert not app.exception
+    assert app.title[0].value == "Rajo"
+    assert len(app.get("plotly_chart")) == 3
+    assert DISCLAIMER in app.warning[0].value
+    assert "No es el valor del proyecto" in app.warning[0].value
+    assert DISCLAIMER in _main_html(app)
+    app.segmented_control(key="grade").set_value("Kriging").run()
+    assert not app.exception
+    app.toggle(key="unsaleable").set_value(True).run()
+    assert not app.exception
+    app.segmented_control(key="view").set_value("Sección N-S").run()
+    assert not app.exception
+
+
+def test_pit_page_without_a_pit_says_so(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    table = pd.read_parquet(gold / "pit_scenarios.parquet")
+    table.assign(total_t=0.0).to_parquet(gold / "pit_scenarios.parquet")
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/rajo.py").run()
+    assert not app.exception
+    assert "Ningún rajo paga" in app.info[0].value
+
+
+@pytest.mark.parametrize(
+    ("table", "command"), [("pit_scenarios", "make pit"), ("block_model", "make kriging")]
+)
+def test_pit_page_without_tables_explains_how_to_fix(
+    project: Path, table: str, command: str
+) -> None:
+    (project / "data" / "03_gold" / f"{table}.parquet").unlink()
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/rajo.py").run()
     assert command in app.error[0].value
 
 
