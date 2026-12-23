@@ -5,6 +5,8 @@ geoestadística, simulación, optimización de pit y ML, con prácticas de ingen
 
 > **Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.**
 
+![Resumen del proyecto: valor, recursos, producción y precio del oro](docs/img/resumen.png)
+
 ![Visor 3D de sondajes: trazas coloreadas por ley de Au](docs/img/visor-3d.png)
 
 ![Sólidos de dominio BX, MB y QDP modelados entre sondajes (tarea 3.2)](docs/img/visor-solidos.png)
@@ -32,7 +34,7 @@ Los datos no se versionan. Con el `.zip` entregado en `data/`:
 make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
 make external  # descarga las fuentes públicas (USGS, Banco Mundial, Cochilco) a data/external (una vez)
 make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → gold → contraste
-make web       # visor 3D de sondajes en http://127.0.0.1:8501
+make web       # web (resumen, visor 3D, recursos, plan) en http://127.0.0.1:8501
 ```
 
 El reporte queda en `reports/data_quality.md`, silver en `data/02_silver/` (Parquet y
