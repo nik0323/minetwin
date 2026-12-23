@@ -33,6 +33,7 @@ from minetwin.config import (
     load_project_config,
     load_silver_config,
 )
+from minetwin.drillholes.merged import estimation_intervals
 from minetwin.geology.benchmark import (
     MODELS,
     au_ag_ratio,
@@ -384,7 +385,7 @@ def write_contrast(root: Path) -> ContrastResult:
         ignore_index=True,
     )
     result = build_contrast(
-        tables["intervals_merged"],
+        estimation_intervals(tables["intervals_merged"]),
         tables["grade_caps"],
         deposits,
         contrast,

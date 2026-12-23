@@ -18,6 +18,7 @@ from minetwin.geology.domain_validation import (
     domain_grade_stats,
     main,
 )
+from tests.fixtures.excluded_hole import usable
 from tests.unit.test_contacts import _hole
 
 CONFIG = DomainsConfig(
@@ -118,7 +119,7 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     assert "intervals_merged" in capsys.readouterr().err
     gold = tmp_path / "data" / "03_gold"
     gold.mkdir(parents=True)
-    _merged().to_parquet(gold / "intervals_merged.parquet")
+    usable(_merged()).to_parquet(gold / "intervals_merged.parquet")
     assert main(["--root", str(tmp_path)]) == 0
     for table in TABLES:
         assert (gold / f"{table}.parquet").is_file()

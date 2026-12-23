@@ -64,7 +64,8 @@ with st.sidebar:
         default=FRAMES[0],
         key="frame",
         help="El núcleo deja fuera de cuadro los pocos sondajes alejados del resto, como la serie "
-        "de collares con coordenadas sospechosas (regla Q12 de calidad).",
+        "de collares con coordenadas sospechosas (regla Q12 de calidad). Esa serie se "
+        "muestra, pero no entra a los sólidos ni a la estimación.",
     )
     solid_choice = (
         st.pills(

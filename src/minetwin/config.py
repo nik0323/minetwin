@@ -186,10 +186,13 @@ class SuspectCollarConfig(_FrozenModel):
     Attributes:
         min_points: mínimo de collars consecutivos con separación constante (≥ 3).
         tolerance_m: tolerancia por componente al comparar separaciones (m).
+        exclude_from_estimation: si `True`, los sondajes marcados no entran a nada que dependa de
+            la posición (`for_estimation = False` en gold `intervals_merged`).
     """
 
     min_points: int = Field(ge=3)
     tolerance_m: float = Field(ge=0)
+    exclude_from_estimation: bool
 
 
 class DescriptionOverride(_FrozenModel):

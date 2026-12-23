@@ -30,6 +30,7 @@ from minetwin.config import (
     load_project_config,
     load_solids_config,
 )
+from minetwin.drillholes.merged import estimation_intervals
 from minetwin.geology.domain_validation import assign_estimation_domains
 from minetwin.geology.implicit import COORDS, SolidsResult, build_solids
 from minetwin.io.parquet import write_parquet_atomic
@@ -191,7 +192,7 @@ def write_domain_solids(root: Path) -> SolidsResult:
     source = gold / "intervals_merged.parquet"
     if not source.is_file():
         raise FileNotFoundError(f"falta {source}: corre antes la tarea 2.2 (intervals_merged)")
-    samples = solid_samples(pd.read_parquet(source), domains)
+    samples = solid_samples(estimation_intervals(pd.read_parquet(source)), domains)
     seed = derive_seed(project.seed, "solids", "cv")
     result = build_solids(samples, list(domains.estimation_domains), config, seed)
 

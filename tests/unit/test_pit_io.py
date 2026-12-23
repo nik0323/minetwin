@@ -35,6 +35,7 @@ from minetwin.economics.pit_io import (
 )
 from minetwin.economics.terrain import Terrain
 from minetwin.geostats.sgs_io import ZARR_NAME, to_dataset, write_zarr
+from tests.fixtures.excluded_hole import usable
 from tests.unit.test_geomet_io import block_model, resources_run, sgs_run
 from tests.unit.test_geomet_io import run as geomet_run
 
@@ -302,11 +303,17 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     blocks = block_model()
     top = float(blocks["z"].max())
     pd.DataFrame(
-        {"x_m": [0.0, 400.0], "y_m": [0.0, 0.0], "z_msnm": [top + 30, top + 40]}
+        {
+            "hole_id": ["A", "B"],
+            "x_m": [0.0, 400.0],
+            "y_m": [0.0, 0.0],
+            "z_msnm": [top + 30, top + 40],
+        }
     ).to_parquet(gold / "viewer_collars.parquet")
-    pd.DataFrame({"x_mid": [200.0], "y_mid": [0.0], "z_mid": [top + 38]}).to_parquet(
-        gold / "intervals_merged.parquet"
+    samples = pd.DataFrame(
+        {"hole_id": ["A"], "x_mid": [200.0], "y_mid": [0.0], "z_mid": [top + 38]}
     )
+    usable(samples).to_parquet(gold / "intervals_merged.parquet")
     blocks.to_parquet(gold / "block_model.parquet")
     write_zarr(to_dataset(sgs_run(), "au_ppb_sgs"), gold / ZARR_NAME)
     resources_run().blocks.to_parquet(gold / "block_class.parquet")

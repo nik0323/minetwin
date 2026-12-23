@@ -26,6 +26,7 @@ from minetwin.drillholes.compositing_io import (
     mixed_cap_notes,
     prepare_samples,
 )
+from tests.fixtures.excluded_hole import usable
 
 ROOT = find_project_root(Path(__file__).parent)
 ELEMENTS = ("au_ppb", "ag_ppm", "as_ppm", "cu_ppm", "zn_ppm")
@@ -148,7 +149,7 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     assert "intervals_merged" in capsys.readouterr().err
     gold = tmp_path / "data" / "03_gold"
     gold.mkdir(parents=True)
-    merged().to_parquet(gold / "intervals_merged.parquet")
+    usable(merged()).to_parquet(gold / "intervals_merged.parquet")
     traces().to_parquet(gold / "drillhole_traces.parquet")
     caps().to_parquet(gold / "grade_caps.parquet")
     assert main(["--root", str(tmp_path)]) == 0
@@ -218,7 +219,7 @@ def test_main_writes_nothing_when_metal_is_not_conserved(
         shutil.copy(ROOT / "configs" / name, configs / name)
     gold = tmp_path / "data" / "03_gold"
     gold.mkdir(parents=True)
-    merged().to_parquet(gold / "intervals_merged.parquet")
+    usable(merged()).to_parquet(gold / "intervals_merged.parquet")
     traces().to_parquet(gold / "drillhole_traces.parquet")
     caps().to_parquet(gold / "grade_caps.parquet")
     monkeypatch.setattr("minetwin.drillholes.compositing_io.cumulative_metal_error", lambda *_: 0.5)

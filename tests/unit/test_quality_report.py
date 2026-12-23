@@ -30,7 +30,11 @@ CONFIG = SilverConfig.model_validate(
         "au_detection_limit_ppb": 5.0,
         "interval_tolerance_m": 0.001,
         "length_tolerance_m": 0.01,
-        "suspect_collars": {"min_points": 5, "tolerance_m": 0.01},
+        "suspect_collars": {
+            "min_points": 5,
+            "tolerance_m": 0.01,
+            "exclude_from_estimation": True,
+        },
         "domain_mapping_csv": "configs/domain_mapping.csv",
         "positive_dip_is_down": False,
         "duplicate_samples_seed": None,
@@ -153,6 +157,7 @@ def test_q_rows_are_computed(report: str) -> None:
     assert "1 intervalo con Rock_Code 13 → Breccia" in row_of(report, "Q10")
     assert "1 sondaje (0 solo con dip positivo, 1 con signos mezclados)" in row_of(report, "Q11")
     assert "0 collars" in row_of(report, "Q12")
+    assert "fuera de la estimación" in row_of(report, "Q12")
     assert "X = eastwest_decimal" in row_of(report, "Q13")
     assert "26 descripciones → 8 dominios; 1 en cuarentena" in row_of(report, "Q14")
     assert "2 columnas sin nombre descartadas" in row_of(report, "Q15")

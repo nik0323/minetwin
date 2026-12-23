@@ -24,6 +24,7 @@ from minetwin.config import (
     load_project_config,
     load_silver_config,
 )
+from minetwin.drillholes.merged import estimation_intervals
 from minetwin.geostats.eda import BASES, EdaResult, build_eda
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.silver.report import DISCLAIMER, markdown_table
@@ -253,7 +254,7 @@ def write_eda(gold_dir: Path, reports_dir: Path, config: EdaConfig, au_dl_ppb: f
     source = gold_dir / MERGED_FILE
     if not source.is_file():
         raise FileNotFoundError(f"falta {source}: corre antes la tarea 2.2 (intervals_merged)")
-    result = build_eda(pd.read_parquet(source), config, au_dl_ppb)
+    result = build_eda(estimation_intervals(pd.read_parquet(source)), config, au_dl_ppb)
     write_parquet_atomic(result.stats, gold_dir / f"{STATS_TABLE}.parquet")
     write_parquet_atomic(result.caps, gold_dir / f"{CAPS_TABLE}.parquet")
     reports_dir.mkdir(parents=True, exist_ok=True)

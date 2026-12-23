@@ -36,7 +36,7 @@ from minetwin.config import (
     load_project_config,
     load_solids_config,
 )
-from minetwin.drillholes.merged import MERGED_TABLE
+from minetwin.drillholes.merged import MERGED_TABLE, estimation_intervals
 from minetwin.economics.block_value import (
     fixed_cost,
     grade_value,
@@ -928,6 +928,25 @@ class PitProject:
     seed: int
 
 
+def terrain_points(collars: pd.DataFrame, merged: pd.DataFrame) -> tuple[FloatArray, FloatArray]:
+    """Collares y muestras que fijan el terreno, sin los sondajes de posición dudosa (Q12).
+
+    Args:
+        collars: `viewer_collars` (`hole_id`; m, m, msnm).
+        merged: gold `intervals_merged`. Un collar sin tramos se conserva.
+
+    Returns:
+        `(x, y, z)` de los collares y de los puntos medios de las muestras (m, m, msnm).
+    """
+    excluded = merged.loc[~merged["for_estimation"], "hole_id"]
+    good = collars[~collars["hole_id"].isin(excluded)]
+    samples = estimation_intervals(merged)[["x_mid", "y_mid", "z_mid"]].dropna()
+    return (
+        good[["x_m", "y_m", "z_msnm"]].to_numpy(dtype=np.float64),
+        samples.to_numpy(dtype=np.float64),
+    )
+
+
 def load_pit_project(root: Path) -> PitProject:
     """Lee configuraciones y tablas gold.
 
@@ -968,15 +987,13 @@ def load_pit_project(root: Path) -> PitProject:
         kriging.block_size_m,
         f"{grade_prefix(kriging.variable)}_ok",
     )
-    collars = pd.read_parquet(gold / "viewer_collars.parquet")[["x_m", "y_m", "z_msnm"]]
-    terrain = terrain_from_collars(
-        collars.to_numpy(dtype=np.float64), load_solids_config(configs / "solids.yaml").pad_m
+    collars, samples = terrain_points(
+        pd.read_parquet(gold / "viewer_collars.parquet"),
+        pd.read_parquet(gold / f"{MERGED_TABLE}.parquet"),
     )
-    samples = pd.read_parquet(
-        gold / f"{MERGED_TABLE}.parquet", columns=["x_mid", "y_mid", "z_mid"]
-    ).dropna()
+    terrain = terrain_from_collars(collars, load_solids_config(configs / "solids.yaml").pad_m)
     spacing_m = float(inputs.size_m[0] * economics.pit.block_factor[0])
-    terrain = raise_over_samples(terrain, samples.to_numpy(dtype=np.float64), spacing_m)
+    terrain = raise_over_samples(terrain, samples, spacing_m)
     return PitProject(
         inputs,
         terrain,

@@ -18,6 +18,7 @@ from minetwin.geology.contrast_io import (
     build_contrast_report,
     main,
 )
+from tests.fixtures.excluded_hole import usable
 from tests.fixtures.public_sources import SKARN_CSV, register_fake_sources
 
 REPO = find_project_root(Path(__file__).parent)
@@ -240,7 +241,7 @@ def _repo(tmp_path: Path) -> Path:
     (configs / "external" / "skarn.csv").write_text(SKARN_CSV, encoding="utf-8")
     gold = root / "data" / "03_gold"
     gold.mkdir(parents=True)
-    _merged().to_parquet(gold / "intervals_merged.parquet")
+    usable(_merged()).to_parquet(gold / "intervals_merged.parquet")
     _caps().to_parquet(gold / "grade_caps.parquet")
     register_fake_sources(root / "data" / "external", SOURCES)
     return root

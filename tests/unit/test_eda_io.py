@@ -18,6 +18,7 @@ from minetwin.geostats.eda_io import (
     write_eda,
 )
 from minetwin.silver.report import DISCLAIMER
+from tests.fixtures.excluded_hole import usable
 from tests.unit.test_eda import CONFIG, DL, merged_fixture
 
 ROOT = find_project_root(Path(__file__).parent)
@@ -63,7 +64,7 @@ def test_report_marks_caps_and_optimal_cell() -> None:
 def test_write_eda_writes_tables_and_report(tmp_path: Path) -> None:
     gold, reports = tmp_path / "03_gold", tmp_path / "reports"
     gold.mkdir()
-    merged_fixture().to_parquet(gold / "intervals_merged.parquet", index=False)
+    usable(merged_fixture()).to_parquet(gold / "intervals_merged.parquet", index=False)
     result = write_eda(gold, reports, CONFIG, DL)
     stats = pd.read_parquet(gold / f"{STATS_TABLE}.parquet")
     caps = pd.read_parquet(gold / f"{CAPS_TABLE}.parquet")
@@ -88,7 +89,7 @@ def test_main_writes_report(tmp_path: Path) -> None:
     gold = root / "data" / "03_gold"
     gold.mkdir(parents=True)
     frame = merged_fixture().assign(ag_ppm=1.0, cu_ppm=2.0)  # configs/eda.yaml usa 5 elementos
-    frame.to_parquet(gold / "intervals_merged.parquet", index=False)
+    usable(frame).to_parquet(gold / "intervals_merged.parquet", index=False)
     assert main(["--root", str(root)]) == 0
     assert (root / "reports" / REPORT_NAME).is_file()
 

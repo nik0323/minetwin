@@ -30,6 +30,7 @@ from minetwin.config import (
     load_project_config,
     load_silver_config,
 )
+from minetwin.drillholes.merged import estimation_intervals
 from minetwin.geology.contacts import classify_contacts, contact_profiles, find_contacts
 from minetwin.geostats.eda import AU, grades
 from minetwin.geostats.stats import weighted_stats
@@ -333,7 +334,7 @@ def write_domain_validation(root: Path) -> DomainValidation:
     if not source.is_file():
         raise FileNotFoundError(f"falta {source}: corre antes la tarea 2.2 (intervals_merged)")
     result = build_domain_validation(
-        pd.read_parquet(source),
+        estimation_intervals(pd.read_parquet(source)),
         config,
         factor,
         silver.au_detection_limit_ppb,

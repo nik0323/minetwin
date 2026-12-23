@@ -62,6 +62,7 @@ INTERVALS_MERGED = pa.DataFrameSchema(
         "rock_code": pa.Column("Int64", nullable=True),
         "domain": pa.Column(str, nullable=True),
         "domain_group": pa.Column(str, nullable=True),
+        "for_estimation": pa.Column(bool),
     },
     checks=[
         pa.Check(_positive_length, name="depth_to_mayor_que_depth_from"),
@@ -76,6 +77,7 @@ INTERVALS_MERGED = pa.DataFrameSchema(
 """Intervalos comunes assay ∪ litología, divididos en cada contacto, con su punto medio 3D.
 
 Leyes nulas = tramo sin ensayo (o ensayo en cuarentena); dominio nulo = tramo sin litología.
+`for_estimation` es falso en los sondajes con coordenadas sospechosas (Q12, ADR-033).
 Unidades: Au en ppb; Ag, As, Cu, Zn en ppm.
 """
 
