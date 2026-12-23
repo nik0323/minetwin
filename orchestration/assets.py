@@ -37,6 +37,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `sgs_validation_*`, `sgs_validation_report`: validación de las realizaciones (5.2).
 - `block_class`, `grade_tonnage`, `grade_tonnage_summary`, `probability_tonnage`,
   `resources_report`: clasificación y curvas tonelaje-ley con bandas (5.3).
+- `ml_*`, `ml_report`: ley de Au, dominio y ensayos anómalos con validación espacial (7.1).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -113,6 +114,10 @@ from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.geostats.variography_io import write_variography
 from minetwin.io.bronze import ingest_bronze
 from minetwin.io.manifest import read_manifest, verify_raw
+from minetwin.ml.ml_io import REPORT_NAME as ML_REPORT_NAME
+from minetwin.ml.ml_io import TABLES as ML_TABLES
+from minetwin.ml.ml_io import result_frames as ml_frames
+from minetwin.ml.ml_io import write_ml
 from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze
 from minetwin.silver.duckdb_load import DUCKDB_NAME, load_silver_duckdb
 from minetwin.silver.report import REPORT_NAME, read_silver_tables, write_quality_report
@@ -1206,6 +1211,50 @@ def mine_planning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+_ML_DEPS = [COMPOSITE_DEFAULT_TABLE, "intervals_merged", "variogram_models", "silver_collar"]
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=_ML_DEPS,
+                group_name="gold",
+                description="Casos de machine learning con validación espacial (7.1).",
+            )
+            for name in ML_TABLES
+        ),
+        dg.AssetSpec(
+            "ml_report",
+            deps=_ML_DEPS,
+            group_name="reports",
+            description="Reporte de machine learning (reports/ml.md).",
+        ),
+    ]
+)
+def machine_learning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Ley de Au, dominio y ensayos anómalos con validación cruzada espacial (tarea 7.1)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_ml(paths.root_path())
+    for name, frame in zip(ML_TABLES, ml_frames(result), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / ML_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="ml_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -1232,4 +1281,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     geometallurgy,
     open_pit,
     mine_planning,
+    machine_learning,
 ]

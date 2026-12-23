@@ -189,6 +189,21 @@ GEOMET_KEYS = {
         "geomet_report",
     )
 }
+ML_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "ml_grade_metrics",
+        "ml_grade_predictions",
+        "ml_grade_intervals",
+        "ml_grade_shap",
+        "ml_domain_metrics",
+        "ml_domain_confusion",
+        "ml_domain_review",
+        "ml_anomaly_detection",
+        "ml_anomalies",
+        "ml_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -220,6 +235,7 @@ ALL_KEYS = (
     | GEOMET_KEYS
     | PIT_KEYS
     | PLAN_KEYS
+    | ML_KEYS
 )
 
 
