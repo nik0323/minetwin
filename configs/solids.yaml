@@ -6,8 +6,8 @@
 # [SUPUESTO: 20 m = 10 muestras de 2 m; con ~35 000 muestras y una envolvente de ~1.5 km la
 #  grilla queda en decenas de miles de celdas útiles y la malla es liviana para la web.]
 cell_m: 20.0
-# [SUPUESTO: en la validación por plataformas, 20 / 30 / 50 m dieron aciertos casi iguales
-#  (58.99 / 59.16 / 59.31 % con suavizado 50); 30 m mantiene el campo local sin cortar cuerpos de
+# [SUPUESTO: en la validación por plataformas, 20 / 30 / 50 m dan el mismo acierto
+#  (63.7 / 63.6 / 63.7 % con suavizado 50); 30 m mantiene el campo local sin cortar cuerpos de
 #  pocas decenas de metros.]
 cap_m: 30.0
 # [SUPUESTO: tres celdas; más lejos de las muestras no se dibuja sólido.]
@@ -17,7 +17,7 @@ mask_m: 60.0
 kernel: linear
 neighbors: 48
 # [SUPUESTO: se suma a la diagonal del núcleo (m con `linear`). Con cap 30 m y validación por
-#  plataformas, 1 / 50 / 200 dio 57.4 / 59.2 / 58.7 % de acierto: 50 absorbe contactos ruidosos
+#  plataformas, 10 / 50 / 100 da 63.1 / 63.6 / 63.9 % de acierto: 50 absorbe contactos ruidosos
 #  entre sondajes vecinos. Es grande frente al núcleo con 48 vecinos: el campo queda cerca de un
 #  ajuste lineal local por mínimos cuadrados más que de una interpolación exacta.]
 smoothing: 50.0
@@ -25,7 +25,7 @@ smoothing: 50.0
 folds: 5
 # [SUPUESTO: collares a 15 m o menos son la misma plataforma (sondajes en abanico). Validar por
 #  sondaje dejaba muestras casi coincidentes de una plataforma a ambos lados (revisión de la 3.2):
-#  264 sondajes salen de ~74 plataformas.]
+#  247 sondajes salen de 58 plataformas.]
 pad_m: 15.0
 # [SUPUESTO: 10 pasadas de Taubin (λ = 0.5, μ = −0.53) quitan el escalonado de las celdas de 20 m
 #  sin encoger el sólido; es solo visual: volúmenes y validación salen de la partición en celdas.]

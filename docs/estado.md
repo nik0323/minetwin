@@ -719,7 +719,8 @@
     469 → 253 MUSD y VAN negativo 36 → 42 %. Con el oro a 4 400: 2 731 → 2 389 MUSD.
   - Terreno: el error al predecir una plataforma con las demás baja de 44 a 34 m.
   - CL queda con 63 compósitos de 2 m y sin variograma: sus bloques no se estiman.
-  - ML: ley R² 0.56 → 0.57 con bloques; sesgo por dominio de −25 %/+73 % a −13 %/+4 % (el +73 % era CL).
+  - ML: ley R² 0.56 → 0.57 con bloques. El sesgo baja en QDP (−25 → −12 %), BX (−19 → −13 %) y MB
+    (−11 → −8 %). CL, que tenía +73 %, ya no se evalúa: sin variograma queda fuera de la comparación.
     El acierto de dominio baja de 68 a 51 % solo por CL: sin él es 64 %, igual que antes.
 - **Error que apareció al rehacer** (corregido, con test): el caso de dominio avisaba tramos mal
   logueados en sondajes sin ensayos de Ag, As, Cu ni Zn (07QDR-480, 05QD-202 y 07QD-505). Quedan 21

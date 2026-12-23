@@ -232,7 +232,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
     try:
         result = write_domain_solids(root)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     built = sum(1 for mesh in result.meshes.values() if mesh.n_faces)

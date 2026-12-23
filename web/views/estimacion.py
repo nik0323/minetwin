@@ -120,7 +120,7 @@ st.plotly_chart(
         layer,
         config.block_size_m,
         chosen,
-        # La planta es alargada en N-S (línea de sondajes de 2008 hacia el norte).
+        # La planta es alargada en N-S (unos 3 km por 2 km).
         height=900 if view == "plan" else 560,
     ),
     width="stretch",

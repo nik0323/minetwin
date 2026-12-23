@@ -937,10 +937,13 @@ def terrain_points(collars: pd.DataFrame, merged: pd.DataFrame) -> tuple[FloatAr
 
     Returns:
         `(x, y, z)` de los collares y de los puntos medios de las muestras (m, m, msnm).
+
+    Raises:
+        ValueError: si `merged` es anterior a la columna `for_estimation`.
     """
+    samples = estimation_intervals(merged)[["x_mid", "y_mid", "z_mid"]].dropna()
     excluded = merged.loc[~merged["for_estimation"], "hole_id"]
     good = collars[~collars["hole_id"].isin(excluded)]
-    samples = estimation_intervals(merged)[["x_mid", "y_mid", "z_mid"]].dropna()
     return (
         good[["x_m", "y_m", "z_msnm"]].to_numpy(dtype=np.float64),
         samples.to_numpy(dtype=np.float64),

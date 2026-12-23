@@ -52,5 +52,5 @@ sensitivity:
   # Factor sobre la densidad de los dominios sin fuente pública.
   density_factor: [0.9, 1.1]
   density_domains: [BX, SK]
-  # [SUPUESTO: ± el error medio de la interpolación del terreno (~44 m), redondeado.]
+  # [SUPUESTO: ± el error medio de la interpolación del terreno (34 m), redondeado hacia arriba.]
   terrain_shift_m: [-40.0, 40.0]
