@@ -11,6 +11,11 @@ ENV PIP_NO_CACHE_DIR=1 \
     PYTHONUNBUFFERED=1 \
     MINETWIN_ROOT=/opt/minetwin
 
+# LightGBM usa OpenMP y la imagen slim no lo trae.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /tmp/build
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
