@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit web pipeline
+	raw manifest verify-raw bronze silver quality dbt eda external contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan web pipeline
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -118,6 +118,9 @@ geomet:  ## As por bloque, recuperación de Au y penalidad → data/03_gold/{ars
 
 pit:  ## Valor de bloque y rajo óptimo por pseudoflow → data/03_gold/{block_value,pit_*}.parquet + reports/rajo.md (requiere make geomet y make viewer)
 	uv run python -m minetwin.economics.pit_io
+
+plan:  ## Rajos anidados, plan minero y VAN → data/03_gold/{nested_pits,mine_plan,plan_*,npv_distribution}.parquet + reports/plan_minero.md (requiere make geomet, make viewer y make contrast)
+	uv run python -m minetwin.economics.plan_io
 
 web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (requiere make viewer)
 	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
