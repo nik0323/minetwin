@@ -1,0 +1,56 @@
+# Valor de bloque y rajo óptimo (tarea 6.2, PLAN §6 M8).
+# Esquema: minetwin.config.EconomicsConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-22-valor-bloque-pseudoflow-design.md
+# TODO ES [SUPUESTO]. Referencias:
+#  - Fenix: Fenix Gold (Chile), PFS NI 43-101 de 2019, tabla 15-3 "Pit Optimization Parameters";
+#    rajo con lixiviación en pilas, 20 ktpd.
+#  - Spanish Mountain: PEA de 2025 según su comunicado (ResourceWorld), no el reporte técnico; rajo con
+#    flotación y CIL, 26 ktpd; 0.73 USD por CAD.
+#  - Cerro Casale: ficha de Mining Data Online (estudio de 2010).
+# La tirada en peso y la penalidad por As están en configs/geomet.yaml.
+
+revenue:
+  # [SUPUESTO: promedio de los últimos 5 años del Pink Sheet (2 759 USD/oz a noviembre de 2026).
+  #  El precio de ese mes es 3 821: usar el promedio es conservador.]
+  price_usd_oz: 2750.0
+  # [SUPUESTO sin fuente: fracción del Au del concentrado que paga la fundición.]
+  payable: 0.90
+  # [SUPUESTO con referencia: 10 USD/oz pagable (Fenix).]
+  refining_usd_oz: 10.0
+  # [SUPUESTO sin fuente: tratamiento y flete, USD por tonelada seca de concentrado.]
+  concentrate_usd_t: 150.0
+  # [SUPUESTO con referencia: 1.5 % del ingreso neto (Spanish Mountain).]
+  royalty: 0.015
+
+costs:
+  # [SUPUESTO con referencia: 3.75 CAD/t = 2.74 USD/t (Spanish Mountain); 1.82 en Fenix, 2019.]
+  mining_usd_t: 2.75
+  # [SUPUESTO con referencia: 0.021 USD/t por banco de 10 m (Fenix), por metro bajo el terreno.]
+  mining_depth_usd_t_m: 0.0021
+  # [SUPUESTO con referencia: 12 CAD/t = 8.76 USD/t con G&A incluido (Spanish Mountain); algo más
+  #  por la menor escala de este depósito.]
+  processing_usd_t: 10.0
+  # [SUPUESTO con referencia: 1.99 USD/t (Fenix).]
+  ga_usd_t: 2.0
+
+pit:
+  # Bloques de 10 × 10 × 5 m por bloque de rajo, en x, y, z.
+  # [SUPUESTO: 20 × 20 × 10 m; banco de 10 m como en Fenix.]
+  block_factor: [2, 2, 2]
+  # [SUPUESTO: talud global, sin geotecnia. Cerro Casale: 34° a 47°.]
+  slope_deg: 45.0
+  # [SUPUESTO: roca fuera de los sólidos, igual que NR en configs/densities.yaml.]
+  waste_density_t_m3: 2.65
+
+# Un parámetro a la vez; el resto queda en su valor vigente, que no se repite en las listas.
+sensitivity:
+  # [SUPUESTO: promedios de 10 y 3 años del Pink Sheet (2 123 y 3 357 USD/oz).]
+  price_usd_oz: [2100.0, 3350.0]
+  slope_deg: [40.0, 50.0]
+  # Factor sobre todos los costos de mina, planta y G&A.
+  cost_factor: [0.8, 1.2]
+  # Factor sobre la densidad de los dominios sin fuente pública.
+  density_factor: [0.9, 1.1]
+  density_domains: [BX, SK]
+  # [SUPUESTO: ± el error medio de la interpolación del terreno (~44 m), redondeado.]
+  terrain_shift_m: [-40.0, 40.0]
