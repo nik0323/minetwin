@@ -3,6 +3,7 @@
 El kriging conserva su color de Recursos (naranja) y el ML usa el azul; lo de contexto va en gris.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
@@ -414,4 +415,83 @@ def detection_figure(detection: pd.DataFrame, review_share: float, height: int =
     fig.update_layout(barmode="group", bargap=0.3, legend={"traceorder": "reversed"})
     fig.update_xaxes(tickformat=".0%", range=[0, 1.08], gridcolor=BENCH)
     fig.update_yaxes(showgrid=False, automargin=True)
+    return fig
+
+
+def estimate_figure(
+    prediction: Mapping[str, float], cutoff_gpt: float, height: int = 190
+) -> go.Figure:
+    """Ley que predice el modelo para una muestra: rango, mediana y media.
+
+    Args:
+        prediction: `au_gpt`, `p10_gpt`, `p50_gpt` y `p90_gpt` (g/t).
+        cutoff_gpt: ley de corte (g/t).
+        height: alto (px).
+
+    Returns:
+        Rango P10–P90 en escala logarítmica, con la ley de corte como referencia.
+    """
+    low, middle, high = (prediction[k] for k in ("p10_gpt", "p50_gpt", "p90_gpt"))
+    fig = go.Figure(
+        [
+            go.Scatter(
+                x=[low, high],
+                y=[0, 0],
+                mode="lines",
+                line={"color": SGS_BAND, "width": 22},
+                name="P10 a P90",
+                hovertemplate="%{x:.3g} g/t<extra>Límite del rango</extra>",
+            ),
+            go.Scatter(
+                x=[middle],
+                y=[0],
+                mode="markers",
+                marker={
+                    "symbol": "line-ns",
+                    "size": 22,
+                    "line": {"color": LOGSHEET, "width": 2},
+                },
+                name="Mediana",
+                hovertemplate="%{x:.3g} g/t<extra>Mediana</extra>",
+            ),
+            go.Scatter(
+                x=[prediction["au_gpt"]],
+                y=[0],
+                mode="markers",
+                marker={
+                    "symbol": "diamond",
+                    "size": 13,
+                    "color": ML_COLOR,
+                    "line": {"color": BASALT, "width": 2},
+                },
+                name="Media",
+                hovertemplate="%{x:.3g} g/t<extra>Media</extra>",
+            ),
+        ]
+    )
+    fig.add_vline(x=cutoff_gpt, line={"color": PENCIL, "width": 1, "dash": "dot"})
+    # En un eje logarítmico Plotly ubica las anotaciones por su log10.
+    fig.add_annotation(
+        x=float(np.log10(cutoff_gpt)),
+        y=1,
+        yref="paper",
+        yanchor="bottom",
+        text=f"corte {cutoff_gpt:g} g/t",
+        font={"color": PENCIL},
+        showarrow=False,
+    )
+    _layout(fig, height)
+    fig.update_layout(
+        margin={"l": 10, "r": 10, "t": 44, "b": 10},
+        legend={"orientation": "h", "y": 1.22, "yanchor": "bottom", "x": 0},
+    )
+    ends = (min(low, cutoff_gpt) / 2, max(high, cutoff_gpt) * 2)
+    fig.update_xaxes(
+        type="log",
+        range=[float(np.log10(v)) for v in ends],
+        title_text="Au (g/t, escala log)",
+        tickvals=[0.001, *GRADE_TICKS, 100.0],
+        ticktext=[f"{t:g}" for t in (0.001, *GRADE_TICKS, 100.0)],
+    )
+    fig.update_yaxes(visible=False, range=[-1, 1])
     return fig

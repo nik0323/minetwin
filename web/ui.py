@@ -376,6 +376,11 @@ def apply_style() -> None:
     st.html(_CSS)
 
 
+def api_url() -> str:
+    """Dirección de la API (`MINETWIN_API_URL`; en Docker es `http://api:8000`)."""
+    return os.environ.get("MINETWIN_API_URL", "http://127.0.0.1:8080")
+
+
 def page_footer() -> None:
     """Aviso académico al pie del contenido (visible aunque la barra lateral esté cerrada)."""
     st.html(f'<p class="mt-note mt-footer">{DISCLAIMER}.</p>')

@@ -1,12 +1,14 @@
 """Página "ML Lab": ley de Au, dominio y ensayos anómalos con validación espacial (tarea 7.1)."""
 
 import math
-from typing import Final
+from typing import Any, Final
 
 import pandas as pd
 import streamlit as st
 import ui
 
+from minetwin.io import api_client
+from minetwin.io.api_client import ApiError
 from minetwin.ml.grade import ALL_DOMAINS
 from minetwin.ml.ml_io import (
     ANOMALIES_TABLE,
@@ -30,6 +32,7 @@ from minetwin.viz.ml import (
     confusion_figure,
     dependence_figure,
     detection_figure,
+    estimate_figure,
     importance_figure,
     profile_figure,
     richest_holes,
@@ -48,6 +51,95 @@ def _number(value: float, digits: int = 0) -> str:
 
 def _note(text: str) -> None:
     st.html(f'<p class="mt-hole">{text}</p>')
+
+
+def _percent(value: float) -> str:
+    return f"{100 * value:+.0f}" if math.isfinite(value) else "—"
+
+
+def _grade(value: float) -> str:
+    """Ley con dos cifras significativas bajo 0.1 g/t: que una ley baja no se lea como cero."""
+    return f"{value:.2g}" if 0 < value < 0.1 else _number(value, 2)
+
+
+def _try_model(models: dict[str, Any], typical: dict[str, float], cutoff_gpt: float) -> None:
+    """Formulario de una muestra y la respuesta del modelo que sirve la API."""
+    serving = models["serving"]
+    left, right = st.columns([2, 3], gap="large")
+    with left:
+        a, b = st.columns(2)
+        domain = a.selectbox("Dominio", [d["domain"] for d in serving["domains"]], key="try_domain")
+        rock = b.selectbox(
+            "Roca",
+            [None, *serving["rock_types"]],
+            format_func=lambda code: code or "Sin dato",
+            key="try_rock",
+        )
+        sample: dict[str, object] = {"domain": domain, "rock_type": rock}
+        cells: list[Any] = []
+        for k, item in enumerate(serving["elements"]):
+            # Una fila de columnas por par: en el celular conserva el orden.
+            cells += st.columns(2) if k % 2 == 0 else []
+            name = str(item["element"])
+            symbol = name.split("_")[0].capitalize()
+            sample[name] = cells[k].number_input(
+                f"{symbol} (ppm)",
+                min_value=0.0,
+                value=round(typical.get(name, float(item["min_ppm"])), 2),
+                format="%.2f",
+                key=f"try_{name}",
+                help=f"Entrenado entre {item['min_ppm']:g} y {item['max_ppm']:g} ppm.",
+            )
+    try:
+        answer = api_client.request_json(ui.api_url(), "/ml/predict/au", {"samples": [sample]})
+    except ApiError as exc:
+        right.error(f"No se pudo predecir: {exc}.")
+        return
+    found = answer["predictions"][0]
+    composites = _number(found["domain_composites"]).replace(" ", "\u00a0")
+    with right:
+        ui.figures(
+            [
+                (_grade(found["au_gpt"]), "g/t", "de Au esperado (media)"),
+                (_grade(found["p10_gpt"]), "g/t", "P10, límite inferior del rango"),
+                (_grade(found["p90_gpt"]), "g/t", "P90, límite superior del rango"),
+                (
+                    _percent(found["domain_bias"]),
+                    "%",
+                    f"de sesgo en {domain} ({composites} compósitos)",
+                ),
+            ]
+        )
+        st.plotly_chart(
+            estimate_figure(found, cutoff_gpt), width="stretch", config=CHART, key="estimate"
+        )
+        if found["warnings"]:
+            _note(" ".join(f"{w[0].upper()}{w[1:]}." for w in found["warnings"]))
+
+
+def _versions(models: dict[str, Any]) -> None:
+    """Versiones registradas en MLflow; solo se comparan las de la misma validación."""
+    frame = pd.DataFrame(models["versions"])
+    current = frame.loc[frame["served"], "evaluation"]
+    frame["comparable"] = frame["evaluation"].isin(current)
+    frame["created"] = pd.to_datetime(frame["created"])
+    st.dataframe(
+        frame,
+        hide_index=True,
+        width="stretch",
+        column_order=("version", "served", "r2_block", "comparable", "created"),
+        column_config={
+            "version": NUM("Versión", format="%d"),
+            "served": st.column_config.CheckboxColumn("La sirve la API"),
+            "r2_block": NUM("R² con bloques", format="%.3f"),
+            "comparable": st.column_config.CheckboxColumn(
+                "Comparable", help="Mismos datos y misma validación que la versión que se sirve."
+            ),
+            "created": st.column_config.DatetimeColumn(
+                "Registrada (UTC)", format="DD-MM-YYYY HH:mm"
+            ),
+        },
+    )
 
 
 ui.apply_style()
@@ -173,6 +265,37 @@ else:
             config=CHART,
             key="dependence",
         )
+
+    st.header("Probar el modelo")
+    try:
+        models = api_client.request_json(ui.api_url(), "/ml/models", timeout_s=5)
+    except ApiError as exc:
+        models = {"versions": [], "serving": None}
+        missing = f"No se puede probar ahora: {exc}."
+    else:
+        missing = "Todavía no hay un modelo registrado."
+    if models["serving"] is None:
+        st.info(f"{missing} Se necesita `make up` y `make ml-track`.", icon=":material/info:")
+    else:
+        _note(
+            "La respuesta viene de la API, con la versión "
+            f"{models['serving']['version']} del modelo. Los valores iniciales son los típicos de "
+            "los sondajes. El sesgo se midió en bloques que el modelo no vio y la predicción no lo "
+            "corrige."
+        )
+        shown = tables[SHAP_TABLE]
+        middle = shown.groupby("feature")["value"].median().dropna()
+        _try_model(
+            models,
+            {str(k).removesuffix("_cap"): float(v) for k, v in middle.items()},
+            cutoff,
+        )
+        st.subheader("Versiones registradas")
+        _note(
+            "R² sobre todos los compósitos. No es la cifra del inicio de la página, que compara "
+            "solo los que el kriging también alcanza."
+        )
+        _versions(models)
 
     st.header("Dominio desde la geoquímica")
     left, right = st.columns([2, 3])
