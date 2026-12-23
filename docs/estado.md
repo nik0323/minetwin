@@ -730,13 +730,17 @@
   `docs/superpowers/specs/2026-12-23-mlflow-api-design.md`).
   - `make ml-track` corre los tres casos y registra parámetros, métricas, reporte, figura y modelo de ley
     en MLflow. En Dagster lo hace el asset `ml_grade_model` si existe `MLFLOW_TRACKING_URI`.
-  - API en `api/` (`make api`, servicio `api` de Docker, puerto 8080): `GET /health`, `GET /ml/models` y
+  - API en `api/` (servicio `api` de Docker, puerto 8080; `make api` sin Docker, 8081): `GET /health`, `GET /ml/models` y
     `POST /ml/predict/au`, con rango P10–P90, sesgo del dominio, avisos y versión. Errores RFC 7807.
   - La API sirve la versión con el alias `champion`; una versión peor queda registrada sin reemplazarla.
   - ML Lab suma "Probar el modelo" y las versiones registradas; sin la API lo dice y sigue funcionando.
-  - `ml_grade_intervals` agrega `bias` y `widening`. Las demás tablas y `reports/ml.md` no cambian.
+  - `ml_grade_intervals` agrega `bias`, `bias_uncapped` y `widening`. Las demás tablas y `reports/ml.md` no cambian.
   - Con los datos reales: R² 0.59 con bloques sobre todos los compósitos (0.57 sobre los que el kriging
     también alcanza). Responde 1 000 muestras en 0.2 s.
+  - **La revisión independiente corrigió:** el reporte que se sube a MLflow nombraba sondajes; con datos
+    que faltan el rango no valía (ahora se exige la muestra completa); un MLflow colgado frenaba las
+    predicciones; había respuestas 500 sin formato; el rango de los elementos era global (ahora por
+    dominio) y no se decía que el Au es con tope. Contra el Au sin tope el sesgo es mayor (QDP −23 %).
   - **Pendiente del usuario:** `make up && make ml-track` para dejar el modelo en su MLflow; las pruebas
     con datos reales se hicieron en un servidor temporal.
 
