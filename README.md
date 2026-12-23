@@ -30,7 +30,7 @@ Los datos no se versionan. Con el `.zip` entregado en `data/`:
 
 ```bash
 make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
-make external  # descarga las fuentes públicas (USGS, Banco Mundial) a data/external (una vez)
+make external  # descarga las fuentes públicas (USGS, Banco Mundial, Cochilco) a data/external (una vez)
 make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → gold → contraste
 make web       # visor 3D de sondajes en http://127.0.0.1:8501
 ```
@@ -38,7 +38,8 @@ make web       # visor 3D de sondajes en http://127.0.0.1:8501
 El reporte queda en `reports/data_quality.md`, silver en `data/02_silver/` (Parquet y
 `silver.duckdb`) y las trazas desurveyadas en `data/03_gold/drillhole_traces.parquet`. Cada paso
 de la Fase 1 existe también por separado: `make bronze`, `make silver`, `make quality`. Con el
-stack levantado, los jobs `fase1_ingesta` y `pipeline` se lanzan desde Dagster.
+stack levantado, los jobs `fase1_ingesta` y `pipeline` se lanzan desde Dagster. El job `precios`
+actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make prices`.
 
 | Servicio | URL local |
 |---|---|

@@ -25,6 +25,8 @@ with left:
   se desconoce, con su validación y sus recursos.
 - **Geometalurgia, rajo y plan**: oro recuperable, arsénico, límite del rajo, orden de extracción y
   VAN con su distribución.
+- **Precio del oro**: serie mensual que se actualiza sola, contrastada con una segunda fuente y
+  comparada con el precio que usa el proyecto.
 """
     )
     st.subheader("Cómo se construyen los datos")

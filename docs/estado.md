@@ -6,9 +6,10 @@
 ## Posición actual
 - **Fase activa:** 6 — Geometalurgia, economía y optimización (`docs/PLAN_MAESTRO.md` §10, §6
   M7–M8).
-- **Tarea activa:** 6.4 — Ingesta de precios (Banco Central/Cochilco/LBMA) como asset programado. Falta
-  el diseño corto. Hoy el precio sale del Pink Sheet (`gold_price_monthly`, 2.5) y el precio base de
-  2 750 USD/oz está fijo en `configs/economics.yaml`.
+- **Tarea activa:** cierre de la Fase 6 — panel ejecutivo (PLAN §7, página 1). Falta el diseño corto.
+  Debe mostrar la distribución del VAN, los recursos por categoría, las onzas P10/P50/P90 y el precio
+  del oro. Las alertas de planta y talud esperan a la Fase 10.
+- **6.4 cerrada** en la rama `feat/6.4-precios`, con PR abierto y sin integrar a `master`.
 - **6.1, 6.2 y 6.3 integradas** en `master` por fast-forward (PR #26, #27 y #28). Sin ramas ni PR
   pendientes.
 - **DoD de la Fase 6:** pit shell en 3D, listo (visor y páginas Rajo y Plan). Distribución del VAN,
@@ -650,6 +651,30 @@
   corte de año injustificado.
 - **Pendientes de la 6.3:** sin acopios, impuestos ni costos fijos por año; el plan no se adapta al precio;
   la volatilidad es de precios nominales; el último precio (3 821 USD/oz) supera el base.
+
+- 2026-12-23: **tarea 6.4 cerrada** (rama `feat/6.4-precios`; diseño en
+  `docs/superpowers/specs/2026-12-23-precios-design.md`, ADR-031). `configs/prices.yaml`,
+  `minetwin.economics.prices` (lectura, promedios y contraste) y `prices_io` (descarga, tablas y avisos);
+  gold `gold_price_monthly` (antes la escribía `contrast`), `price_summary`, `price_crosscheck`,
+  `price_sources`; `reports/precios.md`; `make prices`. Dagster: `price_files` es el único asset que usa
+  la red, fuera de `pipeline`; job `precios`, el día 5 de cada mes. Web: página "Precio del oro",
+  captura `docs/img/precio-oro.png`. 1 184 tests, cobertura 100 %.
+- **Resultados de la 6.4:**
+  - Último precio 3 821 USD/oz (2026-11); promedio de 5 años 2 759: el precio base de 2 750 sigue
+    vigente (−0.3 %). El último precio y el promedio de 1 año (4 434) superan el caso alto de la
+    sensibilidad (3 350).
+  - Pink Sheet y Cochilco difieren a lo más 0.8 % en el oro y 1.7 % en la plata en 2005–2024. Hay cinco
+    meses sobre 2 %, todos de los años ochenta (el mayor, oro 1980-12: −9.7 %).
+  - LBMA rechaza clientes automáticos y pide licencia; el Banco Central de Chile pide cuenta y token.
+- **Errores que encontró la revisión independiente de la 6.4** (corregidos, con test): una planilla con
+  historia perdida, huecos o meses repetidos reemplazaba a la vigente; algunas fallas de lectura de
+  Cochilco botaban toda la descarga; la web no avisaba si las fuentes no coincidían.
+- **Pendientes de la 6.4:**
+  - Desde junio de 2025 el Banco Mundial publica precio spot en vez de la fijación de Londres, y
+    Cochilco llega a 2024-12: ese tramo no tiene contraste.
+  - Revisar si la sensibilidad de precio (6.2 y 6.3) debe llegar más alto. Es decisión del usuario.
+  - La programación solo corre con el stack levantado. No se probó en Docker local; la CI verifica que
+    el stack levante, no una corrida de `precios`.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
