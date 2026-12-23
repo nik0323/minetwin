@@ -11,6 +11,7 @@ from minetwin.drillholes.merged import (
     MERGED_TABLE,
     add_midpoints,
     build_intervals_merged,
+    estimation_intervals,
     write_intervals_merged,
 )
 from minetwin.drillholes.traces import TRACES_TABLE, read_gold
@@ -76,7 +77,9 @@ def silver_lithology() -> pd.DataFrame:
 @pytest.fixture
 def merged() -> pd.DataFrame:
     traces = build_traces(COLLAR, SURVEY)
-    return build_intervals_merged(silver_assay(), silver_lithology(), traces, tol=0.001)
+    return build_intervals_merged(
+        silver_assay(), silver_lithology(), traces, tol=0.001, excluded_holes={"E"}
+    )
 
 
 def test_columns_follow_the_schema(merged: pd.DataFrame) -> None:
@@ -97,6 +100,13 @@ def test_segments_and_attributes(merged: pd.DataFrame) -> None:
     assert v["au_below_dl"].tolist()[:3] == [True, False, False]
     e = merged[merged["hole_id"] == "E"]
     assert pd.isna(e["domain"].item())
+
+
+def test_excluded_holes_stay_in_the_table_but_not_for_estimation(merged: pd.DataFrame) -> None:
+    assert merged.groupby("hole_id")["for_estimation"].unique().map(list).to_dict() == {
+        "E": [False],
+        "V": [True],
+    }
 
 
 def test_midpoints_follow_the_trace(merged: pd.DataFrame) -> None:
@@ -125,11 +135,15 @@ def test_schema_rejects_overlaps_only(merged: pd.DataFrame) -> None:
     assert set(error.value.failure_cases["check"]) == {"sin_traslapes"}
 
 
-def test_write_intervals_merged(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("exclude", "expected"), [(True, {"V"}), (False, {"V", "E"})])
+def test_write_intervals_merged(tmp_path: Path, exclude: bool, expected: set[str]) -> None:
     silver, gold = tmp_path / "silver", tmp_path / "gold"
     write_parquet_atomic(silver_assay(), silver / "assay.parquet")
     write_parquet_atomic(silver_lithology(), silver / "lithology.parquet")
     write_parquet_atomic(build_traces(COLLAR, SURVEY), gold / f"{TRACES_TABLE}.parquet")
-    written = write_intervals_merged(silver, gold, tol=0.001)
+    collar = COLLAR.assign(coord_quality=["ok", "suspect"])
+    write_parquet_atomic(collar, silver / "collar.parquet")
+    written = write_intervals_merged(silver, gold, tol=0.001, exclude_suspect=exclude)
     pd.testing.assert_frame_equal(read_gold(gold, MERGED_TABLE), written)
     assert len(written) == 5
+    assert set(estimation_intervals(written)["hole_id"]) == expected

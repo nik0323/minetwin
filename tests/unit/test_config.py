@@ -171,7 +171,7 @@ coordinates: {x: eastwest_decimal, y: northsouth_decimal, z: elevation}
 au_detection_limit_ppb: 5.0
 interval_tolerance_m: 0.001
 length_tolerance_m: 0.01
-suspect_collars: {min_points: 5, tolerance_m: 0.01}
+suspect_collars: {min_points: 5, tolerance_m: 0.01, exclude_from_estimation: true}
 domain_mapping_csv: configs/domain_mapping.csv
 positive_dip_is_down: true
 duplicate_samples_seed: 11
@@ -185,6 +185,7 @@ def test_load_silver_config(tmp_path: Path) -> None:
     assert cfg.coordinates.x == "eastwest_decimal"
     assert cfg.au_detection_limit_ppb == 5.0
     assert cfg.suspect_collars.min_points == 5
+    assert cfg.suspect_collars.exclude_from_estimation is True
 
 
 @pytest.mark.parametrize(

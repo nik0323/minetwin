@@ -303,6 +303,8 @@ def test_definitions_load() -> None:
     assert dg.AssetKey("drillhole_summary") in graph_parents("viewer_segments")
     graph = defs.resolve_asset_graph()
     assert dg.AssetKey("silver_collar") in graph.get(dg.AssetKey("stg_collar")).parent_keys
+    # la marca Q12 del collar decide qué tramos entran a la estimación
+    assert dg.AssetKey("silver_collar") in graph.get(dg.AssetKey("intervals_merged")).parent_keys
     assert (
         dg.AssetKey("intervals_merged")
         in graph.get(dg.AssetKey("stg_intervals_merged")).parent_keys

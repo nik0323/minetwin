@@ -38,7 +38,7 @@ from minetwin.drillholes.compositing import (
     cumulative_metal_error,
     metal_balance,
 )
-from minetwin.drillholes.merged import add_midpoints
+from minetwin.drillholes.merged import add_midpoints, estimation_intervals
 from minetwin.geology.domain_validation import assign_estimation_domains
 from minetwin.geostats.eda import grades
 from minetwin.geostats.stats import weighted_stats
@@ -380,7 +380,7 @@ def write_composites(root: Path) -> CompositesResult:
             raise FileNotFoundError(f"falta {path}: corre antes `make pipeline` ({name})")
     caps = pd.read_parquet(inputs["grade_caps"])
     samples = prepare_samples(
-        pd.read_parquet(inputs["intervals_merged"]),
+        estimation_intervals(pd.read_parquet(inputs["intervals_merged"])),
         caps,
         eda,
         domains,

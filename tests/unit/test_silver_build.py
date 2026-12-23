@@ -36,7 +36,11 @@ CONFIG = SilverConfig.model_validate(
         "au_detection_limit_ppb": 5.0,
         "interval_tolerance_m": 0.001,
         "length_tolerance_m": 0.01,
-        "suspect_collars": {"min_points": 5, "tolerance_m": 0.01},
+        "suspect_collars": {
+            "min_points": 5,
+            "tolerance_m": 0.01,
+            "exclude_from_estimation": True,
+        },
         "domain_mapping_csv": "configs/domain_mapping.csv",
         "positive_dip_is_down": False,
         "duplicate_samples_seed": None,
@@ -106,7 +110,7 @@ def write_project(root: Path) -> None:
     (configs / "silver.yaml").write_text(
         "coordinates: {x: eastwest_decimal, y: northsouth_decimal, z: elevation}\n"
         "au_detection_limit_ppb: 5.0\ninterval_tolerance_m: 0.001\nlength_tolerance_m: 0.01\n"
-        "suspect_collars: {min_points: 5, tolerance_m: 0.01}\n"
+        "suspect_collars: {min_points: 5, tolerance_m: 0.01, exclude_from_estimation: true}\n"
         "domain_mapping_csv: configs/domain_mapping.csv\n"
         "positive_dip_is_down: false\n"
         "duplicate_samples_seed: null\n",

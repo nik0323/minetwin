@@ -185,6 +185,11 @@ def _q_rows(
         if config.positive_dip_is_down
         else "marca `upward`; convención a confirmar"
     )
+    q12_action = "`coord_quality = suspect`; " + (
+        "fuera de la estimación (`for_estimation = false`)"
+        if config.suspect_collars.exclude_from_estimation
+        else "siguen en la estimación"
+    )
     code13 = int((litho["rock_code"] == 13).sum())
     q10 = _plural(code13, "intervalo", "intervalos") + " con Rock_Code 13 → Breccia"
     q11 = (
@@ -236,7 +241,7 @@ def _q_rows(
         ["Q9", "Collar sin survey", listed("collar", "Q9"), "cuarentena"],
         ["Q10", "Rock_Code 13 sin dominio", q10, "dominio por descripción (`domain_mapping.csv`)"],
         ["Q11", "Dip positivo", q11, q11_action],
-        ["Q12", "Coordenadas con espaciamiento constante", q12, "`coord_quality = suspect`"],
+        ["Q12", "Coordenadas con espaciamiento constante", q12, q12_action],
         [
             "Q13",
             "Coordenadas de grilla local (CRS no confirmado)",

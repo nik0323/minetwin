@@ -298,14 +298,18 @@ def drillhole_traces(paths: ProjectPaths) -> dg.MaterializeResult:
 
 
 @dg.asset(
-    deps=["drillhole_traces", "silver_assay", "silver_lithology"],
+    deps=["drillhole_traces", "silver_collar", "silver_assay", "silver_lithology"],
     group_name="gold",
     description="Intervalos assay ∪ litología divididos en contactos, con punto medio 3D.",
 )
 def intervals_merged(paths: ProjectPaths) -> dg.MaterializeResult:
     """Merge de intervalos y coordenadas de puntos medios (tarea 2.2)."""
+    config = paths.silver()
     merged = write_intervals_merged(
-        paths.layer("silver"), paths.layer("gold"), tol=paths.silver().interval_tolerance_m
+        paths.layer("silver"),
+        paths.layer("gold"),
+        tol=config.interval_tolerance_m,
+        exclude_suspect=config.suspect_collars.exclude_from_estimation,
     )
     with_assay = merged["sample_id"].notna()
     with_domain = merged["domain"].notna()
@@ -316,6 +320,9 @@ def intervals_merged(paths: ProjectPaths) -> dg.MaterializeResult:
             "con_dominio": int(with_domain.sum()),
             "con_ambos": int((with_assay & with_domain).sum()),
             "metros": round(float(merged["length"].sum()), 2),
+            "sondajes_fuera_de_la_estimacion_q12": int(
+                merged.loc[~merged["for_estimation"], "hole_id"].nunique()
+            ),
             "ruta": dg.MetadataValue.path(str(paths.layer("gold") / f"{MERGED_TABLE}.parquet")),
         }
     )
@@ -1211,7 +1218,7 @@ def mine_planning(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
-_ML_DEPS = [COMPOSITE_DEFAULT_TABLE, "intervals_merged", "variogram_models", "silver_collar"]
+_ML_DEPS = [COMPOSITE_DEFAULT_TABLE, "intervals_merged", "variogram_models"]
 
 
 @dg.multi_asset(

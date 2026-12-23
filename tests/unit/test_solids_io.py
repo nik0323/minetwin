@@ -18,6 +18,7 @@ from minetwin.geology.solids_io import (
     solid_samples,
 )
 from minetwin.io.vtk import read_vtk_polydata
+from tests.fixtures.excluded_hole import usable
 
 CONFIG = SolidsConfig(
     cell_m=5.0,
@@ -120,7 +121,7 @@ def test_main_writes_table_vtk_and_report(
 
     gold = tmp_path / "data" / "03_gold"
     gold.mkdir(parents=True)
-    merged().to_parquet(gold / "intervals_merged.parquet")
+    usable(merged()).to_parquet(gold / "intervals_merged.parquet")
     stale = gold / SOLIDS_DIR / "OLD.vtk"
     stale.parent.mkdir()
     stale.write_text("viejo", encoding="ascii")
