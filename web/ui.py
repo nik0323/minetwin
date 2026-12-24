@@ -136,9 +136,13 @@ def _entry(name: str) -> dict[str, Any]:
     return found[name]
 
 
-@st.cache_data(max_entries=16, show_spinner="Cargando datos…")
+@st.cache_resource(max_entries=16, show_spinner="Cargando datos…")
 def _tables(url: str, name: str, versions: tuple[tuple[str, str], ...]) -> dict[str, pd.DataFrame]:
-    """Tablas de un conjunto, en caché mientras no cambie su contenido."""
+    """Tablas de un conjunto, en caché mientras no cambie su contenido.
+
+    Todas las visitas comparten las mismas tablas, sin copiarlas: el modelo de bloques ocupa unos
+    100 MB. Las páginas no las modifican.
+    """
     out = {}
     for table, version in versions:
         try:
