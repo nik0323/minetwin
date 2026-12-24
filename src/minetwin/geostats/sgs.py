@@ -17,16 +17,16 @@ Esquema (como `sgsim` de GSLIB, con reubicación de datos en nodos):
 Las realizaciones son independientes: corren en paralelo (una por hilo).
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from typing import Final
+from typing import Final, cast
 
 import numba
 import numpy as np
 from numpy.typing import NDArray
 from scipy.stats import norm
 
-from minetwin.geostats.kriging import _covariance, _jit_parallel, _solve, search_radii
+from minetwin.geostats.kriging import _covariance, _solve, search_radii
 from minetwin.geostats.variography import VariogramModel, rotation_axes
 
 FloatArray = NDArray[np.float64]
@@ -34,6 +34,15 @@ IntArray = NDArray[np.int64]
 
 TAIL_Y: Final = 5.0
 """Normal score de los extremos de la tabla de transformación inversa (colas lineales)."""
+
+
+def _jit_parallel[F: Callable[..., object]](fn: F) -> F:
+    """`numba.njit(parallel=True)` sin caché, que conserva la firma para mypy.
+
+    El núcleo llama a funciones de `kriging.py`, y numba solo rehace la caché si cambia el archivo
+    propio: con caché seguiría usando las versiones viejas.
+    """
+    return cast(F, numba.njit(parallel=True)(fn))
 
 
 def unit_sill(model: VariogramModel) -> VariogramModel:
