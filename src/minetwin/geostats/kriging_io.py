@@ -236,8 +236,9 @@ def review_notes(summary: pd.DataFrame) -> list[str]:
         blocks = int(r["blocks"])
         if not bool(r["has_model"]):
             notes.append(
-                f"- {domain}: sin modelo de variograma (pocos compósitos en la 4.1); sus "
-                f"{_n(blocks)} bloques quedan sin ley."
+                f"- {domain}: sin modelo de variograma ({_n(float(r['composites']))} compósitos, "
+                f"muy pocos para la 4.1; media desagrupada {_n(float(r['declustered_mean']))}). "
+                f"Sus {_n(blocks)} bloques quedan sin ley y los rajos los tratan como estéril."
             )
             continue
         missing = 1 - int(r["estimated_blocks"]) / blocks if blocks else 0.0

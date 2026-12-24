@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -76,7 +77,10 @@ def test_build_variography_models_domains_with_enough_samples() -> None:
     # La ley cambia solo hacia el este: la dirección mayor es la norte (0°), en las dos variables.
     assert ns.model.azimuth_deg == 0.0
     assert grade.model.azimuth_deg == ns.model.azimuth_deg
-    assert 0.8 * grade.variance - 1e-9 <= grade.model.total_sill <= 1.2 * grade.variance + 1e-9
+    # El modelo de la ley sale del de los normal scores: mismos alcances y meseta = varianza.
+    assert grade.model.total_sill == pytest.approx(grade.variance)
+    kept = {s.range_major_m for s in ns.model.structures}
+    assert {s.range_major_m for s in grade.model.structures} <= kept
     assert set(grade.experimental["direction"]) == {"omni", "mayor", "menor", "vertical", "sondaje"}
     assert 0 <= fit_error(ns) < 1  # campo sinusoidal: efecto agujero que la esférica no sigue
 
@@ -171,6 +175,11 @@ def test_review_notes_flag_ranges_at_the_limit_and_poor_fits() -> None:
         VariogramModel(0.1, (Structure(0.9, 50.0, 40.0, 20.0),), 0.0),
         result.azimuth_scores,
     )
+    # La ley hereda el modelo de los normal scores: solo se avisa si su experimental se aparta.
+    grade = replace(flagged, variable="au_ppb_cap")
+    (note,) = review_notes([grade], config())
+    assert "leyes extremas" in note
+    assert "normal scores" in note
     relaxed = config().model_copy(update={"min_direction_classes": 0})
     assert review_notes([quiet], relaxed) == ["- Sin avisos."]
     noisy = DomainVariography(

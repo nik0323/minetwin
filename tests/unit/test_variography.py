@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import skgstat
+from scipy.stats import norm
 
 from minetwin.geostats.variography import (
     Direction,
@@ -15,6 +16,8 @@ from minetwin.geostats.variography import (
     find_pairs,
     fit_model,
     fit_nugget,
+    grade_model,
+    hermite_variances,
     normal_scores,
     rotation_axes,
     select_major_azimuth,
@@ -306,3 +309,52 @@ def test_variogram_value_matches_gstools_for_horizontal_anisotropy(azimuth: floa
         reference += cov.vario_spatial(h.T)
     reference += model.nugget
     np.testing.assert_allclose(variogram_value(model, h), reference, atol=1e-10)
+
+
+def test_hermite_variances_recover_the_variance_and_the_lognormal_solution() -> None:
+    values = np.random.default_rng(1).lognormal(0.0, 0.5, 4000)
+    parts = hermite_variances(values, 60)
+    assert parts.sum() == pytest.approx(values.var(), rel=0.01)
+    # Lognormal: la parte de grado k es media² σ^(2k) / k!
+    n = 200_001
+    exact = np.exp(0.5 * norm.ppf((np.arange(1, n + 1) - 0.5) / n))
+    mean2 = float(exact.mean()) ** 2
+    expected = [mean2 * 0.25, mean2 * 0.25**2 / 2, mean2 * 0.25**3 / 6]
+    np.testing.assert_allclose(hermite_variances(exact, 3), expected, rtol=0.01)
+
+
+def test_grade_model_keeps_the_ranges_and_raises_the_nugget() -> None:
+    values = np.random.default_rng(2).lognormal(0.0, 1.5, 3000)
+    scores = VariogramModel(
+        0.2, (Structure(0.3, 40.0, 30.0, 20.0), Structure(0.5, 200.0, 80.0, 60.0)), 30.0
+    )
+    model = grade_model(values, scores, 10.0, 200.0)
+    assert model.azimuth_deg == 30.0
+    assert model.total_sill == pytest.approx(values.var())
+    ranges = {(s.range_major_m, s.range_minor_m, s.range_vertical_m) for s in model.structures}
+    assert ranges <= {(40.0, 30.0, 20.0), (200.0, 80.0, 60.0)}
+    # Una ley asimétrica pierde continuidad más rápido que sus normal scores.
+    assert model.nugget / model.total_sill > 0.2
+    parts = hermite_variances(values, 80)
+    h = np.array([[0.0, 0.0, 15.0], [50.0, 0.0, 0.0], [0.0, 120.0, 0.0]])
+    rho = 1 - variogram_value(scores, h)
+    theory = values.var() - np.array([(parts * r ** np.arange(1, 81)).sum() for r in rho])
+    np.testing.assert_allclose(variogram_value(model, h), theory, rtol=0.05)
+
+
+def test_grade_model_of_a_gaussian_variable_is_its_own_variogram() -> None:
+    values = 5 + 2 * normal_scores(np.arange(4000.0))
+    scores = VariogramModel(0.6, (Structure(1.4, 100.0, 100.0, 50.0),), 0.0)  # meseta 2
+    model = grade_model(values, scores, 10.0, 200.0)
+    assert model.nugget == pytest.approx(0.3 * values.var(), rel=0.02)
+    assert model.structures[0].sill == pytest.approx(0.7 * values.var(), rel=0.02)
+
+
+def test_grade_model_without_structure_or_variance() -> None:
+    values = np.random.default_rng(3).lognormal(size=100)
+    nugget = grade_model(values, VariogramModel(1.0, (), 15.0), 10.0, 200.0)
+    assert nugget.structures == ()
+    assert nugget.azimuth_deg == 15.0
+    assert nugget.nugget == pytest.approx(values.var())
+    scores = VariogramModel(0.5, (Structure(0.5, 50.0, 50.0, 50.0),), 0.0)
+    assert grade_model(np.full(20, 3.0), scores, 10.0, 200.0).total_sill == 0.0

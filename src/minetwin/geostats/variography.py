@@ -8,15 +8,16 @@ hacia abajo; coordenadas x = este, y = norte, z = cota (m). El semivariograma es
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Any, Final
 
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.optimize import least_squares
+from scipy.optimize import least_squares, nnls
 from scipy.spatial import KDTree
+from scipy.special import eval_hermitenorm, gammaln
 from scipy.stats import norm, rankdata
 
 FloatArray = NDArray[np.float64]
@@ -582,6 +583,76 @@ def fit_model(
     kept = [s for s in model.structures if s.sill > 1e-6 * max(variance, 1e-12)]
     ordered = tuple(sorted(kept, key=lambda s: s.range_major_m))
     return VariogramModel(nugget, ordered, azimuth_deg)
+
+
+HERMITE_DEGREES: Final = 80
+"""Grados de Hermite de la anamorfosis. La varianza que quede fuera va a la pepita."""
+
+
+def hermite_variances(values: FloatArray, degrees: int) -> FloatArray:
+    """Varianza de una variable por grado de Hermite de su anamorfosis gaussiana.
+
+    Con `Z = φ(Y)`, `Y` normal estándar y `φ` la función escalonada de los datos ordenados,
+    `φ_k = E[φ(Y) He_k(Y)] / √k!` y `Var(Z) = Σ φ_k²`.
+
+    Args:
+        values: datos sin NaN (unidad de la variable).
+        degrees: número de grados (1, 2, …).
+
+    Returns:
+        `φ_k²` por grado `(degrees,)` (unidad²); en total, a lo sumo la varianza de los datos.
+    """
+    z = np.sort(np.asarray(values, dtype=np.float64))
+    y = norm.ppf(np.arange(1, len(z)) / len(z))
+    jumps = np.diff(z) * norm.pdf(y)
+    k = np.arange(1, degrees + 1)[:, None]
+    terms = eval_hermitenorm(k - 1, y[None, :]) * np.exp(-0.5 * gammaln(k + 1))
+    return np.asarray((terms @ jumps) ** 2, dtype=np.float64)
+
+
+def grade_model(
+    values: FloatArray, scores: VariogramModel, lag_m: float, max_lag_m: float
+) -> VariogramModel:
+    """Variograma de la ley deducido del de sus normal scores (modelo bigaussiano, ADR-039).
+
+    `γ(h) = Var(Z) − Σ φ_k² ρ(h)^k`, con `ρ` el correlograma de los normal scores y `φ_k²` de
+    `hermite_variances`. La curva se expresa con las mismas estructuras (dirección y alcances) y
+    mesetas de mínimos cuadrados no negativos, con error relativo, en las tres direcciones
+    principales. La meseta total es la varianza de los datos.
+
+    Args:
+        values: leyes sin NaN (unidad de la ley).
+        scores: modelo de los normal scores.
+        lag_m: paso de las distancias en que se comparan las curvas (m).
+        max_lag_m: distancia máxima de la variografía (m); se compara hasta
+            `RANGE_LIMIT_FACTOR` veces ella, el tope de los alcances.
+
+    Returns:
+        Modelo de la ley (unidad²), sin las estructuras que quedan en 0.
+    """
+    variance = float(np.var(values))
+    if variance <= 0 or not scores.structures:
+        return replace(scores, nugget=variance, structures=())
+    distances = np.arange(lag_m / 2, RANGE_LIMIT_FACTOR * max_lag_m, lag_m)
+    axes = _fixed_axes(scores.azimuth_deg, scores.dip_deg, scores.rake_deg)
+    h = np.vstack([distances[:, None] * axis for axis in axes])
+    rho = np.clip(1 - variogram_value(scores, h) / scores.total_sill, 0.0, 1.0)
+    parts = hermite_variances(values, HERMITE_DEGREES)
+    gamma = variance - (rho[:, None] ** np.arange(1, HERMITE_DEGREES + 1)) @ parts
+    shapes = [np.ones(len(h))]
+    shapes += [
+        variogram_value(replace(scores, nugget=0.0, structures=(replace(s, sill=1.0),)), h)
+        for s in scores.structures
+    ]
+    design = np.column_stack(shapes) / gamma[:, None]
+    sills = nnls(design, np.ones(len(h)))[0]
+    sills *= variance / sills.sum()
+    kept = zip(scores.structures, sills[1:], strict=True)
+    return replace(
+        scores,
+        nugget=float(sills[0]),
+        structures=tuple(replace(s, sill=float(c)) for s, c in kept if c > 0),
+    )
 
 
 def select_major_azimuth(
