@@ -44,3 +44,15 @@ jobs:
       - name: Bajar el stack
         if: always()
         run: docker compose down -v
+
+  dvc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Instalar dependencias (lockfile congelado)
+        run: uv sync --locked
+      - name: make dvc-smoke (dvc repro sobre un proyecto sintético)
+        run: make dvc-smoke
