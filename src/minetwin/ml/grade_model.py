@@ -204,8 +204,12 @@ class GradeModel:
 
 
 def _load_pyfunc(path: str) -> GradeModel:
-    """Cargador que exige `mlflow.pyfunc` (`loader_module`)."""
-    return GradeModel.load(Path(path))
+    """Cargador que exige `mlflow.pyfunc` (`loader_module`).
+
+    MLflow guarda la ruta con el separador del equipo que registra: la que viene de Windows
+    (con barra invertida) no existe en el contenedor de la API si no se normaliza.
+    """
+    return GradeModel.load(Path(path.replace("\\", "/")))
 
 
 def train_grade_model(
