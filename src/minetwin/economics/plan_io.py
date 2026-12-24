@@ -9,7 +9,8 @@ mismos cuatro escenarios. Para cada uno:
 3. evalúa ese plan, sin cambiarlo, con cada realización de la SGS y cada trayectoria de precio.
 
 Salidas: gold `nested_pits`, `mine_plan`, `plan_summary`, `npv_distribution`, `plan_sensitivity`,
-`plan_surface` y `reports/plan_minero.md`.
+`plan_surface`, `plan_case_blocks` y `plan_case_benches` (para rehacer el plan con otros supuestos,
+`minetwin.economics.plan`) y `reports/plan_minero.md`.
 """
 
 import argparse
@@ -26,10 +27,8 @@ from scipy.sparse import csr_array
 from minetwin.block_model.resources import GRAMS_PER_OZ
 from minetwin.config import (
     EconomicsConfig,
-    FinanceConfig,
     GeometConfig,
     MinePlanConfig,
-    ScheduleConfig,
     find_project_root,
     load_mine_plan_config,
 )
@@ -60,11 +59,21 @@ from minetwin.economics.pit_io import (
     over_arsenic_limit,
     pit_surface,
     plant_margins,
-    scaled_costs,
     slope_offsets,
 )
+from minetwin.economics.plan import (
+    CASE_BENCH_COLUMNS,
+    CASE_BLOCK_COLUMNS,
+    CaseInputs,
+    MinePlan,
+    UnitTable,
+    base_case,
+    best_plans,
+    evaluate_plan,
+    solve_case,
+)
 from minetwin.economics.prices_io import PRICES_TABLE
-from minetwin.economics.schedule import per_year, phase_sums, split_phases, yearly_shares
+from minetwin.economics.schedule import per_year
 from minetwin.geomet.geomet_io import DISCLAIMER
 from minetwin.geomet.recovery import gold_recovery
 from minetwin.io.parquet import write_parquet_atomic
@@ -76,6 +85,8 @@ SUMMARY_TABLE: Final = "plan_summary"
 DISTRIBUTION_TABLE: Final = "npv_distribution"
 SENSITIVITY_TABLE: Final = "plan_sensitivity"
 SURFACE_TABLE: Final = "plan_surface"
+CASE_BLOCKS_TABLE: Final = "plan_case_blocks"
+CASE_BENCHES_TABLE: Final = "plan_case_benches"
 TABLES: Final = (
     NESTED_TABLE,
     PLAN_TABLE,
@@ -83,6 +94,8 @@ TABLES: Final = (
     DISTRIBUTION_TABLE,
     SENSITIVITY_TABLE,
     SURFACE_TABLE,
+    CASE_BLOCKS_TABLE,
+    CASE_BENCHES_TABLE,
 )
 REPORT_NAME: Final = "plan_minero.md"
 SENSITIVITY_SCENARIO: Final = "sgs"
@@ -102,53 +115,6 @@ BINS: Final = 60
 
 
 @dataclass(frozen=True)
-class UnitTable:
-    """Cantidades por incremento de rajo anidado y banco (banco 0 = el más alto).
-
-    Attributes:
-        rock_t: roca (t) `(rajos, bancos)`.
-        haul_usd: costo de extraerla (USD) `(rajos, bancos)`.
-        ore_t: mineral (t) `(rajos, bancos, márgenes mínimos)`.
-        gain_usd: margen de planta (USD) `(rajos, bancos, márgenes mínimos)`.
-    """
-
-    rock_t: FloatArray
-    haul_usd: FloatArray
-    ore_t: FloatArray
-    gain_usd: FloatArray
-
-
-@dataclass(frozen=True)
-class MinePlan:
-    """Un plan minero.
-
-    Attributes:
-        bounds: rajo anidado que cierra cada fase.
-        lag: desfase entre fases (bancos).
-        prestrip: con la planta llena, se sigue sacando estéril de otras fases.
-        level: posición del margen mínimo en la lista de la configuración.
-        shares: fracción de cada banco extraída cada año de mina `(años, fases, bancos)`.
-        wait: años desde el primer gasto hasta que la mina empieza a mover roca.
-        plant_start: años de mina antes de que parta la planta; lo que sale antes no se procesa.
-        operating_years: años desde que parte la planta; el último cuenta según lo que ocupa de la
-            capacidad.
-        cash_usd: flujo de cada año, desde el primer gasto hasta el cierre (USD).
-        npv_usd: VAN (USD).
-    """
-
-    bounds: tuple[int, ...]
-    lag: int
-    prestrip: bool
-    level: int
-    shares: FloatArray
-    wait: int
-    plant_start: int
-    operating_years: float
-    cash_usd: FloatArray
-    npv_usd: float
-
-
-@dataclass(frozen=True)
 class PlanResult:
     """Tablas del plan y datos para el reporte.
 
@@ -159,6 +125,8 @@ class PlanResult:
         distribution: tabla `npv_distribution`.
         sensitivity: tabla `plan_sensitivity`.
         surface: tabla `plan_surface`.
+        case_blocks: tabla `plan_case_blocks` (`minetwin.economics.plan.CaseInputs`).
+        case_benches: tabla `plan_case_benches`.
         volatility: volatilidad anual del precio (fracción).
     """
 
@@ -168,6 +136,8 @@ class PlanResult:
     distribution: pd.DataFrame
     sensitivity: pd.DataFrame
     surface: pd.DataFrame
+    case_blocks: pd.DataFrame
+    case_benches: pd.DataFrame
     volatility: float
 
 
@@ -254,104 +224,6 @@ def unit_table(
                 shells, benches
             )
     return UnitTable(by_cell(grid.rock_t), by_cell(grid.mining_usd), ore, gain)
-
-
-def evaluate_plan(
-    table: UnitTable,
-    bounds: tuple[int, ...],
-    lag: int,
-    prestrip: bool,
-    level: int,
-    schedule: ScheduleConfig,
-    finance: FinanceConfig,
-    capex_factor: float = 1.0,
-) -> MinePlan:
-    """Programa un plan y calcula su VAN.
-
-    Args:
-        table: cantidades por incremento de rajo y banco.
-        bounds: rajo anidado que cierra cada fase.
-        lag: desfase entre fases (bancos).
-        prestrip: con la planta llena, seguir sacando estéril de otras fases.
-        level: posición del margen mínimo.
-        schedule: capacidades.
-        finance: inversión y descuento.
-        capex_factor: factor sobre la inversión inicial.
-
-    Returns:
-        Plan con su flujo y su VAN.
-    """
-    rock = phase_sums(table.rock_t, bounds)
-    ore = phase_sums(table.ore_t[:, :, level], bounds)
-    shares = yearly_shares(
-        rock,
-        ore,
-        lag,
-        prestrip,
-        schedule.mining_mt_y * 1e6,
-        schedule.plant_mt_y * 1e6,
-        schedule.max_benches_y,
-    )
-    costs = per_year(shares, phase_sums(table.haul_usd, bounds) + finance.sustaining_usd_t * rock)
-    gain = per_year(shares, phase_sums(table.gain_usd[:, :, level], bounds))
-    capex = initial_capex(schedule.plant_mt_y, schedule.mining_mt_y, finance)
-    plant, mine = (capex_factor * part for part in capex)
-    closure = finance.closure_usd_t * float(rock.sum())
-    first = int(np.argmax(gain > 0))
-    last = max(
-        float((shares[-1] * rock).sum()) / (schedule.mining_mt_y * 1e6),
-        float((shares[-1] * ore).sum()) / (schedule.plant_mt_y * 1e6),
-    )
-    options = []
-    for start in range(first, min(first + schedule.plant_start_options, len(gain))):
-        wait = max(1, finance.build_years - start)
-        cash = np.zeros(wait + len(gain) + 1)
-        cash[wait - 1] = -mine
-        cash[wait + start - finance.build_years : wait + start] -= plant / finance.build_years
-        cash[wait:-1] -= costs
-        cash[wait + start : -1] += gain[start:]
-        cash[-1] = -closure
-        npv = float(cash @ discount_factors(finance.discount_rate, len(cash)))
-        years = len(gain) - start - 1 + min(last, 1.0)
-        options.append(
-            MinePlan(bounds, lag, prestrip, level, shares, wait, start, years, cash, npv)
-        )
-    return max(options, key=lambda plan: plan.npv_usd)
-
-
-def best_plans(
-    table: UnitTable,
-    schedule: ScheduleConfig,
-    finance: FinanceConfig,
-    capex_factor: float = 1.0,
-) -> dict[int, MinePlan]:
-    """Mejor plan para cada rajo final.
-
-    Args:
-        table: cantidades por incremento de rajo y banco.
-        schedule: capacidades y alternativas.
-        finance: inversión y descuento.
-        capex_factor: factor sobre la inversión inicial.
-
-    Returns:
-        Rajo final → plan de mayor VAN. Sin los rajos vacíos.
-    """
-    ore = np.cumsum(table.ore_t[:, :, 0].sum(axis=1))
-    out: dict[int, MinePlan] = {}
-    for final in np.flatnonzero(np.diff(ore, prepend=0.0) > 0).tolist():
-        # Un margen mínimo que no deja mineral no es un plan.
-        levels = np.flatnonzero(table.ore_t[: final + 1].sum(axis=(0, 1)) > 0).tolist()
-        cuts = {split_phases(ore, final, n + 1) for n in range(schedule.max_phases)}
-        plans = [
-            evaluate_plan(table, bounds, lag, prestrip, level, schedule, finance, capex_factor)
-            for bounds in sorted(cuts)
-            # Con una sola fase no hay desfase ni otra fase que adelantar.
-            for lag in (schedule.lag_benches if len(bounds) > 1 else (0,))
-            for prestrip in ((False, True) if len(bounds) > 1 else (False,))
-            for level in levels
-        ]
-        out[final] = max(plans, key=lambda plan: plan.npv_usd)
-    return out
 
 
 def _nested_rows(
@@ -597,65 +469,72 @@ def _distribution(name: str, risk: NpvRisk) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def _current(parameter: str, economics: EconomicsConfig, config: MinePlanConfig) -> float:
-    return {
-        "price_usd_oz": economics.revenue.price_usd_oz,
-        "discount_rate": config.finance.discount_rate,
-        "plant_mt_y": config.schedule.plant_mt_y,
-        "mining_mt_y": config.schedule.mining_mt_y,
-        "max_benches_y": config.schedule.max_benches_y,
-    }.get(parameter, 1.0)
+def case_inputs(
+    inputs: PitInputs,
+    grid: PitGrid,
+    shell: IntArray,
+    shells: int,
+    grade: FloatArray,
+    saleable: BoolArray,
+) -> CaseInputs:
+    """Lo mínimo para rehacer el plan con otros supuestos entre los mismos rajos.
+
+    Args:
+        inputs: bloques del modelo.
+        grid: grilla de rajo.
+        shell: salida de `nested_shells`.
+        shells: número de rajos anidados.
+        grade: ley de Au de diseño de cada bloque (g/t).
+        saleable: bloques que se pueden vender.
+
+    Returns:
+        Tablas de casos; sin los bloques que ningún rajo saca o que no pueden ser mineral.
+    """
+    benches = grid.shape[2]
+    depth = np.broadcast_to(np.arange(benches)[::-1], grid.shape)
+    where, bench = shell.ravel()[grid.cell], depth.ravel()[grid.cell]
+    use = grid.in_rock & inputs.classified & saleable & (where < shells) & np.isfinite(grade)
+    blocks = pd.DataFrame(
+        {
+            "shell": where[use],
+            "bench": bench[use],
+            "tonnes": inputs.tonnes[use],
+            "au_gpt": grade[use],
+            "as_ppm": inputs.as_ppm[use],
+        }
+    )
+    mined = shell < shells
+    unit, size = (shell * benches + depth)[mined], shells * benches
+    index = np.arange(size)
+    amounts = {
+        name: np.bincount(unit, weights=values[mined], minlength=size)
+        for name, values in (("rock_t", grid.rock_t), ("haul_usd", grid.mining_usd))
+    }
+    totals = pd.DataFrame({"shell": index // benches, "bench": index % benches, **amounts})
+    return CaseInputs(blocks, totals)
 
 
 def _sensitivity(
     base: MinePlan,
-    shell: IntArray,
-    inputs: PitInputs,
-    grid: PitGrid,
+    cases_from: CaseInputs,
     economics: EconomicsConfig,
     geomet: GeometConfig,
     config: MinePlanConfig,
 ) -> pd.DataFrame:
     """Mejor plan con cada valor alternativo, entre los mismos rajos anidados."""
-    saleable = np.ones(len(inputs.tonnes), dtype=np.bool_)
-    source = SCENARIOS[SENSITIVITY_SCENARIO][0]
+    current_case = base_case(economics, config)
 
     def solve(parameter: str, value: float) -> MinePlan:
-        varied, on, schedule, finance, capex_factor = (
-            economics,
-            grid,
-            config.schedule,
-            config.finance,
-            1.0,
+        plan = solve_case(
+            cases_from, replace(current_case, **{parameter: value}), economics, geomet, config
         )
-        if parameter == "price_usd_oz":
-            revenue = economics.revenue.model_copy(update={"price_usd_oz": value})
-            varied = economics.model_copy(update={"revenue": revenue})
-        elif parameter == "cost_factor":
-            costs = scaled_costs(economics.costs, value)
-            varied = economics.model_copy(update={"costs": costs})
-            on = replace(grid, mining_usd=grid.mining_usd * value)
-        elif parameter == "capex_factor":
-            capex_factor = value
-        elif parameter == "discount_rate":
-            finance = finance.model_copy(update={"discount_rate": value})
-        else:
-            schedule = schedule.model_copy(update={parameter: value})
-        table = unit_table(
-            inputs,
-            on,
-            shell,
-            len(config.nested.revenue_factors),
-            plant_margins(inputs, inputs.grades[source], varied, geomet),
-            saleable,
-            schedule.min_margin_usd_t,
-        )
-        plans = best_plans(table, schedule, finance, capex_factor)
-        return max(plans.values(), key=lambda plan: plan.npv_usd)
+        if plan is None:
+            raise ValueError(f"con {parameter} = {value} ningún bloque paga la planta")
+        return plan
 
     rows = []
     for parameter in PARAMETERS:
-        current = _current(parameter, economics, config)
+        current = float(getattr(current_case, parameter))
         cases = [(current, base)]
         cases += [(v, solve(parameter, v)) for v in getattr(config.sensitivity, parameter)]
         rows += [
@@ -712,6 +591,10 @@ def build_plans(
     mined: dict[str, BoolArray] = {}
     labels: dict[str, IntArray] = {}
     sensitivity = pd.DataFrame()
+    cases_from = CaseInputs(
+        pd.DataFrame(columns=list(CASE_BLOCK_COLUMNS), dtype=np.float64),
+        pd.DataFrame(columns=list(CASE_BENCH_COLUMNS), dtype=np.float64),
+    )
     for name, (source, unsaleable) in SCENARIOS.items():
         saleable = ~too_high if unsaleable else np.ones(len(too_high), dtype=np.bool_)
         shell = nested_shells(inputs, grid, economics, geomet, source, saleable, factors)
@@ -761,10 +644,23 @@ def build_plans(
         mined[name] = shell <= best.bounds[-1]
         labels[name] = np.where(mined[name], np.searchsorted(best.bounds, shell) + 1, 0)
         if name == SENSITIVITY_SCENARIO:
-            sensitivity = _sensitivity(best, shell, inputs, grid, economics, geomet, config)
+            cases_from = case_inputs(
+                inputs, grid, shell, len(factors), inputs.grades[source], saleable
+            )
+            sensitivity = _sensitivity(best, cases_from, economics, geomet, config)
     if not summary:
         empty = pd.DataFrame({"scenario": pd.Series(dtype=object)})
-        return PlanResult(empty, empty, empty, empty, empty, empty, volatility)
+        return PlanResult(
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            empty,
+            cases_from.blocks,
+            cases_from.benches,
+            volatility,
+        )
     return PlanResult(
         pd.DataFrame(nested),
         pd.DataFrame(rows),
@@ -772,6 +668,8 @@ def build_plans(
         pd.concat(distribution, ignore_index=True),
         sensitivity,
         pit_surface(mined, grid, labels),
+        cases_from.blocks,
+        cases_from.benches,
         volatility,
     )
 
@@ -785,6 +683,8 @@ def result_frames(result: PlanResult) -> tuple[pd.DataFrame, ...]:
         result.distribution,
         result.sensitivity,
         result.surface,
+        result.case_blocks,
+        result.case_benches,
     )
 
 
