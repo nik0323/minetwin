@@ -97,4 +97,5 @@ nav:
       - "035 Pipeline de DVC generado y aislado del entorno": adr/035-pipeline-de-dvc.md
       - "036 Capa de servicio en PostGIS y casos económicos en la API": adr/036-capa-de-servicio-en-postgis.md
       - "037 Los datos de la web viajan por la API en Parquet": adr/037-datos-de-la-web-por-la-api.md
+      - "038 El plan se elige por su VAN después de los impuestos de Chile y con costos fijos": adr/038-impuestos-chilenos-y-costos-fijos.md
   - Referencia del código: referencia.md
