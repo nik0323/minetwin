@@ -38,19 +38,6 @@ MAP_COLOR_QUANTILE: Final = 0.95
 resto y el contraste muestra la anisotropía."""
 
 
-def variography_stamp(gold_dir: Path) -> float:
-    """Marca de versión de la variografía para la caché de la web.
-
-    Args:
-        gold_dir: `data/03_gold/`.
-
-    Returns:
-        Fecha de modificación de `variogram_models.parquet` (s desde la época); 0 si no existe.
-    """
-    path = gold_dir / f"{MODELS_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_variography(gold_dir: Path) -> dict[str, pd.DataFrame]:
     """Lee las tablas gold de la variografía.
 

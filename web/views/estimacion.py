@@ -22,11 +22,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.estimation_tables(root, ui.estimation_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Falta el modelo de bloques. {exc}")
-    st.stop()
+tables = ui.require("estimation")
 config = ui.kriging_config(root)
 blocks, summary, composites = tables["blocks"], tables["summary"], tables["composites"]
 estimated = summary[summary["estimated_blocks"] > 0]

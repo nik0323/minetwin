@@ -20,11 +20,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.variography_tables(root, ui.variography_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de variografía. {exc}")
-    st.stop()
+tables = ui.require("variography")
 config = ui.variography_config(root)
 VARIABLES: Final = {
     "Ley con tope": config.variable,

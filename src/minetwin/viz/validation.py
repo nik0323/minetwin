@@ -40,19 +40,6 @@ NAMES: Final = {
 }
 
 
-def validation_stamp(gold_dir: Path) -> float:
-    """Marca de versión de la validación para la caché de la web.
-
-    Args:
-        gold_dir: `data/03_gold/`.
-
-    Returns:
-        Fecha de modificación de `validation_global.parquet` (s desde la época); 0 si no existe.
-    """
-    path = gold_dir / f"{GLOBAL_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_validation(gold_dir: Path) -> dict[str, pd.DataFrame]:
     """Lee las tablas gold de la validación.
 

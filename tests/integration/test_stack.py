@@ -70,6 +70,16 @@ def test_the_api_reads_the_mlflow_registry() -> None:
     assert {"versions", "serving"} <= set(body)
 
 
+def test_the_web_reaches_the_api_and_has_no_data_folder() -> None:
+    """Desde el contenedor de la web: ve la API por la red interna y no tiene archivos."""
+    script = (
+        "import os, pathlib, urllib.request as u;"
+        "print(u.urlopen(os.environ['MINETWIN_API_URL'] + '/health', timeout=10).status,"
+        " pathlib.Path('/opt/minetwin/data').exists())"
+    )
+    assert compose("exec", "-T", "web", "python", "-c", script).split() == ["200", "False"]
+
+
 def test_dagster_webserver_responds() -> None:
     port = os.environ.get("DAGSTER_PORT", "3000")
     assert http_status(f"http://127.0.0.1:{port}/server_info") == 200

@@ -8,7 +8,6 @@ from minetwin.geostats.sgs_validation_io import TABLES
 from minetwin.viz.simulation import (
     histogram_figure,
     load_simulation,
-    simulation_stamp,
     variogram_figure,
 )
 from tests.unit.test_sgs_validation_io import run
@@ -26,8 +25,6 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_load_simulation_requires_tables(gold: Path, tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make sgs-validation"):
         load_simulation(tmp_path)
-    assert simulation_stamp(tmp_path) == 0.0
-    assert simulation_stamp(gold) > 0
     assert set(load_simulation(gold)) == {"histogram", "variogram", "summary"}
 
 

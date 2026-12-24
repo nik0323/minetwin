@@ -14,7 +14,6 @@ from minetwin.viz.ml import (
     estimate_figure,
     importance_figure,
     load_ml,
-    ml_stamp,
     profile_figure,
     richest_holes,
     scatter_figure,
@@ -34,8 +33,6 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_load_ml_requires_tables(gold: Path, tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make ml"):
         load_ml(tmp_path)
-    assert ml_stamp(tmp_path) == 0.0
-    assert ml_stamp(gold) > 0
     assert set(load_ml(gold)) == set(TABLES)
 
 

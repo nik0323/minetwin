@@ -26,12 +26,6 @@ DIFFERENCE_COLOR: Final = DOMAIN_PALETTE[0]
 BAND_COLOR: Final = "rgba(163, 171, 173, 0.14)"
 
 
-def prices_stamp(gold_dir: Path) -> float:
-    """Marca de versión: fecha de `price_sources`, la última en escribirse (0 si no existe)."""
-    path = gold_dir / f"{SOURCES_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_prices(gold_dir: Path) -> PriceResult:
     """Lee las tablas gold de precios.
 

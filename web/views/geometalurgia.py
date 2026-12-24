@@ -21,11 +21,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.geomet_tables(root, ui.geomet_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de geometalurgia. {exc}")
-    st.stop()
+tables = ui.require("geomet")
 summary, config, cutoff = tables["summary"], ui.geomet_config(root), ui.cutoff_gpt(root)
 if summary.empty:
     st.info("No hay bloques clasificados con Au y As.")
@@ -108,11 +104,7 @@ st.plotly_chart(
 )
 
 st.subheader("En el depósito")
-try:
-    tables_3d = ui.estimation_tables(root, ui.estimation_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Falta el modelo de bloques. {exc}")
-    st.stop()
+tables_3d = ui.require("estimation")
 blocks = tables_3d["blocks"]
 LAYER_LABELS: Final = {LAYERS[key]: key for key in GEOMET_LAYERS}
 VIEW_LABELS: Final = {spec.label: key for key, spec in VIEWS.items()}

@@ -11,7 +11,6 @@ from minetwin.viz.resources import (
     grade_tonnage_figure,
     load_resources,
     probability_figure,
-    resources_stamp,
 )
 from tests.unit.test_resources_io import run
 
@@ -28,8 +27,6 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_load_resources_requires_tables(gold: Path, tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make resources"):
         load_resources(tmp_path)
-    assert resources_stamp(tmp_path) == 0.0
-    assert resources_stamp(gold) > 0
 
 
 @pytest.mark.parametrize("metric", list(PANELS))

@@ -1,7 +1,8 @@
-"""Página "Plan y VAN": rajos anidados, programa anual y riesgo por ley y precio (tarea 6.3)."""
+"""Página "Plan y VAN": rajos anidados, programa anual, riesgo y casos a pedido (6.3 y 8.2)."""
 
 import math
-from typing import Final
+from collections.abc import Mapping
+from typing import Any, Final
 
 import pandas as pd
 import streamlit as st
@@ -9,7 +10,9 @@ import ui
 
 from minetwin.economics.pit_io import SCENARIO_LABELS
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
+from minetwin.io.api_client import ApiError
 from minetwin.viz.plan import (
+    case_figure,
     nested_figure,
     npv_figure,
     phase_scene_figure,
@@ -27,11 +30,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.plan_tables(root, ui.plan_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas del plan. {exc}")
-    st.stop()
+tables = ui.require("plan")
 economics, config = ui.economics_config(root), ui.mine_plan_config(root)
 schedule, risk = config.schedule, config.price_risk
 summary = tables["summary"]
@@ -196,6 +195,95 @@ if not tables["sensitivity"].empty:
         config=CHART,
         key="sensitivity",
     )
+
+
+def _show_case(result: dict[str, Any], current: Mapping[Any, Any]) -> None:
+    """Resultado de un caso junto al plan vigente."""
+    if not result["feasible"]:
+        st.info("Con estos supuestos, ningún mineral paga la planta.")
+        return
+    npv = float(result["npv_usd"])
+    change = _number((npv - float(current["npv_usd"])) / 1e6)
+    change = change if change.startswith("-") else f"+{change}"
+    irr = "—" if result["irr"] is None else _number(100 * float(result["irr"]), 1)
+    ui.figures(
+        [
+            (_number(npv / 1e6), "MUSD", f"de VAN ({change} respecto del plan vigente)"),
+            (irr, "%" if result["irr"] is not None else "", "de TIR"),
+            (_number(float(result["operating_years"])), "años", "de operación"),
+            (_number(float(result["ore_t"]) / 1e6), "Mt", "de mineral a planta"),
+        ]
+    )
+    if result["largest_pit"]:
+        st.html(
+            '<p class="mt-hole">El plan ocupa el rajo más grande que se calculó. Con este precio '
+            "podría convenir uno mayor, así que el VAN puede quedar corto.</p>"
+        )
+    years = tables["years"]
+    st.plotly_chart(
+        case_figure(
+            pd.DataFrame(result["years"]), years[years["scenario"] == SENSITIVITY_SCENARIO]
+        ),
+        width="stretch",
+        config=CHART,
+        key="case",
+    )
+
+
+@st.fragment
+def try_case(current: Mapping[Any, Any]) -> None:
+    """Formulario de supuestos: solo se vuelve a dibujar esta sección, no la página."""
+    limits = ui.case_limits(root)
+    # Nombre en la API → rótulo, valor vigente, escala a la unidad mostrada, paso y formato.
+    fields: dict[str, tuple[str, float, float, float, str]] = {
+        "price_usd_oz": ("Oro (USD/oz)", economics.revenue.price_usd_oz, 1, 50, "%.0f"),
+        "cost_factor": ("Costos de operación (% del vigente)", 1, 100, 5, "%.0f %%"),
+        "capex_factor": ("Inversión inicial (% de la vigente)", 1, 100, 5, "%.0f %%"),
+        "discount_rate": ("Descuento anual (%)", config.finance.discount_rate, 100, 0.5, "%.1f %%"),
+        "plant_mt_y": ("Planta (Mt/año)", schedule.plant_mt_y, 1, 0.5, "%.1f"),
+        "mining_mt_y": ("Mina (Mt/año)", schedule.mining_mt_y, 1, 5, "%.0f"),
+    }
+    with st.form("case_form"):
+        chosen = {}
+        cells: list[Any] = []
+        for k, (name, (label, value, scale, step, form)) in enumerate(fields.items()):
+            cells += st.columns(3, gap="medium") if k % 3 == 0 else []
+            low, high = limits[name]
+            chosen[name] = cells[k].slider(
+                label,
+                min_value=float(low * scale),
+                max_value=float(high * scale),
+                value=float(value * scale),
+                step=float(step),
+                format=form,
+                key=f"case_{name}",
+            )
+        asked = st.form_submit_button("Calcular el VAN", type="primary")
+    if asked:
+        changes = {
+            name: chosen[name] / scale
+            for name, (_, value, scale, _, _) in fields.items()
+            if not math.isclose(chosen[name], value * scale)
+        }
+        st.session_state.pop("case_result", None)
+        try:
+            with st.spinner("Rehaciendo el plan…"):
+                st.session_state["case_result"] = ui.solve_case(changes)
+        except ApiError as exc:
+            st.error(f"No se pudo calcular: {exc}.")
+    if "case_result" in st.session_state:
+        _show_case(st.session_state["case_result"], current)
+
+
+current_plan = summary[summary["scenario"] == SENSITIVITY_SCENARIO].to_dict("records")
+if current_plan:
+    st.subheader("Prueba otros supuestos")
+    st.html(
+        '<p class="mt-hole">Cambia lo que quieras y el plan se rehace: otras fases, otro ritmo y '
+        "otro VAN, con las leyes de la simulación y el As penalizado. Elige entre los mismos rajos "
+        "ya calculados y da un solo valor, sin el riesgo por ley ni por precio.</p>"
+    )
+    try_case(current_plan[0])
 
 st.subheader("Los planes en números")
 NUM: Final = st.column_config.NumberColumn

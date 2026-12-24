@@ -10,6 +10,7 @@ import ui
 from minetwin.economics.prices import crosscheck_summary
 from minetwin.economics.prices_io import (
     METAL_NAMES,
+    PriceResult,
     gold_statistic,
     market_position,
     price_status,
@@ -27,11 +28,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.price_tables(root, ui.prices_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de precios. {exc}")
-    st.stop()
+tables = PriceResult(**ui.require("prices"))
 config, economics = ui.prices_config(root), ui.economics_config(root)
 base = economics.revenue.price_usd_oz
 years = config.base_price.reference_years

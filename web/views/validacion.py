@@ -9,11 +9,7 @@ from minetwin.viz.validation import crossval_figure, qkna_figure, swath_figure
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.validation_tables(root, ui.validation_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de validación. {exc}")
-    st.stop()
+tables = ui.require("validation")
 summary = tables["global"]
 if summary.empty:
     st.info("No hay bloques estimados con modelo de variograma: nada que validar.")

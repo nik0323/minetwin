@@ -11,7 +11,6 @@ from minetwin.viz.pit import (
     add_pit_lines,
     load_pit,
     pit_scene_figure,
-    pit_stamp,
     sensitivity_figure,
 )
 from tests.unit.test_pit_io import economics, result
@@ -24,10 +23,8 @@ def section() -> go.Figure:
 def test_load_pit_requires_tables(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make pit"):
         load_pit(tmp_path)
-    assert pit_stamp(tmp_path) == 0.0
     for name, frame in zip(TABLES, result_frames(result()), strict=True):
         frame.to_parquet(tmp_path / f"{name}.parquet")
-    assert pit_stamp(tmp_path) > 0
     assert set(load_pit(tmp_path)) == {"scenarios", "sensitivity", "surface"}
 
 

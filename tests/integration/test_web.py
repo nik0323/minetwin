@@ -4,12 +4,16 @@ import functools
 import json
 import re
 import shutil
+from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
+from uuid import UUID
 
 import numpy as np
 import pandas as pd
 import pytest
 import streamlit as st
+from api.schemas_data import CaseResult, EconomicsRun
 from streamlit.testing.v1 import AppTest
 
 from minetwin.block_model.grid import blocks_from_cells
@@ -30,6 +34,7 @@ from minetwin.geostats.validation_io import TABLES as VALIDATION_TABLES
 from minetwin.geostats.validation_io import ValidationResult
 from minetwin.geostats.variography_io import DomainVariography, build_variography
 from minetwin.geostats.variography_io import tables as variography_tables
+from minetwin.io import api_client
 from minetwin.io.api_client import ApiError
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
@@ -37,6 +42,7 @@ from minetwin.ml.ml_io import TABLES as ML_TABLES
 from minetwin.ml.ml_io import result_frames as ml_frames
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.fixtures.public_sources import register_fake_prices
+from tests.fixtures.web_api import WebApi, install, serve
 from tests.unit.test_domain_validation import CONFIG as DOMAINS
 from tests.unit.test_domain_validation import _merged as domain_merged
 from tests.unit.test_geomet_io import run as geomet_run
@@ -98,10 +104,33 @@ def validation_result() -> ValidationResult:
 DISCLAIMER = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
 
 
+@pytest.fixture(scope="module")
+def server() -> Iterator[str]:
+    with serve() as url:
+        yield url
+
+
 @pytest.fixture
-def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def api(server: str, monkeypatch: pytest.MonkeyPatch) -> WebApi:
+    st.cache_data.clear()
+    st.cache_resource.clear()
+    return install(server, monkeypatch)
+
+
+@pytest.fixture
+def project(template: Path, tmp_path: Path, api: WebApi, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Copia propia del proyecto: el test puede cambiar sus archivos."""
+    shutil.copytree(template, tmp_path, dirs_exist_ok=True)
+    api.root = tmp_path
+    monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
+    return tmp_path
+
+
+@pytest.fixture(scope="module")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Proyecto con todas las tablas, armado una vez: calcularlas toma segundos."""
+    tmp_path = tmp_path_factory.mktemp("proyecto")
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
-    monkeypatch.setenv("MINETWIN_API_URL", "http://127.0.0.1:9")  # ninguna API de verdad
     configs = tmp_path / "configs"
     configs.mkdir()
     for name in (
@@ -121,6 +150,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "mine_plan.yaml",
         "prices.yaml",
         "composites.yaml",
+        "api.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
     (configs / "domain_mapping.csv").write_text(
@@ -186,9 +216,6 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     for name, frame in zip(VALIDATION_TABLES, frames, strict=True):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
-    monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
-    st.cache_data.clear()
-    st.cache_resource.clear()
     return tmp_path
 
 
@@ -666,9 +693,13 @@ def test_ml_page_renders_and_switches(project: Path) -> None:
     assert not app.exception
 
 
-def _fake_api(url: str, path: str, payload: object = None, timeout_s: float = 0) -> object:
-    """Respuestas con la forma del contrato de la API."""
-    del url, timeout_s
+REQUEST = api_client.request_json
+
+
+def _fake_api(url: str, path: str, payload: object = None, timeout_s: float = 10) -> object:
+    """Respuestas de los modelos con la forma del contrato; lo demás lo contesta la API."""
+    if not path.startswith("/ml/"):
+        return REQUEST(url, path, payload, timeout_s)
     if path == "/ml/models":
         version = {
             "version": 2,
@@ -747,10 +778,11 @@ def test_ml_page_tries_the_served_model(project: Path, monkeypatch: pytest.Monke
 def test_ml_page_keeps_predicting_when_only_mlflow_is_down(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fake(url: str, path: str, payload: object = None, timeout_s: float = 0) -> object:
+    def fake(url: str, path: str, payload: object = None, timeout_s: float = 10) -> object:
         answer = _fake_api(url, path, payload, timeout_s)
         assert isinstance(answer, dict)
-        return answer | {"registry_available": False, "versions": []} if payload is None else answer
+        gone = {"registry_available": False, "versions": []}
+        return answer | gone if path == "/ml/models" else answer
 
     monkeypatch.setattr("minetwin.io.api_client.request_json", fake)
     app = _ml_page()
@@ -764,19 +796,21 @@ def test_ml_page_does_not_ask_for_the_models_on_every_click(
 ) -> None:
     asked: list[str] = []
 
-    def down(url: str, path: str, payload: object = None, timeout_s: float = 0) -> object:
+    def down(url: str, path: str, payload: object = None, timeout_s: float = 10) -> object:
         asked.append(path)
+        if path == "/datasets":
+            return REQUEST(url, path, payload, timeout_s)
         raise ApiError("la API no responde")
 
     monkeypatch.setattr("minetwin.io.api_client.request_json", down)
     app = _ml_page()
     app.pills(key="domain").set_value("MB").run()
     assert not app.exception
-    assert asked == ["/ml/models"]
+    assert asked == ["/datasets", "/ml/models"]
     assert any("la API no responde" in i.value for i in app.info)
 
 
-def test_ml_page_works_without_the_api(project: Path) -> None:
+def test_ml_page_works_without_a_registered_model(project: Path) -> None:
     app = _ml_page()
     assert not app.exception
     assert any("make ml-track" in i.value for i in app.info)
@@ -959,12 +993,151 @@ def test_project_page_renders(project: Path) -> None:
 
 
 def test_viewer_without_tables_explains_how_to_fix(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, api: WebApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "configs").mkdir()
-    for name in ("project.yaml", "silver.yaml", "contrast.yaml"):
-        shutil.copy(ROOT / "configs" / name, tmp_path / "configs" / name)
+    shutil.copytree(ROOT / "configs", tmp_path / "configs")
     monkeypatch.setenv("MINETWIN_ROOT", str(tmp_path))
-    st.cache_data.clear()
+    api.root = tmp_path
     app = _viewer()
     assert "make viewer" in app.error[0].value
+    assert "make load-postgis" in app.error[0].value
+
+
+# --- los datos llegan por la API (8.2)
+
+PAGES = sorted(p.stem for p in (ROOT / "web" / "views").glob("*.py"))
+
+
+def _page(name: str) -> AppTest:
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    return app.switch_page(f"views/{name}.py").run()
+
+
+@pytest.mark.parametrize("name", PAGES)
+def test_no_page_reads_the_data_folder(
+    project: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Con la web en una carpeta que solo tiene `configs/`, como en su imagen."""
+    alone = project / "web"
+    shutil.copytree(project / "configs", alone / "configs")
+    monkeypatch.setenv("MINETWIN_ROOT", str(alone))
+    app = _page(name)
+    assert not app.exception
+    assert not app.error
+    assert app.title
+
+
+@pytest.mark.parametrize("name", [p for p in PAGES if p != "proyecto"])
+def test_without_the_api_every_page_says_how_to_start_it(
+    project: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setenv("MINETWIN_API_URL", "http://127.0.0.1:9")
+    app = _page(name)
+    assert not app.exception
+    shown = app.info if name == "resumen" else app.error
+    assert "La API no responde" in shown[0].value
+    assert "make up" in shown[0].value
+
+
+def test_a_table_is_downloaded_once_until_it_changes(project: Path, api: WebApi) -> None:
+    _page("recursos")
+    assert sorted(api.downloads) == ["resources/probability", "resources/summary"]
+    app = _page("recursos")
+    app.select_slider(key="cutoff").set_value(5.0).run()
+    assert len(api.downloads) == 2
+    path = project / "data" / "03_gold" / "probability_tonnage.parquet"
+    pd.read_parquet(path).iloc[:-1].to_parquet(path)
+    ui_catalog_expires()
+    _page("recursos")
+    assert len(api.downloads) == 4
+
+
+def ui_catalog_expires() -> None:
+    """Pasan los 15 s que se guarda el catálogo."""
+    import ui
+
+    ui._catalog.clear()
+
+
+def test_a_load_in_the_middle_does_not_mix_data(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = api_client.request_bytes
+    monkeypatch.setattr(
+        "minetwin.io.api_client.request_bytes", lambda *args: (real(*args)[0], "otra")
+    )
+    assert "recarga la página" in _page("recursos").error[0].value
+    monkeypatch.setattr("minetwin.io.api_client.request_bytes", real)
+    assert not _page("recursos").error
+
+
+def _case_api(result: dict[str, object] | None, sent: list[object]) -> object:
+    """API que resuelve un caso en dos consultas, con el esquema del contrato."""
+    states = iter(["running", "done" if result else "failed"])
+
+    def answer(url: str, path: str, payload: object = None, timeout_s: float = 10) -> object:
+        if not path.startswith("/economics/"):
+            return REQUEST(url, path, payload, timeout_s)
+        if payload is not None:
+            sent.append(payload)
+        status = "queued" if payload is not None else next(states)
+        over = status in ("done", "failed")
+        run = EconomicsRun(
+            disclaimer=DISCLAIMER,
+            id=UUID(int=7),
+            status=status,
+            params={},
+            created_at=datetime(2026, 12, 24, tzinfo=UTC),
+            finished_at=None,
+            result=CaseResult.model_validate(result) if over and result else None,
+            error="error al resolver el caso" if status == "failed" else None,
+        )
+        return run.model_dump(mode="json")
+
+    return answer
+
+
+def test_plan_page_solves_a_case(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[object] = []
+    plan = pd.read_parquet(project / "data" / "03_gold" / "plan_summary.parquet")
+    npv = float(plan.set_index("scenario")["npv_usd"]["sgs"])
+    year = {"year": 1, "rock_t": 1.0, "ore_t": 1.0, "cash_usd": 1.0, "cumulative_npv_usd": 1.0}
+    result: dict[str, object] = {
+        "feasible": True,
+        "npv_usd": npv + 250e6,
+        "irr": None,
+        "operating_years": 9.0,
+        "largest_pit": True,
+        "ore_t": 40e6,
+        "years": [year],
+    }
+    monkeypatch.setattr("minetwin.io.api_client.request_json", _case_api(result, sent))
+    app = _page("plan")
+    charts = len(app.get("plotly_chart"))
+    app.slider(key="case_price_usd_oz").set_value(3500.0)
+    app.slider(key="case_discount_rate").set_value(8.0)
+    app.button[0].click().run()
+    assert not app.exception
+    # Solo viaja lo que cambió, en las unidades de la API.
+    assert sent == [{"price_usd_oz": 3500.0, "discount_rate": 0.08}]
+    assert "+250 respecto del plan vigente" in _main_html(app)
+    assert "puede quedar corto" in _main_html(app)
+    assert len(app.get("plotly_chart")) == charts + 1
+
+
+def test_plan_page_explains_a_case_without_a_plan(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("minetwin.io.api_client.request_json", _case_api({"feasible": False}, []))
+    app = _page("plan")
+    app.button[0].click().run()
+    assert not app.exception
+    assert any("ningún mineral paga la planta" in i.value for i in app.info)
+
+
+def test_plan_page_says_when_a_case_fails(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("minetwin.io.api_client.request_json", _case_api(None, []))
+    app = _page("plan")
+    app.button[0].click().run()
+    assert not app.exception
+    assert "error al resolver el caso" in app.error[0].value

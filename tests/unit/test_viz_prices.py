@@ -13,7 +13,6 @@ from minetwin.viz.prices import (
     crosscheck_figure,
     load_prices,
     price_figure,
-    prices_stamp,
 )
 from tests.fixtures.public_sources import FakeWeb
 from tests.unit.test_prices_io import CONFIG
@@ -29,11 +28,9 @@ def _prices() -> pd.DataFrame:
 def test_load_prices_requires_tables(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make prices"):
         load_prices(tmp_path)
-    assert prices_stamp(tmp_path) == 0.0
     out = run(FakeWeb(CONFIG), tmp_path / "external")
     for name, frame in zip(TABLES, result_frames(out), strict=True):
         frame.to_parquet(tmp_path / f"{name}.parquet")
-    assert prices_stamp(tmp_path) > 0
     pd.testing.assert_frame_equal(load_prices(tmp_path).prices, out.prices)
 
 

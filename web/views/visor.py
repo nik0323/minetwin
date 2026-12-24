@@ -31,16 +31,11 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    data = ui.viewer_data(root)
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas del visor. {exc}")
-    st.stop()
+data = ui.viewer_data()
 cutoff = ui.cutoff_gpt(root)
-solids_version = ui.solids_version(root)
-available_solids = list(ui.solids(root, solids_version))
-blocks_version = ui.estimation_version(root)  # 0 si no hay modelo de bloques (`make kriging`)
-plan_version = ui.plan_version(root)  # 0 si no hay plan minero (`make plan`)
+# Vacías si no se han calculado: los sólidos, los bloques y el rajo son opcionales.
+solids_version, blocks_version, plan_version = map(ui.version, ("solids", "estimation", "plan"))
+available_solids = list(ui.solids(solids_version))
 
 with st.sidebar:
     mode = st.segmented_control("Colorear por", list(COLOR_MODES), default="Ley de Au", key="mode")
@@ -81,7 +76,7 @@ with st.sidebar:
     )
     block_layer: BlockLayer | None = None
     block_threshold = 0.0
-    if block_layers := ui.block_layers(root, blocks_version):
+    if block_layers := ui.block_layers():
         block_labels = {BLOCK_LAYERS[key]: key for key in block_layers}
         chosen_label = st.selectbox(
             "Modelo de bloques",
@@ -111,8 +106,8 @@ with st.sidebar:
                 key="block_grade",
             )
     show_pit = (
-        plan_version > 0
-        and f"{SENSITIVITY_SCENARIO}_m" in ui.plan_tables(root, plan_version)["surface"]
+        plan_version != ""
+        and f"{SENSITIVITY_SCENARIO}_m" in ui.load("plan")["surface"]
         and st.toggle(
             "Rajo por fases",
             key="pit",
@@ -156,12 +151,10 @@ figure = ui.scene_figure(
     float(min_au),
     frame != FRAMES[1],
     tuple(d for d in available_solids if d in (solid_choice or ())),
-    solids_version,
     block_layer,
     float(block_threshold),
-    blocks_version,
     SENSITIVITY_SCENARIO if show_pit else None,
-    plan_version,
+    (ui.version("viewer"), solids_version, blocks_version, plan_version),
 )
 st.plotly_chart(figure, width="stretch", config={"displaylogo": False}, key="scene")
 

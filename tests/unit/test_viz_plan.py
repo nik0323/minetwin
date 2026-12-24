@@ -15,6 +15,7 @@ from minetwin.viz.plan import (
     GAIN_COLOR,
     LOSS_COLOR,
     PHASE_RAMP,
+    case_figure,
     load_plan,
     nested_figure,
     npv_figure,
@@ -22,7 +23,6 @@ from minetwin.viz.plan import (
     phase_scene_figure,
     pit_layer,
     plan_sensitivity_figure,
-    plan_stamp,
     years_figure,
 )
 from tests.unit.test_plan_io import result
@@ -31,10 +31,8 @@ from tests.unit.test_plan_io import result
 def test_load_plan_requires_tables(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make plan"):
         load_plan(tmp_path)
-    assert plan_stamp(tmp_path) == 0.0
     for name, frame in zip(TABLES, result_frames(result()), strict=True):
         frame.to_parquet(tmp_path / f"{name}.parquet")
-    assert plan_stamp(tmp_path) > 0
     # Las tablas de casos son para la API: la web no las lee.
     assert len(load_plan(tmp_path)) == len(set(TABLES) - {CASE_BLOCKS_TABLE, CASE_BENCHES_TABLE})
 
@@ -63,6 +61,15 @@ def test_years_figure_stacks_all_the_rock() -> None:
     design = years[(years["scenario"] == "sgs") & (years["recovered_ounces"] > 0)]
     np.testing.assert_allclose(fig.data[3].y, design["recovered_ounces"] / 1e3)
     assert fig.data[4].marker.color[0] == LOSS_COLOR
+
+
+def test_case_figure_compares_both_plans_in_millions() -> None:
+    years = result().plan
+    plan = years[years["scenario"] == "sgs"]
+    case = plan.assign(cumulative_npv_usd=plan["cumulative_npv_usd"] + 5e6)
+    current, own = case_figure(case, plan).data
+    assert (current.name, own.name) == ("Plan vigente", "Con tus supuestos")
+    np.testing.assert_allclose(np.asarray(own.y) - np.asarray(current.y), 5.0)
 
 
 def test_phase_colours_go_from_light_to_dark() -> None:

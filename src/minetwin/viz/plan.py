@@ -39,12 +39,6 @@ SEQUENCES: Final = {
 }
 
 
-def plan_stamp(gold_dir: Path) -> float:
-    """Marca de versión del plan (fecha de `plan_summary`; 0 si no existe)."""
-    path = gold_dir / f"{SUMMARY_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_plan(gold_dir: Path) -> dict[str, pd.DataFrame]:
     """Lee las tablas gold del plan.
 
@@ -273,6 +267,46 @@ def years_figure(years: pd.DataFrame, scenario: str, height: int = 620) -> go.Fi
     fig.update_xaxes(showgrid=False, dtick=2, tick0=1)
     fig.update_xaxes(title_text="Año desde el primer gasto", row=3, col=1)
     fig.update_yaxes(automargin=True, nticks=5)
+    return fig
+
+
+def case_figure(case: pd.DataFrame, plan: pd.DataFrame, height: int = 360) -> go.Figure:
+    """VAN acumulado de un caso con otros supuestos, contra el del plan vigente.
+
+    Args:
+        case: años del caso (`year`, `cumulative_npv_usd`).
+        plan: ídem del plan vigente.
+        height: alto (px).
+
+    Returns:
+        Dos líneas: el caso en azul y el plan vigente en gris punteado.
+    """
+    fig = go.Figure()
+    for years, name, color, dash in (
+        (plan, "Plan vigente", PENCIL, "dash"),
+        (case, "Con tus supuestos", GAIN_COLOR, "solid"),
+    ):
+        fig.add_trace(
+            go.Scatter(
+                x=years["year"],
+                y=years["cumulative_npv_usd"] / 1e6,
+                name=name,
+                mode="lines",
+                line={"color": color, "width": 2, "dash": dash},
+                hovertemplate="%{y:,.0f} MUSD",
+            )
+        )
+    fig.add_hline(y=0, line={"color": PENCIL, "width": 1})
+    fig.update_layout(
+        template=plotly_template(),
+        height=height,
+        separators=". ",
+        hovermode="x unified",
+        margin={"l": 8, "r": 8, "t": 32, "b": 48},
+        legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom"},
+    )
+    fig.update_xaxes(showgrid=False, title_text="Año desde el primer gasto")
+    fig.update_yaxes(automargin=True, nticks=6, title_text="VAN acumulado (MUSD)")
     return fig
 
 

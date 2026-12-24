@@ -1,10 +1,12 @@
 """Piezas comunes de la web: raíz del proyecto, carga de datos en caché, estilos y aviso.
 
-La web solo orquesta (CLAUDE.md): la lógica está en `minetwin.viz`. La raíz del proyecto se toma
-de `MINETWIN_ROOT` o se busca hacia arriba desde este archivo.
+La web solo orquesta (CLAUDE.md): la lógica está en `minetwin.viz`. Los datos se piden a la API
+(ADR-037); la web no lee `data/`. De la raíz del proyecto (`MINETWIN_ROOT`, o hacia arriba desde
+este archivo) solo usa `configs/`.
 """
 
 import os
+import time
 from pathlib import Path
 from typing import Any, Final
 
@@ -23,7 +25,7 @@ from minetwin.config import (
     ResourcesConfig,
     VariographyConfig,
     find_project_root,
-    load_composites_config,
+    load_api_config,
     load_contrast_config,
     load_domains_config,
     load_economics_config,
@@ -32,13 +34,10 @@ from minetwin.config import (
     load_mine_plan_config,
     load_ml_config,
     load_prices_config,
-    load_project_config,
     load_resources_config,
-    load_silver_config,
     load_solids_config,
     load_variography_config,
 )
-from minetwin.economics.prices_io import PriceResult
 from minetwin.io import api_client
 from minetwin.io.api_client import ApiError
 from minetwin.viz.block_model3d import (
@@ -47,7 +46,7 @@ from minetwin.viz.block_model3d import (
     block_traces,
     parent_cells,
 )
-from minetwin.viz.domains import load_domain_tables
+from minetwin.viz.datasets import from_parquet, solids_from, viewer_from
 from minetwin.viz.drillholes3d import (
     ColorBy,
     ViewerFilter,
@@ -55,18 +54,9 @@ from minetwin.viz.drillholes3d import (
     filter_segments,
     focus_bounds,
 )
-from minetwin.viz.estimation import estimation_stamp, load_estimation
-from minetwin.viz.geomet import geomet_stamp, load_geomet
-from minetwin.viz.ml import load_ml, ml_stamp
-from minetwin.viz.pit import load_pit, pit_stamp
-from minetwin.viz.plan import load_plan, pit_layer, plan_stamp
-from minetwin.viz.prices import load_prices, prices_stamp
-from minetwin.viz.resources import load_resources, resources_stamp
-from minetwin.viz.simulation import load_simulation, simulation_stamp
-from minetwin.viz.solids import Solid, estimation_colors, load_solids, solid_traces, solids_stamp
-from minetwin.viz.validation import load_validation, validation_stamp
-from minetwin.viz.variography import load_variography, variography_stamp
-from minetwin.viz.viewer_data import ViewerData, load_viewer_data
+from minetwin.viz.plan import pit_layer
+from minetwin.viz.solids import Solid, estimation_colors, solid_traces
+from minetwin.viz.viewer_data import ViewerData
 
 DISCLAIMER: Final = "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235"
 
@@ -105,30 +95,99 @@ def project_root() -> Path:
     return Path(env) if env else find_project_root(Path(__file__).parent)
 
 
-@st.cache_data(show_spinner="Cargando sondajes…")
-def viewer_data(root: str) -> ViewerData:
-    """Tablas del visor, en caché por raíz del proyecto."""
-    base = Path(root)
-    gold = load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
-    mapping = load_silver_config(base / "configs" / "silver.yaml").domain_mapping_path(base)
-    return load_viewer_data(gold, mapping)
+def api_url() -> str:
+    """Dirección de la API (`MINETWIN_API_URL`; en Docker es `http://api:8000`)."""
+    return os.environ.get("MINETWIN_API_URL", "http://127.0.0.1:8080")
 
 
-def _gold(root: str) -> Path:
-    base = Path(root)
-    return load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
+class NoDataError(RuntimeError):
+    """Faltan los datos de una página; el mensaje dice qué hacer y se puede mostrar."""
 
 
-def solids_version(root: str) -> float:
-    """Versión de los sólidos en disco: cambia al correr `make solids` con la web levantada."""
-    return solids_stamp(_gold(root))
+@st.cache_data(ttl=15, show_spinner=False)
+def _catalog(url: str) -> tuple[dict[str, dict[str, Any]] | None, str]:
+    """Conjuntos cargados en la API, o `None` y el motivo.
+
+    Se guarda 15 s también si falla: una API caída no debe frenar cada clic.
+    """
+    try:
+        found = api_client.request_json(url, "/datasets")
+    except ApiError as exc:
+        return None, str(exc)
+    return {str(d["name"]): d for d in found["items"]}, ""
+
+
+def _sentence(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def _entry(name: str) -> dict[str, Any]:
+    """Ficha de un conjunto en el catálogo."""
+    found, error = _catalog(api_url())
+    if found is None:
+        raise NoDataError(
+            f"{_sentence(error)}. La web lee sus datos de la API: `make up` la levanta y "
+            "`make load-postgis` carga los datos."
+        )
+    if name not in found:
+        raise NoDataError("Los datos cargados son de una versión anterior: `make load-postgis`.")
+    if missing := found[name]["missing"]:
+        raise NoDataError(f"{_sentence(missing)} y después `make load-postgis`.")
+    return found[name]
+
+
+@st.cache_data(max_entries=16, show_spinner="Cargando datos…")
+def _tables(url: str, name: str, versions: tuple[tuple[str, str], ...]) -> dict[str, pd.DataFrame]:
+    """Tablas de un conjunto, en caché mientras no cambie su contenido."""
+    out = {}
+    for table, version in versions:
+        try:
+            content, found = api_client.request_bytes(url, f"/datasets/{name}/{table}")
+        except ApiError as exc:
+            raise NoDataError(f"No se pudieron bajar los datos: {exc}.") from exc
+        if found != version:
+            _catalog.clear()  # hubo una carga después de leer el catálogo
+            raise NoDataError("Los datos se acaban de actualizar: recarga la página.")
+        out[table] = from_parquet(content)
+    return out
+
+
+def load(name: str) -> dict[str, pd.DataFrame]:
+    """Tablas de un conjunto de `minetwin.viz.datasets`.
+
+    Raises:
+        NoDataError: si la API no responde o el conjunto no está cargado.
+    """
+    versions = tuple((str(t["name"]), str(t["version"])) for t in _entry(name)["tables"])
+    return _tables(api_url(), name, versions)
+
+
+def require(name: str) -> dict[str, pd.DataFrame]:
+    """Como `load`, pero sin datos muestra qué falta y detiene la página."""
+    try:
+        return load(name)
+    except NoDataError as exc:
+        st.error(str(exc))
+        st.stop()
+
+
+def version(name: str) -> str:
+    """Huella de un conjunto, para las cachés que dependen de él; vacía si no hay datos."""
+    try:
+        return "-".join(str(t["version"]) for t in _entry(name)["tables"])
+    except NoDataError:
+        return ""
+
+
+def viewer_data() -> ViewerData:
+    """Sondajes del visor; detiene la página si no hay."""
+    return viewer_from(require("viewer"))
 
 
 @st.cache_resource(max_entries=2, show_spinner="Cargando sólidos…")
-def solids(root: str, version: float) -> dict[str, Solid]:
-    """Sólidos de dominio (`make solids`), en caché por versión; vacío si no se generaron."""
-    del version  # solo forma parte de la clave de la caché
-    return load_solids(_gold(root))
+def solids(version: str) -> dict[str, Solid]:
+    """Sólidos de dominio, en caché por versión; vacío si no se generaron."""
+    return solids_from(load("solids")) if version else {}
 
 
 @st.cache_resource(max_entries=24, show_spinner="Dibujando la escena…")
@@ -140,15 +199,14 @@ def scene_figure(
     min_au_gpt: float,
     focus: bool,
     solid_domains: tuple[str, ...] = (),
-    solids_version: float = 0.0,
     block_layer: BlockLayer | None = None,
     block_threshold: float = 0.0,
-    blocks_version: float = 0.0,
     pit_scenario: str | None = None,
-    plan_version: float = 0.0,
+    versions: tuple[str, ...] = (),
 ) -> go.Figure:
-    """Escena 3D en caché por filtros y sólidos (no se copia: la figura no se modifica después)."""
-    data = viewer_data(root)
+    """Escena 3D en caché por filtros y versiones de sus datos (no se copia: nadie la modifica)."""
+    del versions  # solo forma parte de la clave de la caché
+    data = viewer_from(load("viewer"))
     viewer_filter = ViewerFilter(
         campaigns=None if campaigns is None else frozenset(campaigns),
         domains=None if domains is None else frozenset(domains),
@@ -157,35 +215,15 @@ def scene_figure(
     selected = filter_segments(data.segments, viewer_filter)
     bounds = focus_bounds(data.collars, data.traces) if focus else None
     colors = estimation_colors(domains_config(root), data.colors)
-    layers = solid_traces(solids(root, solids_version), solid_domains, colors)
+    layers = solid_traces(solids(version("solids")), solid_domains, colors)
     if block_layer is not None:
-        cells = block_cells(root, blocks_version)
+        cells = block_cells(root, version("estimation"))
         layers = [*layers, *block_traces(cells, block_layer, block_threshold)]
     if pit_scenario is not None:
-        layers = [*layers, pit_layer(plan_tables(root, plan_version)["surface"], pit_scenario)]
+        layers = [*layers, pit_layer(load("plan")["surface"], pit_scenario)]
     return drillhole_figure(
         selected, data.traces, data.collars, color_by, data.colors, bounds, layers
     )
-
-
-@st.cache_data(show_spinner="Cargando dominios…")
-def domain_tables(root: str) -> dict[str, pd.DataFrame]:
-    """Tablas de la validación de dominios, en caché por raíz del proyecto."""
-    base = Path(root)
-    gold = load_project_config(base / "configs" / "project.yaml").paths.resolve("gold", base)
-    return load_domain_tables(gold)
-
-
-def variography_version(root: str) -> float:
-    """Versión de la variografía en disco: cambia al correr `make variography`."""
-    return variography_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando variogramas…")
-def variography_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Tablas de la variografía, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_variography(_gold(root))
 
 
 @st.cache_data
@@ -195,23 +233,18 @@ def variography_config(root: str) -> VariographyConfig:
 
 
 @st.cache_data(max_entries=2, show_spinner="Agrupando el modelo de bloques…")
-def block_cells(root: str, version: float) -> pd.DataFrame:
+def block_cells(root: str, version: str) -> pd.DataFrame:
     """Bloques agrupados en las celdas de los sólidos, para el visor 3D (caché por versión)."""
-    base = Path(root)
-    cell_m = load_solids_config(base / "configs" / "solids.yaml").cell_m
+    del version  # solo forma parte de la clave de la caché
+    cell_m = load_solids_config(Path(root) / "configs" / "solids.yaml").cell_m
     size = kriging_config(root).block_size_m
     factor = tuple(round(cell_m / s) for s in size)
-    return parent_cells(estimation_tables(root, version)["blocks"], factor)
+    return parent_cells(load("estimation")["blocks"], factor)
 
 
-def block_layers(root: str, version: float) -> list[BlockLayer]:
+def block_layers() -> list[BlockLayer]:
     """Propiedades de los bloques disponibles para el visor (vacío sin modelo de bloques)."""
-    return available_block_layers(estimation_tables(root, version)["blocks"]) if version else []
-
-
-def estimation_version(root: str) -> float:
-    """Versión del modelo de bloques y sus capas (IK, SGS, categorías) en disco."""
-    return estimation_stamp(_gold(root))
+    return available_block_layers(load("estimation")["blocks"]) if version("estimation") else []
 
 
 @st.cache_data
@@ -220,55 +253,10 @@ def kriging_config(root: str) -> KrigingConfig:
     return load_kriging_config(Path(root) / "configs" / "kriging.yaml")
 
 
-@st.cache_data(max_entries=2, show_spinner="Cargando el modelo de bloques…")
-def estimation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Modelo de bloques, resumen y compósitos, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    composites = load_composites_config(Path(root) / "configs" / "composites.yaml")
-    table = composites.table_name(composites.default_length_m)
-    return load_estimation(_gold(root), table, kriging_config(root).variable)
-
-
-def validation_version(root: str) -> float:
-    """Versión de la validación en disco: cambia al correr `make validation`."""
-    return validation_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando la validación…")
-def validation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Tablas de la validación del modelo, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_validation(_gold(root))
-
-
-def simulation_version(root: str) -> float:
-    """Versión de la validación de la SGS en disco: cambia al correr `make sgs-validation`."""
-    return simulation_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando la validación de la simulación…")
-def simulation_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Tablas de la validación de la SGS, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_simulation(_gold(root))
-
-
 @st.cache_data
 def resources_config(root: str) -> ResourcesConfig:
     """`configs/resources.yaml`."""
     return load_resources_config(Path(root) / "configs" / "resources.yaml")
-
-
-def resources_version(root: str) -> float:
-    """Versión de los recursos en disco: cambia al correr `make resources`."""
-    return resources_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando recursos…")
-def resources_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Curvas tonelaje-ley y tonelaje por certeza, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_resources(_gold(root))
 
 
 @st.cache_data
@@ -277,34 +265,10 @@ def geomet_config(root: str) -> GeometConfig:
     return load_geomet_config(Path(root) / "configs" / "geomet.yaml")
 
 
-def geomet_version(root: str) -> float:
-    """Versión de la geometalurgia en disco: cambia al correr `make geomet`."""
-    return geomet_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando geometalurgia…")
-def geomet_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Resumen, clases de As y sensibilidad, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_geomet(_gold(root))
-
-
 @st.cache_data
 def economics_config(root: str) -> EconomicsConfig:
     """`configs/economics.yaml`."""
     return load_economics_config(Path(root) / "configs" / "economics.yaml")
-
-
-def pit_version(root: str) -> float:
-    """Versión del rajo en disco: cambia al correr `make pit`."""
-    return pit_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando rajo…")
-def pit_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Escenarios, sensibilidad y superficie del rajo, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_pit(_gold(root))
 
 
 @st.cache_data
@@ -313,34 +277,10 @@ def mine_plan_config(root: str) -> MinePlanConfig:
     return load_mine_plan_config(Path(root) / "configs" / "mine_plan.yaml")
 
 
-def plan_version(root: str) -> float:
-    """Versión del plan en disco: cambia al correr `make plan`."""
-    return plan_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando plan…")
-def plan_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Tablas del plan minero, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_plan(_gold(root))
-
-
 @st.cache_data
 def prices_config(root: str) -> PricesConfig:
     """`configs/prices.yaml`."""
     return load_prices_config(Path(root) / "configs" / "prices.yaml")
-
-
-def prices_version(root: str) -> float:
-    """Versión de los precios en disco: cambia al correr `make prices` o el job `precios`."""
-    return prices_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando precios…")
-def price_tables(root: str, version: float) -> PriceResult:
-    """Tablas de precios, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_prices(_gold(root))
 
 
 @st.cache_data
@@ -349,22 +289,17 @@ def ml_config(root: str) -> MlConfig:
     return load_ml_config(Path(root) / "configs" / "ml.yaml")
 
 
-def ml_version(root: str) -> float:
-    """Versión de los casos de ML en disco: cambia al correr `make ml`."""
-    return ml_stamp(_gold(root))
-
-
-@st.cache_data(max_entries=2, show_spinner="Cargando machine learning…")
-def ml_tables(root: str, version: float) -> dict[str, pd.DataFrame]:
-    """Tablas `ml_*`, en caché por raíz y versión."""
-    del version  # solo forma parte de la clave de la caché
-    return load_ml(_gold(root))
-
-
 @st.cache_data
 def domains_config(root: str) -> DomainsConfig:
     """`configs/domains.yaml`."""
     return load_domains_config(Path(root) / "configs" / "domains.yaml")
+
+
+@st.cache_data
+def case_limits(root: str) -> dict[str, tuple[float, float]]:
+    """Rango de cada supuesto que acepta un caso económico (`configs/api.yaml`)."""
+    ranges = load_api_config(Path(root) / "configs" / "api.yaml").economics.ranges
+    return {name: (float(low), float(high)) for name, (low, high) in ranges.items()}
 
 
 @st.cache_data
@@ -378,11 +313,6 @@ def apply_style() -> None:
     st.html(_CSS)
 
 
-def api_url() -> str:
-    """Dirección de la API (`MINETWIN_API_URL`; en Docker es `http://api:8000`)."""
-    return os.environ.get("MINETWIN_API_URL", "http://127.0.0.1:8080")
-
-
 @st.cache_data(ttl=15, show_spinner=False)
 def served_models(url: str) -> tuple[dict[str, Any] | None, str]:
     """Modelos que ofrece la API, o `None` y el motivo.
@@ -393,6 +323,32 @@ def served_models(url: str) -> tuple[dict[str, Any] | None, str]:
         return api_client.request_json(url, "/ml/models", timeout_s=8), ""
     except ApiError as exc:
         return None, str(exc)
+
+
+def solve_case(changes: dict[str, float], timeout_s: float = 60.0) -> dict[str, Any]:
+    """Pide un caso económico a la API y espera su resultado.
+
+    Args:
+        changes: supuestos distintos de los vigentes, con los nombres de la API.
+        timeout_s: espera máxima (s).
+
+    Returns:
+        `result` del caso (`feasible`, `npv_usd`, `years`, …).
+
+    Raises:
+        ApiError: si la API no responde, rechaza el caso o no lo termina a tiempo.
+    """
+    url, limit = api_url(), time.monotonic() + timeout_s
+    run = api_client.request_json(url, "/economics/run", changes)
+    while run["status"] in ("queued", "running"):
+        if time.monotonic() > limit:
+            raise ApiError("el caso está tardando demasiado: vuelve a pedirlo en un momento")
+        time.sleep(0.3)
+        run = api_client.request_json(url, f"/economics/runs/{run['id']}")
+    if run["status"] == "failed":
+        raise ApiError(str(run["error"]))
+    result: dict[str, Any] = run["result"]
+    return result
 
 
 def page_footer() -> None:

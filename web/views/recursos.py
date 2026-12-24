@@ -27,11 +27,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.resources_tables(root, ui.resources_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de recursos. {exc}")
-    st.stop()
+tables = ui.require("resources")
 summary = tables["summary"]
 if summary.empty:
     st.info("No hay bloques simulados: ningún dominio tiene variograma y muestras suficientes.")

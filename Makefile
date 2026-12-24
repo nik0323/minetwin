@@ -140,6 +140,7 @@ ml:  ## Casos de machine learning con validación espacial → data/03_gold/ml_*
 # `.env` puede cambiar los puertos (`make up` lo crea).
 -include .env
 MLFLOW_TRACKING_URI ?= http://127.0.0.1:$(or $(MLFLOW_PORT),5000)
+MINETWIN_API_URL ?= http://127.0.0.1:$(or $(API_PORT),8080)
 
 ml-track:  ## Como make ml, y registra la corrida y el modelo de ley en MLflow (requiere make up)
 	uv run python -m minetwin.ml.tracking --tracking-uri $(MLFLOW_TRACKING_URI)
@@ -150,8 +151,8 @@ load-postgis: env  ## Carga gold en PostgreSQL + PostGIS, de donde lee la API (r
 api: env  ## Levanta la API sin Docker en http://127.0.0.1:8081/docs, para desarrollo (make up ya la deja en el 8080)
 	POSTGRES_HOST=$(or $(POSTGRES_HOST),127.0.0.1) MLFLOW_TRACKING_URI=$(MLFLOW_TRACKING_URI) uv run --env-file .env uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8081 --reload
 
-web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (cada página usa sus tablas: la portada, make resources, make plan y make prices)
-	cd web && uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
+web:  ## Levanta la web (Streamlit) sin Docker en http://127.0.0.1:8501, para desarrollo (requiere make up y make load-postgis)
+	cd web && MINETWIN_API_URL=$(MINETWIN_API_URL) uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
 
 pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold → dbt)
 	uv run dagster job execute -m orchestration.definitions -j pipeline
