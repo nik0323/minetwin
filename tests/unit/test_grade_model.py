@@ -107,10 +107,21 @@ def test_saved_and_loaded_the_model_answers_the_same(tmp_path: Path) -> None:
     json.loads((tmp_path / "m" / "model.json").read_text(encoding="utf-8"))
 
 
-def test_a_model_registered_on_windows_loads_on_linux(tmp_path: Path) -> None:
+def test_a_model_registered_on_windows_loads_on_linux(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     model().save(tmp_path / "data" / "grade_model")
+    asked: list[str] = []
+
+    def recorded(path: str) -> Path:
+        asked.append(path)
+        return Path(path)
+
+    # En Windows las dos barras sirven: se mira el texto de la ruta, no solo si abre.
+    monkeypatch.setattr("minetwin.ml.grade_model.Path", recorded)
     again = _load_pyfunc(f"{tmp_path.as_posix()}/data\\grade_model")
     assert again.domains == model().domains
+    assert asked == [f"{tmp_path.as_posix()}/data/grade_model"]
 
 
 def test_out_of_the_range_of_its_domain_the_limit_is_used_and_said() -> None:
