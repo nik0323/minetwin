@@ -4,10 +4,11 @@ repos:
     rev: v6.0.0
     hooks:
       # web/static/ trae archivos de terceros (fuentes y su licencia OFL) que no se retocan.
+      # dvc.lock lo escribe DVC.
       - id: trailing-whitespace
-        exclude: ^web/static/
+        exclude: ^(web/static/|dvc\.lock$)
       - id: end-of-file-fixer
-        exclude: ^web/static/
+        exclude: ^(web/static/|dvc\.lock$)
       - id: check-yaml
       - id: check-toml
       - id: check-added-large-files
