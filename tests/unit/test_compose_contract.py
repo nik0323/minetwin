@@ -126,7 +126,15 @@ def test_mlflow_client_and_server_have_the_same_version_and_report_nothing(
 
 def test_every_client_of_the_registry_uses_an_allowed_host(compose: dict[str, Any]) -> None:
     services = compose["services"]
-    allowed = services["mlflow"]["command"][-1].split(",")
+    command = services["mlflow"]["command"]
+    allowed = command[command.index("--allowed-hosts") + 1].split(",")
     for name in ("api", "dagster-daemon", "dagster-webserver"):
         host = services[name]["environment"]["MLFLOW_TRACKING_URI"].split("//")[1].split(":")[0]
         assert f"{host}:*" in allowed
+
+
+def test_mlflow_runs_only_what_the_project_uses(compose: dict[str, Any]) -> None:
+    # Por defecto levanta 4 procesos web y un ejecutor de trabajos: 2.5 GB en vez de 0.4.
+    mlflow = compose["services"]["mlflow"]
+    assert mlflow["command"][mlflow["command"].index("--workers") + 1] == "1"
+    assert mlflow["environment"]["MLFLOW_SERVER_ENABLE_JOB_EXECUTION"] == "false"
