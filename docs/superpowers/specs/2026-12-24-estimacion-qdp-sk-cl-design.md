@@ -40,4 +40,7 @@ los bordes blandos y las leyes extremas.
   sin estimar.
 
 ## Alcance
-Cambia el OK (y el As). La SGS, el IK y el escenario principal del plan usan otros modelos.
+Cambia el OK y el As. Los modelos de la SGS y del IK son los mismos, pero ambos trabajan sobre los bloques
+que alcanza el OK: con los alcances de normal scores entran 2 292 bloques más (BX 853, QDP 1 230, SK 209).
+En los bloques comunes el IK es idéntico y las medias de la SGS por dominio cambian menos de 0.2 %, porque
+cambia su orden aleatorio.

@@ -29,7 +29,8 @@ de sus normal scores ajusta bien (0.13). Además, los dos modelos de un dominio 
 
 ## Consecuencias (positivas / negativas)
 - (+) Menos error cuadrático en la validación cruzada: QDP 4 a 7 %, SK 6 %, BX 2 a 3 %, MB igual; As, 1 a 12 %.
-- (+) Un solo modelo por dominio, sin bloques OK negativos, y 2 292 bloques más estimados.
+- (+) Un solo modelo por dominio, sin bloques OK negativos, y 2 292 bloques más estimados, que
+  también se simulan. Con ellos y el As nuevo, el VAN del plan pasa de 300 a 287 MUSD (SGS) y de 654 a 591 (OK).
 - (+) La varianza de kriging describe mejor el error en MB y QDP. En BX algo peor: 1.36 frente a 1.22.
 - (−) Supone un modelo bigaussiano, que conecta poco las leyes extremas.
 - (−) La pepita sube (QDP 20 → 63 %, SK 25 → 54 %, MB 26 → 45 %) y el OK suaviza más.
