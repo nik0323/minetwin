@@ -51,10 +51,18 @@ actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make pric
 ```bash
 make repro                 # rehace solo lo que cambió; desde cero tarda unos 20 min
 make dvc ARGS="status"     # qué cambió desde la última vez
-make dvc ARGS="commit"     # registra lo que se rehízo con make o con Dagster
+make dvc ARGS="commit kriging"   # registra una etapa que se rehízo con make o con Dagster
+make dvc ARGS="checkout"   # devuelve los datos a la última versión registrada
 make dvc ARGS="remote add --local -d privado RUTA"   # remoto privado: un disco o una nube
 make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 ```
+
+- `make repro` borra las tablas de una etapa antes de rehacerla. Si falla, `checkout` devuelve la última
+  versión registrada; lo que no se registró se pierde.
+- `commit` sin una etapa da por buenas todas las tablas, aunque alguna sea vieja. Ante la duda, `make repro`.
+- No uses `checkout` en un commit anterior a la tarea 7.3: ahí DVC no conoce los datos crudos y los borra
+  de `data/` (vuelven con `checkout` en `master`, si la caché sigue en `.dvc/cache`).
+- Un recálculo completo ocupa casi toda la memoria de un equipo de 16 GB: baja antes el stack (`make down`).
 
 | Servicio | URL local |
 |---|---|
