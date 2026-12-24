@@ -41,3 +41,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 034 | [Registro de modelos en MLflow y API de predicción](034-registro-mlflow-y-api-de-prediccion.md) | aceptado |
 | 035 | [Pipeline de DVC generado y aislado del entorno](035-pipeline-de-dvc.md) | aceptado |
 | 036 | [Capa de servicio en PostGIS y casos económicos en la API](036-capa-de-servicio-en-postgis.md) | aceptado |
+| 037 | [Los datos de la web viajan por la API en Parquet](037-datos-de-la-web-por-la-api.md) | aceptado |

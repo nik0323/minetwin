@@ -96,4 +96,5 @@ nav:
       - "034 Registro de modelos en MLflow y API de predicción": adr/034-registro-mlflow-y-api-de-prediccion.md
       - "035 Pipeline de DVC generado y aislado del entorno": adr/035-pipeline-de-dvc.md
       - "036 Capa de servicio en PostGIS y casos económicos en la API": adr/036-capa-de-servicio-en-postgis.md
+      - "037 Los datos de la web viajan por la API en Parquet": adr/037-datos-de-la-web-por-la-api.md
   - Referencia del código: referencia.md
