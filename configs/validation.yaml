@@ -6,9 +6,16 @@
 # [SUPUESTO: diferencia relativa OK / vecino más cercano sobre la que se avisa (±5 %, umbral
 #  habitual de la validación global).]
 global_tolerance: 0.05
-# [SUPUESTO: 200 sorteos de la mitad de las plataformas bastan para el P5–P95 de esa diferencia (4.5);
-#  sortear la mitad reproduce la varianza de muestreo de la muestra completa.]
-resampling_draws: 200
+
+# Intervalo aproximado de esa diferencia por el azar de qué plataformas se perforaron (4.5).
+resampling:
+  # [SUPUESTO: 200 sorteos de la mitad de las plataformas. Para medias independientes, la mitad reproduce
+  #  la varianza de la muestra completa; en estimaciones espaciales el intervalo tiende a ser ancho.]
+  draws: 200
+  # [SUPUESTO: con 2 000 bloques el borde del intervalo se movía ~5 puntos según la semilla.]
+  blocks_per_domain: 5000
+  # [SUPUESTO: con menos de 8 plataformas hay muy pocas mitades distintas.]
+  min_groups: 8
 
 swaths:
   # [SUPUESTO: franjas de 50 m en planta (~medio espaciamiento entre plataformas) y 10 m en cota

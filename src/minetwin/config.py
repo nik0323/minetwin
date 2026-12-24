@@ -815,20 +815,33 @@ class QknaConfig(_FrozenModel):
     slope_threshold: float = Field(gt=0, le=1)
 
 
+class ResamplingConfig(_FrozenModel):
+    """Sorteo de plataformas para el intervalo de OK / vecino más cercano (tarea 4.5).
+
+    Attributes:
+        draws: sorteos de la mitad de las plataformas.
+        blocks_per_domain: bloques al azar por dominio en que se comparan las estimaciones.
+        min_groups: plataformas mínimas de un dominio para informar el intervalo.
+    """
+
+    draws: int = Field(ge=2)
+    blocks_per_domain: int = Field(ge=1)
+    min_groups: int = Field(ge=2)
+
+
 class ValidationConfig(_FrozenModel):
     """Validación del modelo de bloques (`configs/validation.yaml`, tarea 4.3).
 
     Attributes:
         global_tolerance: diferencia relativa OK / vecino más cercano sobre la que se avisa.
-        resampling_draws: sorteos de plataformas para el intervalo de esa diferencia (4.5); usa
-            los bloques de la muestra del QKNA.
+        resampling: intervalo de esa diferencia por sorteo de plataformas (4.5).
         swaths: franjas de los swath plots.
         crossval: validación cruzada agrupada.
         qkna: análisis del vecindario.
     """
 
     global_tolerance: float = Field(gt=0, lt=1)
-    resampling_draws: int = Field(ge=2)
+    resampling: ResamplingConfig
     swaths: SwathsConfig
     crossval: CrossvalConfig
     qkna: QknaConfig

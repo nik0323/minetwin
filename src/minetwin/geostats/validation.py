@@ -53,8 +53,6 @@ QKNA_COLUMNS: Final = (
     "slope_above",
     "mean_samples",
 )
-MIN_GROUPS: Final = 8
-"""Grupos mínimos para sortear la mitad y tener un intervalo con sentido."""
 _POINT: Final = np.zeros((1, 3))
 
 
@@ -190,7 +188,7 @@ def crossval_metrics(
     }
 
 
-def resampled_deviation(
+def resampled_interval(
     data: FloatArray,
     values: FloatArray,
     holes: IntArray,
@@ -202,12 +200,14 @@ def resampled_deviation(
     draws: int,
     rng: np.random.Generator,
 ) -> tuple[float, float]:
-    """Desvíos P5 y P95 de `media OK / media NN − 1` por el azar de qué plataformas se perforaron.
+    """Factores P5–P95 de `media OK / media NN` por el azar de qué plataformas se perforaron.
 
-    Cada sorteo repite las dos estimaciones con la mitad de los grupos. Con la mitad sin reposición,
-    la dispersión alrededor de la muestra completa es la de la muestra completa alrededor de la
-    población. Los desvíos se miden desde la mediana de los sorteos, porque una malla más rala
-    también cambia el nivel: se suman a la diferencia con todos los datos. El variograma queda fijo.
+    Cada sorteo repite las dos estimaciones con la mitad de los grupos y compara `ln(OK / NN)` con
+    el de todos los datos en los mismos bloques. Con la mitad sin reposición, el desvío de una media
+    de grupos independientes imita al de la muestra completa frente a la verdad; aquí es aproximado
+    y tiende a exagerarlo, porque una malla más rala interpola peor. Por lo mismo cambia el nivel, y
+    los desvíos se miden desde su mediana. El intervalo es el reflejado: si las mitades se desvían
+    hacia arriba, la verdad queda hacia abajo. El variograma queda fijo.
 
     Args:
         data: coordenadas de los datos `(n, 3)` (m).
@@ -222,32 +222,31 @@ def resampled_deviation(
         rng: generador aleatorio.
 
     Returns:
-        `(P5, P95)` de los desvíos (fracción); NaN con menos de `MIN_GROUPS` grupos o sin
-        bloques estimados.
+        `(bajo, alto)`: factores por los que multiplicar la razón OK / NN; NaN si ningún sorteo
+        estima bloques con medias positivas.
     """
-    nan = float("nan")
-    codes = np.unique(groups)
-    if codes.size < MIN_GROUPS:
-        return nan, nan
 
-    def difference(keep: NDArray[np.bool_]) -> float:
+    def estimates(keep: NDArray[np.bool_]) -> tuple[FloatArray, FloatArray]:
         x, z = data[keep], values[keep]
-        ok = krige(x, z, holes[keep], targets, model, offsets, search, 0.0)["ok"].to_numpy()
-        done = np.isfinite(ok)
-        nn = nearest_values(x, z, targets)[done]
-        return float(ok[done].mean() / nn.mean() - 1) if done.any() and nn.mean() > 0 else nan
+        ok = krige(x, z, holes[keep], targets, model, offsets, search, 0.0)["ok"]
+        return ok.to_numpy(dtype=np.float64), nearest_values(x, z, targets)
 
-    half = np.array(
-        [
-            difference(np.isin(groups, rng.choice(codes, codes.size // 2, replace=False)))
-            for _ in range(draws)
-        ]
-    )
-    half = half[np.isfinite(half)]
-    if not half.size:
-        return nan, nan
-    low, high = np.quantile(half - np.median(half), [0.05, 0.95])
-    return float(low), float(high)
+    codes = np.unique(groups)
+    full = estimates(np.ones(len(values), dtype=np.bool_))
+    deviations = []
+    for _ in range(draws):
+        half = estimates(np.isin(groups, rng.choice(codes, codes.size // 2, replace=False)))
+        both = np.isfinite(half[0]) & np.isfinite(full[0])
+        if not both.any():
+            continue
+        means = np.array([part[both].mean() for part in (*half, *full)])
+        if (means > 0).all():
+            logs = np.log(means)
+            deviations.append(logs[0] - logs[1] - logs[2] + logs[3])
+    if not deviations:
+        return float("nan"), float("nan")
+    low, high = np.quantile(np.array(deviations) - np.median(deviations), [0.05, 0.95])
+    return float(np.exp(-high)), float(np.exp(-low))
 
 
 def qkna_curve(

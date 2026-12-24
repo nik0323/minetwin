@@ -43,7 +43,7 @@ from minetwin.geostats.validation import (
     crossval_metrics,
     nearest_values,
     qkna_curve,
-    resampled_deviation,
+    resampled_interval,
     swath_table,
 )
 from minetwin.io.parquet import write_parquet_atomic
@@ -164,18 +164,23 @@ def build_validation(
         rng = np.random.default_rng(derive_seed(seed, "qkna", name))
         take = min(config.qkna.blocks_per_domain, len(centres))
         sample = centres[np.sort(rng.choice(len(centres), size=take, replace=False))]
-        low, high = resampled_deviation(
-            xyz,
-            values,
-            holes,
-            _groups(data, "pad", config.crossval.pad_m),
-            sample,
-            model,
-            offsets,
-            kriging.search,
-            config.resampling_draws,
-            np.random.default_rng(derive_seed(seed, "resampling", name)),
-        )
+        pads = _groups(data, "pad", config.crossval.pad_m)
+        low, high = np.nan, np.nan
+        if len(np.unique(pads)) >= config.resampling.min_groups:
+            draw = np.random.default_rng(derive_seed(seed, "resampling", name))
+            size = min(config.resampling.blocks_per_domain, len(centres))
+            low, high = resampled_interval(
+                xyz,
+                values,
+                holes,
+                pads,
+                centres[draw.choice(len(centres), size=size, replace=False)],
+                model,
+                offsets,
+                kriging.search,
+                config.resampling.draws,
+                draw,
+            )
         global_rows.append(
             {
                 "domain": name,
@@ -184,8 +189,8 @@ def build_validation(
                 "nn_mean": float(nn.mean()),
                 "declustered_mean": float(declustered.get(name, np.nan)),
                 "difference": difference,
-                "difference_low": difference + low,
-                "difference_high": difference + high,
+                "difference_low": (1 + difference) * low - 1,
+                "difference_high": (1 + difference) * high - 1,
                 "ok_variance": float(ok.var()),
                 "nn_variance": nn_var,
                 "variance_ratio": float(ok.var() / nn_var) if nn_var > 0 else np.nan,
@@ -250,9 +255,7 @@ def _sampling_verdict(row: Mapping[Hashable, Any]) -> str:
     low, high = float(row["difference_low"]), float(row["difference_high"])
     if not np.isfinite(low + high):
         return ""
-    verdict = (
-        "cabe en el error de muestreo" if low <= 0 <= high else "no se explica por el muestreo"
-    )
+    verdict = "no concluyente" if low <= 0 <= high else "el muestreo solo no la explica"
     return f"; {verdict} (P5–P95: {100 * low:+.0f} a {100 * high:+.0f} %)"
 
 
@@ -291,9 +294,8 @@ def review_notes(
         skill = float(r["skill"])
         if np.isfinite(skill) and skill <= 0:
             notes.append(
-                f"- {label}: el kriging no le gana a la media de los demás datos "
-                f"({100 * skill:+.0f} %): a esa distancia, la ley de un compósito casi no "
-                "se predice con sus vecinos."
+                f"- {label}: a esa distancia, el kriging ordinario no le gana a la media de los "
+                f"demás datos ({100 * skill:+.0f} %)."
             )
         z_var = float(r["z_variance"])
         if np.isfinite(z_var) and not low <= z_var <= high:
@@ -377,9 +379,9 @@ def build_validation_report(
         "## Global y vecino más cercano\n\n"
         "Leyes en la unidad de la variable. Diferencia = media OK / media NN − 1. Razón de "
         "varianzas = varianza de los bloques OK / NN (< 1: el OK suaviza, como debe). P5–P95: "
-        "rango de la diferencia por muestreo, de repetir ambas estimaciones "
-        f"{config.resampling_draws} veces con la mitad de las plataformas. Si incluye el 0, los "
-        "datos no alcanzan para decir que el OK está sesgado.\n\n"
+        "rango aproximado de la diferencia por muestreo, de repetir ambas estimaciones "
+        f"{config.resampling.draws} veces con la mitad de las plataformas; tiende a ser ancho. Si "
+        "incluye el 0, los datos no alcanzan para decir que el OK está sesgado.\n\n"
         "| Dominio | Bloques | Media OK | Media NN | Media desagr. | Diferencia | P5–P95 | "
         "Razón var. |\n|---|---:|---:|---:|---:|---:|---:|---:|\n" + global_rows,
         "## Swath plots\n\n"
@@ -392,7 +394,7 @@ def build_validation_report(
         "Error = estimado − real. Pendiente de la regresión del real sobre el estimado (1 = sin "
         "sesgo condicional). z = error / σ_OK: media ~0 y varianza ~1 si la varianza de kriging "
         "describe el error. Ganancia = 1 − MSE del kriging / MSE de usar la media de los demás "
-        "datos: bajo 0, los vecinos no ayudan a predecir un punto.\n\n"
+        "datos: bajo 0, a esa distancia el OK no predice un punto mejor que la media.\n\n"
         "| Dominio | Fuera | n | Media real | Media est. | RMSE | Correlación | Pendiente | "
         "Media z | Var. z | Ganancia |\n"
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n" + cv_rows,
