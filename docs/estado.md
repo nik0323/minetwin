@@ -9,7 +9,11 @@
 - **La 8.3 (publicar) queda para el final**, por decisión del usuario (2026-12-24): primero se deja listo el
   resto. Al retomarla: **preguntar antes de publicar o crear cuentas**. Opción recomendada, sin aprobar:
   Fly.io (web y API, con apagado automático) y Neon (base).
-- **Propuesto como siguiente:** impuestos y costos fijos en el plan minero (pendiente de la 6.3).
+- **Tarea 6.5 (impuestos de Chile y costos fijos):** terminada en `feat/6.5-impuestos-costos-fijos`, sin
+  integrar (ADR-038). Las cifras vigentes del plan son las suyas.
+- **Orden propuesto para lo que sigue:** (1) revisar la estimación de QDP, SK y CL; (2) validación de ML con
+  separación entre bloques y corrección de sesgo por dominio; (3) módulo de planta (M10); (4) páginas de
+  metodología, README e informe LaTeX; (5) revisión final de la web y su memoria; (6) publicar.
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
 - **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
@@ -830,3 +834,19 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   entrega una versión nueva del dataset: vaciar `data/00_raw/`, `make raw ARCHIVE=<zip>` con el zip nuevo, y la
   regeneración del manifiesto queda registrada en este archivo.
 - El init SQL de Postgres solo corre con el volumen vacío: si cambia, `docker compose down -v` (borra datos).
+- 2026-12-24: **tarea 6.5** (rama `feat/6.5-impuestos-costos-fijos`, ADR-038; diseño en
+  `docs/superpowers/specs/2026-12-24-impuestos-costos-fijos-design.md`). El plan paga impuestos y costos fijos.
+  - `minetwin.economics.taxes`: royalty minero (ley 21.591, con su límite de carga), renta de 23 %, depreciación
+    acelerada y pérdidas que se arrastran. Si la planta no se llena se paga igual todo el gasto general y
+    el 30 % del costo de planta. El plan se elige por su VAN después de impuestos.
+  - SGS: VAN 568 → 300 MUSD (501 antes de impuestos), TIR 12.6 → 9.4 %. Con ley y precio inciertos: P50 253 →
+    73 (P10–P90 −904 a 1 448) y VAN negativo 42 → 47 %. OK: 984 → 654 MUSD, P50 −140, VAN negativo 55 %.
+  - Con el oro a 4 400 USD/oz: 2 389 → 1 528 MUSD. Sin vender el As alto sigue sin haber proyecto.
+  - **El plan óptimo es casi un empate:** los rajos de factor 0.55 a 1.05 valen entre 272 y 300 MUSD (SGS). Un
+    cambio mínimo hace saltar de 37 Mt en 9.5 años a 62 Mt en 14.5. La web lo dice.
+  - Las trayectorias de precio suben de 1 000 a 20 000: antes el VAN mediano se movía unos 40 MUSD por azar.
+  - Web: sección "Adónde va el dinero" y rótulos después de impuestos. API: `npv_pretax_usd` y `taxes_usd`.
+  - **La revisión independiente corrigió:** el límite de carga del artículo 8 sí se alcanza y no estaba; el
+    royalty no se probaba dentro del plan; el último año ignoraba el ritmo de bancos; la web mezclaba montos
+    con y sin descontar.
+  - **Pendientes:** acopios; un plan que se adapte al precio; los rajos se optimizan sin impuestos.
