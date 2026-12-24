@@ -142,6 +142,11 @@ está en `dbt/models/gold/schema.yml`.
 - `POST /economics/run`: plan con otros supuestos (precio, costos, tasa, capacidades). Responde 202 y el
   resultado queda en `GET /economics/runs/{id}`. Los rangos están en `configs/api.yaml`.
 
+- `GET /datasets` y `/datasets/{dataset}/{table}`: las tablas de cada página de la web, en Parquet (ADR-037).
+  Cambian con la web; para otro uso, las rutas de arriba.
+
+::: minetwin.viz.datasets
+
 ::: minetwin.serving.schema
     options:
       members: false
