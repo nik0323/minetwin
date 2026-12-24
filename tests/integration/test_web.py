@@ -550,7 +550,7 @@ def test_validation_page_renders_and_switches(project: Path) -> None:
     assert "vecino más cercano" in _html(app)
     assert "ganancia frente a usar la media" in _html(app)
     assert "P5–P95" in _html(app)
-    assert "casi no es predecible" not in _html(app)  # en el fixture la ley sigue una tendencia
+    assert "mejor que la media" not in _html(app)  # en el fixture la ley sigue una tendencia
     app.segmented_control(key="scheme").set_value("Plataforma").run()
     assert not app.exception
     for axis in ("Norte (Y)", "Cota (Z)"):
@@ -577,8 +577,11 @@ def test_validation_page_warns_when_kriging_does_not_beat_the_mean(project: Path
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/validacion.py").run()
     assert not app.exception
-    assert "casi no es predecible" in _html(app)
-    assert "el muestreo no la explica" in _html(app)
+    assert "por su ley media" in _html(app)
+    assert "el muestreo por sí solo no la explica" in _html(app)
+    app.segmented_control(key="scheme").set_value("Plataforma").run()
+    assert "mejor que la media" in _html(app)
+    assert "por su ley media" not in _html(app)  # lejos de los datos no se juzga el bloque
 
 
 def test_validation_page_without_domains_says_so(project: Path) -> None:
