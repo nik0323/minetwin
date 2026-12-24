@@ -15,7 +15,6 @@ from minetwin.ml.anomalies import ERROR_KINDS, METHODS
 from minetwin.ml.grade import MODELS
 from minetwin.ml.ml_io import (
     FEATURE_LABELS,
-    GRADE_METRICS_TABLE,
     TABLES,
     shap_importance,
     total_metric,
@@ -44,12 +43,6 @@ GRADE_TICKS: Final = (0.01, 0.1, 1.0, 10.0)
 SCATTER_BINS: Final = 60
 GAP_M: Final = 0.01
 """Separación entre compósitos desde la que el perfil se corta (m)."""
-
-
-def ml_stamp(gold_dir: Path) -> float:
-    """Marca de versión de los casos de ML (fecha de `ml_grade_metrics`; 0 si no existe)."""
-    path = gold_dir / f"{GRADE_METRICS_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
 
 
 def load_ml(gold_dir: Path) -> dict[str, pd.DataFrame]:

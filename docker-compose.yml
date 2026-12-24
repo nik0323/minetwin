@@ -148,7 +148,7 @@ services:
     restart: unless-stopped
 
   web:
-    # Web Streamlit (tarea 2.6): lee data/03_gold/; cada página dice qué comando le falta.
+    # Web Streamlit (2.6). Pide sus datos a la API (8.2): no monta `data/`.
     build:
       context: .
       dockerfile: docker/web/Dockerfile
@@ -156,10 +156,11 @@ services:
     environment:
       MINETWIN_ROOT: /opt/minetwin
       MINETWIN_API_URL: http://api:8000
-    volumes:
-      - ./data:/opt/minetwin/data:ro
     ports:
       - "127.0.0.1:${WEB_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
       interval: 10s

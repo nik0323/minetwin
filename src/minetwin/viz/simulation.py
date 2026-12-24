@@ -35,12 +35,6 @@ NAMES: Final = {
 }
 
 
-def simulation_stamp(gold_dir: Path) -> float:
-    """Marca de versión de la validación de la SGS (fecha de `sgs_validation_summary`; 0 si no)."""
-    path = gold_dir / f"{SUMMARY_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_simulation(gold_dir: Path) -> dict[str, pd.DataFrame]:
     """Lee las tablas gold de la validación de la SGS.
 

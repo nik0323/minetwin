@@ -1,14 +1,14 @@
 """Página "Resumen": panel ejecutivo con valor, recursos, producción, precio y alertas (Fase 6)."""
 
-from collections.abc import Callable
 from datetime import date
 from typing import Final
 
+import pandas as pd
 import streamlit as st
 import ui
 
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO as SCENARIO
-from minetwin.economics.prices_io import gold_statistic, price_status
+from minetwin.economics.prices_io import PriceResult, gold_statistic, price_status
 from minetwin.viz.overview import (
     Alert,
     ounces_by_category,
@@ -28,13 +28,11 @@ def _number(value: float, digits: int = 0) -> str:
     return f"{value:,.{digits}f}".replace(",", "\u00a0")
 
 
-def _tables[T](
-    load: Callable[[str, float], T], version: Callable[[str], float]
-) -> tuple[T | None, str]:
+def _tables(name: str) -> tuple[dict[str, pd.DataFrame] | None, str]:
     """Tablas de un bloque, o `None` y qué falta: el resto del panel se muestra igual."""
     try:
-        return load(root, version(root)), ""
-    except FileNotFoundError as exc:
+        return ui.load(name), ""
+    except ui.NoDataError as exc:
         return None, f"Falta esta parte. {exc}"
 
 
@@ -43,9 +41,10 @@ root = str(ui.project_root())
 economics, prices_config = ui.economics_config(root), ui.prices_config(root)
 base = economics.revenue.price_usd_oz
 
-resources, resources_note = _tables(ui.resources_tables, ui.resources_version)
-plan, plan_note = _tables(ui.plan_tables, ui.plan_version)
-prices, prices_note = _tables(ui.price_tables, ui.prices_version)
+resources, resources_note = _tables("resources")
+plan, plan_note = _tables("plan")
+price_tables, prices_note = _tables("prices")
+prices = None if price_tables is None else PriceResult(**price_tables)
 
 ounces = None
 if resources is not None:

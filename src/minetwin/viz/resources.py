@@ -26,12 +26,6 @@ SGS_BAND: Final = "rgba(51, 140, 237, 0.28)"
 OK_COLOR: Final = DOMAIN_PALETTE[1]
 
 
-def resources_stamp(gold_dir: Path) -> float:
-    """Marca de versión de los recursos (fecha de `grade_tonnage_summary`; 0 si no existe)."""
-    path = gold_dir / f"{SUMMARY_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_resources(gold_dir: Path) -> dict[str, pd.DataFrame]:
     """Lee las tablas gold de recursos que usa la web.
 

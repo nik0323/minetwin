@@ -1,6 +1,5 @@
 """Pruebas de la capa de sólidos del visor (`minetwin.viz.solids`)."""
 
-import os
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +13,6 @@ from minetwin.viz.solids import (
     load_solids,
     solid_traces,
     solids_help,
-    solids_stamp,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,16 +78,6 @@ def test_solid_traces_respects_the_selection_order(tmp_path: Path, selected: lis
     traces = solid_traces(load_solids(tmp_path), selected, {})
     assert [t.name for t in traces] == [f"Sólido {d}" for d in selected]
     assert all(t.color for t in traces)  # color de respaldo si falta en el mapa
-
-
-def test_solids_stamp_changes_when_the_table_is_rewritten(tmp_path: Path) -> None:
-    assert solids_stamp(tmp_path) == 0.0
-    table = tmp_path / "domain_solids.parquet"
-    pd.DataFrame({"domain": ["BX"], "volume_m3": [1.0], "faces": [0]}).to_parquet(table)
-    first = solids_stamp(tmp_path)
-    assert first > 0
-    os.utime(table, (first + 10, first + 10))
-    assert solids_stamp(tmp_path) == first + 10
 
 
 def test_solids_help_lists_the_configured_groups() -> None:

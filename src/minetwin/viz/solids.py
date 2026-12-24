@@ -74,19 +74,6 @@ def estimation_colors(domains: DomainsConfig, lith_colors: Mapping[str, str]) ->
     }
 
 
-def solids_stamp(gold_dir: Path) -> float:
-    """Marca de versión de los sólidos para la caché de la web.
-
-    Args:
-        gold_dir: `data/03_gold/`.
-
-    Returns:
-        Fecha de modificación de `domain_solids.parquet` (s desde la época); 0 si no existe.
-    """
-    path = gold_dir / f"{TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def solids_help(domains: DomainsConfig) -> str:
     """Texto de ayuda del control de sólidos: qué litologías agrupa cada dominio.
 

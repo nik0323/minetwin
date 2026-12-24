@@ -1,6 +1,5 @@
 """Pruebas de las figuras del modelo de bloques (`minetwin.viz.estimation`)."""
 
-import os
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +14,6 @@ from minetwin.viz.estimation import (
     SGS_LAYERS,
     VIEWS,
     available_layers,
-    estimation_stamp,
     grade_color,
     layer_values,
     load_estimation,
@@ -54,8 +52,6 @@ def test_load_estimation_requires_tables_and_keeps_estimable_composites(
 ) -> None:
     with pytest.raises(FileNotFoundError, match="make kriging"):
         load_estimation(tmp_path, "composites_2m", "au_ppb_cap")
-    assert estimation_stamp(tmp_path) == 0.0
-    assert estimation_stamp(gold) > 0
     data = load_estimation(gold, "composites_2m", "au_ppb_cap")
     assert len(data["composites"]) == 510  # sin el no estimable ni el sin ley
     assert data["composites"]["grade"].notna().all()
@@ -120,14 +116,6 @@ def test_geomet_layers_convert_units_and_describe_the_block(gold: Path) -> None:
     for layer in ("recovery", "penalty"):  # capa constante: la escala no degenera
         heat = slice_figure(flat, data["composites"], "plan", 15, layer, SIZE).data[0]
         assert heat.zmax > heat.zmin
-
-
-def test_stamp_changes_when_an_optional_layer_is_rebuilt(gold: Path, tmp_path: Path) -> None:
-    for name in ("block_model", "block_class"):
-        (tmp_path / f"{name}.parquet").write_bytes((gold / f"{name}.parquet").read_bytes())
-    before = estimation_stamp(tmp_path)
-    os.utime(tmp_path / "block_class.parquet", (before + 60, before + 60))
-    assert estimation_stamp(tmp_path) == pytest.approx(before + 60)
 
 
 def test_slice_levels_list_only_slices_with_estimates(gold: Path) -> None:

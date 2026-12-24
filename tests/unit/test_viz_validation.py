@@ -11,7 +11,6 @@ from minetwin.viz.validation import (
     load_validation,
     qkna_figure,
     swath_figure,
-    validation_stamp,
 )
 from tests.unit.test_validation_io import result
 
@@ -39,8 +38,6 @@ def gold(tmp_path_factory: pytest.TempPathFactory, tables: ValidationResult) -> 
 def test_load_validation_requires_tables(gold: Path, tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make validation"):
         load_validation(tmp_path)
-    assert validation_stamp(tmp_path) == 0.0
-    assert validation_stamp(gold) > 0
     assert set(load_validation(gold)) == {"global", "swaths", "crossval", "summary", "qkna"}
 
 

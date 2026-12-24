@@ -9,7 +9,6 @@ from minetwin.block_model.resources_io import TOTAL
 from minetwin.geomet.geomet_io import TABLES, result_frames
 from minetwin.viz.geomet import (
     arsenic_bins_figure,
-    geomet_stamp,
     load_geomet,
     recoverable_figure,
     recovery_figure,
@@ -28,8 +27,6 @@ def gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_load_geomet_requires_tables(gold: Path, tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="make geomet"):
         load_geomet(tmp_path)
-    assert geomet_stamp(tmp_path) == 0.0
-    assert geomet_stamp(gold) > 0
     assert set(load_geomet(gold)) == {"summary", "bins", "sensitivity"}
 
 

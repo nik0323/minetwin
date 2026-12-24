@@ -144,11 +144,7 @@ def _versions(models: dict[str, Any]) -> None:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.ml_tables(root, ui.ml_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de machine learning. {exc}")
-    st.stop()
+tables = ui.require("ml")
 config, cutoff = ui.ml_config(root), ui.cutoff_gpt(root)
 metrics, predictions = tables[GRADE_METRICS_TABLE], tables[PREDICTIONS_TABLE]
 

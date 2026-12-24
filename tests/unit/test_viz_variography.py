@@ -13,7 +13,6 @@ from minetwin.viz.variography import (
     model_of,
     variogram_figure,
     variogram_map_figure,
-    variography_stamp,
 )
 from tests.unit.test_variography_io import composites, config
 
@@ -87,9 +86,7 @@ def test_downhole_and_map_figures(gold: Path) -> None:
     assert vmap.layout.yaxis.scaleanchor == "x"
 
 
-def test_variography_stamp_and_map_filter(gold: Path, tmp_path: Path) -> None:
-    assert variography_stamp(tmp_path) == 0.0
-    assert variography_stamp(gold) > 0
+def test_the_map_leaves_out_cells_with_few_pairs(gold: Path) -> None:
     data = load_variography(gold)
     model = model_of(data["models"], "A", "au_ppb_cap_ns")
     full = variogram_map_figure(data["maps"], model, "A", "au_ppb_cap_ns")

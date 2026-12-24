@@ -22,13 +22,9 @@ VERDICTS: Final = {
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.domain_tables(root)
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de dominios. {exc}")
-    st.stop()
+tables = ui.require("domains")
 config = ui.domains_config(root)
-lith_colors = ui.viewer_data(root).colors
+lith_colors = ui.viewer_data().colors
 colors = {**lith_colors, **estimation_domain_colors(config, lith_colors)}
 
 st.title("Dominios de estimación")

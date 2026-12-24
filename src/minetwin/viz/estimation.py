@@ -112,23 +112,6 @@ ARSENIC_TICKS_PPM: Final = (10, 100, 1000, 10_000)
 COMPOSITE_COLUMNS: Final = ("hole_id", "depth_from", "domain", "x_mid", "y_mid", "z_mid")
 
 
-def estimation_stamp(gold_dir: Path) -> float:
-    """Marca de versión del modelo de bloques y de sus capas opcionales, para la caché de la web.
-
-    Args:
-        gold_dir: `data/03_gold/`.
-
-    Returns:
-        Fecha de modificación más reciente entre `block_model`, IK, SGS, clasificación y
-        geometalurgia (s desde la época); 0 si no existe `block_model.parquet`.
-    """
-    tables = (BLOCK_TABLE, IK_TABLE, SGS_TABLE, CLASS_TABLE, GEOMET_TABLE)
-    paths = [gold_dir / f"{t}.parquet" for t in tables]
-    if not paths[0].is_file():
-        return 0.0
-    return max(path.stat().st_mtime for path in paths if path.is_file())
-
-
 def load_estimation(
     gold_dir: Path, composites_table: str, variable: str
 ) -> dict[str, pd.DataFrame]:

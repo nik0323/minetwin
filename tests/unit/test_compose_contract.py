@@ -94,10 +94,14 @@ def test_dagster_mounts_project_and_data(compose: dict[str, Any], service: str) 
     } <= volumes
 
 
-def test_web_mounts_data_read_only(compose: dict[str, Any]) -> None:
+def test_the_web_gets_its_data_only_from_the_api(compose: dict[str, Any]) -> None:
     web = compose["services"]["web"]
-    assert "./data:/opt/minetwin/data:ro" in set(web["volumes"])
-    assert web["environment"]["MINETWIN_ROOT"] == "/opt/minetwin"
+    assert "volumes" not in web
+    assert web["environment"] == {
+        "MINETWIN_ROOT": "/opt/minetwin",
+        "MINETWIN_API_URL": "http://api:8000",
+    }
+    assert web["depends_on"]["api"]["condition"] == "service_healthy"
 
 
 def test_dagster_image_installs_groups_its_assets_import() -> None:

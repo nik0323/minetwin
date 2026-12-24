@@ -40,12 +40,6 @@ FRAMED_SHARE: Final = 0.99
 """Parte de lo excavado que encuadra la escena 3D: los rajos aislados a kilómetros la achicarían."""
 
 
-def pit_stamp(gold_dir: Path) -> float:
-    """Marca de versión del rajo (fecha de `pit_scenarios`; 0 si no existe)."""
-    path = gold_dir / f"{SCENARIO_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_pit(gold_dir: Path) -> dict[str, pd.DataFrame]:
     """Lee las tablas gold del rajo que usa la web.
 

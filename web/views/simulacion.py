@@ -14,11 +14,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.simulation_tables(root, ui.simulation_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas de la simulación. {exc}")
-    st.stop()
+tables = ui.require("simulation")
 summary = tables["summary"]
 if summary.empty:
     st.info("No hay dominios simulados: corre `make sgs` y `make sgs-validation`.")

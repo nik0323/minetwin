@@ -23,12 +23,6 @@ LOST_COLOR: Final = "#6B777C"
 ARSENIC_COLOR: Final = DOMAIN_PALETTE[4]
 
 
-def geomet_stamp(gold_dir: Path) -> float:
-    """Marca de versión de la geometalurgia (fecha de `geomet_summary`; 0 si no existe)."""
-    path = gold_dir / f"{SUMMARY_TABLE}.parquet"
-    return path.stat().st_mtime if path.is_file() else 0.0
-
-
 def load_geomet(gold_dir: Path) -> dict[str, pd.DataFrame]:
     """Lee las tablas gold de geometalurgia que usa la web.
 

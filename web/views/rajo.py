@@ -21,11 +21,7 @@ def _number(value: float, digits: int = 0) -> str:
 
 ui.apply_style()
 root = str(ui.project_root())
-try:
-    tables = ui.pit_tables(root, ui.pit_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Faltan las tablas del rajo. {exc}")
-    st.stop()
+tables = ui.require("pit")
 economics, geomet = ui.economics_config(root), ui.geomet_config(root)
 scenarios, surface = tables["scenarios"], tables["surface"]
 
@@ -110,11 +106,7 @@ st.plotly_chart(
 )
 
 st.subheader("En sección")
-try:
-    tables_3d = ui.estimation_tables(root, ui.estimation_version(root))
-except FileNotFoundError as exc:
-    st.error(f"Falta el modelo de bloques. {exc}")
-    st.stop()
+tables_3d = ui.require("estimation")
 st.html(
     '<p class="mt-hole">Ley de Au del kriging y los rajos con el As penalizado. Los bloques sobre '
     "la línea del terreno no existen para el rajo.</p>"
