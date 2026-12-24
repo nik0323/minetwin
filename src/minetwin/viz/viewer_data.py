@@ -1,9 +1,9 @@
-"""Tablas gold del visor 3D y su carga desde la web (tarea 2.6).
+"""Tablas gold del visor 3D y su lectura (tareas 2.6 y 8.2).
 
 `write_viewer_data` arma `viewer_segments` (un tramo por fila con sus extremos en 3D,
 `minetwin.viz.drillholes3d.build_segments`) y `viewer_collars` (collares y resumen por sondaje de
-`drillhole_summary`, dbt) en `data/03_gold/`. La web solo lee esos Parquet (`load_viewer_data`),
-sin DuckDB ni desurvey en cada visita.
+`drillhole_summary`, dbt) en `data/03_gold/`. `load_viewer_data` los lee para cargarlos en la base,
+de donde la API se los entrega a la web (`minetwin.viz.datasets`, ADR-037).
 """
 
 import argparse

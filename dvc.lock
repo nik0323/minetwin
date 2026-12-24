@@ -1073,8 +1073,8 @@ stages:
       size: 5101
     - path: src/minetwin/viz/viewer_data.py
       hash: md5
-      md5: 7e127fcf2c9c9b9244e8d8eb06ce8cd1
-      size: 4868
+      md5: 32e1a1788e089f700a1b97c49569aefc
+      size: 4904
     outs:
     - path: data/03_gold/viewer_collars.parquet
       hash: md5
