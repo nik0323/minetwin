@@ -58,3 +58,4 @@ from {{ ref('stg_collar') }} as c
 left join assay_stats as a using (hole_id)
 left join main_domain as m using (hole_id)
 left join trace_end as t using (hole_id)
+order by c.hole_id

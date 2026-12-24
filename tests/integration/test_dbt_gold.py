@@ -202,6 +202,17 @@ def test_main_domain_tie_is_alphabetical(tmp_path: Path) -> None:
     assert h1["main_domain"] == "Breccia"
 
 
+def test_rows_are_stored_in_order(built: Path) -> None:
+    """Sin un orden fijo, `dvc repro` daría tablas distintas en cada corrida."""
+    keys = {"drillhole_summary": "hole_id", "domain_stats": "domain", "campaign_stats": "campaign"}
+    with duckdb.connect(str(built / GOLD_DUCKDB_NAME), read_only=True) as con:
+        for table, key in keys.items():
+            (count,) = con.execute(f"SELECT count(*) FROM {table}").fetchone() or (0,)
+            plan = con.execute(f"SELECT {key} FROM {table}").df()[key]
+            assert count > 1
+            assert plan.is_monotonic_increasing, table
+
+
 def test_build_is_idempotent(tmp_path: Path) -> None:
     silver, gold = make_layers(tmp_path)
     tables = ("drillhole_summary", "domain_stats", "campaign_stats")

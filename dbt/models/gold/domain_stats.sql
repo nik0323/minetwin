@@ -14,3 +14,4 @@ select
 from {{ ref('stg_intervals_merged') }}
 where sample_id is not null and domain is not null
 group by domain
+order by domain

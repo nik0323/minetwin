@@ -106,7 +106,7 @@ def _summary(tables: SilverTables) -> str:
         counts = rules.value_counts().sort_index()
         detail = ", ".join(f"{rule}: {n}" for rule, n in zip(counts.index, counts, strict=True))
         lines.append(
-            f"{row.table_name:<10} {row.rows_in:>6} filas → {row.rows_ok:>6} silver, "
+            f"{row.table_name:<10} {row.rows_in:>6} filas, {row.rows_ok:>6} en silver, "
             f"{row.rows_quarantined:>4} en cuarentena{f' ({detail})' if detail else ''}"
         )
     lines.append(f"gaps entre intervalos (Q7): {len(tables.interval_gaps)}")

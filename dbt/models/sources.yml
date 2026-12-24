@@ -10,7 +10,7 @@ sources:
         description: Collars validados (una fila por sondaje).
         meta:
           dagster:
-            asset_key: ["silver_collar"]
+            asset_key: ["silver_duckdb"]
 
   - name: gold_py
     description: Tablas gold calculadas en Python (Parquet en data/03_gold).

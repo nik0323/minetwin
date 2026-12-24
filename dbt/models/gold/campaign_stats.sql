@@ -35,3 +35,4 @@ select
     a.au_censored_pct
 from holes as h
 left join assay_stats as a on h.campaign is not distinct from a.campaign
+order by h.campaign nulls last

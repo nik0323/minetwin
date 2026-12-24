@@ -229,7 +229,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     for r in results:
-        print(f"{r.table_name:<20} {r.rows:>7} filas  {r.load_id}  → {r.path}")
+        print(f"{r.table_name:<20} {r.rows:>7} filas  {r.load_id}  {r.path}")
     return 0
 
 
