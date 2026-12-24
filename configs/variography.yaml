@@ -3,8 +3,8 @@
 # Diseño: docs/superpowers/specs/2026-12-20-variografia-design.md
 # Datos: compósitos estimables del largo principal (configs/composites.yaml).
 
-# Variable de ley (columna de composites_<L>m). Se modela tal cual (kriging, 4.2) y en normal
-# scores (SGS, Fase 5), con el nombre `<variable>_ns`.
+# Variable de ley (columna de composites_<L>m). El modelo se ajusta en normal scores
+# (`<variable>_ns`, SGS de la Fase 5) y de él se deduce el de la ley (kriging, 4.2; ADR-039).
 variable: au_ppb_cap
 
 # [SUPUESTO: con menos de 300 compósitos las clases de 10 m a 200 m quedan con pocos pares.]

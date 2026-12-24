@@ -42,6 +42,7 @@ from minetwin.geostats.variography import (
     find_pairs,
     fit_model,
     fit_nugget,
+    grade_model,
     normal_scores,
     select_major_azimuth,
     tied_fraction,
@@ -118,6 +119,7 @@ def model_domain(
     config: VariographyConfig,
     major_azimuth_deg: float | None = None,
     tied: float = 0.0,
+    scores_model: VariogramModel | None = None,
 ) -> DomainVariography:
     """Variografía completa de un dominio para una columna de valores.
 
@@ -130,6 +132,8 @@ def model_domain(
         config: `configs/variography.yaml`.
         major_azimuth_deg: azimut de la dirección mayor (°); `None` = elegirlo con estos datos.
         tied: fracción de leyes empatadas (se informa).
+        scores_model: modelo de los normal scores de la misma variable; si se da, el modelo se
+            deduce de él (`grade_model`) en vez de ajustarse, y su dirección mayor manda.
 
     Returns:
         Experimentales, mapa, modelo y puntajes por azimut.
@@ -143,6 +147,8 @@ def model_domain(
     template = Direction(
         "h", 0.0, 0.0, d.angle_tolerance_deg, d.bandwidth_horizontal_m, d.bandwidth_vertical_m
     )
+    if scores_model is not None:
+        major_azimuth_deg = scores_model.azimuth_deg
     if major_azimuth_deg is None:
         azimuths = [float(a) for a in np.arange(0.0, 180.0, d.azimuth_step_deg)]
         major_az, scores = select_major_azimuth(
@@ -187,22 +193,21 @@ def model_domain(
     frames["sondaje"] = downhole_variogram(
         holes, mids, values, config.downhole_lag_m, config.downhole_max_lag_m
     )
-    nugget = fit_nugget(frames["sondaje"], variance, config.min_pairs)
-    vectors = {
-        name: unit_vector(dir_.azimuth_deg, dir_.dip_deg) for name, dir_ in principal.items()
-    }
-    model = fit_model(
-        {name: frames[name] for name in principal},
-        vectors,
-        nugget,
-        variance,
-        major_az,
-        config.min_pairs,
-        config.lag_m,
-        config.max_lag_m,
-        sill_band=config.sill_band,
-        min_classes=config.min_direction_classes,
-    )
+    if scores_model is not None:
+        model = grade_model(values, scores_model, config.lag_m, config.max_lag_m)
+    else:
+        model = fit_model(
+            {name: frames[name] for name in principal},
+            {name: unit_vector(axis.azimuth_deg, axis.dip_deg) for name, axis in principal.items()},
+            fit_nugget(frames["sondaje"], variance, config.min_pairs),
+            variance,
+            major_az,
+            config.min_pairs,
+            config.lag_m,
+            config.max_lag_m,
+            sill_band=config.sill_band,
+            min_classes=config.min_direction_classes,
+        )
     experimental = pd.concat(
         [frame.assign(direction=name) for name, frame in frames.items()], ignore_index=True
     )
@@ -235,8 +240,8 @@ def build_variography(
         # Despiking aleatorio: el empate en el límite de detección no colapsa los puntajes.
         rng = np.random.default_rng(derive_seed(seed, "variography", str(domain)))
         scored = group.assign(_ns=normal_scores(grade_values, rng))
-        # La dirección mayor se elige en normal scores (robustos ante leyes extremas) y se usa
-        # también para la ley: un mismo dominio, una misma anisotropía.
+        # El modelo se ajusta en normal scores (robustos ante leyes extremas) y de él se deduce el
+        # de la ley: un mismo dominio, una misma dirección y unos mismos alcances (ADR-039).
         ns = model_domain(
             scored, str(domain), config.normal_score_variable, "_ns", config, tied=tied
         )
@@ -246,8 +251,8 @@ def build_variography(
             config.variable,
             config.variable,
             config,
-            ns.model.azimuth_deg,
-            tied,
+            tied=tied,
+            scores_model=ns.model,
         )
         out += [grade, ns]
     return out
@@ -352,7 +357,7 @@ def fit_error(result: DomainVariography, min_pairs: int = 0) -> float:
 
 
 POOR_FIT: Final = 0.3
-"""Error de ajuste (relativo a la varianza) sobre el que se pide revisar el modelo."""
+"""Error de ajuste (relativo a la varianza) sobre el que se avisa."""
 
 
 BOUND_TOLERANCE: Final = 1e-3
@@ -365,9 +370,10 @@ TIED_WARNING: Final = 0.2
 def review_notes(results: Sequence[DomainVariography], config: VariographyConfig) -> list[str]:
     """Avisos para revisar a mano cada modelo.
 
-    Avisa de direcciones con pocas clases útiles (alcance igualado al mayor), pepita en una cota,
-    estructuras con alcance en el mínimo (`lag_m`) o en el tope del ajuste, ajustes pobres y
-    leyes muy empatadas.
+    De la ley, cuyo modelo sale del de normal scores, solo avisa si su experimental se aparta. De
+    los normal scores avisa de direcciones con pocas clases útiles (alcance igualado al mayor),
+    pepita en una cota, estructuras con alcance en el mínimo (`lag_m`) o en el tope del ajuste,
+    ajustes pobres y leyes muy empatadas.
 
     Args:
         results: salida de `build_variography`.
@@ -382,6 +388,15 @@ def review_notes(results: Sequence[DomainVariography], config: VariographyConfig
         label = f"{r.domain} `{r.variable}`"
         m = r.model
         exp = r.experimental
+        error = fit_error(r, config.min_pairs)
+        if not r.variable.endswith("_ns"):
+            if error > POOR_FIT:
+                notes.append(
+                    f"- {label}: el experimental de la ley se aparta del modelo (error "
+                    f"{error:.2f}): lo dominan unas pocas leyes extremas. Por eso el modelo sale "
+                    "de los normal scores y no de esos puntos."
+                )
+            continue
         few = [
             name
             for name in ("menor", "vertical")
@@ -417,13 +432,9 @@ def review_notes(results: Sequence[DomainVariography], config: VariographyConfig
                 f"- {label}: una estructura con alcance mínimo ({_n(config.lag_m)} m): la escala "
                 "corta queda por debajo de la primera clase y la resuelve la pepita del sondaje."
             )
-        error = fit_error(r, config.min_pairs)
         if error > POOR_FIT:
-            notes.append(
-                f"- {label}: ajuste pobre (error {error:.2f}); la ley con tope es muy asimétrica, "
-                "conviene apoyarse en el modelo de normal scores."
-            )
-        if r.variable.endswith("_ns") and r.tied_fraction > TIED_WARNING:
+            notes.append(f"- {label}: ajuste pobre (error {error:.2f}); revisar a mano.")
+        if r.tied_fraction > TIED_WARNING:
             notes.append(
                 f"- {label}: {100 * r.tied_fraction:.0f} % de los compósitos comparte la ley más "
                 "baja (límite de detección); los empates se desarmaron al azar (despiking)."
@@ -482,14 +493,19 @@ def build_variography_report(
         f"la dirección vertical usa {d.bandwidth_horizontal_m:g} m en sus dos ejes) con "
         f"menor γ medio hasta {d.selection_max_lag_m:g} m; la menor es la perpendicular horizontal "
         "y la tercera, la vertical; la dirección se elige en normal scores y vale para las dos "
-        "variables. El modelo es pepita + dos esféricas con anisotropía geométrica y meseta "
+        "variables. El modelo se ajusta en normal scores: pepita + dos esféricas con anisotropía "
+        "geométrica y meseta "
         f"total entre {config.sill_band[0]:g} y {config.sill_band[1]:g} veces la varianza, "
         "ajustado por mínimos cuadrados ponderados (pesos de Cressie) en las tres direcciones a "
         f"la vez, sin clases de menos de {config.min_pairs} pares y con alcances de hasta "
         f"{RANGE_LIMIT_FACTOR:g} veces la distancia máxima. Los normal scores desarman al azar "
-        "los empates (despiking, con semilla). Se modela la ley con tope "
-        f"(`{config.variable}`, para el kriging) y sus normal scores "
-        f"(`{config.normal_score_variable}`, para la SGS). {skipped}",
+        "los empates (despiking, con semilla). El modelo de la ley con tope "
+        f"(`{config.variable}`, para el kriging) no se ajusta a su experimental, que depende de "
+        "unas pocas leyes extremas: se deduce del de sus normal scores "
+        f"(`{config.normal_score_variable}`, para la SGS) con el modelo bigaussiano, por "
+        "polinomios de Hermite (ADR-039). Conserva la dirección y los alcances, su "
+        f"meseta es la varianza de los datos y su pepita sube, porque la ley pierde "
+        f"continuidad antes que sus rangos. {skipped}",
         "## Modelos\n\n"
         "Estructuras: meseta × esf(alcance mayor / menor / vertical). La pepita va también como "
         "porcentaje de la meseta. El ajuste es el error cuadrático medio ponderado, relativo a la "
@@ -497,7 +513,7 @@ def build_variography_report(
         "| Dominio | Variable | n | Azimut mayor | Pepita | Estructuras | Meseta / var. | "
         "Ajuste |\n|---|---|---:|---:|---:|---|---:|---:|\n" + "\n".join(rows),
         "## Revisión\n\n"
-        "El ajuste es automático: la página **Variografía** de la web muestra cada variograma "
+        "El modelo es automático: la página **Variografía** de la web muestra cada variograma "
         "experimental con su modelo encima y el mapa horizontal para revisarlo. Avisos:\n\n"
         + "\n".join(review_notes(results, config)),
     ]
