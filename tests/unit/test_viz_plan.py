@@ -17,6 +17,7 @@ from minetwin.viz.plan import (
     PHASE_RAMP,
     case_figure,
     load_plan,
+    money_figure,
     nested_figure,
     npv_figure,
     phase_colors,
@@ -61,6 +62,20 @@ def test_years_figure_stacks_all_the_rock() -> None:
     design = years[(years["scenario"] == "sgs") & (years["recovered_ounces"] > 0)]
     np.testing.assert_allclose(fig.data[3].y, design["recovered_ounces"] / 1e3)
     assert fig.data[4].marker.color[0] == LOSS_COLOR
+
+
+def test_money_figure_ends_in_the_cash_of_the_plan() -> None:
+    out = result()
+    row = out.summary.set_index("scenario").loc["sgs"].to_dict()
+    bars = money_figure(row).data[0]
+    cash = out.plan.loc[out.plan["scenario"] == "sgs", "cash_usd"].sum() / 1e6
+    assert bars.y[-1] == "Queda"
+    assert bars.x[-1] == pytest.approx(cash)
+    # Cada descuento termina donde parte el siguiente; el último termina en lo que queda.
+    ends = np.asarray(bars.base[1:-1]) + np.asarray(bars.x[1:-1])
+    np.testing.assert_allclose(ends, [bars.x[0], *bars.base[1:-2]])
+    assert bars.base[-2] == pytest.approx(cash)
+    assert bars.marker.color[-1] == (LOSS_COLOR if cash < 0 else GAIN_COLOR)
 
 
 def test_case_figure_compares_both_plans_in_millions() -> None:

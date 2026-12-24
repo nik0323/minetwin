@@ -283,6 +283,10 @@ async def test_the_current_case_repeats_the_pipeline_plan(client: httpx.AsyncCli
     assert done["status"] == "done", done
     plan = await _get(client, "/economics/npv-distribution")
     assert done["result"]["npv_usd"] == pytest.approx(plan["npv_usd"], rel=1e-9)
+    assert done["result"]["npv_pretax_usd"] == pytest.approx(plan["npv_pretax_usd"], rel=1e-9)
+    assert done["result"]["taxes_usd"] == pytest.approx(
+        sum(year["taxes_usd"] for year in done["result"]["years"])
+    )
     assert done["result"]["ore_t"] == pytest.approx(plan["ore_t"], rel=1e-9)
     assert done["result"]["years"][-1]["cumulative_npv_usd"] == pytest.approx(plan["npv_usd"])
     # El mismo caso no se calcula dos veces.

@@ -1,11 +1,11 @@
-"""Rajos anidados, plan minero y distribución del VAN: tablas y reporte (tarea 6.3, ADR-030).
+"""Rajos anidados, plan minero y distribución del VAN: tablas y reporte (tareas 6.3 y 6.5).
 
 Usa las mismas entradas y la misma grilla que el rajo de la 6.2 (`minetwin.economics.pit_io`) y los
 mismos cuatro escenarios. Para cada uno:
 
 1. optimiza un rajo por factor de ingreso;
 2. prueba todas las combinaciones de rajo final, fases, desfase y margen mínimo, y se queda con
-   la de mayor VAN;
+   la de mayor VAN después de impuestos (ADR-030 y 038);
 3. evalúa ese plan, sin cambiarlo, con cada realización de la SGS y cada trayectoria de precio.
 
 Salidas: gold `nested_pits`, `mine_plan`, `plan_summary`, `npv_distribution`, `plan_sensitivity`,
@@ -15,10 +15,10 @@ Salidas: gold `nested_pits`, `mine_plan`, `plan_summary`, `npv_distribution`, `p
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 import pandas as pd
@@ -70,10 +70,12 @@ from minetwin.economics.plan import (
     base_case,
     best_plans,
     evaluate_plan,
+    plan_terms,
     solve_case,
 )
 from minetwin.economics.prices_io import PRICES_TABLE
 from minetwin.economics.schedule import per_year
+from minetwin.economics.taxes import crossed_npv
 from minetwin.geomet.geomet_io import DISCLAIMER
 from minetwin.geomet.recovery import gold_recovery
 from minetwin.io.parquet import write_parquet_atomic
@@ -238,14 +240,13 @@ def _nested_rows(
     """Filas de `nested_pits`: un rajo por factor de ingreso, con dos secuencias de referencia."""
     rows: list[dict[str, object]] = []
     benches = table.rock_t.shape[1]
+    terms = plan_terms(economics, config)
     ore = np.cumsum(table.ore_t[:, :, 0].sum(axis=1))
     for final, plan in plans.items():
         distinct = tuple(k for k in plans if k <= final)
         cases = {
-            "phased": evaluate_plan(
-                table, distinct, benches, False, 0, config.schedule, config.finance
-            ),
-            "level": evaluate_plan(table, (final,), 0, False, 0, config.schedule, config.finance),
+            "phased": evaluate_plan(table, distinct, benches, False, 0, terms),
+            "level": evaluate_plan(table, (final,), 0, False, 0, terms),
         }
         total = float(table.rock_t[: final + 1].sum())
         factor = config.nested.revenue_factors[final]
@@ -355,6 +356,12 @@ def _plan_rows(
                     f"recovered_ounces_p{p}": float(row[year]) if operating else 0.0
                     for p, row in zip((10, 50, 90), percentiles, strict=True)
                 },
+                "sales_usd": float(plan.sales_usd[k]),
+                "costs_usd": float(plan.costs_usd[k]),
+                "capex_usd": float(plan.capex_usd[k]),
+                "private_royalty_usd": float(plan.private_royalty_usd[k]),
+                "mining_royalty_usd": float(plan.mining_royalty_usd[k]),
+                "income_tax_usd": float(plan.income_tax_usd[k]),
                 "cash_usd": float(cash),
                 "cumulative_npv_usd": float(total[k]),
             }
@@ -373,21 +380,34 @@ def _risk(
     years, wait = len(plan.cash_usd), plan.wait
     ounces = np.zeros((years, yearly.ounces.shape[1]))
     ounces[wait:-1] = yearly.ounces
-    revenue = economics.revenue
-    net_share = revenue.payable * (1 - revenue.royalty)
-    # Lo que no es venta de oro: el flujo del plan sin los ingresos de sus leyes de diseño.
-    costs = -plan.cash_usd.copy()
-    costs[wait:-1] += (
-        yearly.design_ounces * net_share * (revenue.price_usd_oz - revenue.refining_usd_oz)
-    )
+    revenue, terms = economics.revenue, plan_terms(economics, config)
+    payable = revenue.payable * ounces
+    base = np.full((years, 1), revenue.price_usd_oz - revenue.refining_usd_oz)
+    paths = prices[:years] - revenue.refining_usd_oz
+    # Tratamiento, flete y penalidades: lo que falta para llegar a las ventas del plan.
+    charges = -plan.sales_usd
+    charges[wait:-1] += revenue.payable * yearly.design_ounces * base[0, 0]
+    normal, fast = plan.depreciation_usd(terms)
+    factors = discount_factors(config.finance.discount_rate, years)
+
+    def value(oz: FloatArray, net_prices: FloatArray) -> FloatArray:
+        return crossed_npv(
+            oz,
+            net_prices,
+            charges,
+            plan.costs_usd,
+            plan.capex_usd,
+            terms.private_royalty,
+            normal,
+            fast,
+            factors,
+            terms.rules,
+        )
+
     return npv_risk(
-        ounces,
-        prices[:years],
-        revenue.price_usd_oz,
-        revenue.refining_usd_oz,
-        net_share,
-        costs,
-        discount_factors(config.finance.discount_rate, years),
+        value(payable, paths),
+        value(payable, base)[:, 0],
+        value(payable.mean(axis=1, keepdims=True), paths)[0],
     )
 
 
@@ -426,8 +446,15 @@ def _summary_row(
         "plant_start_year": plan.wait + plan.plant_start + 1,
         "capex_usd": sum(initial_capex(schedule.plant_mt_y, schedule.mining_mt_y, finance)),
         "npv_usd": plan.npv_usd,
+        "npv_pretax_usd": plan.npv_pretax_usd,
         "irr": irr(plan.cash_usd),
+        "irr_pretax": irr(plan.pretax_usd),
         "payback_years": payback_years(plan.cash_usd, plan.wait + plan.plant_start),
+        "sales_usd": float(plan.sales_usd.sum()),
+        "costs_usd": float(plan.costs_usd.sum()),
+        "private_royalty_usd": float(plan.private_royalty_usd.sum()),
+        "mining_royalty_usd": float(plan.mining_royalty_usd.sum()),
+        "income_tax_usd": float(plan.income_tax_usd.sum()),
         "last_price_usd_oz": last_price_usd_oz,
         "npv_mean_usd": float(risk.total.mean()),
         "negative_share": float((risk.total < 0).mean()),
@@ -600,7 +627,7 @@ def build_plans(
         shell = nested_shells(inputs, grid, economics, geomet, source, saleable, factors)
         margin = plant_margins(inputs, inputs.grades[source], economics, geomet)
         table = unit_table(inputs, grid, shell, len(factors), margin, saleable, thresholds)
-        plans = best_plans(table, config.schedule, config.finance)
+        plans = best_plans(table, plan_terms(economics, config))
         if not plans:
             continue
         best = max(plans.values(), key=lambda plan: plan.npv_usd)
@@ -688,6 +715,16 @@ def result_frames(result: PlanResult) -> tuple[pd.DataFrame, ...]:
     )
 
 
+LEVIES: Final = ("private_royalty_usd", "mining_royalty_usd", "income_tax_usd")
+"""Lo que se llevan el dueño de la regalía y el Estado."""
+
+
+def _left(row: Mapping[Any, Any]) -> float:
+    """Flujo total del plan, sin descontar (USD)."""
+    spent = ("costs_usd", "capex_usd", *LEVIES)
+    return float(row["sales_usd"]) - sum(float(row[column]) for column in spent)
+
+
 def plan_label(parameter: str, value: float) -> str:
     """Rótulo de un valor de la sensibilidad, p. ej. `Descuento 8 %`.
 
@@ -733,14 +770,16 @@ def build_plan_report(
         p10, p50, p90 = (f(name, f"npv_{kind}_p{p}_usd", 1e6) for p in (10, 50, 90))
         return f"{p50} ({p10} a {p90})"
 
-    title = "# Rajos anidados, plan minero y VAN (tarea 6.3)"
+    title = "# Rajos anidados, plan minero y VAN (tareas 6.3 y 6.5)"
     if not rows:
         return f"{title}\n\n> **{DISCLAIMER}.**\n\nNingún rajo paga su desmonte.\n"
     main_row = SENSITIVITY_SCENARIO if SENSITIVITY_SCENARIO in rows else next(iter(rows))
     base = result.nested[result.nested["scenario"] == main_row]
+    fixed, tax, costs = config.fixed_costs, config.tax, economics.costs
+    idle = fixed.processing_share * costs.processing_usd_t + fixed.ga_share * costs.ga_usd_t
     sections = [
         title,
-        f"> **{DISCLAIMER}.** VAN antes de impuestos y en moneda constante. Ritmo, inversión, "
+        f"> **{DISCLAIMER}.** VAN después de impuestos y en moneda constante. Ritmo, inversión, "
         "costos, precio y talud son supuestos, y todo el recurso es Inferido: esto no sustenta una "
         "decisión de inversión.",
         "## Método\n\n"
@@ -756,6 +795,14 @@ def build_plan_report(
         f"el cierre. La mina parte antes que la planta, que toma {finance.build_years} años de "
         "construcción y se pone en marcha cuando da el mayor VAN; el mineral que sale antes se "
         f"pierde. Descuento de {100 * finance.discount_rate:g} %.\n\n"
+        f"**Costos fijos.** Los costos por tonelada valen con la planta llena. Por cada tonelada "
+        f"que falta para llenarla se pagan igual {idle:g} USD: el "
+        f"{100 * fixed.processing_share:g} % del costo de planta y el {100 * fixed.ga_share:g} % "
+        "de los gastos generales.\n\n"
+        "**Impuestos de Chile.** Royalty minero de quienes no venden cobre (ley 21.591, según "
+        f"ventas y margen) e impuesto de primera categoría de {100 * tax.income_rate:g} %, con "
+        f"depreciación acelerada en {tax.accelerated_years} años y pérdidas que se arrastran sin "
+        "plazo. El plan se elige por su VAN después de impuestos (ADR-038).\n\n"
         f"**Riesgo.** Cada plan, sin cambiarlo, con cada realización de ley y "
         f"{fmt(config.price_risk.paths)} trayectorias de precio. El precio es un paseo aleatorio "
         f"con media de {fmt(economics.revenue.price_usd_oz)} USD/oz y volatilidad de "
@@ -775,6 +822,7 @@ def build_plan_report(
                 "Estéril/mineral",
                 "koz recuperables",
                 "Años",
+                "VAN antes de impuestos (MUSD)",
                 "VAN (MUSD)",
                 "TIR (%)",
                 "Recuperación (años)",
@@ -789,6 +837,7 @@ def build_plan_report(
                     f(name, "strip_ratio", 1, 1),
                     f(name, "recovered_ounces", 1e3),
                     f(name, "operating_years", 1, 1),
+                    f(name, "npv_pretax_usd", 1e6),
                     f(name, "npv_usd", 1e6),
                     f(name, "irr", 0.01, 1),
                     f(name, "payback_years", 1, 1),
@@ -798,6 +847,32 @@ def build_plan_report(
         )
         + "\n\nCon las leyes de diseño de cada escenario y el precio base. Un VAN negativo "
         "rinde menos que la tasa de descuento: no se haría.",
+        "## Adónde va el dinero\n\n"
+        + markdown_table(
+            [
+                "Escenario",
+                "Ventas netas",
+                "Costos",
+                "Inversión inicial",
+                "Regalía privada",
+                "Royalty minero",
+                "Impuesto a la renta",
+                "Queda",
+            ],
+            [
+                [
+                    SCENARIO_LABELS[name],
+                    *(
+                        f(name, column, 1e6)
+                        for column in ("sales_usd", "costs_usd", "capex_usd", *LEVIES)
+                    ),
+                    fmt(_left(rows[name]) / 1e6),
+                ]
+                for name in rows
+            ],
+        )
+        + "\n\nMUSD sumados en toda la vida de la mina, sin descontar. Las ventas ya descuentan "
+        "refinación, tratamiento, flete y penalidades.",
         "## Riesgo del VAN\n\n"
         + markdown_table(
             [
@@ -869,10 +944,12 @@ def build_plan_report(
         )
         + "\n\nUn parámetro a la vez, eligiendo de nuevo el plan entre los mismos rajos anidados.",
         "## Qué no incluye\n\n"
-        "- Impuestos, financiamiento, capital de trabajo y valor de rescate.\n"
+        "- Financiamiento, capital de trabajo, valor de rescate, IVA y los impuestos de los dueños "
+        "al retirar utilidades.\n"
+        "- Impuestos al dibujar los rajos: se optimizan sin ellos y con todos los costos por "
+        "tonelada.\n"
         "- Acopios: el mineral bajo el margen mínimo se pierde, y la planta para cuando le "
         "falta.\n"
-        "- Costos fijos por año: con la planta a media carga el costo real por tonelada subiría.\n"
         "- Rampas, ancho mínimo de fase, dilución y pérdidas de minado.\n"
         "- Riesgo de terreno, densidad, recuperación, As, costos e inversión en la distribución.",
     ]

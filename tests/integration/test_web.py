@@ -290,7 +290,7 @@ def test_overview_figures_match_the_tables(project: Path) -> None:
         resources[column] = np.where(chosen, value, 9e6)
     resources.to_parquet(path)
     npv, negative, ounces, price = _figures(_overview())
-    assert npv == "222 MUSD de VAN, P50 (P10–P90: -111 a 3 333)"
+    assert npv == "222 MUSD de VAN después de impuestos, P50 (P10–P90: -111 a 3 333)"
     assert negative.startswith("29 % ")
     assert ounces == "5.2 Moz de oro en el recurso clasificado, P50 (P10–P90: 4.1 a 6.3)"
     assert price == "3 000 USD/oz en 11-2026; el proyecto usa 2 750"
@@ -893,9 +893,10 @@ def test_plan_page_renders_and_switches(project: Path) -> None:
     app.switch_page("views/plan.py").run()
     assert not app.exception
     assert app.title[0].value == "Plan y VAN"
-    assert len(app.get("plotly_chart")) == 5
+    assert len(app.get("plotly_chart")) == 6
     assert DISCLAIMER in app.warning[0].value
-    assert "antes de impuestos" in app.warning[0].value
+    assert "Adónde va el dinero" in [s.value for s in app.subheader]
+    assert "después de impuestos" in app.warning[0].value
     assert DISCLAIMER in _main_html(app)
     app.segmented_control(key="grade").set_value("Kriging").run()
     assert not app.exception
@@ -1129,10 +1130,18 @@ def test_plan_page_solves_a_case(project: Path, monkeypatch: pytest.MonkeyPatch)
     sent: list[object] = []
     plan = pd.read_parquet(project / "data" / "03_gold" / "plan_summary.parquet")
     npv = float(plan.set_index("scenario")["npv_usd"]["sgs"])
-    year = {"year": 1, "rock_t": 1.0, "ore_t": 1.0, "cash_usd": 1.0, "cumulative_npv_usd": 1.0}
+    year = {
+        "year": 1,
+        "rock_t": 1.0,
+        "ore_t": 1.0,
+        "taxes_usd": 0.0,
+        "cash_usd": 1.0,
+        "cumulative_npv_usd": 1.0,
+    }
     result: dict[str, object] = {
         "feasible": True,
         "npv_usd": npv + 250e6,
+        "taxes_usd": 120e6,
         "irr": None,
         "operating_years": 9.0,
         "largest_pit": True,
@@ -1149,6 +1158,7 @@ def test_plan_page_solves_a_case(project: Path, monkeypatch: pytest.MonkeyPatch)
     # Solo viaja lo que cambió, en las unidades de la API.
     assert sent == [{"price_usd_oz": 3500.0, "discount_rate": 0.08}]
     assert "+250 respecto del plan vigente" in _main_html(app)
+    assert "paga 120 MUSD en impuestos" in _main_html(app)
     assert "puede quedar corto" in _main_html(app)
     assert len(app.get("plotly_chart")) == charts + 1
 
@@ -1175,10 +1185,18 @@ def test_a_case_is_not_compared_with_an_old_plan(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """La página sigue abierta mientras entra una carga nueva."""
-    year = {"year": 1, "rock_t": 1.0, "ore_t": 1.0, "cash_usd": 1.0, "cumulative_npv_usd": 1.0}
+    year = {
+        "year": 1,
+        "rock_t": 1.0,
+        "ore_t": 1.0,
+        "taxes_usd": 0.0,
+        "cash_usd": 1.0,
+        "cumulative_npv_usd": 1.0,
+    }
     result: dict[str, object] = {
         "feasible": True,
         "npv_usd": 9e8,
+        "taxes_usd": 1e8,
         "irr": 0.1,
         "operating_years": 9.0,
         "largest_pit": False,

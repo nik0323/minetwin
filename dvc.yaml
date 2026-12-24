@@ -746,6 +746,7 @@ stages:
     - src/minetwin/economics/prices.py
     - src/minetwin/economics/prices_io.py
     - src/minetwin/economics/schedule.py
+    - src/minetwin/economics/taxes.py
     - src/minetwin/economics/terrain.py
     - src/minetwin/geomet/geomet_io.py
     - src/minetwin/geomet/recovery.py

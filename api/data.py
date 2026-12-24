@@ -180,7 +180,7 @@ def data_router(engine: Engine, runner: CaseRunner, config: ApiConfig) -> APIRou
 
     @router.get("/economics/npv-distribution", tags=["economía"], responses=_responses(404))
     def npv_distribution(scenario: Scenario = "sgs") -> NpvDistribution:
-        """Plan de un escenario y distribución de su VAN por ley y precio, antes de impuestos.
+        """Plan de un escenario y distribución de su VAN por ley y precio, después de impuestos.
 
         `ok` y `sgs`: leyes de diseño; `_as`: sin vender el mineral con As alto.
         """

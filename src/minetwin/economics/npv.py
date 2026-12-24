@@ -1,7 +1,7 @@
 """VAN, TIR y riesgo de ley y precio (tarea 6.3, PLAN §6 M8).
 
 El año 1 es el primero con gastos y los flujos caen al cierre de cada año. Todo en moneda
-constante y antes de impuestos.
+constante. Los impuestos están en `minetwin.economics.taxes`.
 """
 
 from dataclasses import dataclass
@@ -150,39 +150,23 @@ class NpvRisk:
     price_share: float
 
 
-def npv_risk(
-    ounces: FloatArray,
-    prices: FloatArray,
-    base_usd_oz: float,
-    refining_usd_oz: float,
-    net_share: float,
-    costs_usd: FloatArray,
-    factors: FloatArray,
-) -> NpvRisk:
-    """Cruza realizaciones de ley y trayectorias de precio con el plan fijo.
+def npv_risk(total: FloatArray, grade: FloatArray, price: FloatArray) -> NpvRisk:
+    """Reparte la varianza del VAN entre la ley y el precio.
 
     Args:
-        ounces: onzas recuperadas `(años, realizaciones)`.
-        prices: precio `(años, trayectorias)` (USD/oz).
-        base_usd_oz: precio base (USD/oz).
-        refining_usd_oz: cargo de refinación (USD/oz pagable).
-        net_share: fracción de cada onza recuperada que se cobra (pagable × (1 − royalty)).
-        costs_usd: todo lo que no depende de ley ni precio, por año (USD).
-        factors: factores de descuento por año.
+        total: VAN `(realizaciones, trayectorias)` (USD).
+        grade: VAN de cada realización con el precio base (USD).
+        price: VAN de cada trayectoria con la ley media (USD).
 
     Returns:
-        VAN por combinación y reparto de la varianza.
+        VAN por combinación y reparto de la varianza; las fracciones son NaN si no varía.
     """
-    weighted = (ounces * factors[:, None] * net_share).T
-    fixed = float(costs_usd @ factors)
-    net = prices - refining_usd_oz
-    total = weighted @ net - fixed
     spread = float(total.var())
     by_grade, by_price = total.mean(axis=1), total.mean(axis=0)
     return NpvRisk(
         total,
-        weighted.sum(axis=1) * (base_usd_oz - refining_usd_oz) - fixed,
-        weighted.mean(axis=0) @ net - fixed,
+        grade,
+        price,
         float(by_grade.var()) / spread if spread > 0 else float("nan"),
         float(by_price.var()) / spread if spread > 0 else float("nan"),
     )

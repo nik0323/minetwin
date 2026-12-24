@@ -71,21 +71,15 @@ def test_price_paths_keep_the_mean_and_spread_with_time() -> None:
     assert price_paths(2750.0, 0.165, 3, 5, 7).shape == (3, 5)
 
 
-def test_risk_crosses_grades_and_prices() -> None:
-    ounces = np.array([[0.0, 0.0], [10.0, 30.0]])
-    prices = np.array([[100.0, 100.0], [80.0, 120.0]])
-    risk = npv_risk(ounces, prices, 100.0, 10.0, 0.9, np.array([50.0, 100.0]), np.array([1.0, 0.5]))
-
-    def npv(oz: float, price: float) -> float:
-        return 0.5 * (oz * 0.9 * (price - 10) - 100) - 50
-
-    np.testing.assert_allclose(risk.total, [[npv(o, p) for p in (80, 120)] for o in (10, 30)])
-    np.testing.assert_allclose(risk.grade, [npv(10, 100), npv(30, 100)])
-    np.testing.assert_allclose(risk.price, [npv(20, 80), npv(20, 120)])
-    assert 0 < risk.price_share < risk.grade_share < risk.grade_share + risk.price_share < 1
+def test_risk_splits_the_variance() -> None:
+    total = np.array([[1.0, 2.0], [5.0, 6.0]])  # la ley mueve 4 y el precio 1
+    risk = npv_risk(total, np.array([1.5, 5.5]), np.array([3.0, 4.0]))
+    assert risk.grade_share == pytest.approx(4 / 4.25)
+    assert risk.price_share == pytest.approx(0.25 / 4.25)
+    np.testing.assert_array_equal(risk.total, total)
 
 
 def test_risk_without_spread_has_no_shares() -> None:
-    risk = npv_risk(np.ones((1, 2)), np.full((1, 2), 50.0), 50.0, 0.0, 1.0, np.zeros(1), np.ones(1))
+    risk = npv_risk(np.ones((2, 1)), np.ones(2), np.ones(1))
     assert np.isnan(risk.grade_share)
     assert np.isnan(risk.price_share)

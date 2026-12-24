@@ -1,11 +1,12 @@
-"""Figuras del plan minero (tarea 6.3): distribución del VAN, años, fases y rajos anidados.
+"""Figuras del plan minero (6.3 y 6.5): distribución del VAN, años, dinero, fases y rajos anidados.
 
 El signo del VAN es una polaridad: azul sobre cero y rojo bajo cero, siempre con su rótulo. Las
 fases son un orden: una rampa azul, más clara = más temprano. Nunca hay dos escalas en un panel.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 import pandas as pd
@@ -157,7 +158,7 @@ def npv_figure(
     fig.update_yaxes(ticksuffix=" %", rangemode="tozero", automargin=True, row=1, col=1)
     fig.update_yaxes(showgrid=False, automargin=True, row=2, col=1)
     fig.update_xaxes(zeroline=True, zerolinewidth=2, tickformat=",.0f")
-    fig.update_xaxes(title_text="VAN antes de impuestos (MUSD)", row=2, col=1)
+    fig.update_xaxes(title_text="VAN después de impuestos (MUSD)", row=2, col=1)
     return fig
 
 
@@ -267,6 +268,74 @@ def years_figure(years: pd.DataFrame, scenario: str, height: int = 620) -> go.Fi
     fig.update_xaxes(showgrid=False, dtick=2, tick0=1)
     fig.update_xaxes(title_text="Año desde el primer gasto", row=3, col=1)
     fig.update_yaxes(automargin=True, nticks=5)
+    return fig
+
+
+MONEY: Final = {
+    "sales_usd": "Ventas netas",
+    "costs_usd": "Costos de operación",
+    "capex_usd": "Inversión inicial",
+    "private_royalty_usd": "Regalía privada",
+    "mining_royalty_usd": "Royalty minero",
+    "income_tax_usd": "Impuesto a la renta",
+}
+
+
+def money_figure(row: Mapping[Any, Any], height: int = 340) -> go.Figure:
+    """De las ventas a lo que queda, en toda la vida de la mina y sin descontar.
+
+    Args:
+        row: fila de `plan_summary`.
+        height: alto (px).
+
+    Returns:
+        Cascada horizontal (MUSD).
+    """
+    parts = [float(row[column]) / 1e6 for column in MONEY]
+    sales, *spent = parts
+    left = sales - sum(spent)
+    labels = [*MONEY.values(), "Queda"]
+    ends = sales - np.concatenate([[0.0], np.cumsum(spent)])
+    # Cada descuento va desde donde terminó el anterior hacia la izquierda.
+    bases = [0.0, *ends[1:], 0.0]
+    widths = [sales, *spent, left]
+    colors = [
+        ORE_COLOR,
+        *[WASTE_COLOR] * len(spent),
+        LOSS_COLOR if left < 0 else GAIN_COLOR,
+    ]
+    texts = [_money(sales), *(f"−{_money(v)}" for v in spent), _money(left)]
+    fig = go.Figure(
+        go.Bar(
+            x=widths,
+            base=bases,
+            y=labels,
+            orientation="h",
+            marker={"color": colors, "line": {"width": 0}},
+            text=texts,
+            textposition="outside",
+            textfont={"color": LOGSHEET},
+            cliponaxis=False,
+            hovertemplate="%{y}: %{text} MUSD<extra></extra>",
+        )
+    )
+    low = min(0.0, left, float(ends.min()))
+    fig.update_layout(
+        template=plotly_template(),
+        height=height,
+        separators=". ",
+        bargap=0.3,
+        margin={"l": 8, "r": 24, "t": 8, "b": 48},
+        showlegend=False,
+    )
+    fig.update_xaxes(
+        title_text="MUSD, sin descontar",
+        range=[low * 1.25, sales * 1.18],
+        tickformat=",.0f",
+        zeroline=True,
+        zerolinewidth=2,
+    )
+    fig.update_yaxes(autorange="reversed", showgrid=False, automargin=True)
     return fig
 
 

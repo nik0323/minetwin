@@ -233,7 +233,7 @@ class NpvBin(BaseModel):
 
 
 class NpvDistribution(BaseModel):
-    """Plan de un escenario y distribución de su VAN, antes de impuestos."""
+    """Plan de un escenario y distribución de su VAN, después de impuestos."""
 
     disclaimer: str
     scenario: Scenario
@@ -242,6 +242,7 @@ class NpvDistribution(BaseModel):
     npv_p50_usd: float
     npv_p90_usd: float
     negative_share: float = Field(description="Fracción de los casos con VAN negativo.")
+    npv_pretax_usd: float = Field(description="Sin royalty minero ni impuesto a la renta.")
     irr: float | None
     ore_t: float
     total_t: float
@@ -294,7 +295,8 @@ class CaseYear(BaseModel):
     year: int = Field(description="1 = primer gasto.")
     rock_t: float
     ore_t: float
-    cash_usd: float
+    taxes_usd: float = Field(description="Royalty minero e impuesto a la renta.")
+    cash_usd: float = Field(description="Flujo después de impuestos.")
     cumulative_npv_usd: float
 
 
@@ -302,7 +304,13 @@ class CaseResult(BaseModel):
     """Plan de mayor VAN con los supuestos pedidos."""
 
     feasible: bool = Field(description="Falso si no hay mineral que pague la planta.")
-    npv_usd: float | None = None
+    npv_usd: float | None = Field(None, description="VAN después de impuestos.")
+    npv_pretax_usd: float | None = Field(
+        None, description="VAN del mismo plan sin royalty minero ni impuesto a la renta."
+    )
+    taxes_usd: float | None = Field(
+        None, description="Royalty minero e impuesto a la renta de toda la vida, sin descontar."
+    )
     irr: float | None = None
     payback_years: float | None = None
     operating_years: float | None = None

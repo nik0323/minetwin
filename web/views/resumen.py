@@ -84,7 +84,7 @@ if plan is not None and row is None:
     alerts.append(Alert("No hay un plan que valorar", plan_note))
 if row is not None:
     p10, p50, p90 = (_number(float(row[f"npv_total_p{p}_usd"]) / 1e6) for p in (10, 50, 90))
-    figures[0] = (p50, "MUSD", f"de VAN, P50 (P10–P90: {p10} a {p90})")
+    figures[0] = (p50, "MUSD", f"de VAN después de impuestos, P50 (P10–P90: {p10} a {p90})")
     figures[1] = (
         _number(100 * float(row["negative_share"])),
         "%",
