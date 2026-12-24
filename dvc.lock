@@ -777,7 +777,7 @@ stages:
         - 1.0
         sources:
         - name: usgs_sediment_hosted_au
-          url:
+          url: 
             https://pubs.usgs.gov/of/2014/1074/downloads/ofr2014-1074_appendixes.zip
           filename: ofr2014-1074_appendixes.zip
           citation: 'Berger, V.I., Mosier, D.L., Bliss, J.D., y Moring, B.C., 2014,
@@ -906,8 +906,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -975,18 +975,18 @@ stages:
           gold:
             name: cochilco_gold
             page: https://www.cochilco.cl/web/historico-precio-de-los-metales/
-            link_pattern:
+            link_pattern: 
               https://www\.cochilco\.cl/web/download/[^"]*/precios-del-oro-mensual[^"/]*\.xlsx
             filename: cochilco-oro-mensual.xlsx
-            citation: Cochilco, Histórico Precio de los Metales, precio del oro
+            citation: Cochilco, Histórico Precio de los Metales, precio del oro 
               mensual
           silver:
             name: cochilco_silver
             page: https://www.cochilco.cl/web/historico-precio-de-los-metales/
-            link_pattern:
+            link_pattern: 
               https://www\.cochilco\.cl/web/download/[^"]*/precios-de-la-plata-mensual[^"/]*\.xlsx
             filename: cochilco-plata-mensual.xlsx
-            citation: Cochilco, Histórico Precio de los Metales, precio de la
+            citation: Cochilco, Histórico Precio de los Metales, precio de la 
               plata mensual
         crosscheck_tolerance: 0.02
         crosscheck_window_years: 20
@@ -994,10 +994,10 @@ stages:
         primary:
           name: worldbank_pink_sheet
           page: https://www.worldbank.org/en/research/commodity-markets
-          link_pattern:
+          link_pattern: 
             https://thedocs\.worldbank\.org/[^"]*/CMO-Historical-Data-Monthly\.xlsx
           filename: CMO-Historical-Data-Monthly.xlsx
-          citation: World Bank, Commodity Price Data (The Pink Sheet), precios
+          citation: World Bank, Commodity Price Data (The Pink Sheet), precios 
             mensuales nominales
         schedule:
           cron: 0 12 5 * *
@@ -1953,8 +1953,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -1991,10 +1991,15 @@ stages:
           n_offsets: 5
           anisotropy_z: 0.5
       configs/kriging.yaml:
+        batch_blocks: 20000
         block_size_m:
         - 10.0
         - 10.0
         - 5.0
+        discretization:
+        - 3
+        - 3
+        - 2
         search:
           max_radius_m: 200.0
           min_samples: 4
@@ -2016,6 +2021,15 @@ stages:
         - 1
         realizations: 100
         upper_tail_factor: 1.2
+        validation:
+          realizations: 10
+          sample_nodes: 20000
+          max_abs_mean: 0.1
+          variance_band:
+          - 0.8
+          - 1.2
+          max_variogram_error: 0.15
+          max_mean_deviation: 0.1
       configs/variography.yaml:
         variable: au_ppb_cap
     outs:
@@ -2085,8 +2099,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -2254,8 +2268,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -2414,8 +2428,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -2663,8 +2677,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -2904,8 +2918,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -3208,8 +3222,8 @@ stages:
       size: 16788
     - path: src/minetwin/geostats/sgs.py
       hash: md5
-      md5: 30bcac2cfb14e7bd9aa031e39dd0b502
-      size: 16856
+      md5: 11db77153d532bc648290687a0b352f0
+      size: 17218
     - path: src/minetwin/geostats/sgs_io.py
       hash: md5
       md5: f7c25237fa9d755ee88b2c43b5486375
@@ -3332,6 +3346,11 @@ stages:
           column_fraction: 0.8
           threads: 2
           workers: 5
+        registry:
+          experiment: ley-au-geoquimica
+          model: minetwin-ley-au
+          alias: champion
+          refresh_s: 30.0
       configs/project.yaml:
         seed: 20261213
     outs:
