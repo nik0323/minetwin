@@ -758,6 +758,9 @@
     base anterior; las tablas de dbt cambiaban de orden en cada corrida; `make bronze` y `make silver`
     fallaban en Windows al guardar su salida en un archivo; sin `WEB_PORT` en `.env`, la web salía en un
     puerto al azar.
+  - **La revisión independiente corrigió:** la SGS podía repetirse con el kriging compilado viejo (caché de
+    numba); faltaban avisos sobre lo que borran `repro` y `checkout` y sobre `commit` sin etapa; los
+    tests no veían claves olvidadas en ramas que los datos sintéticos no recorren.
   - **Pendiente del usuario:** elegir el remoto privado (`make dvc ARGS="remote add --local -d …"`);
     mientras tanto la única copia versionada es la caché de su equipo.
 
