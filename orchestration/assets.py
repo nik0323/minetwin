@@ -39,7 +39,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
   `resources_report`: clasificación y curvas tonelaje-ley con bandas (5.3).
 - `ml_*`, `ml_report`: ley de Au, dominio y ensayos anómalos con validación espacial (7.1).
 - `ml_grade_model`: modelo de ley en el registro de MLflow, si hay servidor (7.2).
-- `serving_database`: gold en PostgreSQL + PostGIS para la API, si hay base (8.1).
+- `serving_database`: gold en PostgreSQL + PostGIS para la API y la web, si hay base (8.1 y 8.2).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -1303,12 +1303,24 @@ def machine_learning(
         )
 
 
+# Lo que copia la carga: las tablas de la API y las de cada página de la web.
+SERVED_TABLES: tuple[str, ...] = tuple(
+    sorted(
+        {"silver_collar" if name == "collar" else name for name in sources(_DEFINITIONS_ROOT)}
+        | {SEGMENTS_TABLE, COLLARS_TABLE, SOLIDS_TABLE}
+        | {*DOMAIN_TABLES, *VARIOGRAM_TABLES, *VALIDATION_TABLES, *IK_TABLES, *SGS_TABLES}
+        | {*SGS_VALIDATION_TABLES, *RESOURCES_TABLES, *GEOMET_TABLES, *PIT_TABLES}
+        | {*PLAN_TABLES, *PRICE_TABLES, *ML_TABLES}
+    )
+)
+
+
 @dg.asset(
-    deps=["silver_collar" if name == "collar" else name for name in sources(_DEFINITIONS_ROOT)],
+    deps=SERVED_TABLES,
     group_name="serving",
     output_required=False,
-    description="Gold en PostgreSQL + PostGIS, de donde lee la API (8.1). Solo se materializa si "
-    "existe `MINETWIN_DATABASE_URL` o `POSTGRES_HOST`.",
+    description="Gold en PostgreSQL + PostGIS, de donde leen la API y la web (8.1 y 8.2). Solo "
+    "se materializa si existe `MINETWIN_DATABASE_URL` o `POSTGRES_HOST`.",
 )
 def serving_database(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     """Reemplaza el esquema `serving` en una transacción (tareas 8.1 y 8.2, ADR-036 y 037)."""

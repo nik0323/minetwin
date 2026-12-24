@@ -24,6 +24,7 @@ from minetwin.config import (
 )
 from minetwin.drillholes.desurvey import build_traces
 from minetwin.serving.frames import serving_frames
+from minetwin.viz.datasets import build_datasets
 from tests.fixtures.ml_registry import empty_registry
 from tests.fixtures.ml_registry import inputs as ml_inputs
 from tests.fixtures.pipeline import CSV_BY_TABLE, make_project
@@ -299,6 +300,19 @@ def test_materialize_phase1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert materialized == ALL_KEYS - {dg.AssetKey("ml_grade_model")} - SERVING_KEYS
     # Las tablas que produce el pipeline son las que espera la capa de servicio.
     check_frames(serving_frames(root))
+    # Y la carga espera a todas las tablas que lee para la web.
+    opened: set[str] = set()
+    read = pd.read_parquet
+
+    def spy(path: Path, *args: object, **kwargs: object) -> pd.DataFrame:
+        opened.add(Path(path).stem)
+        return read(path, *args, **kwargs)  # type: ignore[call-overload,no-any-return]
+
+    with monkeypatch.context() as patched:
+        patched.setattr(pd, "read_parquet", spy)
+        datasets = build_datasets(root)
+    assert not [d.name for d in datasets if d.missing]
+    assert opened <= {k.to_user_string() for k in graph_parents("serving_database")}
 
     checks = {
         (e.asset_key.to_user_string(), e.check_name): e.passed
@@ -352,7 +366,9 @@ PRICE_SELECTION = dg.AssetSelection.assets(*PRICE_KEYS)
 def test_only_the_prices_job_uses_the_network() -> None:
     pipeline = defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys
     assert pipeline == ALL_KEYS - {dg.AssetKey("price_files")}
-    assert defs.resolve_job_def("precios").asset_layer.selected_asset_keys == PRICE_KEYS
+    assert defs.resolve_job_def("precios").asset_layer.selected_asset_keys == (
+        PRICE_KEYS | SERVING_KEYS  # la web lee los precios de la base
+    )
 
 
 def test_prices_are_scheduled_and_active() -> None:
