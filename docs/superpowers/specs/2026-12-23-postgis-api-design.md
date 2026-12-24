@@ -31,4 +31,4 @@ otros supuestos.
 - `make check`: tablas contra el esquema con datos sintéticos y con el pipeline completo, filtros
   inválidos, base caída.
 - `make smoke` (marcador `docker`, también en la CI): carga y contrato completo en una base temporal,
-  carga fallida, lectura durante una carga, cola llena y reinicio.
+  carga fallida, plan de otra configuración, lectura durante una carga, cola llena y casos interrumpidos.

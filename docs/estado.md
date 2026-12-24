@@ -768,7 +768,7 @@
 
 - 2026-12-23: **tarea 8.1** (rama `feat/8.1-postgis-api`, ADR-036). Gold en PostGIS y API de datos.
   - `minetwin.serving`: 14 tablas (887 662 filas, 143 MB) que se reemplazan en una transacción en unos
-    10 s. `make load-postgis` o el asset `serving_database`.
+    20 s. `make load-postgis` o el asset `serving_database`.
   - API: sondajes, compósitos, variogramas, bancos y secciones, recursos, VAN y casos económicos. Con los
     datos reales las consultas toman entre 5 y 50 ms, y 200 bancos pedidos de a 60 responden sin errores.
   - Un caso económico toma cerca de 1 s (unos 10 s el primero tras reiniciar). Con los supuestos vigentes
@@ -777,6 +777,9 @@
     el modelo de bloques.
   - Errores que aparecieron, con test: carga y lectura simultáneas se bloqueaban entre sí; un proyecto sin
     ningún plan que pague no se podía cargar.
+  - **La revisión independiente corrigió:** un corte de la base dejaba casos colgados que llenaban la cola;
+    se podía cargar un plan hecho con otros `configs/`; `cutoff` excluía los bloques iguales al umbral;
+    un carácter nulo daba 500; los registros mostraban las variables de cada error, con la contraseña.
   - Queda fuera: `/plant/stream` (Fase 10) y `kpi_snapshot` (se decide en la 8.2).
 
 ## Decisiones del usuario (2026-12-16)

@@ -123,7 +123,7 @@ services:
 
   api:
     # API FastAPI: el modelo de ley con el alias vigente en MLflow (7.2) y los datos que
-    # `make load-postgis` deja en la base (8.1). Un solo proceso: la cola de casos vive en él.
+    # `make load-postgis` deja en la base (8.1).
     build:
       context: .
       dockerfile: docker/api/Dockerfile
