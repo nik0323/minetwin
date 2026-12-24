@@ -41,7 +41,7 @@ from minetwin.utils.logging import get_logger
 
 _LOG = get_logger(__name__)
 _PENDING: Final = ("queued", "running")
-_VERSION: Final = 1
+_VERSION: Final = 2
 """Súbela si cambia el cálculo de un caso: los guardados dejan de servir."""
 INTERRUPTED: Final = "el caso se interrumpió: vuelve a pedirlo"
 

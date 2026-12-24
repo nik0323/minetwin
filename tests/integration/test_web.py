@@ -1158,7 +1158,7 @@ def test_plan_page_solves_a_case(project: Path, monkeypatch: pytest.MonkeyPatch)
     # Solo viaja lo que cambió, en las unidades de la API.
     assert sent == [{"price_usd_oz": 3500.0, "discount_rate": 0.08}]
     assert "+250 respecto del plan vigente" in _main_html(app)
-    assert "paga 120 MUSD en impuestos" in _main_html(app)
+    assert "paga 120 MUSD de impuestos en total" in _main_html(app)
     assert "puede quedar corto" in _main_html(app)
     assert len(app.get("plotly_chart")) == charts + 1
 

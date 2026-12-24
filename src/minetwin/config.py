@@ -1365,6 +1365,10 @@ class RoyaltyConfig(_FrozenModel):
         margins: límite superior de cada tramo de margen operacional (fracción).
         margin_rates: tasa de cada tramo de margen (fracción).
         top_margin_rate: tasa sobre todo el resultado si el margen supera el último límite.
+        owners_rate: renta de la empresa y sus dueños que cuenta para el límite de carga (fracción).
+        burden_limit: carga máxima sobre el resultado operacional (fracción).
+        burden_limit_large: lo mismo si las ventas superan `large_sales_t` (fracción).
+        large_sales_t: ventas desde las que rige el límite mayor (t de cobre equivalente).
     """
 
     copper_usd_t: PositiveFloat
@@ -1374,6 +1378,10 @@ class RoyaltyConfig(_FrozenModel):
     margins: tuple[PositiveFloat, ...] = Field(min_length=1)
     margin_rates: tuple[Rate, ...]
     top_margin_rate: Rate
+    owners_rate: Rate
+    burden_limit: Rate
+    burden_limit_large: Rate
+    large_sales_t: PositiveFloat
 
     @model_validator(mode="after")
     def _brackets(self) -> Self:

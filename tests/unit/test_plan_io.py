@@ -46,13 +46,14 @@ from minetwin.economics.plan_io import (
     result_frames,
     unit_table,
 )
+from minetwin.economics.taxes import depreciation, tax_rules, yearly_taxes
 from tests.unit.test_pit_io import FLAT, ROOT, economics, geomet, inputs, row
 from tests.unit.test_pit_io import result as pit_result
 
 FACTORS = (0.05, 0.1, 0.2, 0.5, 1.0, 1.3)
 
 
-def config() -> MinePlanConfig:
+def config(copper_usd_t: float = 50.0) -> MinePlanConfig:
     """Capacidades e inversión a la escala de las 42 kt de mineral del caso sintético."""
     base = load_mine_plan_config(ROOT / "configs" / "mine_plan.yaml")
     return base.model_copy(
@@ -72,6 +73,12 @@ def config() -> MinePlanConfig:
                 update={"plant_capex_usd": 5e6, "plant_capex_mt_y": 0.01}
             ),
             "price_risk": base.price_risk.model_copy(update={"paths": 4000}),
+            # Con el cobre casi regalado, las pocas ventas del caso alcanzan los tramos del royalty.
+            "tax": base.tax.model_copy(
+                update={
+                    "royalty": base.tax.royalty.model_copy(update={"copper_usd_t": copper_usd_t})
+                }
+            ),
             "sensitivity": base.sensitivity.model_copy(
                 update={"plant_mt_y": (0.005,), "mining_mt_y": (0.2,), "max_benches_y": (1, 4)}
             ),
@@ -80,12 +87,12 @@ def config() -> MinePlanConfig:
 
 
 def terms(untaxed: bool = False) -> PlanTerms:
-    """Supuestos del caso sintético; `untaxed` deja solo mina, planta e inversión."""
+    """Supuestos del caso sintético; `untaxed` quita impuestos y costos fijos."""
     base = plan_terms(economics(), config())
     if not untaxed:
         return base
     none = base.fixed.model_copy(update={"processing_share": 0.0, "ga_share": 0.0})
-    rules = replace(base.rules, scalars=(0.0, *base.rules.scalars[1:]))
+    rules = replace(base.rules, scalars=(0.0, 1e12, *base.rules.scalars[2:]))
     return replace(base, fixed=none, rules=rules)
 
 
@@ -104,9 +111,9 @@ def graded() -> PitInputs:
     return replace(base, grades=grades, realizations=simulated)
 
 
-def plans(data: PitInputs) -> PlanResult:
+def plans(data: PitInputs, setup: MinePlanConfig | None = None) -> PlanResult:
     grid = build_pit_grid(data, FLAT, economics())
-    return build_plans(data, grid, economics(), geomet(), config(), prices(), 7)
+    return build_plans(data, grid, economics(), geomet(), setup or config(), prices(), 7)
 
 
 @functools.cache
@@ -193,23 +200,36 @@ def test_the_plant_is_built_while_the_mine_strips() -> None:
     assert evaluate_plan(poor, (0,), 0, False, 0, simple).plant_start == 2
 
 
-def test_idle_capacity_pays_the_fixed_costs() -> None:
-    """Planta de 10 kt/año con 10, 4 y 5 kt: el último año trabaja la mitad del tiempo."""
-    ore = np.array([10e3, 4e3, 5e3])
+@pytest.mark.parametrize(
+    ("ore_kt", "benches", "idle_kt", "years"),
+    [
+        # Un banco al año: el último, de 5 kt, toma el año completo aunque sobre planta.
+        ((10.0, 4.0, 5.0), 1, (0.0, 6.0, 5.0), 3.0),
+        # Dos bancos al año: el último ocupa medio año, con la planta llena.
+        ((10.0, 10.0, 5.0), 2, (0.0, 0.0, 0.0), 2.5),
+    ],
+)
+def test_idle_capacity_pays_the_fixed_costs(
+    ore_kt: tuple[float, ...], benches: int, idle_kt: tuple[float, ...], years: float
+) -> None:
+    """Planta de 10 kt/año."""
+    ore = 1e3 * np.array(ore_kt)
     table = UnitTable(
         rock_t=ore.reshape(1, 3),
         haul_usd=np.zeros((1, 3)),
         ore_t=ore.reshape(1, 3, 1),
         gain_usd=(1e4 * ore).reshape(1, 3, 1),
     )
-    schedule = config().schedule.model_copy(update={"max_benches_y": 1})
+    schedule = config().schedule.model_copy(update={"max_benches_y": benches})
     t = replace(terms(), schedule=schedule)
     free = evaluate_plan(table, (0,), 0, False, 0, replace(t, fixed=terms(untaxed=True).fixed))
     plan = evaluate_plan(table, (0,), 0, False, 0, t)
     assert (plan.wait, plan.plant_start) == (2, 0)
-    # Solo el año intermedio tiene capacidad ociosa: 6 kt.
-    extra = 6e3 * (0.3 * t.processing_usd_t + t.ga_usd_t)
-    np.testing.assert_allclose(plan.costs_usd - free.costs_usd, [0, 0, 0, extra, 0, 0], atol=1e-6)
+    assert plan.operating_years == pytest.approx(years)
+    extra = 1e3 * np.array(idle_kt) * (0.3 * t.processing_usd_t + t.ga_usd_t)
+    np.testing.assert_allclose(
+        plan.costs_usd - free.costs_usd, [0, 0, *extra, 0], rtol=1e-6, atol=1e-6
+    )
     np.testing.assert_allclose(plan.sales_usd, free.sales_usd)
 
 
@@ -247,6 +267,26 @@ def test_the_cash_of_each_year_closes_with_its_parts() -> None:
         assert total["irr"] < total["irr_pretax"]
 
 
+def test_the_taxes_of_the_plan_follow_from_its_own_columns() -> None:
+    """Depreciación normal para el royalty y acelerada para la renta, desde que parte la planta."""
+    out = result()
+    for name in SCENARIOS:
+        years, total = out.plan[out.plan["scenario"] == name], summary(out, name)
+        n, start = len(years), int(total["plant_start_year"]) - 1
+        capex = years["capex_usd"].sum()
+        royalty, income = yearly_taxes(
+            years["sales_usd"].to_numpy(),
+            years["costs_usd"].to_numpy(),
+            0.015,
+            depreciation(capex, start, 9, n - 2, n),
+            depreciation(capex, start, 3, n - 2, n),
+            tax_rules(config().tax),
+        )
+        np.testing.assert_allclose(years["mining_royalty_usd"], royalty)
+        np.testing.assert_allclose(years["income_tax_usd"], income)
+        assert total["mining_royalty_usd"] > 0
+
+
 def test_cash_adds_up_to_the_pit_value_minus_investment() -> None:
     """Dos cuentas independientes: años del plan y suma directa de los bloques del rajo."""
     out, finance = result(), config().finance
@@ -276,8 +316,10 @@ def test_cash_adds_up_to_the_pit_value_minus_investment() -> None:
 
 def test_risk_is_centred_on_the_base_case() -> None:
     # Las dos realizaciones promedian la ley de diseño y el precio promedia el base. El impuesto
-    # recorta las ganancias y no devuelve pérdidas: el promedio queda algo bajo el caso base.
-    total = summary(result(), "sgs")
+    # recorta las ganancias y no devuelve pérdidas: el promedio queda algo bajo el caso base. Es sin
+    # royalty minero, cuyos tramos dan saltos.
+    total = summary(plans(graded(), config(copper_usd_t=1e4)), "sgs")
+    assert total["mining_royalty_usd"] == 0
     assert total["npv_grade_p50_usd"] == pytest.approx(total["npv_usd"], rel=0.01)
     assert total["npv_grade_p50_usd"] < total["npv_usd"]
     assert total["npv_mean_usd"] == pytest.approx(total["npv_usd"], rel=0.1)

@@ -9,8 +9,10 @@ el VAN. El depósito no tiene ubicación conocida, así que el país es un supue
 - **Costos fijos:** los costos por tonelada valen con la planta llena. Si falta mineral se paga igual una
   parte: todo el gasto general, desde que parte la mina, y el 30 % del costo de planta, desde que parte
   la planta. El último año cuenta solo el tiempo trabajado.
-- **Royalty minero** (ley 21.591, art. 4 y 5): tramos por ventas en cobre equivalente, y por margen sobre
-  50 000 t. No hay parte sobre las ventas, porque es solo para el cobre.
+- **Royalty minero** (ley 21.591, art. 4, 5 y 8): tramos por ventas en cobre equivalente, y por margen sobre
+  50 000 t. No hay parte sobre las ventas, porque es solo para el cobre. Se rebaja si, junto
+  con la renta, pasa del límite de carga del artículo 8. Ocurre: cuando se acaba la depreciación acelerada,
+  la renta puede superar al resultado operacional, que aún descuenta la normal.
 - **Impuesto de primera categoría:** 23 % (ley 21.850, desde 2029), con depreciación acelerada en 3 años,
   pérdidas que se arrastran sin plazo y el royalty como gasto.
 - **El plan se elige por su VAN después de impuestos.** El VAN antes de impuestos queda como referencia.
@@ -32,4 +34,5 @@ el VAN. El depósito no tiene ubicación conocida, así que el país es un supue
 - (−) El VAN deja de ser proporcional a la ley y al precio: su media queda bajo el caso base.
 - (−) Supone una empresa sin otros negocios: si los tuviera, usaría antes las pérdidas.
 - (−) Quedan fuera el IVA, el financiamiento, la patente minera y los impuestos de los dueños.
-- (−) El tope de carga total del artículo 8 no se modela: con estas tasas nunca se alcanza (hay un test).
+- (−) Los gastos previos a la planta no rebajan la base del royalty, aunque la ley permite amortizar los
+  de puesta en marcha en seis años. Es prudente: pesa 1 o 2 MUSD.
