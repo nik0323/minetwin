@@ -10,6 +10,7 @@ import argparse
 import math
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
@@ -26,12 +27,23 @@ from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
 from minetwin.serving.cases import CaseModel
 from minetwin.serving.database import connect_engine, database_url
 from minetwin.serving.frames import case_config, load_identity, serving_frames, sources
-from minetwin.serving.schema import APP, SERVING, app, load_info, serving
+from minetwin.serving.schema import (
+    APP,
+    SERVING,
+    app,
+    load_info,
+    serving,
+    web_dataset,
+    web_table,
+)
+from minetwin.viz.datasets import Dataset, build_datasets
 
 STAGING: Final = "serving_staging"
 _LOCK: Final = 8_100_036
 """Candado de la carga: dos a la vez se pisarían."""
 _CHUNK: Final = 1 << 20
+_WITHOUT_FRAME: Final = (load_info, web_dataset, web_table)
+"""Tablas de `serving` que no salen de `serving_frames`."""
 
 
 class StalePlanError(RuntimeError):
@@ -63,8 +75,33 @@ def _copy(connection: Connection, table: Table, frame: pd.DataFrame) -> None:
             copy.write(chunk)
 
 
+def _insert_datasets(connection: Connection, datasets: Sequence[Dataset]) -> None:
+    """Guarda las tablas de la web."""
+    for position, dataset in enumerate(datasets):
+        connection.execute(
+            insert(web_dataset).values(
+                name=dataset.name, position=position, missing=dataset.missing
+            )
+        )
+        for table in dataset.tables:
+            connection.execute(
+                insert(web_table).values(
+                    dataset=dataset.name,
+                    name=table.name,
+                    version=table.version,
+                    rows=table.rows,
+                    bytes=len(table.content),
+                    content=table.content,
+                )
+            )
+
+
 def load_frames(
-    engine: Engine, frames: dict[str, pd.DataFrame], load_id: str, config: dict[str, Any]
+    engine: Engine,
+    frames: dict[str, pd.DataFrame],
+    load_id: str,
+    config: dict[str, Any],
+    datasets: Sequence[Dataset],
 ) -> dict[str, int]:
     """Reemplaza el esquema `serving` por las tablas dadas.
 
@@ -73,14 +110,15 @@ def load_frames(
         frames: tabla → filas (`minetwin.serving.frames.serving_frames`).
         load_id: huella de los datos.
         config: configuración económica con que se calcularon.
+        datasets: tablas de la web (`minetwin.viz.datasets.build_datasets`).
 
     Returns:
-        Filas cargadas por tabla.
+        Filas cargadas por tabla, sin contar las de la web.
 
     Raises:
         ValueError: si falta una tabla o una columna; la carga anterior queda intacta.
     """
-    tables = [t for t in serving.sorted_tables if t is not load_info]
+    tables = [t for t in serving.sorted_tables if t not in _WITHOUT_FRAME]
     missing = sorted({t.name for t in tables} - set(frames))
     if missing:
         raise ValueError(f"faltan las tablas {missing}")
@@ -104,6 +142,7 @@ def load_frames(
             for index in sorted(table.indexes, key=lambda i: str(i.name)):
                 connection.execute(CreateIndex(index))
             connection.execute(text(f'ANALYZE {STAGING}."{table.name}"'))
+        _insert_datasets(connection, datasets)
         connection.execute(insert(load_info).values(load_id=load_id, config=config))
         # Primero la tabla que bloquean los lectores (`database.reading`): espera a que terminen, y
         # como todos la toman antes que las demás no hay bloqueo cruzado.
@@ -133,7 +172,22 @@ def check_plan(frames: dict[str, pd.DataFrame], config: dict[str, Any]) -> None:
         raise StalePlanError("el plan no se calculó con los `configs/` actuales: corre `make plan`")
 
 
-def load_project(engine: Engine, root: Path) -> tuple[str, dict[str, int]]:
+@dataclass(frozen=True)
+class Loaded:
+    """Resultado de una carga.
+
+    Attributes:
+        load_id: huella de los datos.
+        counts: filas por tabla, sin contar las de la web.
+        missing: conjunto de la web sin calcular → qué comando falta.
+    """
+
+    load_id: str
+    counts: dict[str, int]
+    missing: dict[str, str]
+
+
+def load_project(engine: Engine, root: Path) -> Loaded:
     """Carga las tablas del proyecto.
 
     Args:
@@ -141,7 +195,7 @@ def load_project(engine: Engine, root: Path) -> tuple[str, dict[str, int]]:
         root: raíz del repositorio.
 
     Returns:
-        Huella de los datos y filas por tabla.
+        Huella, filas por tabla y lo que la web no podrá mostrar.
 
     Raises:
         FileNotFoundError: si falta alguna tabla gold.
@@ -150,7 +204,9 @@ def load_project(engine: Engine, root: Path) -> tuple[str, dict[str, int]]:
     frames, config = serving_frames(root), case_config(root)
     check_plan(frames, config)
     load_id = load_identity(sources(root), config)
-    return load_id, load_frames(engine, frames, load_id, config)
+    datasets = build_datasets(root)
+    counts = load_frames(engine, frames, load_id, config, datasets)
+    return Loaded(load_id, counts, {d.name: d.missing for d in datasets if d.missing})
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -174,7 +230,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     engine = connect_engine(url)
     try:
-        load_id, counts = load_project(engine, root)
+        loaded = load_project(engine, root)
     except (FileNotFoundError, StalePlanError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -187,7 +243,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     finally:
         engine.dispose()
-    print(f"serving {load_id}: {len(counts)} tablas, {sum(counts.values())} filas")
+    counts = loaded.counts
+    print(f"serving {loaded.load_id}: {len(counts)} tablas, {sum(counts.values())} filas")
+    for name, reason in loaded.missing.items():
+        print(f"aviso: la web no tendrá el conjunto {name}: {reason}")
     return 0
 
 

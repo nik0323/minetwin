@@ -14,10 +14,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
-from starlette.middleware.gzip import GZipMiddleware
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from api.data import data_router
+from api.data import PARQUET, data_router
 from api.schemas import (
     DomainSummary,
     ElementSummary,
@@ -151,7 +151,9 @@ def create_app(champion: ChampionModel, engine: Engine, config: ApiConfig) -> Fa
 
     app = FastAPI(title="minetwin", version="0.2.0", description=_DESCRIPTION, lifespan=lifespan)
     app.add_middleware(LimitBody)
-    app.add_middleware(GZipMiddleware, minimum_size=2000)
+    # Parquet ya va comprimido.
+    plain = (*DEFAULT_EXCLUDED_CONTENT_TYPES, PARQUET)
+    app.add_middleware(GZipMiddleware, minimum_size=2000, exclude_content_types=plain)
     app.include_router(data_router(engine, runner, config))
 
     @app.exception_handler(HTTPException)

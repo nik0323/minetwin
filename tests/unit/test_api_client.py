@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from minetwin.io.api_client import ApiError, request_json
+from minetwin.io.api_client import ApiError, request_bytes, request_json
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -19,6 +19,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/ok":
             self._reply(200, b'{"a": 1}')
+        elif self.path == "/file":
+            self.send_response(200)
+            self.send_header("ETag", '"v1"')
+            self.end_headers()
+            self.wfile.write(b"PAR1\x00")
+        elif self.path == "/cut":
+            self.send_response(200)
+            self.send_header("Content-Length", "100")
+            self.end_headers()
+            self.wfile.write(b"PAR1")
         elif self.path == "/problem":
             self._reply(503, json.dumps({"detail": "corre `make ml-track`"}).encode())
         else:
@@ -59,3 +69,13 @@ def test_errors_carry_the_explanation_of_the_api(url: str, path: str, message: s
 def test_an_api_that_is_down_is_an_error_with_its_address() -> None:
     with pytest.raises(ApiError, match="no responde"):
         request_json("http://127.0.0.1:9", "/health", timeout_s=1)
+
+
+def test_a_file_comes_with_its_version(url: str) -> None:
+    assert request_bytes(url, "/file") == (b"PAR1\x00", "v1")
+    assert request_bytes(url, "/ok") == (b'{"a": 1}', "")
+
+
+def test_a_cut_download_is_an_error(url: str) -> None:
+    with pytest.raises(ApiError, match="no responde"):
+        request_bytes(url, "/cut")

@@ -249,6 +249,29 @@ class NpvDistribution(BaseModel):
     bins: list[NpvBin]
 
 
+class WebTableRef(BaseModel):
+    """Tabla de un conjunto de la web."""
+
+    name: str
+    version: str = Field(description="Huella del contenido; es el `ETag` del archivo.")
+    rows: int
+    bytes: int
+
+
+class WebDataset(BaseModel):
+    """Conjunto de tablas de una página de la web."""
+
+    name: str
+    missing: str | None = Field(description="Qué falta calcular; nulo si está completo.")
+    tables: list[WebTableRef]
+
+
+class Catalog(BaseModel):
+    """Conjuntos cargados."""
+
+    items: list[WebDataset]
+
+
 class CaseRequest(BaseModel):
     """Supuestos que cambian; los demás quedan en su valor vigente (`configs/`)."""
 

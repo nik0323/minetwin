@@ -11,7 +11,7 @@ import yaml
 
 from minetwin.economics.plan_io import CASE_BENCHES_TABLE, CASE_BLOCKS_TABLE
 from minetwin.serving.frames import sources
-from minetwin.serving.schema import load_info, serving
+from minetwin.serving.schema import load_info, serving, web_dataset, web_table
 from tests.fixtures.pipeline import ROOT
 from tests.unit.test_pit_io import economics, geomet
 from tests.unit.test_plan_io import config as plan_config
@@ -50,6 +50,7 @@ def _tables() -> dict[str, pd.DataFrame]:
             "z_mid": [149.0, 147.0, 149.0],
             "au_ppb": [2500.0, np.nan, 300.0],
             "au_ppb_cap": [2000.0, np.nan, 300.0],
+            "estimable": True,
             **{f"{e}_ppm": [1.0, 2.0, 3.0] for e in ("ag", "as", "cu", "zn")},
         }
     )
@@ -148,7 +149,7 @@ def _tables() -> dict[str, pd.DataFrame]:
             mean=ley, p10=ley / 2, p50=ley, p90=ley * 2, prob_above_cutoff=0.5
         ),
         "block_class": known.assign(category="Inferido", tonnes=1325.0),
-        "block_geomet": known.assign(as_ppm=200.0, recovery=0.9),
+        "block_geomet": known.assign(as_ppm=200.0, recovery=0.9, penalty_usd_t=1.5),
         "block_value": index.assign(margin_sgs_usd_t=5.0, pit_sgs=True),
         "grade_tonnage_summary": resources,
         "npv_distribution": out.distribution,
@@ -160,7 +161,8 @@ def _tables() -> dict[str, pd.DataFrame]:
 
 def check_frames(frames: dict[str, pd.DataFrame]) -> None:
     """Las tablas cumplen el esquema: columnas, obligatorias con dato y clave sin repetir."""
-    tables = {t.name: t for t in serving.sorted_tables if t is not load_info}
+    others = (load_info, web_dataset, web_table)
+    tables = {t.name: t for t in serving.sorted_tables if t not in others}
     assert set(frames) == set(tables)
     for name, table in tables.items():
         assert {c.name for c in table.columns} <= set(frames[name].columns), name
