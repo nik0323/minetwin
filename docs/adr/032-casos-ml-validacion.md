@@ -17,7 +17,7 @@ métricas y comparar el ML con el kriging.
   efecto de la posición se mide además sobre todos (`TODOS`).
 - El rango P10–P90 se corrige con el método conforme, por dominio, sobre predicciones fuera de grupo.
 - Los bloques son vecinos, sin franja de separación. Por eso se informa la distancia mediana al dato
-  más cercano y se mide aparte lo que queda a más de un bloque (`LEJOS`).
+  más cercano y se mide aparte lo que queda a más de un bloque (`LEJOS`; lo reemplaza la franja del ADR-040).
 - La lista de ensayos raros junta los primeros de Isolation Forest y de la regla de mayor diferencia:
   el primero encuentra pocos errores de unidad de Au y la segunda, casi todos.
 - El modelo de recuperación sobre datos sintéticos (PLAN §6 M7) no entra en la 7.1: sin ensayos
