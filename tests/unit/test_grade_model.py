@@ -107,6 +107,12 @@ def test_saved_and_loaded_the_model_answers_the_same(tmp_path: Path) -> None:
     json.loads((tmp_path / "m" / "model.json").read_text(encoding="utf-8"))
 
 
+def test_a_model_registered_on_windows_loads_on_linux(tmp_path: Path) -> None:
+    model().save(tmp_path / "data" / "grade_model")
+    again = _load_pyfunc(f"{tmp_path.as_posix()}/data\\grade_model")
+    assert again.domains == model().domains
+
+
 def test_out_of_the_range_of_its_domain_the_limit_is_used_and_said() -> None:
     ranges = {name: info.ranges["cu_ppm"].high for name, info in model().domains.items()}
     # Normal en SK, imposible en BX: el límite es el del dominio.

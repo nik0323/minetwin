@@ -57,6 +57,15 @@ def test_published_ports_bind_to_localhost(compose: dict[str, Any]) -> None:
             assert str(port).startswith("127.0.0.1:"), f"{name} expone {port} fuera de localhost"
 
 
+def test_a_missing_port_falls_back_to_the_documented_one() -> None:
+    """Un `.env` anterior a un servicio nuevo no debe publicarlo en un puerto al azar."""
+    example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    compose_text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    documented = dict(re.findall(r"^(\w+_PORT)=(\d+)$", example, re.M))
+    published = dict(re.findall(r"\$\{(\w+_PORT)(?::-(\d*))?\}", compose_text))
+    assert published == documented
+
+
 def test_images_are_pinned(compose: dict[str, Any]) -> None:
     for name, service in compose["services"].items():
         image = service.get("image")
