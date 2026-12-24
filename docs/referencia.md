@@ -126,3 +126,7 @@ está en `dbt/models/gold/schema.yml`.
 ::: minetwin.ml.serving
 
 ::: minetwin.io.api_client
+
+## Pipeline de DVC
+
+::: minetwin.io.dvc_pipeline
