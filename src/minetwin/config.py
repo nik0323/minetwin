@@ -599,7 +599,8 @@ class VariographyConfig(_FrozenModel):
         downhole_max_lag_m: distancia máxima a lo largo del sondaje (m).
         directions: búsqueda de direcciones.
         map_cell_m: celda del mapa de variograma horizontal (m).
-        sill_band: meseta total mínima y máxima del modelo, como múltiplos de la varianza.
+        sill_band: meseta total mínima y máxima del modelo ajustado (normal scores e
+            indicadores), como múltiplos de la varianza.
         min_direction_classes: clases útiles mínimas para ajustar el alcance de una dirección.
     """
 
@@ -819,12 +820,15 @@ class ValidationConfig(_FrozenModel):
 
     Attributes:
         global_tolerance: diferencia relativa OK / vecino más cercano sobre la que se avisa.
+        resampling_draws: sorteos de plataformas para el intervalo de esa diferencia (4.5); usa
+            los bloques de la muestra del QKNA.
         swaths: franjas de los swath plots.
         crossval: validación cruzada agrupada.
         qkna: análisis del vecindario.
     """
 
     global_tolerance: float = Field(gt=0, lt=1)
+    resampling_draws: int = Field(ge=2)
     swaths: SwathsConfig
     crossval: CrossvalConfig
     qkna: QknaConfig
