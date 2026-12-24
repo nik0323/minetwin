@@ -127,6 +127,35 @@ está en `dbt/models/gold/schema.yml`.
 
 ::: minetwin.io.api_client
 
+## Datos y economía por la API
+
+`make load-postgis` copia gold a PostgreSQL + PostGIS; la API lee de ahí. El contrato completo está en
+`http://127.0.0.1:8080/docs`. Coordenadas en la grilla local (m) y leyes de Au en g/t.
+
+- `GET /drillholes?bbox&campaign&domain`, `/drillholes/{id}`, `/drillholes/{id}/trace`: sondajes, con sus
+  ensayos y su traza.
+- `GET /composites?domain&min_au` y `/variograms/{domain}/{variable}`.
+- `GET /block-model/summary`, `/block-model/bench/{z}?field&cutoff`,
+  `/block-model/section?axis&value&field&cutoff`: el banco o la sección más cercanos.
+- `GET /resources?cutoff&class&domain`: tonelaje, ley y onzas.
+- `GET /economics/npv-distribution?scenario`: plan y distribución del VAN.
+- `POST /economics/run`: plan con otros supuestos (precio, costos, tasa, capacidades). Responde 202 y el
+  resultado queda en `GET /economics/runs/{id}`. Los rangos están en `configs/api.yaml`.
+
+::: minetwin.serving.schema
+    options:
+      members: false
+
+::: minetwin.serving.frames
+
+::: minetwin.serving.load
+
+::: minetwin.serving.database
+
+::: minetwin.serving.queries
+
+::: minetwin.serving.cases
+
 ## Pipeline de DVC
 
 ::: minetwin.io.dvc_pipeline

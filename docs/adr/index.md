@@ -40,3 +40,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 033 | [Los sondajes con coordenadas sospechosas no entran a la estimación](033-sondajes-sospechosos-fuera-de-la-estimacion.md) | aceptado |
 | 034 | [Registro de modelos en MLflow y API de predicción](034-registro-mlflow-y-api-de-prediccion.md) | aceptado |
 | 035 | [Pipeline de DVC generado y aislado del entorno](035-pipeline-de-dvc.md) | aceptado |
+| 036 | [Capa de servicio en PostGIS y casos económicos en la API](036-capa-de-servicio-en-postgis.md) | aceptado |
