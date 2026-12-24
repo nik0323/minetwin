@@ -1,4 +1,4 @@
-"""Página "Plan y VAN": rajos anidados, programa anual, riesgo y casos a pedido (6.3 y 8.2)."""
+"""Página "Plan y VAN": rajos anidados, programa anual, riesgo y casos (6.3, 6.5 y 8.2)."""
 
 import math
 from collections.abc import Mapping
@@ -13,6 +13,7 @@ from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
 from minetwin.io.api_client import ApiError
 from minetwin.viz.plan import (
     case_figure,
+    money_figure,
     nested_figure,
     npv_figure,
     phase_scene_figure,
@@ -41,7 +42,7 @@ st.html(
     "incertidumbre por la ley y por el precio del oro.</p>"
 )
 st.warning(
-    f"**{ui.DISCLAIMER}.** VAN antes de impuestos. Ritmo, inversión, costos, precio, talud y "
+    f"**{ui.DISCLAIMER}.** VAN después de impuestos. Ritmo, inversión, costos, precio, talud y "
     "terreno son supuestos, y todo el recurso es Inferido: no sustenta una decisión de inversión.",
     icon=":material/info:",
 )
@@ -92,7 +93,8 @@ ui.figures(
         (
             _number(100 * float(row["irr"]), 1),
             "%",
-            f"de TIR en el caso base, con {_millions('capex_usd')} MUSD de inversión inicial",
+            f"de TIR después de impuestos en el caso base, con {_millions('capex_usd')} MUSD de "
+            "inversión inicial",
         ),
         (
             _number(float(row["operating_years"])),
@@ -132,6 +134,19 @@ st.html(
     "precios bajos y crecería con altos, así que las pérdidas están exageradas y las ganancias se "
     "quedan cortas. Las barras de los extremos juntan todo lo que cae más afuera.</p>"
 )
+
+st.subheader("Adónde va el dinero")
+taxes = float(row["mining_royalty_usd"]) + float(row["income_tax_usd"])
+profit = float(row["npv_pretax_usd"])
+st.html(
+    '<p class="mt-hole">Toda la vida de la mina en el caso base. Por el royalty minero y el '
+    f"impuesto a la renta se pagan {_number(taxes / 1e6)} MUSD, y el VAN pasa de "
+    f"{_number(profit / 1e6)} a {_millions('npv_usd')} MUSD. Reglas de Chile: renta de "
+    f"{100 * config.tax.income_rate:g} % y royalty según ventas y margen. Con la planta a media "
+    f"carga se paga igual todo el gasto general y el "
+    f"{100 * config.fixed_costs.processing_share:g} % del costo de planta.</p>"
+)
+st.plotly_chart(money_figure(row), width="stretch", config=CHART, key="money")
 
 st.subheader("Año a año")
 st.html(
@@ -208,8 +223,16 @@ def _show_case(result: dict[str, Any], current: Mapping[Any, Any]) -> None:
     irr = "—" if result["irr"] is None else _number(100 * float(result["irr"]), 1)
     ui.figures(
         [
-            (_number(npv / 1e6), "MUSD", f"de VAN ({change} respecto del plan vigente)"),
-            (irr, "%" if result["irr"] is not None else "", "de TIR"),
+            (
+                _number(npv / 1e6),
+                "MUSD",
+                f"de VAN después de impuestos ({change} respecto del plan vigente)",
+            ),
+            (
+                irr,
+                "%" if result["irr"] is not None else "",
+                f"de TIR; paga {_number(float(result['taxes_usd']) / 1e6)} MUSD en impuestos",
+            ),
             (_number(float(result["operating_years"])), "años", "de operación"),
             (_number(float(result["ore_t"]) / 1e6), "Mt", "de mineral a planta"),
         ]
@@ -306,6 +329,7 @@ st.dataframe(
             "cutoff": summary["cutoff_gpt"],
             "ounces": summary["recovered_ounces"] / 1e3,
             "years": summary["operating_years"],
+            "pretax": summary["npv_pretax_usd"] / 1e6,
             "npv": summary["npv_usd"] / 1e6,
             "p50": summary["npv_total_p50_usd"] / 1e6,
             "irr": 100 * summary["irr"],
@@ -319,6 +343,7 @@ st.dataframe(
         "cutoff": NUM("Corte sin As (g/t)", format="%.2f"),
         "ounces": NUM("koz recuperables", format="%.0f"),
         "years": NUM("Años", format="%.0f"),
+        "pretax": NUM("VAN sin impuestos (MUSD)", format="%.0f"),
         "npv": NUM("VAN base (MUSD)", format="%.0f"),
         "p50": NUM("VAN P50 (MUSD)", format="%.0f"),
         "irr": NUM("TIR (%)", format="%.1f"),

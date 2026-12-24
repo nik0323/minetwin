@@ -22,11 +22,13 @@ from minetwin.economics.pit_io import (
 from minetwin.economics.plan import (
     CaseInputs,
     MinePlan,
+    PlanTerms,
     UnitTable,
     base_case,
     best_plans,
     case_years,
     evaluate_plan,
+    plan_terms,
     solve_case,
 )
 from minetwin.economics.plan_io import (
@@ -75,6 +77,16 @@ def config() -> MinePlanConfig:
             ),
         }
     )
+
+
+def terms(untaxed: bool = False) -> PlanTerms:
+    """Supuestos del caso sintético; `untaxed` deja solo mina, planta e inversión."""
+    base = plan_terms(economics(), config())
+    if not untaxed:
+        return base
+    none = base.fixed.model_copy(update={"processing_share": 0.0, "ga_share": 0.0})
+    rules = replace(base.rules, scalars=(0.0, *base.rules.scalars[1:]))
+    return replace(base, fixed=none, rules=rules)
 
 
 def prices() -> pd.Series:
@@ -165,7 +177,8 @@ def test_the_plant_is_built_while_the_mine_strips() -> None:
         gain_usd=np.array([0.0, 0.0, 1e8]).reshape(1, 3, 1),
     )
     schedule = base.schedule.model_copy(update={"max_benches_y": 1})
-    plan = evaluate_plan(table, (0,), 0, False, 0, schedule, base.finance)
+    simple = replace(terms(untaxed=True), schedule=schedule)
+    plan = evaluate_plan(table, (0,), 0, False, 0, simple)
     plant, mine = initial_capex(0.01, 0.3, base.finance)
     assert (plan.wait, plan.plant_start) == (1, 2)
     strip = 1e4 + 1e3 * base.finance.sustaining_usd_t
@@ -175,9 +188,63 @@ def test_the_plant_is_built_while_the_mine_strips() -> None:
     )
     # Si el mineral aflora, la mina espera a la planta; y un primer año pobre no la adelanta.
     outcrop = replace(table, gain_usd=table.gain_usd[:, ::-1], ore_t=table.ore_t[:, ::-1])
-    assert evaluate_plan(outcrop, (0,), 0, False, 0, schedule, base.finance).wait == 2
+    assert evaluate_plan(outcrop, (0,), 0, False, 0, simple).wait == 2
     poor = replace(table, gain_usd=np.array([0.0, 1.0, 1e8]).reshape(1, 3, 1))
-    assert evaluate_plan(poor, (0,), 0, False, 0, schedule, base.finance).plant_start == 2
+    assert evaluate_plan(poor, (0,), 0, False, 0, simple).plant_start == 2
+
+
+def test_idle_capacity_pays_the_fixed_costs() -> None:
+    """Planta de 10 kt/año con 10, 4 y 5 kt: el último año trabaja la mitad del tiempo."""
+    ore = np.array([10e3, 4e3, 5e3])
+    table = UnitTable(
+        rock_t=ore.reshape(1, 3),
+        haul_usd=np.zeros((1, 3)),
+        ore_t=ore.reshape(1, 3, 1),
+        gain_usd=(1e4 * ore).reshape(1, 3, 1),
+    )
+    schedule = config().schedule.model_copy(update={"max_benches_y": 1})
+    t = replace(terms(), schedule=schedule)
+    free = evaluate_plan(table, (0,), 0, False, 0, replace(t, fixed=terms(untaxed=True).fixed))
+    plan = evaluate_plan(table, (0,), 0, False, 0, t)
+    assert (plan.wait, plan.plant_start) == (2, 0)
+    # Solo el año intermedio tiene capacidad ociosa: 6 kt.
+    extra = 6e3 * (0.3 * t.processing_usd_t + t.ga_usd_t)
+    np.testing.assert_allclose(plan.costs_usd - free.costs_usd, [0, 0, 0, extra, 0, 0], atol=1e-6)
+    np.testing.assert_allclose(plan.sales_usd, free.sales_usd)
+
+
+def test_the_general_costs_start_with_the_mine() -> None:
+    table = UnitTable(
+        rock_t=np.full((1, 3), 1e3),
+        haul_usd=np.zeros((1, 3)),
+        ore_t=np.array([0.0, 0.0, 10e3]).reshape(1, 3, 1),
+        gain_usd=np.array([0.0, 0.0, 1e8]).reshape(1, 3, 1),
+    )
+    schedule = config().schedule.model_copy(update={"max_benches_y": 1})
+    t = replace(terms(), schedule=schedule)
+    plan = evaluate_plan(table, (0,), 0, False, 0, t)
+    strip = 1e3 * t.finance.sustaining_usd_t + 10e3 * t.ga_usd_t
+    np.testing.assert_allclose(plan.costs_usd[1:3], strip)
+
+
+def test_the_cash_of_each_year_closes_with_its_parts() -> None:
+    out = result()
+    years = out.plan
+    parts = years["sales_usd"] - years[
+        ["costs_usd", "capex_usd", "private_royalty_usd", "mining_royalty_usd", "income_tax_usd"]
+    ].sum(axis=1)
+    np.testing.assert_allclose(years["cash_usd"], parts, atol=1e-3)
+    assert (years[["mining_royalty_usd", "income_tax_usd"]] >= 0).all().all()
+    for name in SCENARIOS:
+        total = summary(out, name)
+        group = years[years["scenario"] == name]
+        pretax = group["cash_usd"] + group["mining_royalty_usd"] + group["income_tax_usd"]
+        assert pretax.to_numpy() @ discount_factors(0.05, len(group)) == pytest.approx(
+            total["npv_pretax_usd"]
+        )
+        assert total["income_tax_usd"] == pytest.approx(group["income_tax_usd"].sum())
+        assert total["npv_usd"] < total["npv_pretax_usd"]
+        assert total["irr"] < total["irr_pretax"]
 
 
 def test_cash_adds_up_to_the_pit_value_minus_investment() -> None:
@@ -191,8 +258,16 @@ def test_cash_adds_up_to_the_pit_value_minus_investment() -> None:
         if total["ore_t"] < final["ore_t"] * (1 - 1e-9):  # mineral perdido por margen o partida
             continue
         moved = (finance.sustaining_usd_t + finance.closure_usd_t) * total["total_t"]
+        # Lo fijo que se paga sin mineral: gastos generales desde la mina y 30 % de la planta.
+        t, runs = terms(), years[years["rock_t"] > 0]
+        full = np.full(len(runs), 0.01e6)
+        full[-1] *= total["operating_years"] % 1 or 1
+        idle = np.maximum(full - runs["ore_t"], 0)
+        plant = runs["year"] >= total["plant_start_year"]
+        fixed = (idle * (t.ga_usd_t + 0.3 * t.processing_usd_t * plant)).sum()
+        taxes = total["mining_royalty_usd"] + total["income_tax_usd"]
         assert years["cash_usd"].sum() == pytest.approx(
-            final["value_usd"] - total["capex_usd"] - moved
+            final["value_usd"] - total["capex_usd"] - moved - fixed - taxes
         )
         assert years["recovered_ounces"].sum() == pytest.approx(final["recovered_ounces"])
         checked += 1
@@ -200,13 +275,24 @@ def test_cash_adds_up_to_the_pit_value_minus_investment() -> None:
 
 
 def test_risk_is_centred_on_the_base_case() -> None:
-    # Las dos realizaciones promedian la ley de diseño y el precio promedia el base.
+    # Las dos realizaciones promedian la ley de diseño y el precio promedia el base. El impuesto
+    # recorta las ganancias y no devuelve pérdidas: el promedio queda algo bajo el caso base.
     total = summary(result(), "sgs")
-    assert total["npv_grade_p50_usd"] == pytest.approx(total["npv_usd"], rel=1e-5)
-    assert total["npv_mean_usd"] == pytest.approx(total["npv_usd"], rel=0.05)
+    assert total["npv_grade_p50_usd"] == pytest.approx(total["npv_usd"], rel=0.01)
+    assert total["npv_grade_p50_usd"] < total["npv_usd"]
+    assert total["npv_mean_usd"] == pytest.approx(total["npv_usd"], rel=0.1)
     assert total["npv_grade_p10_usd"] < total["npv_usd"] < total["npv_grade_p90_usd"]
     assert total["npv_price_p10_usd"] < total["npv_price_p50_usd"] < total["npv_price_p90_usd"]
     assert 0.9 < total["grade_share"] + total["price_share"] <= 1
+
+
+def test_the_risk_model_repeats_the_plan_with_its_own_grades() -> None:
+    """Con las onzas de diseño y el precio base, el riesgo da el mismo VAN que el plan."""
+    data = graded()
+    same = np.repeat(data.grades["ok"][:, None], 2, axis=1).astype(np.float32)
+    out = plans(replace(data, realizations=same))
+    total = summary(out, "ok")
+    assert total["npv_grade_p50_usd"] == pytest.approx(total["npv_usd"], rel=1e-5)
 
 
 def test_minimum_margin_raises_the_cutoff_and_drops_ore() -> None:
@@ -218,13 +304,13 @@ def test_minimum_margin_raises_the_cutoff_and_drops_ore() -> None:
     table = unit_table(data, grid, shell, len(FACTORS), margin, saleable, (0.0, 10.0, 1e6))
     ore = table.ore_t.sum(axis=(0, 1))
     assert ore[0] >= ore[1] > ore[2] == 0
-    schedule, finance = config().schedule, config().finance
-    found = best_plans(table, schedule, finance)
+    schedule = config().schedule
+    found = best_plans(table, terms())
     final = max(found)
     # Ningún plan probado supera al elegido.
     for lag in schedule.lag_benches:
         for level in range(2):
-            other = evaluate_plan(table, (final,), lag, False, level, schedule, finance)
+            other = evaluate_plan(table, (final,), lag, False, level, terms())
             assert other.npv_usd <= found[final].npv_usd + 1e-6
     assert summary(result(), "ok")["cutoff_gpt"] >= 0.269
 
@@ -307,7 +393,8 @@ def test_surface_has_the_phase_at_the_bottom() -> None:
 def test_report() -> None:
     text = build_plan_report(result(), economics(), config())
     assert "no es un reporte conforme a JORC" in text
-    assert "antes de impuestos" in text
+    assert "VAN después de impuestos" in text
+    assert "## Adónde va el dinero" in text
     assert "Precio 2 750 USD/oz (vigente)" in text
     assert "no un óptimo demostrado" in text
     assert " nan " not in text

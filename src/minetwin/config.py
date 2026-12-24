@@ -1339,6 +1339,70 @@ class FinanceConfig(_FrozenModel):
     closure_usd_t: float = Field(ge=0)
 
 
+class FixedCostsConfig(_FrozenModel):
+    """Parte de los costos que se paga aunque falte mineral (tarea 6.5).
+
+    Attributes:
+        processing_share: fracción del costo de planta a plena carga.
+        ga_share: fracción de los gastos generales a plena carga.
+    """
+
+    processing_share: float = Field(ge=0, le=1)
+    ga_share: float = Field(ge=0, le=1)
+
+
+type Rate = Annotated[float, Field(ge=0, lt=1)]
+
+
+class RoyaltyConfig(_FrozenModel):
+    """Royalty minero de quienes no venden cobre: ley 21.591, art. 4 y 5 (tarea 6.5).
+
+    Attributes:
+        copper_usd_t: precio del cobre con que se miden las ventas (USD/t).
+        averaging_years: años de ventas que se promedian.
+        sales_t: límites de los tramos de ventas (t de cobre equivalente).
+        sales_rates: tasa de cada tramo entre dos límites (fracción).
+        margins: límite superior de cada tramo de margen operacional (fracción).
+        margin_rates: tasa de cada tramo de margen (fracción).
+        top_margin_rate: tasa sobre todo el resultado si el margen supera el último límite.
+    """
+
+    copper_usd_t: PositiveFloat
+    averaging_years: PositiveInt
+    sales_t: tuple[PositiveFloat, ...] = Field(min_length=2)
+    sales_rates: tuple[Rate, ...]
+    margins: tuple[PositiveFloat, ...] = Field(min_length=1)
+    margin_rates: tuple[Rate, ...]
+    top_margin_rate: Rate
+
+    @model_validator(mode="after")
+    def _brackets(self) -> Self:
+        for limits in (self.sales_t, self.margins):
+            if any(b <= a for a, b in pairwise(limits)):
+                raise ValueError("los límites de los tramos deben ser crecientes")
+        if len(self.sales_rates) != len(self.sales_t) - 1 or len(self.margin_rates) != len(
+            self.margins
+        ):
+            raise ValueError("cada tramo necesita una tasa")
+        return self
+
+
+class TaxConfig(_FrozenModel):
+    """Impuestos de Chile (tarea 6.5, ADR-038).
+
+    Attributes:
+        income_rate: impuesto de primera categoría (fracción).
+        depreciation_years: vida útil normal de la inversión (años).
+        accelerated_years: vida útil acelerada (años).
+        royalty: royalty minero.
+    """
+
+    income_rate: Rate
+    depreciation_years: PositiveInt
+    accelerated_years: PositiveInt
+    royalty: RoyaltyConfig
+
+
 class PriceRiskConfig(_FrozenModel):
     """Escenarios de precio (tarea 6.3).
 
@@ -1388,6 +1452,8 @@ class MinePlanConfig(_FrozenModel):
         nested: rajos anidados.
         schedule: capacidades y alternativas del plan.
         finance: inversión y descuento.
+        fixed_costs: costos que no bajan cuando falta mineral.
+        tax: royalty minero e impuesto a la renta.
         price_risk: escenarios de precio.
         sensitivity: valores alternativos.
     """
@@ -1395,6 +1461,8 @@ class MinePlanConfig(_FrozenModel):
     nested: NestedPitsConfig
     schedule: ScheduleConfig
     finance: FinanceConfig
+    fixed_costs: FixedCostsConfig
+    tax: TaxConfig
     price_risk: PriceRiskConfig
     sensitivity: PlanSensitivityConfig
 

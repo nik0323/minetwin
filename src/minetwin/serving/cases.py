@@ -110,7 +110,8 @@ def case_result(model: CaseModel, case: PlanCase) -> dict[str, Any]:
         case: supuestos.
 
     Returns:
-        `feasible` y, si hay mineral que pague la planta, el VAN (USD), TIR (fracción),
+        `feasible` y, si hay mineral que pague la planta, el VAN antes y después de impuestos
+        (USD), los impuestos sin descontar (USD), TIR (fracción),
         años, toneladas, factor de ingreso del rajo final y el flujo de cada año.
     """
     args = (model.economics, model.geomet, model.config)
@@ -124,6 +125,8 @@ def case_result(model: CaseModel, case: PlanCase) -> dict[str, Any]:
     return {
         "feasible": True,
         "npv_usd": plan.npv_usd,
+        "npv_pretax_usd": plan.npv_pretax_usd,
+        "taxes_usd": float((plan.mining_royalty_usd + plan.income_tax_usd).sum()),
         "irr": _number(irr(plan.cash_usd)),
         "payback_years": _number(payback_years(plan.cash_usd, plan.wait + plan.plant_start)),
         "operating_years": plan.operating_years,
