@@ -1,9 +1,9 @@
 """Punto de entrada de la code location `minetwin` para Dagster.
 
 Jobs: `fase1_ingesta` (raw → bronze → silver → DuckDB + reporte) y `pipeline` (todo, incluido
-gold de Python y los modelos dbt, salvo la descarga de precios) y `precios` (descarga y tablas de
-precios, programado cada mes; ADR-031). `make pipeline` corre `pipeline` en local; en el stack
-docker: http://127.0.0.1:3000.
+gold de Python y los modelos dbt, salvo la descarga de precios) y `precios` (descarga, tablas de
+precios y carga de la base, programado cada mes; ADR-031 y 037). `make pipeline` corre
+`pipeline` en local; en el stack docker: http://127.0.0.1:3000.
 """
 
 from pathlib import Path
@@ -35,8 +35,10 @@ pipeline_job = dg.define_asset_job(
 
 prices_job = dg.define_asset_job(
     "precios",
-    selection=dg.AssetSelection.assets("price_files").downstream(depth=1),
-    description="Descarga los precios de metales y rehace sus tablas; no toca el plan minero.",
+    selection=dg.AssetSelection.assets("price_files").downstream(depth=1)
+    | dg.AssetSelection.assets("serving_database"),
+    description="Descarga los precios de metales, rehace sus tablas y las carga en la base para la "
+    "web; no toca el plan minero.",
     op_retry_policy=dg.RetryPolicy(max_retries=3, delay=300),
 )
 _schedule = load_prices_config(
