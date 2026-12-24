@@ -2,6 +2,7 @@
 data/
 .venv/
 .git/
+.dvc/
 **/__pycache__/
 .mypy_cache/
 .ruff_cache/

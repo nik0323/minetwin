@@ -1,0 +1,6 @@
+outs:
+- path: data/external
+  md5: 890275899242451dd60a4ab363be904d.dir
+  size: 22496188
+  nfiles: 6
+  hash: md5

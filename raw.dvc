@@ -1,0 +1,10 @@
+outs:
+- path: data/00_raw
+  md5: 4400d3387b64f9c990d2b07c625e3de1.dir
+  size: 4200417
+  nfiles: 5
+  hash: md5
+- path: data/raw_manifest.json
+  md5: 8c468b7b1cb0c741ad445bbdaf985f5e
+  size: 1023
+  hash: md5

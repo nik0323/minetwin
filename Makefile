@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track api web pipeline
+	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track api web pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -64,6 +64,13 @@ bronze:  ## Carga data/00_raw → data/01_bronze (Parquet, tablas de configs/ing
 
 silver:  ## Construye data/02_silver desde bronze (reglas Q1–Q15, cuarentena, esquemas pandera)
 	uv run python -m minetwin.silver.build
+
+silver-duckdb:  ## Carga las tablas silver en data/02_silver/silver.duckdb (requiere make silver)
+	uv run python -m minetwin.silver.duckdb_load
+
+intervals:  ## Trazas e intervalos con coordenadas → data/03_gold/{drillhole_traces,intervals_merged}.parquet (requiere make silver)
+	uv run python -m minetwin.drillholes.traces
+	uv run python -m minetwin.drillholes.merged
 
 quality:  ## Escribe reports/data_quality.md desde silver (reporte de calidad Q1–Q15)
 	uv run python -m minetwin.silver.report
@@ -145,3 +152,20 @@ web:  ## Levanta la web (Streamlit) en http://127.0.0.1:8501 (cada página usa s
 
 pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold → dbt)
 	uv run dagster job execute -m orchestration.definitions -j pipeline
+
+# DVC corre aislado: en el mismo entorno obligaría a Dagster a usar un antlr4 más viejo (ADR-035).
+DVC_VERSION := 3.67.1
+DVC := uvx --python 3.12 --exclude-newer 2026-12-20 --from dvc==$(DVC_VERSION) dvc
+export DVC_NO_ANALYTICS := 1
+
+repro:  ## Rehace con DVC solo lo que cambió, de raw a gold (todo desde cero: ~20 min)
+	PYTHONUTF8=1 $(DVC) repro
+
+dvc:  ## Corre un comando de DVC: make dvc ARGS="status" (o "push", "pull", "commit", "dag")
+	PYTHONUTF8=1 $(DVC) $(ARGS)
+
+dvc-yaml:  ## Regenera dvc.yaml desde src/minetwin/io/dvc_pipeline.py
+	uv run python -m minetwin.io.dvc_pipeline
+
+dvc-smoke:  ## Corre dvc repro de verdad sobre un proyecto sintético (descarga DVC la primera vez)
+	MINETWIN_DVC="$(DVC)" uv run pytest -m dvc --no-cov

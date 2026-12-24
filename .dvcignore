@@ -1,0 +1,4 @@
+# Archivos que DVC no debe contar al comparar carpetas (`dbt/`, `data/`).
+__pycache__
+target
+logs

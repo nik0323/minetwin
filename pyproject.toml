@@ -163,7 +163,7 @@ addopts = [
     "--cov-report=term-missing",
     # Las pruebas `docker` necesitan el stack levantado: se corren aparte con `make smoke`.
     "-m",
-    "not docker",
+    "not docker and not dvc",
 ]
 # scikit-image 0.26 asigna `.shape` a arreglos (obsoleto en NumPy 2.5); no es nuestro código.
 filterwarnings = [
@@ -173,6 +173,7 @@ markers = [
     "integration: pruebas de integración (pipeline sobre fixture reducido)",
     "slow: pruebas lentas",
     "docker: requieren el stack docker levantado (make up)",
+    "dvc: corren DVC de verdad (make dvc-smoke)",
 ]
 
 [tool.coverage.run]
