@@ -1,12 +1,12 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-23
+> Última actualización: 2026-12-24
 
 ## Posición actual
 - **Fase activa:** 8 — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 en la rama `feat/8.1-postgis-api`
-  (ADR-036). Siguen 8.2 (la web consume la API) y 8.3 (deploy público: **preguntar antes de publicar o
-  crear cuentas**).
+  (ADR-036, PR #35) y 8.2 en `feat/8.2-web-api` (ADR-037, apilada sobre la 8.1); ninguna integrada todavía.
+  Sigue 8.3 (deploy público: **preguntar antes de publicar o crear cuentas**).
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
 - **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
@@ -686,7 +686,7 @@
   operación, rajo anidado 1.15.
 - **Errores que encontró la revisión independiente del panel** (corregidos, con test): decía "Sin
   alertas" aunque faltaran las tablas para revisarlas, y los tests no comprobaban las cifras.
-- **Pendientes del panel:** alertas de planta y talud (Fase 10) y tabla `kpi_snapshot` (API, Fase 8).
+- **Pendientes del panel:** alertas de planta y talud (Fase 10).
 
 - 2026-12-23: **tarea 7.1 terminada** (rama `feat/7.1-casos-ml`; diseño en
   `docs/superpowers/specs/2026-12-23-casos-ml-design.md`, ADR-032). `minetwin.ml` (`features`,
@@ -781,6 +781,21 @@
     se podía cargar un plan hecho con otros `configs/`; `cutoff` excluía los bloques iguales al umbral;
     un carácter nulo daba 500; los registros mostraban las variables de cada error, con la contraseña.
   - Queda fuera: `/plant/stream` (Fase 10) y `kpi_snapshot` (se decide en la 8.2).
+- 2026-12-24: **tarea 8.2** (rama `feat/8.2-web-api`, ADR-037; diseño en
+  `docs/superpowers/specs/2026-12-24-web-api-design.md`). La web pide todo a la API y no lee `data/`.
+  - `minetwin.viz.datasets`: un conjunto de tablas por página, guardado en la base como Parquet. La API los
+    entrega en `/datasets`. La base pasa de 143 a 170 MB y la carga toma unos 24 s.
+  - La página del plan tiene "Prueba otros supuestos": rehace el plan con otro precio, costos, inversión, tasa
+    o capacidades y lo compara con el vigente, en unos 3 s.
+  - En Docker la web no monta `data/` y espera a la API. Sin Docker, `make web` requiere `make up` y
+    `make load-postgis`.
+  - `kpi_snapshot` no se crea: el panel usa los mismos conjuntos que las demás páginas.
+  - **La revisión independiente corrigió:** el job mensual de precios no cargaba la base, así que la web se
+    quedaba con precios viejos; `serving_database` no esperaba a todas las tablas que lee; el visor mostraba
+    un error técnico si se cortaba una descarga; en precisión simple desaparecían bloques justo en el umbral
+    de probabilidad; un caso podía compararse con un plan anterior a la última carga.
+  - **Para la 8.3:** la web ocupa unos 0.8 GB de memoria (350 MB son librerías), justo para un plan gratuito
+    de 1 GB. La primera visita tras arrancar tarda entre 10 y 13 s; las siguientes, entre 1 y 2 s.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
@@ -804,7 +819,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 037); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 038); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
