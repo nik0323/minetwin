@@ -45,7 +45,10 @@ def config() -> MlConfig:
             "model": base.model.model_copy(
                 update={"trees": 40, "learning_rate": 0.2, "min_leaf_samples": 10, "threads": 1}
             ),
-            "grade": base.grade.model_copy(update={"shap_samples": 50}),
+            # Las plataformas del fixture están a 300 m: 200 no quita nada y 400 quita la vecina.
+            "grade": base.grade.model_copy(
+                update={"shap_samples": 50, "buffers_m": (200.0, 400.0), "bias_draws": 200}
+            ),
             "anomaly": base.anomaly.model_copy(update={"trees": 20}),
         }
     )
@@ -152,14 +155,76 @@ def test_unclassified_and_not_estimable_composites_stay_out() -> None:
     pd.testing.assert_frame_equal(out.grade_metrics, result().grade_metrics)
 
 
-def test_far_composites_are_measured_apart() -> None:
+def _buffer(model: str, buffer_m: float, domain: str = "TODOS") -> pd.DataFrame:
+    b = result().grade_buffer
+    row = b[(b["model"] == model) & (b["buffer_m"] == buffer_m) & (b["domain"] == domain)]
+    assert row["repeat"].tolist() == [0, 1]
+    return row.reset_index(drop=True)
+
+
+def test_without_a_buffer_the_table_repeats_the_official_figure() -> None:
     m = result().grade_metrics
-    far = m[m["domain"] == "LEJOS"]
-    assert set(far["scheme"]) == {"block"}
-    p = result().grade_predictions
-    expected = (p["distance_m"] > config().cv.block_m).sum()
-    assert (far.loc[far["repeat"] == 0, "n"] == expected).all()
-    assert expected > 0
+    official = m[(m["model"] == "geochem") & (m["scheme"] == "block") & (m["domain"] == "TODOS")]
+    row = _buffer("geochem", 0.0)
+    for name in ("n", "r2", "bias", "auc"):
+        np.testing.assert_allclose(row[name], official[name])
+    total = result().grade_intervals.set_index("domain")["coverage"].to_dict()["TOTAL"]
+    assert row["coverage"][0] == pytest.approx(total)
+    # Hasta 200 m no hay nada que sacar: mismo entrenamiento, misma predicción.
+    np.testing.assert_allclose(_buffer("geochem", 200.0)["r2"], row["r2"])
+    assert _buffer("geochem", 200.0)["coverage"][0] == pytest.approx(total)
+
+
+def test_the_buffer_takes_the_near_data_away_and_the_control_does_not() -> None:
+    near, wide = _buffer("geochem", 0.0), _buffer("geochem", 400.0)
+    control = _buffer("geochem_thinned", 400.0)
+    assert (wide["distance_m"] > 400).all()
+    assert (wide["train_n"] < near["train_n"]).all()
+    np.testing.assert_allclose(control["train_n"], wide["train_n"])
+    assert (control["distance_m"] < wide["distance_m"]).all()
+    assert (wide["n"] == near["n"]).all()  # se mide en los mismos compósitos
+    assert wide["coverage"].notna().tolist() == [True, False]  # rangos: solo el primer reparto
+    assert set(result().grade_buffer["domain"]) == {"TODOS", "BX", "MB", "SK"}
+
+
+def test_the_bias_is_the_published_one_and_its_interval_contains_it() -> None:
+    bias = result().grade_bias.set_index("domain")
+    published = result().grade_intervals.set_index("domain")
+    assert list(bias.index) == list(published.index)
+    np.testing.assert_allclose(bias["bias"], published["bias"])
+    assert (bias["bias_low"] < bias["bias_high"]).all()
+    assert (bias["blocks"] == 12).all()
+    assert (
+        (bias["ratio_low"] <= bias["mse_ratio"]) & (bias["mse_ratio"] <= bias["ratio_high"])
+    ).all()
+
+
+def _with_bias(**values: float) -> str:
+    table = result().grade_bias.assign(**values)
+    changed = dataclasses.replace(result(), grade_bias=table)
+    return build_ml_report(changed, config(), 500.0)
+
+
+def test_a_bias_that_rounds_to_zero_has_no_sign() -> None:
+    assert "| 0 % |" in _with_bias(corrected_bias=-0.001)
+    assert "-0 %" not in _with_bias(corrected_bias=-0.001)
+
+
+def test_the_report_only_advises_a_correction_that_lowers_the_error() -> None:
+    noise = {"bias": -0.07, "bias_low": -0.2, "bias_high": 0.1}
+    worse = _with_bias(**noise, mse_ratio=1.05, ratio_low=1.02, ratio_high=1.1)
+    assert "cabe en el azar" in worse
+    assert "sube el error cuadrático 5 %" in worse
+    assert "no se corrige" in worse
+    unclear = _with_bias(**noise, mse_ratio=1.0, ratio_low=0.9, ratio_high=1.1)
+    assert "no cambia el error de forma clara" in unclear
+    better = _with_bias(
+        bias=-0.3, bias_low=-0.4, bias_high=-0.2, mse_ratio=0.9, ratio_low=0.8, ratio_high=0.95
+    )
+    assert "no se explica por el azar" in better
+    assert "baja el error cuadrático 10 %" in better
+    assert "conviene" in better
+    assert "nan" not in _with_bias(bias_low=np.nan, bias_high=np.nan)
 
 
 def test_models_that_reach_everything_are_also_measured_everywhere() -> None:
@@ -312,7 +377,8 @@ def test_report_puts_the_spatial_figure_next_to_the_random_one() -> None:
     for part in ("Al azar", "Bloque", "Kriging", "As", "H05A"):
         assert part in text
     assert "nan" not in text
-    assert "a más de 200 m" in text
+    assert "franja de 400 m" in text
+    assert "de datos al azar" in text
     assert "subestima" in text or "sobrestima" in text
 
 
@@ -377,12 +443,8 @@ def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFix
     assert (tmp_path / "reports" / "ml.md").is_file()
 
 
-def test_report_without_far_composites_nor_runs_to_review() -> None:
+def test_report_without_runs_to_review() -> None:
     base = result()
-    metrics = base.grade_metrics[base.grade_metrics["domain"] != "LEJOS"]
-    near = dataclasses.replace(
-        base, grade_metrics=metrics, domain_review=base.domain_review.iloc[0:0]
-    )
-    text = build_ml_report(near, config(), 500.0)
-    assert "a más de 200 m" not in text
+    clean = dataclasses.replace(base, domain_review=base.domain_review.iloc[0:0])
+    text = build_ml_report(clean, config(), 500.0)
     assert "No hay tramos que cumplan" in text

@@ -18,14 +18,22 @@ from minetwin.ml.anomalies import (
 )
 from minetwin.ml.boosting import class_predictor, contributions, fit_mean
 from minetwin.ml.domains import review_runs
-from minetwin.ml.evaluate import classification_metrics, conformal_widening, regression_metrics
+from minetwin.ml.evaluate import (
+    classification_metrics,
+    conformal_widening,
+    ratio_interval,
+    regression_metrics,
+    stratum_factors,
+)
 from minetwin.ml.features import grade_features, log_elements, rock_at_midpoint
 from minetwin.ml.spatial_cv import (
     SCHEMES,
+    buffered_training,
     cv_folds,
     distance_to_training,
     out_of_fold,
     spatial_groups,
+    thinned_training,
 )
 from tests.fixtures.ml_data import ml_composites, ml_intervals
 
@@ -107,6 +115,82 @@ def test_out_of_fold_predicts_without_seeing_the_group() -> None:
     folds = np.array([0, 0, 1, 1, 2, 2])
     seen = out_of_fold(lambda _, t, new: np.full(len(new), t.mean()), x, y, folds)
     assert seen.tolist() == [15.0, 15.0, 10.0, 10.0, 5.0, 5.0]
+
+
+def _line() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Cuatro sondajes de dos muestras; el segundo empieza a 30 m de la prueba y se aleja."""
+    x = np.array([0.0, 0.0, 30.0, 90.0, 80.0, 80.0, 500.0, 500.0])
+    points = np.column_stack([x, np.zeros(8), np.zeros(8)])
+    holes = np.repeat(np.array(["A", "B", "C", "D"]), 2)
+    return points, holes, np.array([0, 0, 1, 1, 1, 1, 1, 1])
+
+
+def test_the_buffer_drops_whole_holes_near_the_test() -> None:
+    points, holes, folds = _line()
+    none = buffered_training(points, holes, folds, 0.0)
+    assert np.array_equal(none[0], folds != 0)
+    near = buffered_training(points, holes, folds, 50.0)
+    assert np.unique(holes[near[0]]).tolist() == ["C", "D"]  # B sale entero
+    assert not near[1].any()  # el único dato para predecir B, C y D queda en la franja
+    wide = buffered_training(points, holes, folds, 100.0)
+    assert distance_to_training(points, folds, wide)[0] == 500.0
+    assert np.isinf(distance_to_training(points, folds, wide)[2:]).all()
+
+
+def test_the_control_drops_as_much_data_wherever_it_is() -> None:
+    data = ml_composites()
+    points = data[["x_mid", "y_mid", "z_mid"]].to_numpy()
+    holes = data["hole_id"].to_numpy(dtype=str)
+    folds = cv_folds(spatial_groups(data, CV), CV, seed=1)["block"]
+    kept = buffered_training(points, holes, folds, 350.0)
+    control = thinned_training(holes, folds, kept, np.random.default_rng(0))
+    assert set(control) == set(kept)
+    for fold, rows in control.items():
+        assert not (rows & (folds == fold)).any()
+        assert rows.sum() == kept[fold].sum()  # sondajes del mismo largo
+        assert (pd.Series(rows).groupby(holes).nunique() == 1).all()
+    assert any((control[f] != kept[f]).any() for f in kept)
+
+
+def test_out_of_fold_uses_only_the_training_it_is_given() -> None:
+    x = pd.DataFrame({"a": np.arange(6.0)})
+    y = np.array([0.0, 0.0, 10.0, 10.0, 20.0, 20.0])
+    folds = np.array([0, 0, 1, 1, 2, 2])
+    training = {0: y == 20, 1: y == 0, 2: np.zeros(6, dtype=bool)}
+    seen = out_of_fold(
+        lambda _, t, new: np.full(len(new), t.mean()), x, y, folds, training=training
+    )
+    assert seen[:4].tolist() == [20.0, 20.0, 0.0, 0.0]
+    assert np.isnan(seen[4:]).all()  # sin datos no hay predicción
+
+
+def test_ratio_interval_is_reflected_and_widens_with_uneven_groups() -> None:
+    groups = np.repeat(np.arange(20), 10)
+    below = np.ones(200)
+    even = ratio_interval(np.full(200, 0.9), below, groups, 300, 8, 0)
+    assert even == pytest.approx((0.9, 0.9))
+    uneven = np.where(groups == 0, 11.0, 1.0)  # un grupo rico: la razón sube mucho si se repite
+    low, high = ratio_interval(uneven, below, groups, 2000, 8, 0)
+    seen = uneven.mean()
+    draws = np.random.default_rng(1).integers(0, 20, (4000, 20))
+    direct = 1 + 10 * (draws == 0).mean(axis=1)
+    assert low == pytest.approx(seen**2 / np.quantile(direct, 0.95), rel=0.05)
+    assert high == pytest.approx(seen**2 / np.quantile(direct, 0.05), rel=0.05)
+    assert np.isnan(ratio_interval(uneven, below, groups % 7, 300, 8, 0)).all()
+
+
+def test_stratum_factors_remove_the_bias_without_looking_at_the_own_fold() -> None:
+    folds, strata = np.repeat(np.arange(4), 100), np.array(["A", "B"] * 200)
+    true = np.random.default_rng(0).gamma(2.0, size=400)
+    estimate = true * np.where(strata == "A", 0.5, 2.0)
+    factor = stratum_factors(true, estimate, folds, strata, 30)
+    np.testing.assert_allclose(factor * estimate, true)
+    changed = np.where(folds == 0, 1000.0, true)
+    again = stratum_factors(changed, estimate, folds, strata, 30)
+    assert np.array_equal(factor[folds == 0], again[folds == 0])
+    rare = np.where(np.arange(400) < 10, "C", strata)
+    general = true[folds != 0].sum() / estimate[folds != 0].sum()
+    assert stratum_factors(true, estimate, folds, rare, 30)[0] == pytest.approx(general)
 
 
 def test_regression_metrics() -> None:

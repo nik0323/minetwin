@@ -42,6 +42,13 @@ grade:
   min_calibration: 30
   # Cambio de R² desde el que una mejora se considera real. [SUPUESTO: bajo eso cambia con el reparto.]
   noticeable_gain: 0.02
+  # Franja sin datos alrededor de la prueba (m), para medir cuánto vale el modelo lejos de los datos
+  # (tarea 7.4, ADR-040). [SUPUESTO: hasta el radio máximo de búsqueda del kriging.]
+  buffers_m: [50.0, 100.0, 200.0]
+  # Sorteos de bloques para el intervalo del sesgo. [SUPUESTO: 2 000 dejan estables el P5 y el P95.]
+  bias_draws: 2000
+  # [SUPUESTO: con menos de 8 bloques el sorteo no representa al dominio; igual que en la 4.5.]
+  min_bias_blocks: 8
   # [SUPUESTO: compósitos al azar bastan para la importancia de cada variable.]
   shap_samples: 3000
 

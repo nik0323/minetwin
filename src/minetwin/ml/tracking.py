@@ -26,7 +26,7 @@ from mlflow.models import ModelSignature
 from mlflow.types.schema import ColSpec, Schema
 
 from minetwin.config import find_project_root
-from minetwin.ml.grade import ALL_DOMAINS, EVERYWHERE, FAR
+from minetwin.ml.grade import ALL_DOMAINS, EVERYWHERE
 from minetwin.ml.grade_model import EVALUATION_TAG, R2_TAG, train_grade_model
 from minetwin.ml.ml_io import (
     MlInputs,
@@ -94,13 +94,19 @@ def run_metrics(result: MlResult) -> dict[str, float]:
         place, scheme, model = (str(row[k]) for k in ("domain", "scheme", "model"))
         if place in _PLACES:
             prefix = f"{_PLACES[place]}/{scheme}/{model}"
-        elif place != FAR and scheme == OFFICIAL_SCHEME and model == "geochem":
+        elif scheme == OFFICIAL_SCHEME and model == "geochem":
             prefix = f"grade_domain/{place}"
         else:
             continue
         out |= {f"{prefix}/{name}": float(row[name]) for name in names}
     for row in result.grade_intervals.to_dict("records"):
         out[f"range_coverage/{row['domain']}"] = float(row["coverage"])
+    far = result.grade_buffer
+    far = far[(far["model"] == "geochem") & (far["domain"] == EVERYWHERE) & (far["buffer_m"] > 0)]
+    checked = [*names, "coverage"]
+    for row in far.groupby("buffer_m")[checked].mean().reset_index().to_dict("records"):
+        prefix = f"buffer_{float(row['buffer_m']):g}m"
+        out |= {f"{prefix}/{name}": float(row[name]) for name in checked}
     for row in result.domain_metrics.to_dict("records"):
         out |= {f"domain/{row['scheme']}/{k}": float(v) for k, v in row.items() if k != "scheme"}
     for row in result.anomaly_detection.to_dict("records"):
@@ -196,7 +202,14 @@ def track_run(inputs: MlInputs, result: MlResult, uri: str) -> TrackedRun:
         mlflow.log_metrics(metrics)
         report = build_ml_report(result, inputs.config, inputs.cutoff, with_holes=False)
         mlflow.log_text(report, "ml.md")
-        for name in ("grade_metrics", "grade_intervals", "domain_metrics", "anomaly_detection"):
+        for name in (
+            "grade_metrics",
+            "grade_intervals",
+            "grade_buffer",
+            "grade_bias",
+            "domain_metrics",
+            "anomaly_detection",
+        ):
             mlflow.log_text(getattr(result, name).to_csv(index=False), f"ml_{name}.csv")
         if OFFICIAL_METRIC in metrics:
             figure = scheme_figure(result.grade_metrics).to_html(include_plotlyjs="cdn")

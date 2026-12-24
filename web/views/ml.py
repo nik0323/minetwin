@@ -12,6 +12,8 @@ from minetwin.io.api_client import ApiError
 from minetwin.ml.grade import ALL_DOMAINS
 from minetwin.ml.ml_io import (
     ANOMALIES_TABLE,
+    BIAS_TABLE,
+    BUFFER_TABLE,
     CONFUSION_TABLE,
     DETECTION_TABLE,
     DOMAIN_METRICS_TABLE,
@@ -22,13 +24,15 @@ from minetwin.ml.ml_io import (
     REVIEW_TABLE,
     SHAP_TABLE,
     bias_note,
-    far_note,
+    buffer_note,
     position_gain,
     scarce_domain_note,
     total_metric,
 )
 from minetwin.ml.spatial_cv import OFFICIAL_SCHEME
 from minetwin.viz.ml import (
+    bias_figure,
+    buffer_figure,
     confusion_figure,
     dependence_figure,
     detection_figure,
@@ -208,12 +212,23 @@ else:
             f"Con todos los compósitos, agregar la posición suma {near:.2f} de R² al azar y "
             f"{far:+.2f} con bloques: la mejora desaparece fuera del bloque."
         )
-    _note(far_note(metrics, predictions, config.cv.block_m))
     _note(
         "El ML no reemplaza al kriging. Necesita el ensayo de Ag, As, Cu y Zn de la misma muestra, "
         "así que sirve para completar Au faltante o revisar ensayos. Donde no hay muestra, el que "
-        "estima es el kriging. " + bias_note(metrics)
+        "estima es el kriging."
     )
+
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.subheader("Con los datos más lejos")
+        st.plotly_chart(
+            buffer_figure(tables[BUFFER_TABLE]), width="stretch", config=CHART, key="buffer"
+        )
+        _note(buffer_note(tables[BUFFER_TABLE]))
+    with right:
+        st.subheader("Sesgo por dominio")
+        st.plotly_chart(bias_figure(tables[BIAS_TABLE]), width="stretch", config=CHART, key="bias")
+        _note(bias_note(tables[BIAS_TABLE]))
 
     left, right = st.columns([2, 3])
     names = sorted(predictions["domain"].unique())

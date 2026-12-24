@@ -80,9 +80,13 @@ def test_the_run_keeps_parameters_metrics_and_artifacts(tracked: tuple[str, Trac
     row = m[(m["model"] == "geochem") & (m["scheme"] == "block") & (m["domain"] == "TODOS")]
     assert data.metrics["grade_all/block/geochem/r2"] == pytest.approx(row["r2"].mean())
     assert "grade_common/hole/kriging/r2" in data.metrics
+    b = result().grade_buffer
+    far = b[(b["model"] == "geochem") & (b["buffer_m"] == 400) & (b["domain"] == "TODOS")]
+    assert data.metrics["buffer_400m/r2"] == pytest.approx(far["r2"].mean())
+    assert data.metrics["buffer_400m/coverage"] == pytest.approx(far["coverage"].dropna().iloc[0])
     assert "grade_common/random/kriging/r2" in data.metrics
     files = {f.path for f in client.list_artifacts(run.run_id)}
-    assert {"ml.md", "validacion.html", "ml_grade_metrics.csv"} <= files
+    assert {"ml.md", "validacion.html", "ml_grade_metrics.csv", "ml_grade_buffer.csv"} <= files
 
 
 def test_nothing_uploaded_names_a_drillhole_or_a_person(tracked: tuple[str, TrackedRun]) -> None:

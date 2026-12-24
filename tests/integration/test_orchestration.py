@@ -179,6 +179,8 @@ ML_KEYS = {
         "ml_grade_predictions",
         "ml_grade_intervals",
         "ml_grade_shap",
+        "ml_grade_buffer",
+        "ml_grade_bias",
         "ml_domain_metrics",
         "ml_domain_confusion",
         "ml_domain_review",

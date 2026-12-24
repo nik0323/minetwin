@@ -19,6 +19,9 @@ from minetwin.utils.seeds import derive_seed, make_rng
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
+BoolArray = NDArray[np.bool_]
+Training = Mapping[int, BoolArray]
+"""Grupo de validación → filas con que se entrena para predecirlo."""
 Predict = Callable[[pd.DataFrame, NDArray[np.generic], pd.DataFrame], FloatArray]
 """`(variables, respuesta, variables nuevas) → predicción`."""
 
@@ -31,7 +34,7 @@ SCHEME_LABELS: Final = {
 }
 OFFICIAL_SCHEME: Final = "block"
 """El esquema cuya métrica se informa: el que más aleja la prueba de los datos. Los bloques son
-vecinos, sin franja de separación: por eso se mide aparte lo que queda más lejos."""
+vecinos, sin franja de separación: el efecto de alejar los datos se mide aparte (ADR-040)."""
 
 
 def spatial_groups(
@@ -94,20 +97,72 @@ def cv_folds(
     return folds
 
 
-def distance_to_training(points: FloatArray, folds: IntArray) -> FloatArray:
+def buffered_training(
+    points: FloatArray, holes: NDArray[np.str_], folds: IntArray, buffer_m: float
+) -> dict[int, BoolArray]:
+    """Filas de entrenamiento de cada grupo con una franja sin datos alrededor de la prueba.
+
+    Args:
+        points: coordenadas (m, m, msnm), una fila por muestra.
+        holes: sondaje de cada fila.
+        folds: grupo de validación de cada fila.
+        buffer_m: ancho de la franja (m); 0 = usar todo lo que no es del grupo.
+
+    Returns:
+        Grupo → filas. Un sondaje con alguna muestra a menos de `buffer_m` de la prueba sale entero.
+    """
+    out = {}
+    for fold in np.unique(folds):
+        rest = folds != fold
+        distance = cKDTree(points[~rest]).query(points[rest])[0]
+        near = np.unique(holes[rest][distance < buffer_m])
+        out[int(fold)] = rest & ~np.isin(holes, near)
+    return out
+
+
+def thinned_training(
+    holes: NDArray[np.str_], folds: IntArray, training: Training, rng: np.random.Generator
+) -> dict[int, BoolArray]:
+    """Control de `buffered_training`: quita la misma cantidad de datos, por sondajes al azar.
+
+    Args:
+        holes: sondaje de cada fila.
+        folds: grupo de validación de cada fila.
+        training: filas que deja la franja.
+        rng: generador aleatorio.
+
+    Returns:
+        Grupo → filas, con sondajes enteros; quedan a lo más las filas que dejó la franja.
+    """
+    out = {}
+    for fold, kept in training.items():
+        rest = folds != fold
+        names, sizes = np.unique(holes[rest], return_counts=True)
+        order = rng.permutation(len(names))
+        chosen = names[order][np.cumsum(sizes[order]) <= kept.sum()]
+        out[fold] = rest & np.isin(holes, chosen)
+    return out
+
+
+def distance_to_training(
+    points: FloatArray, folds: IntArray, training: Training | None = None
+) -> FloatArray:
     """Distancia de cada muestra al dato de entrenamiento más cercano.
 
     Args:
         points: coordenadas (m, m, msnm), una fila por muestra.
         folds: grupo de validación de cada fila.
+        training: filas de entrenamiento de cada grupo; `None` = las de los demás grupos.
 
     Returns:
-        Distancia (m) a la muestra más cercana de los otros grupos.
+        Distancia (m) a la muestra de entrenamiento más cercana; infinita si no hay.
     """
-    out = np.empty(len(points))
+    out = np.full(len(points), np.inf)
     for fold in np.unique(folds):
         held = folds == fold
-        out[held] = cKDTree(points[~held]).query(points[held])[0]
+        known = ~held if training is None else training[int(fold)]
+        if known.any():
+            out[held] = cKDTree(points[known]).query(points[held])[0]
     return out
 
 
@@ -117,6 +172,7 @@ def out_of_fold(
     y: NDArray[np.generic],
     folds: IntArray,
     workers: int = 1,
+    training: Training | None = None,
 ) -> FloatArray:
     """Predice cada muestra con un modelo que no vio su grupo.
 
@@ -126,12 +182,21 @@ def out_of_fold(
         y: respuesta.
         folds: grupo de validación de cada fila.
         workers: grupos que se ajustan a la vez (LightGBM suelta el GIL); no cambia el resultado.
+        training: filas de entrenamiento de cada grupo; `None` = las de los demás grupos.
 
     Returns:
-        Predicción por fila, en el orden de entrada (una o más columnas).
+        Predicción por fila, en el orden de entrada (una o más columnas); NaN si el grupo se
+        quedó sin filas de entrenamiento.
     """
     held = [folds == fold for fold in np.unique(folds)]
+    known = (
+        [~out for out in held] if training is None else [training[int(f)] for f in np.unique(folds)]
+    )
+
+    def fit(out: BoolArray, rows: BoolArray) -> FloatArray:
+        return predict(x[rows], y[rows], x[out]) if rows.any() else np.full(out.sum(), np.nan)
+
     with ThreadPoolExecutor(workers) as pool:
-        parts = list(pool.map(lambda out: predict(x[~out], y[~out], x[out]), held))
+        parts = list(pool.map(fit, held, known))
     order = np.argsort(np.concatenate([np.flatnonzero(out) for out in held]))
     return np.concatenate(parts)[order]

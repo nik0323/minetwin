@@ -7,6 +7,8 @@ from numpy.typing import NDArray
 from scipy.stats import rankdata
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 
+from minetwin.utils.seeds import make_rng
+
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
 REGRESSION_METRICS: Final = ("n", "bias", "rmse", "r2", "spearman", "auc")
@@ -76,6 +78,74 @@ def classification_metrics(true: NDArray[np.str_], predicted: NDArray[np.str_]) 
         "balanced_accuracy": float(balanced_accuracy_score(true, predicted)),
         "macro_f1": float(f1_score(true, predicted, average="macro", zero_division=0)),
     }
+
+
+def ratio_interval(
+    top: FloatArray,
+    bottom: FloatArray,
+    groups: IntArray,
+    draws: int,
+    min_groups: int,
+    seed: int,
+) -> tuple[float, float]:
+    """Intervalo P5–P95 de `suma(top) / suma(bottom)` por el azar de qué grupos hay.
+
+    Sortea grupos enteros con reposición. Trabaja en logaritmo y devuelve el intervalo reflejado: si
+    los sorteos se cargan hacia arriba del valor medido, la verdad queda hacia abajo.
+
+    Args:
+        top: numerador de cada fila (> 0 en suma).
+        bottom: denominador de cada fila, en la misma unidad.
+        groups: código del grupo de cada fila.
+        draws: sorteos.
+        min_groups: grupos mínimos para informar el intervalo.
+        seed: semilla.
+
+    Returns:
+        `(bajo, alto)`; NaN con menos de `min_groups` grupos.
+    """
+    codes, index = np.unique(groups, return_inverse=True)
+    n = len(codes)
+    if n < min_groups:
+        return float("nan"), float("nan")
+    above, below = (np.bincount(index, weights=v, minlength=n) for v in (top, bottom))
+    chosen = make_rng(seed, "ratio").integers(0, n, (draws, n))
+    logs = np.log(above[chosen].sum(axis=1) / below[chosen].sum(axis=1))
+    low, high = np.quantile(logs, [0.05, 0.95])
+    twice = 2 * np.log(above.sum() / below.sum())
+    return float(np.exp(twice - high)), float(np.exp(twice - low))
+
+
+def stratum_factors(
+    true: FloatArray,
+    estimate: FloatArray,
+    folds: IntArray,
+    strata: NDArray[np.str_],
+    min_rows: int,
+) -> FloatArray:
+    """Factor que deja sin sesgo a cada estrato, medido en los demás grupos.
+
+    Args:
+        true: valores reales.
+        estimate: predicciones fuera de grupo, en la misma unidad.
+        folds: grupo de validación de cada fila.
+        strata: estrato de cada fila (dominio).
+        min_rows: filas mínimas de los demás grupos para usar el factor propio del estrato.
+
+    Returns:
+        Factor por fila: `suma(true) / suma(estimate)` de su estrato en los demás grupos, o de todos
+        los estratos si no llega a `min_rows`.
+    """
+    out = np.empty(len(true))
+    for fold in np.unique(folds):
+        held = folds == fold
+        for stratum in np.unique(strata[held]):
+            inside = strata == stratum
+            known = ~held & inside
+            if known.sum() < min_rows:
+                known = ~held
+            out[held & inside] = true[known].sum() / estimate[known].sum()
+    return out
 
 
 def conformal_widening(
