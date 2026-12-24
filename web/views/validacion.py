@@ -48,19 +48,25 @@ low, high = float(row["difference_low"]), float(row["difference_high"])
 verdict = []
 if np.isfinite(low + high):
     verdict.append(
-        "Con otras plataformas, la diferencia con el vecino más cercano iría de "
+        "Por el azar de qué plataformas se perforaron, la diferencia real con el vecino más "
+        "cercano iría más o menos de "
         f"{100 * low:+.0f} a {100 * high:+.0f} % (P5–P95): "
         + (
             "incluye el 0, así que los datos no alcanzan para decir que el modelo está sesgado."
             if low <= 0 <= high
-            else "no incluye el 0, así que el muestreo no la explica."
+            else "no incluye el 0, así que el muestreo por sí solo no la explica."
         )
     )
 if float(metrics["skill"]) <= 0:
+    advice = (
+        " Pasa incluso con los demás sondajes de la plataforma: conviene leer este dominio por su "
+        "ley media más que bloque a bloque."
+        if scheme == "hole"
+        else " Los bloques sí usan los datos de su plataforma: esto mide qué pasa lejos de ellos."
+    )
     verdict.append(
-        f"Sin su {scheme_label.lower()}, un compósito se predice igual o peor que con la media "
-        "de los demás: a esa distancia la ley casi no es predecible, y conviene leer este dominio "
-        "por su ley media y no bloque a bloque."
+        f"Sin su {scheme_label.lower()}, el kriging no predice un compósito mejor que la media de "
+        f"los demás.{advice}"
     )
 if verdict:
     st.html(f'<p class="mt-note">{" ".join(verdict)}</p>')
@@ -85,7 +91,7 @@ with left:
     st.html(
         f'<p class="mt-hole">Cada compósito estimado sin su {scheme_label.lower()}, en escala '
         f"logarítmica. Pendiente {float(metrics['slope']):.2f}: bajo 1 hay sesgo condicional (las "
-        "leyes altas se sobrestiman y las bajas se subestiman).</p>"
+        "estimaciones altas quedan sobre la ley real y las bajas, por debajo).</p>"
     )
     st.plotly_chart(
         crossval_figure(tables["crossval"], domain, scheme),
