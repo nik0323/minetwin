@@ -11,6 +11,8 @@ gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
+# Quien visita la web no ve rutas ni código: el detalle de un error queda en el registro.
+showErrorDetails = "none"
 
 # Barlow y Barlow Semi Condensed (SIL Open Font License, web/static/OFL.txt).
 [[theme.fontFaces]]

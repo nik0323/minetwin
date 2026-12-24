@@ -107,6 +107,7 @@ def test_the_block_model_keeps_what_is_drawn() -> None:
             "domain": ["BX"],
             "n_samples": [12],
             "au_ppb_ok": [123.456789],
+            "sgs_prob_above_cutoff": [0.7],
             "lagrange": [0.1],
             "slope": [0.9],
         }
@@ -115,5 +116,7 @@ def test_the_block_model_keeps_what_is_drawn() -> None:
     assert "lagrange" not in out
     assert "slope" not in out
     assert out["au_ppb_ok"].dtype == np.float32
+    # 0.7 en precisión simple queda bajo el umbral de 70 % y el bloque desaparecería del visor.
+    assert (out["sgs_prob_above_cutoff"] >= 0.7).all()
     # Las coordenadas grandes no caben en precisión simple.
     assert out[["x", "y", "z"]].iloc[0].tolist() == [712_345.25, 4_123_456.75, 1_502.5]

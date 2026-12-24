@@ -29,6 +29,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "100")
             self.end_headers()
             self.wfile.write(b"PAR1")
+        elif self.path == "/weak":
+            self.send_response(200)
+            self.send_header("ETag", 'W/"v1"')
+            self.end_headers()
+        elif self.path == "/cut-problem":
+            self.send_response(503)
+            self.send_header("Content-Length", "100")
+            self.end_headers()
+            self.wfile.write(b'{"det')
         elif self.path == "/problem":
             self._reply(503, json.dumps({"detail": "corre `make ml-track`"}).encode())
         else:
@@ -59,20 +68,27 @@ def test_reads_and_sends_json(url: str) -> None:
 
 @pytest.mark.parametrize(
     ("path", "message"),
-    [("/problem", "corre `make ml-track`"), ("/broken", "500"), ("/html", "JSON")],
+    [
+        ("/problem", "corre `make ml-track`"),
+        ("/broken", "500"),
+        ("/html", "JSON"),
+        ("/cut-problem", "503"),
+    ],
 )
 def test_errors_carry_the_explanation_of_the_api(url: str, path: str, message: str) -> None:
     with pytest.raises(ApiError, match=message):
         request_json(url, path)
 
 
-def test_an_api_that_is_down_is_an_error_with_its_address() -> None:
-    with pytest.raises(ApiError, match="no responde"):
+def test_an_api_that_is_down_is_an_error_without_its_address() -> None:
+    """El mensaje se muestra en la web: la dirección interna no le sirve a quien la visita."""
+    with pytest.raises(ApiError, match=r"no responde$"):
         request_json("http://127.0.0.1:9", "/health", timeout_s=1)
 
 
 def test_a_file_comes_with_its_version(url: str) -> None:
     assert request_bytes(url, "/file") == (b"PAR1\x00", "v1")
+    assert request_bytes(url, "/weak") == (b"", "v1")
     assert request_bytes(url, "/ok") == (b'{"a": 1}', "")
 
 

@@ -203,7 +203,7 @@ def _show_case(result: dict[str, Any], current: Mapping[Any, Any]) -> None:
         st.info("Con estos supuestos, ningún mineral paga la planta.")
         return
     npv = float(result["npv_usd"])
-    change = _number((npv - float(current["npv_usd"])) / 1e6)
+    change = _number(round((npv - float(current["npv_usd"])) / 1e6))  # entero: sin "-0"
     change = change if change.startswith("-") else f"+{change}"
     irr = "—" if result["irr"] is None else _number(100 * float(result["irr"]), 1)
     ui.figures(
@@ -231,8 +231,13 @@ def _show_case(result: dict[str, Any], current: Mapping[Any, Any]) -> None:
 
 
 @st.fragment
-def try_case(current: Mapping[Any, Any]) -> None:
-    """Formulario de supuestos: solo se vuelve a dibujar esta sección, no la página."""
+def try_case(current: Mapping[Any, Any], drawn: str) -> None:
+    """Formulario de supuestos: solo se vuelve a dibujar esta sección, no la página.
+
+    Args:
+        current: plan vigente, con el que se compara.
+        drawn: versión de los datos con que se dibujó la página.
+    """
     limits = ui.case_limits(root)
     # Nombre en la API → rótulo, valor vigente, escala a la unidad mostrada, paso y formato.
     fields: dict[str, tuple[str, float, float, float, str]] = {
@@ -268,13 +273,17 @@ def try_case(current: Mapping[Any, Any]) -> None:
         st.session_state.pop("case", None)
         try:
             with st.spinner("Rehaciendo el plan…"):
-                st.session_state["case"] = (ui.version("plan"), ui.solve_case(changes))
+                result = ui.solve_case(changes)
+            # El caso usa los datos de ahora: si hubo una carga, el plan de la página ya es otro.
+            if ui.version("plan", fresh=True) == drawn:
+                st.session_state["case"] = (drawn, result)
+            else:
+                st.info(ui.RELOAD)
         except ApiError as exc:
             st.error(f"No se pudo calcular: {exc}.")
-    plan_version, result = st.session_state.get("case", ("", None))
-    # Tras una carga nueva, el plan con que se compara ya es otro.
-    if result is not None and plan_version == ui.version("plan"):
-        _show_case(result, current)
+    solved_with, solved = st.session_state.get("case", ("", None))
+    if solved is not None and solved_with == drawn:
+        _show_case(solved, current)
 
 
 current_plan = summary[summary["scenario"] == SENSITIVITY_SCENARIO].to_dict("records")
@@ -285,7 +294,7 @@ if current_plan:
         "otro VAN, con las leyes de la simulación y el As penalizado. Elige entre los mismos rajos "
         "ya calculados y da un solo valor, sin el riesgo por ley ni por precio.</p>"
     )
-    try_case(current_plan[0])
+    try_case(current_plan[0], ui.version("plan"))
 
 st.subheader("Los planes en números")
 NUM: Final = st.column_config.NumberColumn

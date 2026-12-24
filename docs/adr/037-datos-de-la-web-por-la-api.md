@@ -12,8 +12,10 @@ completas, y el modelo de bloques tiene 644 mil filas.
 - **Las tablas se guardan como Parquet en la base** (`serving.web_table`), en la transacción de la carga: la web
   y las demás rutas muestran siempre la misma carga.
 - **La API las entrega sin abrirlas**: `GET /datasets` es el catálogo y `GET /datasets/{dataset}/{table}` el
-  archivo, con la huella del contenido como `ETag`. La web guarda cada tabla mientras su huella no cambie.
-- **Del modelo de bloques viaja solo lo que se dibuja**, con leyes en precisión simple.
+  archivo, con la huella del contenido como `ETag`. La web guarda solo la última versión de
+  cada tabla y la baja de nuevo cuando cambia su huella.
+- **Del modelo de bloques viaja solo lo que se dibuja**, con leyes en precisión simple. Las
+  probabilidades simuladas quedan en doble: el visor las compara con umbrales exactos.
 - **`configs/` sigue en la imagen de la web.** Son parámetros versionados con el código, no datos.
 - **`kpi_snapshot` (PLAN §5.3) no se crea.** El panel se arma con los mismos conjuntos que el resto; una tabla
   aparte repetiría cifras.

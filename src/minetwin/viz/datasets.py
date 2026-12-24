@@ -39,6 +39,7 @@ type Tables = dict[str, pd.DataFrame]
 
 _AXES: Final = ["x", "y", "z"]
 _CORNERS: Final = ["a", "b", "c"]
+_EXACT: Final = (*_AXES, "sgs_prob_above_cutoff")
 _NOT_DRAWN: Final = ("n_octants", "n_holes", "mean_distance_m", "lagrange", "slope")
 """Columnas de `block_model` que ninguna figura usa."""
 
@@ -94,11 +95,12 @@ def web_blocks(blocks: pd.DataFrame) -> pd.DataFrame:
         blocks: `blocks` de `minetwin.viz.estimation.load_estimation`.
 
     Returns:
-        Sin las columnas que ninguna figura usa y con las propiedades en precisión simple. Las
-        coordenadas (m) quedan en doble: en simple perderían decimales.
+        Sin las columnas que ninguna figura usa y con las propiedades en precisión simple. Quedan
+        en doble las coordenadas (m), que en simple perderían decimales, y las probabilidades
+        simuladas (0-1): son múltiplos exactos de 1/n y el visor las compara con un umbral.
     """
     kept = blocks.drop(columns=[c for c in _NOT_DRAWN if c in blocks])
-    floats = [c for c in kept.select_dtypes("float64") if c not in _AXES]
+    floats = [c for c in kept.select_dtypes("float64") if c not in _EXACT]
     return kept.astype(dict.fromkeys(floats, "float32"))
 
 
