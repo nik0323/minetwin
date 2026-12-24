@@ -15,6 +15,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    NonNegativeInt,
     PositiveFloat,
     PositiveInt,
     field_validator,
@@ -642,6 +643,7 @@ class CaseLimitsConfig(_FrozenModel):
     Attributes:
         max_queued: casos en espera antes de rechazar el siguiente.
         max_stored: casos que se guardan en la base.
+        stale_after_s: tiempo tras el que un caso pendiente de otro proceso se da por perdido (s).
         price_usd_oz: rango del precio del Au (USD/oz).
         cost_factor: rango del factor sobre los costos.
         capex_factor: rango del factor sobre la inversión.
@@ -653,6 +655,7 @@ class CaseLimitsConfig(_FrozenModel):
 
     max_queued: PositiveInt
     max_stored: PositiveInt
+    stale_after_s: NonNegativeInt
     price_usd_oz: Range
     cost_factor: Range
     capex_factor: Range
@@ -667,7 +670,7 @@ class CaseLimitsConfig(_FrozenModel):
         return {
             name: getattr(self, name)
             for name in type(self).model_fields
-            if name not in ("max_queued", "max_stored")
+            if name not in ("max_queued", "max_stored", "stale_after_s")
         }
 
     @model_validator(mode="after")

@@ -48,3 +48,16 @@ def test_console_format_is_human_readable() -> None:
     assert "key" in out
     with pytest.raises(json.JSONDecodeError):
         json.loads(out)
+
+
+def test_a_traceback_does_not_show_the_variables() -> None:
+    """Ahí van las contraseñas de las conexiones; structlog las imprime si está `rich`."""
+    stream = io.StringIO()
+    configure_logging(stream=stream)
+    given = "secreta"
+    try:
+        raise ValueError(f"falló con {len(given)} letras")
+    except ValueError as exc:
+        get_logger("test").error("caso", exc_info=exc)
+    assert "ValueError: falló con 7 letras" in stream.getvalue()
+    assert given not in stream.getvalue()

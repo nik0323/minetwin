@@ -292,6 +292,8 @@ def solve_case(
     Returns:
         Plan, o `None` si con esos supuestos ningún bloque paga la planta.
     """
+    if inputs.blocks.empty:
+        return None
     varied, schedule, finance = _applied(case, economics, config)
     table = _case_table(inputs, case, varied, geomet, schedule)
     plans = best_plans(table, schedule, finance, case.capex_factor)

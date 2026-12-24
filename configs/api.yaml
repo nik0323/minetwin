@@ -13,6 +13,9 @@ economics:
   max_queued: 10
   # Casos que se guardan; se borran los más viejos.
   max_stored: 500
+  # Un caso pendiente que ya no corre en este proceso se da por perdido tras este tiempo.
+  # [SUPUESTO: con la cola llena, el último espera menos de 1 min.]
+  stale_after_s: 120
   # Rangos aceptados. [SUPUESTO: amplios; con los extremos un caso toma menos de 2 s.]
   price_usd_oz: [500.0, 10000.0]
   cost_factor: [0.5, 2.0]

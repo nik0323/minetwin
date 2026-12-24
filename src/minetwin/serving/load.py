@@ -7,6 +7,7 @@ Uso: `python -m minetwin.serving.load [--root RAIZ]` (`make load-postgis`).
 """
 
 import argparse
+import math
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -16,10 +17,13 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.csv as pacsv
 from sqlalchemy import Connection, Engine, Table, insert, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.schema import CreateIndex, CreateSchema, CreateTable, SetColumnComment
 
 from minetwin.config import find_project_root
+from minetwin.economics.plan import solve_case
+from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
+from minetwin.serving.cases import CaseModel
 from minetwin.serving.database import connect_engine, database_url
 from minetwin.serving.frames import case_config, load_identity, serving_frames, sources
 from minetwin.serving.schema import APP, SERVING, app, load_info, serving
@@ -28,6 +32,10 @@ STAGING: Final = "serving_staging"
 _LOCK: Final = 8_100_036
 """Candado de la carga: dos a la vez se pisarían."""
 _CHUNK: Final = 1 << 20
+
+
+class StalePlanError(RuntimeError):
+    """El plan guardado no corresponde a la configuración vigente."""
 
 
 def _csv(frame: pd.DataFrame, table: Table) -> pa.BufferReader:
@@ -106,6 +114,25 @@ def load_frames(
     return counts
 
 
+def check_plan(frames: dict[str, pd.DataFrame], config: dict[str, Any]) -> None:
+    """Comprueba que el plan se calculó con esta configuración: el caso vigente repite su VAN.
+
+    Args:
+        frames: salida de `serving_frames`.
+        config: salida de `case_config`.
+
+    Raises:
+        StalePlanError: si no lo repite; los casos mezclarían dos configuraciones.
+    """
+    model = CaseModel.build("", frames["plan_case_block"], frames["plan_case_bench"], config)
+    plan = solve_case(model.inputs, model.base, model.economics, model.geomet, model.config)
+    known = frames["plan"].set_index("scenario")["npv_usd"].get(SENSITIVITY_SCENARIO)
+    if plan is None and known is None:
+        return
+    if plan is None or known is None or not math.isclose(plan.npv_usd, known, rel_tol=1e-6):
+        raise StalePlanError("el plan no se calculó con los `configs/` actuales: corre `make plan`")
+
+
 def load_project(engine: Engine, root: Path) -> tuple[str, dict[str, int]]:
     """Carga las tablas del proyecto.
 
@@ -118,8 +145,10 @@ def load_project(engine: Engine, root: Path) -> tuple[str, dict[str, int]]:
 
     Raises:
         FileNotFoundError: si falta alguna tabla gold.
+        StalePlanError: si `configs/` cambió después de calcular el plan.
     """
     frames, config = serving_frames(root), case_config(root)
+    check_plan(frames, config)
     load_id = load_identity(sources(root), config)
     return load_id, load_frames(engine, frames, load_id, config)
 
@@ -146,12 +175,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     engine = connect_engine(url)
     try:
         load_id, counts = load_project(engine, root)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, StalePlanError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    except OperationalError:
+    except DBAPIError as exc:
         # Sin el detalle del cliente, que repite el usuario y el servidor.
-        print(f"error: no hay conexión con la base en {url.host}: `make up`", file=sys.stderr)
+        if getattr(exc.orig, "sqlstate", None) is None:
+            print(f"error: no hay conexión con la base en {url.host}: `make up`", file=sys.stderr)
+        else:
+            print(f"error: la base rechazó la carga: {type(exc.orig).__name__}", file=sys.stderr)
         return 1
     finally:
         engine.dispose()

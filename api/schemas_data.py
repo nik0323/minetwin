@@ -278,12 +278,19 @@ class CaseYear(BaseModel):
 class CaseResult(BaseModel):
     """Plan de mayor VAN con los supuestos pedidos."""
 
-    feasible: bool = Field(description="Falso si ningún bloque paga la planta.")
+    feasible: bool = Field(description="Falso si no hay mineral que pague la planta.")
     npv_usd: float | None = None
     irr: float | None = None
     payback_years: float | None = None
     operating_years: float | None = None
-    revenue_factor: float | None = Field(None, description="Factor de ingreso del rajo final.")
+    revenue_factor: float | None = Field(
+        None, description="Rajo final: factor sobre el precio vigente, no sobre el del caso."
+    )
+    largest_pit: bool | None = Field(
+        None,
+        description="El plan usa el rajo más grande calculado. Con un precio mayor que el vigente "
+        "podría convenir uno más grande, y el VAN queda corto.",
+    )
     phases: int | None = None
     ore_t: float | None = None
     total_t: float | None = None

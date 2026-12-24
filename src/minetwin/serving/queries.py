@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+import numpy as np
 from sqlalchemy import Column, ColumnElement, Connection, Select, Table, func, select
 
 from minetwin.serving.schema import (
@@ -250,7 +251,9 @@ def _slice(
     value = block.c[field]
     chosen: list[ColumnElement[bool]] = [level == nearest.level, value.is_not(None)]
     if minimum is not None:
-        chosen.append(value >= minimum)
+        # La columna es `real`: se compara con el mismo redondeo, o 0.7 dejaría fuera los 0.7.
+        limit = float(np.finfo(np.float32).max)
+        chosen.append(value >= float(np.float32(np.clip(minimum, -limit, limit))))
     names = [c.name for c in keep]
     query = select(*keep, block.c.domain, value.label("value")).where(*chosen).order_by(*keep)
     rows = connection.execute(query).all()

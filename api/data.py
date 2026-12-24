@@ -1,10 +1,10 @@
 """Rutas de datos y economía sobre la capa de servicio (tarea 8.1, PLAN §8)."""
 
 from collections.abc import Callable
-from typing import Annotated, Any, Concatenate
+from typing import Annotated, Any, Concatenate, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from sqlalchemy import Connection, Engine
 
 from api.schemas import Problem
@@ -31,7 +31,10 @@ from minetwin.serving import queries
 from minetwin.serving.cases import CaseRunner
 from minetwin.serving.database import reading
 
-Code = Annotated[str, Query(min_length=1, max_length=40)]
+# Postgres no admite el carácter nulo en un texto.
+_TEXT: Final = r"^[^\x00]+$"
+Code = Annotated[str, Query(max_length=40, pattern=_TEXT)]
+Name = Annotated[str, Path(max_length=40, pattern=_TEXT)]
 Finite = Annotated[float, Query(allow_inf_nan=False)]
 
 
@@ -96,12 +99,12 @@ def data_router(engine: Engine, runner: CaseRunner, config: ApiConfig) -> APIRou
         )
 
     @router.get("/drillholes/{hole_id}", tags=["sondajes"], responses=_responses(404))
-    def drillhole(hole_id: str) -> HoleDetail:
+    def drillhole(hole_id: Name) -> HoleDetail:
         """Collar, traza e intervalos de un sondaje."""
         return HoleDetail.model_validate(ask(queries.hole_detail, hole_id))
 
     @router.get("/drillholes/{hole_id}/trace", tags=["sondajes"], responses=_responses(404))
-    def trace(hole_id: str) -> Trace:
+    def trace(hole_id: Name) -> Trace:
         """Traza desurveyada de un sondaje, del collar al fondo."""
         return Trace.model_validate({"hole_id": hole_id, "points": ask(queries.trace, hole_id)})
 
@@ -124,7 +127,7 @@ def data_router(engine: Engine, runner: CaseRunner, config: ApiConfig) -> APIRou
         return [VariogramRef.model_validate(row) for row in ask(queries.variograms)]
 
     @router.get("/variograms/{domain}/{variable}", tags=["variografía"], responses=_responses(404))
-    def variogram(domain: str, variable: str) -> Variogram:
+    def variogram(domain: Name, variable: Name) -> Variogram:
         """Modelo ajustado y variograma experimental."""
         return Variogram.model_validate(ask(queries.variogram_detail, domain, variable))
 

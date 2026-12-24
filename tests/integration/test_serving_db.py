@@ -2,23 +2,26 @@
 
 import threading
 import time
+import uuid
 from collections.abc import AsyncIterator, Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import dagster as dg
 import httpx
 import pytest
+import yaml
 from api.app import create_app
 from orchestration.assets import serving_database
 from orchestration.resources import ProjectPaths
-from sqlalchemy import Engine, func, insert, select, text, update
+from sqlalchemy import Engine, delete, func, insert, select, text
 
 from minetwin.config import load_api_config
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
 from minetwin.ml.serving import ChampionModel
 from minetwin.serving import load, queries
-from minetwin.serving.cases import CaseRunner, QueueFullError
+from minetwin.serving.cases import INTERRUPTED, CaseRunner, QueueFullError
 from minetwin.serving.database import connect_engine, current_load, reading
 from minetwin.serving.frames import case_config, serving_frames
 from minetwin.serving.schema import drillhole, economics_run
@@ -273,42 +276,114 @@ async def test_an_unknown_run(client: httpx.AsyncClient) -> None:
     await _get(client, "/economics/runs/00000000-0000-0000-0000-000000000000", 404)
 
 
-def _pending(engine: Engine, load_id: str, key: str) -> Any:
+def _pending(engine: Engine, key: str, age_s: int) -> uuid.UUID:
+    """Un caso en espera que no es de este proceso, pedido hace `age_s` segundos."""
     with engine.begin() as connection:
-        return connection.execute(
+        found: uuid.UUID = connection.execute(
             insert(economics_run)
-            .values(id=func.gen_random_uuid(), load_id=load_id, params={}, params_key=key)
-            .values(status="queued")
+            .values(id=uuid.uuid4(), load_id="otra", params={}, params_key=key, status="queued")
+            .values(created_at=func.now() - timedelta(seconds=age_s))
             .returning(economics_run.c.id)
         ).scalar_one()
+    return found
 
 
-def test_a_restart_closes_what_was_pending(engine: Engine) -> None:
-    lost = _pending(engine, "vieja", "perdido")
+def _wait(runner: CaseRunner, run_id: uuid.UUID) -> dict[str, Any]:
+    limit = time.monotonic() + 30
+    while time.monotonic() < limit:
+        found = runner.get(run_id)
+        if found["status"] in ("done", "failed"):
+            return found
+        time.sleep(0.05)
+    raise AssertionError("el caso no terminó")
+
+
+def test_an_abandoned_case_is_closed_and_a_recent_one_is_not(engine: Engine) -> None:
+    """El reciente puede ser de otra API que usa la misma base."""
+    lost = _pending(engine, "perdido", CONFIG.economics.stale_after_s + 5)
+    recent = _pending(engine, "reciente", 0)
     runner = CaseRunner(engine, CONFIG.economics, 5)
     found = runner.get(lost)
-    assert (found["status"], found["error"]) == ("failed", "la API se reinició")
+    assert (found["status"], found["error"]) == ("failed", INTERRUPTED)
+    assert runner.get(recent)["status"] == "queued"
+    runner.close()
+    with engine.begin() as connection:
+        connection.execute(delete(economics_run).where(economics_run.c.id == recent))
+
+
+def test_a_cut_connection_does_not_block_the_queue(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    limits = CONFIG.economics.model_copy(update={"max_queued": 1, "stale_after_s": 0})
+    runner = CaseRunner(engine, limits, 5)
+    finish = runner._finish
+
+    def cut(*args: Any, **kwargs: Any) -> None:
+        raise ConnectionError("se cortó")
+
+    monkeypatch.setattr(runner, "_finish", cut)
+    lost = runner.submit({"price_usd_oz": 5001.0})["id"]
+    while lost in runner.live:
+        time.sleep(0.05)
+    monkeypatch.setattr(runner, "_finish", finish)
+    # Pedir otro no choca con la cola llena, y el perdido se puede volver a pedir.
+    assert _wait(runner, runner.submit({"price_usd_oz": 5002.0})["id"])["status"] == "done"
+    again = _wait(runner, runner.submit({"price_usd_oz": 5001.0})["id"])
+    assert (again["status"], again["error"]) == ("done", None)
     runner.close()
 
 
 def test_the_queue_and_the_store_have_a_limit(engine: Engine) -> None:
     limits = CONFIG.economics.model_copy(update={"max_queued": 1, "max_stored": 2})
     runner = CaseRunner(engine, limits, 5)
-    runner.submit({})  # cierra lo pendiente de otras pruebas
-    waiting = _pending(engine, "vieja", "en espera")
+    waiting = _pending(engine, "en espera", 0)
     with pytest.raises(QueueFullError):
         runner.submit({"price_usd_oz": 4321.0})
     with engine.begin() as connection:
-        same = economics_run.c.id == waiting
-        connection.execute(update(economics_run).where(same).values(status="failed"))
+        connection.execute(delete(economics_run).where(economics_run.c.id == waiting))
     for price in (4001.0, 4002.0, 4003.0):
-        run = runner.submit({"price_usd_oz": price})
-        while runner.get(run["id"])["status"] in ("queued", "running"):
-            time.sleep(0.05)
+        _wait(runner, runner.submit({"price_usd_oz": price})["id"])
     runner.close()
     with engine.connect() as connection:
         stored = connection.execute(select(func.count()).select_from(economics_run)).scalar_one()
     assert stored == 3  # dos terminados y el último, que aún no lo estaba al borrar
+
+
+def test_the_same_case_written_another_way_is_not_repeated(engine: Engine) -> None:
+    runner = CaseRunner(engine, CONFIG.economics, 5)
+    base = runner.model().base
+    first = runner.submit({"discount_rate": 0.0})["id"]
+    assert runner.submit({"discount_rate": -0.0})["id"] == first
+    current = runner.submit({})["id"]
+    assert runner.submit({"max_benches_y": base.max_benches_y})["id"] == current
+    _wait(runner, current)
+    runner.close()
+
+
+def test_a_plan_from_another_configuration_is_not_loaded(tmp_path: Path, engine: Engine) -> None:
+    """Editar un YAML sin rehacer el plan mezclaría costos viejos con precios nuevos."""
+    make_serving_project(tmp_path)
+    path = tmp_path / "configs" / "economics.yaml"
+    values = yaml.safe_load(path.read_text(encoding="utf-8"))
+    values["revenue"]["price_usd_oz"] *= 1.2
+    path.write_text(yaml.safe_dump(values), encoding="utf-8")
+    with reading(engine, 5) as connection:
+        before = current_load(connection)
+    with pytest.raises(load.StalePlanError, match="make plan"):
+        load.load_project(engine, tmp_path)
+    with reading(engine, 5) as connection:
+        assert current_load(connection) == before
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("cutoff", [0.35, 0.7, 0.9, 1e300, -1e300, 1e-300])
+async def test_the_cutoff_includes_its_own_value(
+    engine: Engine, client: httpx.AsyncClient, cutoff: float
+) -> None:
+    """La columna es `real`: 0.7 guardado es menor que 0.7 en doble precisión."""
+    kept = (await _get(client, "/block-model/bench/104", field="au_ok"))["value"]
+    cut = (await _get(client, "/block-model/bench/104", field="au_ok", cutoff=cutoff))["value"]
+    assert cut == [v for v in kept if v >= cutoff]
 
 
 def test_a_database_without_data_says_so() -> None:

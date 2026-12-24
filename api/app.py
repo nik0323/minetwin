@@ -38,7 +38,7 @@ from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedMode
 from minetwin.serving.cases import CaseRunner, QueueFullError
 from minetwin.serving.database import DataUnavailableError, connect_engine, database_url
 from minetwin.serving.queries import InvalidFilterError, NotFoundError
-from minetwin.utils.logging import get_logger
+from minetwin.utils.logging import configure_logging, get_logger
 
 PPB_PER_GPT: Final = 1000.0
 MAX_BODY_BYTES: Final = 1_000_000
@@ -266,6 +266,7 @@ def from_environment() -> FastAPI:
     root = Path(given) if given else find_project_root(Path.cwd())
     registry = load_ml_config(root / "configs" / "ml.yaml").registry
     uri = os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
+    configure_logging()
     # Sin variables, la base del stack: la API arranca igual y sus rutas de datos responden 503.
     url = database_url() or database_url({"POSTGRES_HOST": "127.0.0.1"})
     assert url is not None
