@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from minetwin.economics.plan_io import (
@@ -18,6 +19,7 @@ from minetwin.viz.plan import (
     case_figure,
     load_plan,
     money_figure,
+    near_ties,
     nested_figure,
     npv_figure,
     phase_colors,
@@ -110,6 +112,20 @@ def test_nested_figure_marks_the_phases() -> None:
     fig = nested_figure(out.nested, "sgs")
     assert len(fig.data) == 4
     assert len(fig.data[3].x) == out.summary.set_index("scenario").loc["sgs", "phases"]
+
+
+def test_near_ties_are_the_pits_next_to_the_best_one() -> None:
+    nested = pd.DataFrame(
+        {
+            "scenario": "sgs",
+            "revenue_factor": [0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+            "npv_plan_usd": [95.0, 60.0, 91.0, 100.0, 92.0, 80.0],
+        }
+    )
+    # El de 0.5 también vale 95, pero hay uno peor entremedio.
+    assert list(near_ties(nested, "sgs", 0.1)["revenue_factor"]) == [0.7, 0.8, 0.9]
+    assert near_ties(nested.assign(npv_plan_usd=-1.0), "sgs", 0.1).empty
+    assert near_ties(nested, "ok", 0.1).empty
 
 
 def test_sensitivity_figure_leaves_out_the_current_values() -> None:

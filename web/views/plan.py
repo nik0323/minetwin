@@ -14,6 +14,7 @@ from minetwin.io.api_client import ApiError
 from minetwin.viz.plan import (
     case_figure,
     money_figure,
+    near_ties,
     nested_figure,
     npv_figure,
     phase_scene_figure,
@@ -144,6 +145,8 @@ st.html(
     f"margen, y el impuesto a la renta de {100 * config.tax.income_rate:g} %, con las reglas de "
     "Chile. La regalía privada es de quien vendió la propiedad. Traídos a valor presente, los "
     f"impuestos bajan el VAN de {_number(profit / 1e6)} a {_millions('npv_usd')} MUSD.</p>"
+)
+st.html(
     '<p class="mt-hole">Si falta mineral, los costos no bajan del todo: se paga igual el '
     f"{100 * config.fixed_costs.ga_share:g} % de los gastos generales y el "
     f"{100 * config.fixed_costs.processing_share:g} % del costo de planta.</p>"
@@ -194,6 +197,15 @@ st.html(
     f'<p class="mt-hole">El plan tiene a lo más {schedule.max_phases} fases. Con una fase por rajo '
     "saldrían muchas más, a veces con mayor VAN, pero quizá muy angostas para operar.</p>"
 )
+ties = near_ties(tables["nested"], scenario, 0.1)
+if len(ties) > 2:
+    low, high = ties["revenue_factor"].min(), ties["revenue_factor"].max()
+    worst, best = ties["npv_plan_usd"].min() / 1e6, ties["npv_plan_usd"].max() / 1e6
+    st.html(
+        f'<p class="mt-hole">El mejor rajo gana por poco: los de factor {low:.2f} a {high:.2f} '
+        f"valen entre {_number(worst)} y {_number(best)} MUSD. Un cambio chico en los supuestos "
+        "puede elegir otro, con más o menos años de operación.</p>"
+    )
 st.plotly_chart(
     nested_figure(tables["nested"], scenario), width="stretch", config=CHART, key="nested"
 )
