@@ -19,6 +19,16 @@ from minetwin.economics.pit_io import (
     build_pit_grid,
     plant_margins,
 )
+from minetwin.economics.plan import (
+    CaseInputs,
+    MinePlan,
+    UnitTable,
+    base_case,
+    best_plans,
+    case_years,
+    evaluate_plan,
+    solve_case,
+)
 from minetwin.economics.plan_io import (
     PARAMETERS,
     REPORT_NAME,
@@ -26,11 +36,8 @@ from minetwin.economics.plan_io import (
     SENSITIVITY_SCENARIO,
     TABLES,
     PlanResult,
-    UnitTable,
-    best_plans,
     build_plan_report,
     build_plans,
-    evaluate_plan,
     main,
     nested_shells,
     plan_label,
@@ -241,6 +248,50 @@ def test_sensitivity_moves_in_the_expected_direction() -> None:
     assert (np.diff(values("price_usd_oz")) > 0).all()
     for parameter in ("cost_factor", "capex_factor", "discount_rate"):
         assert (np.diff(values(parameter)) < 0).all()
+
+
+def case_inputs() -> CaseInputs:
+    return CaseInputs(result().case_blocks, result().case_benches)
+
+
+def solve(**changes: float) -> MinePlan | None:
+    case = replace(base_case(economics(), config()), **changes)
+    return solve_case(case_inputs(), case, economics(), geomet(), config())
+
+
+def test_a_case_reproduces_the_plan_and_its_sensitivity() -> None:
+    """Las tablas de casos bastan para llegar a los mismos planes que el modelo completo."""
+    base = solve()
+    assert base is not None
+    assert base.npv_usd == pytest.approx(summary(result(), SENSITIVITY_SCENARIO)["npv_usd"])
+    others = result().sensitivity[~result().sensitivity["current"]]
+    assert len(others) >= len(PARAMETERS)
+    for r in others.to_dict("records"):
+        found = solve(**{r["parameter"]: r["value"]})
+        assert found is not None
+        assert found.npv_usd == pytest.approx(r["npv_usd"])
+        assert found.operating_years == pytest.approx(r["years"])
+
+
+def test_case_years_add_up_to_the_plan() -> None:
+    case = base_case(economics(), config())
+    plan = solve()
+    assert plan is not None
+    years = case_years(case_inputs(), case, plan, economics(), geomet(), config())
+    expected = result().plan[result().plan["scenario"] == SENSITIVITY_SCENARIO]
+    for column in ("year", "rock_t", "ore_t", "cash_usd", "cumulative_npv_usd"):
+        np.testing.assert_allclose(years[column], expected[column], err_msg=column)
+
+
+def test_a_case_that_pays_nothing_has_no_plan() -> None:
+    assert solve(price_usd_oz=11.0) is None
+
+
+def test_several_changes_in_one_case() -> None:
+    better, worse = solve(price_usd_oz=4400.0), solve(price_usd_oz=4400.0, cost_factor=1.2)
+    assert better is not None
+    assert worse is not None
+    assert worse.npv_usd < better.npv_usd
 
 
 def test_surface_has_the_phase_at_the_bottom() -> None:

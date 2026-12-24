@@ -741,6 +741,7 @@ stages:
     - src/minetwin/economics/npv.py
     - src/minetwin/economics/pit_io.py
     - src/minetwin/economics/pit_optimization.py
+    - src/minetwin/economics/plan.py
     - src/minetwin/economics/plan_io.py
     - src/minetwin/economics/prices.py
     - src/minetwin/economics/prices_io.py
@@ -781,6 +782,8 @@ stages:
     - data/03_gold/mine_plan.parquet
     - data/03_gold/nested_pits.parquet
     - data/03_gold/npv_distribution.parquet
+    - data/03_gold/plan_case_benches.parquet
+    - data/03_gold/plan_case_blocks.parquet
     - data/03_gold/plan_sensitivity.parquet
     - data/03_gold/plan_summary.parquet
     - data/03_gold/plan_surface.parquet

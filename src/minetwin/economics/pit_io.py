@@ -300,9 +300,26 @@ def plant_margins(
     inputs: PitInputs, grade: FloatArray, economics: EconomicsConfig, geomet: GeometConfig
 ) -> FloatArray:
     """Margen de planta de cada bloque (USD/t); NaN sin ley."""
-    recovery = gold_recovery(inputs.as_ppm, geomet.recovery)
+    return block_margins(inputs.as_ppm, grade, economics, geomet)
+
+
+def block_margins(
+    as_ppm: FloatArray, grade: FloatArray, economics: EconomicsConfig, geomet: GeometConfig
+) -> FloatArray:
+    """Margen de planta desde las leyes.
+
+    Args:
+        as_ppm: As de cada bloque (ppm).
+        grade: ley de Au (g/t); NaN sin estimar.
+        economics: precio y costos.
+        geomet: recuperación y penalidad.
+
+    Returns:
+        USD/t de mineral, sin el costo de mina; NaN sin ley.
+    """
+    recovery = gold_recovery(as_ppm, geomet.recovery)
     fixed = fixed_cost(
-        arsenic_penalty(inputs.as_ppm, geomet.penalty),
+        arsenic_penalty(as_ppm, geomet.penalty),
         geomet.penalty.mass_pull,
         economics.revenue,
         economics.costs,
