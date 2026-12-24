@@ -827,6 +827,7 @@ stages:
     - src/minetwin/ml/evaluate.py
     - src/minetwin/ml/features.py
     - src/minetwin/ml/grade.py
+    - src/minetwin/ml/grade_checks.py
     - src/minetwin/ml/ml_io.py
     - src/minetwin/ml/spatial_cv.py
     - src/minetwin/schemas/gold.py
@@ -847,6 +848,8 @@ stages:
     - data/03_gold/ml_domain_confusion.parquet
     - data/03_gold/ml_domain_metrics.parquet
     - data/03_gold/ml_domain_review.parquet
+    - data/03_gold/ml_grade_bias.parquet
+    - data/03_gold/ml_grade_buffer.parquet
     - data/03_gold/ml_grade_intervals.parquet
     - data/03_gold/ml_grade_metrics.parquet
     - data/03_gold/ml_grade_predictions.parquet

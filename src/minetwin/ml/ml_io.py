@@ -3,7 +3,8 @@
 Entradas: compósitos del largo principal (3.3), `intervals_merged` (2.2) y `variogram_models` (4.1).
 
 Salidas: gold `ml_grade_metrics`, `ml_grade_predictions`, `ml_grade_intervals`, `ml_grade_shap`,
-`ml_domain_metrics`, `ml_domain_confusion`, `ml_domain_review`, `ml_anomaly_detection`,
+`ml_grade_buffer` y `ml_grade_bias` (7.4, ADR-040), `ml_domain_metrics`, `ml_domain_confusion`,
+`ml_domain_review`, `ml_anomaly_detection`,
 `ml_anomalies` y `reports/ml.md`.
 """
 
@@ -50,7 +51,6 @@ from minetwin.ml.domains import METRIC_COLUMNS as DOMAIN_METRIC_COLUMNS
 from minetwin.ml.grade import (
     ALL_DOMAINS,
     EVERYWHERE,
-    FAR,
     INTERVAL_COLUMNS,
     METRIC_COLUMNS,
     MODELS,
@@ -59,12 +59,21 @@ from minetwin.ml.grade import (
     GradeCase,
     run_grade_case,
 )
+from minetwin.ml.grade_checks import (
+    BIAS_COLUMNS,
+    BUFFER_COLUMNS,
+    THINNED,
+    bias_table,
+    buffer_table,
+)
 from minetwin.ml.spatial_cv import OFFICIAL_SCHEME, SCHEME_LABELS, SCHEMES, cv_folds, spatial_groups
 from minetwin.utils.seeds import derive_seed
 
 GRADE_METRICS_TABLE: Final = "ml_grade_metrics"
 PREDICTIONS_TABLE: Final = "ml_grade_predictions"
 INTERVALS_TABLE: Final = "ml_grade_intervals"
+BUFFER_TABLE: Final = "ml_grade_buffer"
+BIAS_TABLE: Final = "ml_grade_bias"
 SHAP_TABLE: Final = "ml_grade_shap"
 DOMAIN_METRICS_TABLE: Final = "ml_domain_metrics"
 CONFUSION_TABLE: Final = "ml_domain_confusion"
@@ -76,6 +85,8 @@ TABLES: Final = (
     PREDICTIONS_TABLE,
     INTERVALS_TABLE,
     SHAP_TABLE,
+    BUFFER_TABLE,
+    BIAS_TABLE,
     DOMAIN_METRICS_TABLE,
     CONFUSION_TABLE,
     REVIEW_TABLE,
@@ -104,6 +115,8 @@ class MlResult:
     grade_predictions: pd.DataFrame
     grade_intervals: pd.DataFrame
     grade_shap: pd.DataFrame
+    grade_buffer: pd.DataFrame
+    grade_bias: pd.DataFrame
     domain_metrics: pd.DataFrame
     domain_confusion: pd.DataFrame
     domain_review: pd.DataFrame
@@ -118,6 +131,8 @@ def result_frames(result: MlResult) -> tuple[pd.DataFrame, ...]:
         result.grade_predictions,
         result.grade_intervals,
         result.grade_shap,
+        result.grade_buffer,
+        result.grade_bias,
         result.domain_metrics,
         result.domain_confusion,
         result.domain_review,
@@ -182,7 +197,10 @@ def build_ml(
         Tablas de los tres casos.
     """
     data = usable_composites(composites, config.grade.target)
-    grade = GradeCase(*_empty(METRIC_COLUMNS, PREDICTION_COLUMNS, INTERVAL_COLUMNS, SHAP_COLUMNS))
+    grade_tables = (METRIC_COLUMNS, PREDICTION_COLUMNS, INTERVAL_COLUMNS, SHAP_COLUMNS)
+    metrics, predictions, ranges, shap = _empty(*grade_tables)
+    grade = GradeCase(metrics, predictions, ranges, shap, np.empty((0, 0)), np.empty(0))
+    buffer, bias = _empty(BUFFER_COLUMNS, BIAS_COLUMNS)
     domains = DomainCase(*_empty(DOMAIN_METRIC_COLUMNS, CONFUSION_COLUMNS, REVIEW_COLUMNS))
     groups = spatial_groups(data, config.cv) if len(data) else {}
     if groups and len(np.unique(groups[OFFICIAL_SCHEME])) > 1:
@@ -193,6 +211,10 @@ def build_ml(
         grade = run_grade_case(
             data, intervals, repeats, models, config, search, cutoff, derive_seed(seed, "ml")
         )
+        buffer = buffer_table(
+            data, intervals, repeats, grade, config, cutoff, derive_seed(seed, "ml")
+        )
+        bias = bias_table(data, repeats, grade, config, derive_seed(seed, "ml", "bias"))
         domains = run_domain_case(data, repeats[0], config, derive_seed(seed, "ml"))
     assays = unique_assays(intervals)
     detection, anomalies = _empty(DETECTION_COLUMNS, [*ANOMALY_COLUMNS, *config.anomaly.elements])
@@ -208,6 +230,8 @@ def build_ml(
         grade_predictions=grade.predictions,
         grade_intervals=grade.intervals,
         grade_shap=grade.shap,
+        grade_buffer=buffer,
+        grade_bias=bias,
         domain_metrics=domains.metrics,
         domain_confusion=domains.confusion,
         domain_review=domains.review,
@@ -256,7 +280,10 @@ def _n(value: float, digits: int = 0) -> str:
 
 
 def _percent(value: float) -> str:
-    return f"{100 * value:+.0f} %" if np.isfinite(value) else "—"
+    if not np.isfinite(value):
+        return "—"
+    rounded = round(100 * value)
+    return f"{rounded:+d} %" if rounded else "0 %"
 
 
 def position_gain(metrics: pd.DataFrame) -> tuple[float, float]:
@@ -288,31 +315,43 @@ def _position_note(metrics: pd.DataFrame, config: MlConfig) -> str:
     return f"{text}."
 
 
-def far_note(metrics: pd.DataFrame, predictions: pd.DataFrame, block_m: float) -> str:
-    """Qué tan lejos queda la prueba con bloques y qué pasa más allá.
+def _buffer_means(buffer: pd.DataFrame) -> dict[tuple[str, float], dict[str, float]]:
+    """Media de los repartos sobre todos los compósitos, por `(modelo, franja en m)`."""
+    whole = buffer[buffer["domain"] == EVERYWHERE]
+    names = ["r2", "bias", "auc", "distance_m", "coverage"]
+    mean = whole.groupby(["model", "buffer_m"])[names].mean().reset_index()
+    return {
+        (str(r["model"]), float(r["buffer_m"])): {name: float(r[name]) for name in names}
+        for r in mean.to_dict("records")
+    }
+
+
+def buffer_note(buffer: pd.DataFrame) -> str:
+    """Qué pasa con el modelo de ley al alejar los datos de entrenamiento.
 
     Args:
-        metrics: tabla `ml_grade_metrics`.
-        predictions: tabla `ml_grade_predictions`.
-        block_m: lado del bloque (m).
+        buffer: tabla `ml_grade_buffer`.
 
     Returns:
         Texto para el reporte y la web.
     """
-    median = float(predictions["distance_m"].median())
-    text = (
-        f"Los bloques son vecinos: la mitad de los compósitos tiene un dato de entrenamiento a "
-        f"menos de {median:.0f} m."
-    )
-    row = metrics[(metrics["domain"] == FAR) & (metrics["model"] == "geochem")]
-    if row.empty or not (row["n"] > 1).all():
-        return text
-    mean = row[["n", "r2", "bias", "auc"]].astype(np.float64).mean()
+    mean = _buffer_means(buffer)
+    wide = max(b for _, b in mean)
+    near, far = mean[("geochem", 0.0)], mean[("geochem", wide)]
+    control = mean[(THINNED, wide)]["r2"]
+    apart = buffer[(buffer["model"] == "geochem") & (buffer["buffer_m"] == wide)]
+    covered = apart[apart["domain"] != EVERYWHERE].groupby("domain")["coverage"].mean()
+    worst = str(covered.idxmin())
     return (
-        f"{text} En los que quedan a más de {block_m:g} m ({_n(mean['n'])} en promedio), el ML con "
-        f"geoquímica tiene R² {_n(mean['r2'], 2)}, sesgo {_percent(mean['bias'])} y AUC "
-        f"{_n(mean['auc'], 2)}. El AUC mide si ordena bien las leyes; el R² y el sesgo, si acierta "
-        "su valor."
+        f"Los bloques son vecinos: la mitad de los compósitos tiene un dato de entrenamiento a "
+        f"menos de {near['distance_m']:.0f} m. Con una franja de {wide:g} m sin datos alrededor de "
+        f"la prueba, el R² pasa de {_n(near['r2'], 2)} a {_n(far['r2'], 2)} y el sesgo de "
+        f"{_percent(near['bias'])} a {_percent(far['bias'])}. Al quitar la misma cantidad "
+        f"de datos al azar, el R² es {_n(control, 2)}. El orden de las leyes "
+        f"(AUC) pasa de {_n(near['auc'], 2)} a {_n(far['auc'], 2)}, y el rango P10–P90 contiene el "
+        f"{100 * near['coverage']:.0f} % de los ensayos sin franja y el "
+        f"{100 * far['coverage']:.0f} % con ella (el peor es {worst}, con "
+        f"{100 * float(covered.min()):.0f} %)."
     )
 
 
@@ -337,31 +376,82 @@ def scarce_domain_note(confusion: pd.DataFrame) -> str:
     )
 
 
-def bias_note(metrics: pd.DataFrame) -> str:
-    """Sesgo del ML con geoquímica, total y por dominio, con bloques.
+def bias_note(bias: pd.DataFrame) -> str:
+    """Si el sesgo del modelo de ley se distingue del azar y si conviene corregirlo.
 
     Args:
-        metrics: tabla `ml_grade_metrics`.
+        bias: tabla `ml_grade_bias`.
 
     Returns:
         Texto para el reporte y la web.
     """
-    row = metrics[(metrics["scheme"] == OFFICIAL_SCHEME) & (metrics["model"] == "geochem")]
-    bias = row.groupby("domain")["bias"].mean()
-    total = float(bias.loc[EVERYWHERE])
-    places = bias.drop([ALL_DOMAINS, EVERYWHERE, FAR], errors="ignore")
-    return (
-        f"El ML con geoquímica {'subestima' if total < 0 else 'sobrestima'} la ley media en "
-        f"{100 * abs(total):.0f} %, y por dominio el sesgo va de {_percent(places.min())} a "
-        f"{_percent(places.max())}: antes de completar Au faltante hay que corregirlo por dominio."
+    row = bias[bias["domain"] == ALL_DOMAINS].to_dict("records")[0]
+    total = {str(k): float(v) for k, v in row.items() if k != "domain"}
+    size, low, high = total["bias"], total["bias_low"], total["bias_high"]
+    text = (
+        f"El ML con geoquímica {'subestima' if size < 0 else 'sobrestima'} la ley media en "
+        f"{100 * abs(size):.0f} %."
     )
+    if np.isfinite(low):
+        chance = "cabe en el azar" if low <= 0 <= high else "no se explica por el azar"
+        text += (
+            f" Ese sesgo {chance} de qué bloques se perforaron: el intervalo va de {_percent(low)} "
+            f"a {_percent(high)}."
+        )
+    change = 100 * (total["mse_ratio"] - 1)
+    if not np.isfinite(total["ratio_low"]) or total["ratio_low"] <= 1 <= total["ratio_high"]:
+        verdict = "no cambia el error de forma clara, así que no se corrige"
+    elif change > 0:
+        verdict = f"sube el error cuadrático {change:.0f} %, así que no se corrige"
+    else:
+        verdict = f"baja el error cuadrático {-change:.0f} %: conviene agregarlo al modelo"
+    return (
+        f"{text} Multiplicar cada dominio por su propio factor deja el sesgo en "
+        f"{_percent(total['corrected_bias'])} y {verdict}."
+    )
+
+
+def _buffer_rows(buffer: pd.DataFrame) -> list[list[str]]:
+    """Métricas por franja, con el control que quita datos al azar."""
+    mean = _buffer_means(buffer)
+    return [
+        [
+            f"{b:g} m",
+            f"{row['distance_m']:.0f} m",
+            _n(row["r2"], 2),
+            _n(mean[(THINNED, b)]["r2"], 2) if b else "—",
+            _percent(row["bias"]),
+            _n(row["auc"], 2),
+            f"{100 * row['coverage']:.0f} %",
+        ]
+        for (model, b), row in mean.items()
+        if model == "geochem"
+    ]
+
+
+def _bias_rows(bias: pd.DataFrame) -> list[list[str]]:
+    """Sesgo de cada dominio con su intervalo y lo que haría corregirlo."""
+    return [
+        [
+            str(r["domain"]),
+            str(r["blocks"]),
+            _percent(float(r["bias"])),
+            f"{_percent(float(r['bias_low']))} a {_percent(float(r['bias_high']))}"
+            if np.isfinite(float(r["bias_low"]))
+            else "—",
+            _percent(float(r["corrected_bias"])),
+            _n(float(r["rmse"])),
+            _n(float(r["corrected_rmse"])),
+        ]
+        for r in bias.to_dict("records")
+    ]
 
 
 def _domain_grade_rows(metrics: pd.DataFrame) -> list[list[str]]:
     """R² y sesgo del ML con geoquímica por dominio, con bloques, junto al R² del kriging."""
     official = metrics[metrics["scheme"] == OFFICIAL_SCHEME]
     mean = official.groupby(["domain", "model"])[["n", "r2", "bias"]].mean()
-    places = [d for d in official["domain"].unique() if d not in (ALL_DOMAINS, EVERYWHERE, FAR)]
+    places = [d for d in official["domain"].unique() if d not in (ALL_DOMAINS, EVERYWHERE)]
     r2 = mean["r2"].to_dict()
     return [
         [
@@ -432,10 +522,8 @@ def _grade_sections(result: MlResult, config: MlConfig, cutoff: float) -> list[s
         f"bloques de {config.cv.block_m:g} m.",
         *_missing_variograms(metrics, result.grade_intervals),
         _position_note(metrics, config),
-        far_note(metrics, result.grade_predictions, config.cv.block_m),
         f"Detalle con bloques (error en ppb; AUC para la ley de corte de {cutoff / 1000:g} g/t):",
         markdown_table(["Modelo", "Sesgo", "RMSE (ppb)", "Rangos (ρ)", "AUC"], detail),
-        bias_note(metrics),
         "Por dominio, con bloques. Un R² negativo es peor que usar la media del dominio:",
         markdown_table(
             ["Dominio", "Compósitos", "R² ML", "Sesgo ML", "R² kriging"],
@@ -444,6 +532,33 @@ def _grade_sections(result: MlResult, config: MlConfig, cutoff: float) -> list[s
         "El ML y el kriging no hacen lo mismo. El ML necesita el ensayo de Ag, As, Cu y Zn de la "
         "misma muestra: sirve para completar Au faltante o revisar ensayos. El kriging estima "
         "donde no hay muestra, y por eso sigue siendo el que llena el modelo de bloques.",
+        "### Con los datos más lejos",
+        buffer_note(result.grade_buffer),
+        "Sobre todos los compósitos. La franja saca del entrenamiento los sondajes que tienen "
+        "alguna muestra a menos de esa distancia de la prueba. El control quita la misma cantidad "
+        "de datos, por sondajes al azar: la diferencia entre ambos es lo que aporta la cercanía. "
+        "El kriging no se mide: con una franja igual a su radio de búsqueda no le quedan vecinos.",
+        markdown_table(
+            ["Franja", "Dato más cercano", "R²", "R² control", "Sesgo", "AUC", "Dentro de P10–P90"],
+            _buffer_rows(result.grade_buffer),
+        ),
+        "### Sesgo por dominio",
+        bias_note(result.grade_bias),
+        "Bloques vecinos, sobre todos los compósitos. El intervalo (P5–P95) sortea bloques; sin "
+        f"él, el dominio tiene menos de {config.grade.min_bias_blocks}. El factor de cada dominio "
+        "se mide en los otros grupos.",
+        markdown_table(
+            [
+                "Dominio",
+                "Bloques",
+                "Sesgo",
+                "Intervalo",
+                "Sesgo corregido",
+                "RMSE (ppb)",
+                "RMSE corregido",
+            ],
+            _bias_rows(result.grade_bias),
+        ),
         "### Rango P10–P90",
         f"Debe contener el {100 * config.grade.coverage:.0f} % de los valores. La última columna "
         "es cuántas veces es P90 el valor de P10.",

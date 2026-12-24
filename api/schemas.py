@@ -61,10 +61,12 @@ class Prediction(BaseModel):
     p90_gpt: float = Field(description="Límite superior del rango (g/t).")
     domain_bias: float = Field(
         description="Sesgo de la media en ese dominio, medido en bloques que el modelo no vio "
-        "(fracción; −0.12 = subestima 12 %), contra el Au con tope. La predicción no lo corrige."
+        "(fracción; −0.12 = subestima 12 %), contra el Au con tope. La predicción "
+        "no lo corrige (ADR-040)."
     )
     domain_bias_uncapped: float = Field(
-        description="El mismo sesgo contra el Au sin tope (fracción): úsalo para completar ensayos."
+        description="El mismo sesgo contra el Au sin tope (fracción): el que corresponde "
+        "al completar ensayos."
     )
     domain_composites: int = Field(description="Compósitos de entrenamiento del dominio.")
     warnings: list[str] = Field(

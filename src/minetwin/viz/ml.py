@@ -12,7 +12,8 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from minetwin.ml.anomalies import ERROR_KINDS, METHODS
-from minetwin.ml.grade import MODELS
+from minetwin.ml.grade import ALL_DOMAINS, EVERYWHERE, MODELS
+from minetwin.ml.grade_checks import THINNED
 from minetwin.ml.ml_io import (
     FEATURE_LABELS,
     TABLES,
@@ -39,6 +40,13 @@ MODEL_COLORS: Final = {
     "domain_mean": LOST_COLOR,
     "kriging": OK_COLOR,
 }
+CONTROL_COLOR: Final = "#9CC4F2"
+BUFFER_LINES: Final = {
+    "geochem": ("Sin los datos cercanos", ML_COLOR, None),
+    THINNED: ("Sin la misma cantidad, al azar", CONTROL_COLOR, "dash"),
+    "domain_mean": (MODELS["domain_mean"], LOST_COLOR, "dot"),
+}
+"""Nombre, color y trazo de cada línea de `buffer_figure`."""
 GRADE_TICKS: Final = (0.01, 0.1, 1.0, 10.0)
 SCATTER_BINS: Final = 60
 GAP_M: Final = 0.01
@@ -120,6 +128,115 @@ def scheme_figure(metrics: pd.DataFrame, height: int = 400) -> go.Figure:
     _layout(fig, height)
     fig.update_xaxes(title_text="Lo que se deja fuera, cada vez más lejos de los datos →")
     fig.update_yaxes(title_text="Varianza explicada (R²)", tickformat=".1f")
+    return fig
+
+
+def buffer_figure(buffer: pd.DataFrame, height: int = 380) -> go.Figure:
+    """R² del modelo de ley al dejar una franja sin datos alrededor de la prueba.
+
+    Args:
+        buffer: tabla `ml_grade_buffer`.
+        height: alto (px).
+
+    Returns:
+        Una línea por serie de `BUFFER_LINES`; las barras van del peor al mejor reparto. El control
+        parte del mismo punto que el modelo, porque sin franja no se quita nada.
+    """
+    whole = buffer[buffer["domain"] == EVERYWHERE]
+    start = whole[(whole["model"] == "geochem") & (whole["buffer_m"] == 0)]
+    whole = pd.concat([whole, start.assign(model=THINNED)])
+    fig = go.Figure()
+    for model, (name, color, dash) in BUFFER_LINES.items():
+        r2 = whole[whole["model"] == model].groupby("buffer_m")["r2"].agg(["mean", "min", "max"])
+        mean, low, high = (r2[c].to_numpy(dtype=np.float64) for c in ("mean", "min", "max"))
+        fig.add_trace(
+            go.Scatter(
+                x=r2.index.to_numpy(dtype=np.float64),
+                y=mean,
+                name=name,
+                mode="lines+markers",
+                line={"color": color, "width": 2, "dash": dash},
+                marker={"size": 9, "color": color, "line": {"color": BASALT, "width": 2}},
+                error_y={
+                    "type": "data",
+                    "symmetric": False,
+                    "array": high - mean,
+                    "arrayminus": mean - low,
+                    "color": color,
+                    "thickness": 1.5,
+                    "width": 4,
+                },
+                customdata=np.column_stack([low, high]),
+                hovertemplate=f"{name}<br>Franja de %{{x:g}} m: R² %{{y:.2f}} "
+                "(%{customdata[0]:.2f} a %{customdata[1]:.2f})<extra></extra>",
+            )
+        )
+    _layout(fig, height)
+    fig.update_xaxes(
+        title_text="Franja sin datos alrededor de la prueba (m)",
+        tickvals=sorted(whole["buffer_m"].unique()),
+    )
+    fig.update_yaxes(title_text="Varianza explicada (R²)", tickformat=".1f", rangemode="tozero")
+    return fig
+
+
+def bias_figure(bias: pd.DataFrame, height: int = 380) -> go.Figure:
+    """Sesgo de cada dominio con su intervalo y el que quedaría al corregirlo.
+
+    Args:
+        bias: tabla `ml_grade_bias`.
+        height: alto (px).
+
+    Returns:
+        Un punto con su intervalo P5–P95 por dominio y otro, hueco, con el sesgo corregido (%). Los
+        dominios sin intervalo no se dibujan: tienen muy pocos bloques.
+    """
+    data = bias[bias["bias_low"].notna()].iloc[::-1]
+    names = ["Total" if d == ALL_DOMAINS else str(d) for d in data["domain"]]
+    now, low, high, corrected = (
+        100 * data[c].to_numpy(dtype=np.float64)
+        for c in ("bias", "bias_low", "bias_high", "corrected_bias")
+    )
+    fig = go.Figure(
+        go.Scatter(
+            x=now,
+            y=names,
+            name="Sesgo e intervalo",
+            mode="markers",
+            marker={"size": 11, "color": ML_COLOR, "line": {"color": BASALT, "width": 2}},
+            error_x={
+                "type": "data",
+                "symmetric": False,
+                "array": high - now,
+                "arrayminus": now - low,
+                "color": ML_COLOR,
+                "thickness": 2,
+                "width": 5,
+            },
+            customdata=np.column_stack([low, high]),
+            hovertemplate="%{y}: sesgo %{x:+.0f} % (%{customdata[0]:+.0f} a "
+            "%{customdata[1]:+.0f} %)<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=corrected,
+            y=names,
+            name="Si se corrigiera",
+            mode="markers",
+            marker={
+                "size": 9,
+                "symbol": "diamond-open",
+                "color": LOGSHEET,
+                "line": {"color": LOGSHEET, "width": 1.5},
+            },
+            hovertemplate="%{y}: corregido, %{x:+.0f} %<extra></extra>",
+        )
+    )
+    fig.add_vline(x=0, line={"color": PENCIL, "width": 1})
+    _layout(fig, height)
+    fig.update_xaxes(title_text="Sesgo de la ley media", ticksuffix=" %", tickformat="+d")
+    fig.update_yaxes(showgrid=False)
     return fig
 
 

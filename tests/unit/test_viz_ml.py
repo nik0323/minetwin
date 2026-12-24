@@ -8,6 +8,8 @@ import pytest
 
 from minetwin.ml.ml_io import TABLES, result_frames, total_metric
 from minetwin.viz.ml import (
+    bias_figure,
+    buffer_figure,
     confusion_figure,
     dependence_figure,
     detection_figure,
@@ -49,6 +51,33 @@ def test_scheme_figure_draws_each_model_with_its_mean() -> None:
     without = metrics[metrics["model"] != "kriging"]
     assert len(scheme_figure(without).data) == len(fig.data) - 1
     assert len({t.line.color for t in fig.data}) == len(fig.data)
+
+
+def test_buffer_figure_compares_the_gap_with_dropping_data_anywhere() -> None:
+    table = result().grade_buffer
+    fig = buffer_figure(table)
+    traces = {t.name: t for t in fig.data}
+    assert set(traces) == {
+        "Sin los datos cercanos",
+        "Sin la misma cantidad, al azar",
+        "Media del dominio",
+    }
+    near = table[(table["model"] == "geochem") & (table["domain"] == "TODOS")]
+    r2 = near.groupby("buffer_m")["r2"].mean()
+    np.testing.assert_allclose(np.asarray(traces["Sin los datos cercanos"].y), r2)
+    # El control parte del mismo punto: sin franja no se quita nada.
+    assert traces["Sin la misma cantidad, al azar"].y[0] == pytest.approx(r2.iloc[0])
+
+
+def test_bias_figure_draws_an_interval_per_domain_and_skips_the_unknown() -> None:
+    table = result().grade_bias.copy()
+    fig = bias_figure(table)
+    now, corrected = fig.data
+    assert list(now.y)[-1] == "Total"  # Plotly dibuja la última arriba
+    np.testing.assert_allclose(sorted(now.x), sorted(100 * table["bias"]))
+    np.testing.assert_allclose(sorted(corrected.x), sorted(100 * table["corrected_bias"]))
+    table.loc[table["domain"] == "SK", ["bias_low", "bias_high"]] = np.nan
+    assert "SK" not in list(bias_figure(table).data[0].y)
 
 
 def test_scatter_counts_every_composite_of_the_domain() -> None:

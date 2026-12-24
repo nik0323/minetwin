@@ -707,7 +707,8 @@ def test_ml_page_renders_and_switches(project: Path) -> None:
     app = _ml_page()
     assert not app.exception
     assert app.title[0].value == "ML Lab"
-    assert len(app.get("plotly_chart")) == 7
+    assert len(app.get("plotly_chart")) == 9
+    assert "franja de" in _main_html(app)
     assert DISCLAIMER in app.warning[0].value
     assert DISCLAIMER in _main_html(app)
     app.pills(key="domain").set_value("MB").run()
@@ -775,7 +776,7 @@ def test_ml_page_tries_the_served_model(project: Path, monkeypatch: pytest.Monke
     monkeypatch.setattr("minetwin.io.api_client.request_json", _fake_api)
     app = _ml_page()
     assert not app.exception
-    assert len(app.get("plotly_chart")) == 8
+    assert len(app.get("plotly_chart")) == 10
     # Cada dominio ofrece sus rocas y parte de sus valores típicos.
     assert app.selectbox(key="try_rock_BX").options == ["MXBX", "TBX"]
     assert app.number_input(key="try_as_ppm_BX").value == 40.0
@@ -809,7 +810,7 @@ def test_ml_page_keeps_predicting_when_only_mlflow_is_down(
     monkeypatch.setattr("minetwin.io.api_client.request_json", fake)
     app = _ml_page()
     assert not app.exception
-    assert len(app.get("plotly_chart")) == 8
+    assert len(app.get("plotly_chart")) == 10
     assert any("MLflow no responde" in i.value for i in app.info)
 
 

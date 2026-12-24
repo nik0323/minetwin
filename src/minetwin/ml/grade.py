@@ -23,8 +23,6 @@ ALL_DOMAINS: Final = "TOTAL"
 """Los compósitos que todos los modelos estiman."""
 EVERYWHERE: Final = "TODOS"
 """Todos los compósitos, también los que el kriging no alcanza: solo modelos que estiman todo."""
-FAR: Final = "LEJOS"
-"""Compósitos a más de un bloque del dato de entrenamiento más cercano (esquema oficial)."""
 MODELS: Final = {
     "kriging": "Kriging ordinario",
     "domain_mean": "Media del dominio",
@@ -70,12 +68,16 @@ class GradeCase:
             sesgo relativo de la media (promedio de los repartos) contra el Au con tope y sin
             tope, y ampliación del rango (log10) para muestras nuevas.
         shap: `SHAP_COLUMNS`, aporte de cada variable en una muestra de compósitos.
+        official: predicción de `geochem` (ppb) con el esquema oficial, `(repartos, compósitos)`.
+        widening: ampliación del rango P10–P90 de cada compósito (log10) en el primer reparto.
     """
 
     metrics: pd.DataFrame
     predictions: pd.DataFrame
     intervals: pd.DataFrame
     shap: pd.DataFrame
+    official: FloatArray
+    widening: FloatArray
 
 
 def domain_mean_predictor(x: pd.DataFrame, y: NDArray[np.generic], new: pd.DataFrame) -> FloatArray:
@@ -125,9 +127,8 @@ def _metrics(
     data: pd.DataFrame,
     target: str,
     cutoff: float,
-    far: NDArray[np.bool_] | None,
 ) -> list[tuple[object, ...]]:
-    """Métricas sobre los compósitos que todos estiman, sobre todos y sobre los lejanos."""
+    """Métricas sobre los compósitos que todos estiman y sobre todos."""
     usable = {name: e for name, e in estimates.items() if np.isfinite(e).sum() > 1}
     common = np.all([np.isfinite(e) for e in usable.values()], axis=0)
     true = data[target].to_numpy(dtype=np.float64)
@@ -140,10 +141,8 @@ def _metrics(
             rows.append((scheme, name, str(place), *(values[m] for m in REGRESSION_METRICS)))
     for name, estimate in usable.items():
         if np.isfinite(estimate).all():
-            for place, here in ((EVERYWHERE, np.ones(len(true), dtype=np.bool_)), (FAR, far)):
-                if here is not None:
-                    values = regression_metrics(true[here], estimate[here], cutoff)
-                    rows.append((scheme, name, place, *(values[m] for m in REGRESSION_METRICS)))
+            values = regression_metrics(true, estimate, cutoff)
+            rows.append((scheme, name, EVERYWHERE, *(values[m] for m in REGRESSION_METRICS)))
     return rows
 
 
@@ -219,14 +218,12 @@ def run_grade_case(
     rows: list[tuple[object, ...]] = []
     official: list[FloatArray] = []
     points = composites[list(POSITION)].to_numpy(dtype=np.float64)
-    distances = [distance_to_training(points, folds[OFFICIAL_SCHEME]) for folds in repeats]
     for repeat, folds in enumerate(repeats):
         for scheme, fold in folds.items():
             estimates = {"kriging": kriging_out_of_fold(composites, target, fold, models, search)}
             for name, (predict, table) in candidates.items():
                 estimates[name] = out_of_fold(predict, table, y, fold, workers)
-            far = distances[repeat] > config.cv.block_m if scheme == OFFICIAL_SCHEME else None
-            found = _metrics(scheme, estimates, composites, target, cutoff, far)
+            found = _metrics(scheme, estimates, composites, target, cutoff)
             rows += [(repeat, *row) for row in found]
             if scheme == OFFICIAL_SCHEME:
                 official.append(estimates["geochem"])
@@ -250,7 +247,12 @@ def run_grade_case(
     # Los tres cuantiles se ajustan por separado y pueden cruzarse: se ordenan por fila.
     p10, p50, p90 = np.sort(np.column_stack([low - extra, middle, high + extra]), axis=1).T
     predictions = composites[["hole_id", "depth_from", "depth_to", "domain"]].assign(
-        true=y, estimate=official[0], p10=10**p10, p50=10**p50, p90=10**p90, distance_m=distances[0]
+        true=y,
+        estimate=official[0],
+        p10=10**p10,
+        p50=10**p50,
+        p90=10**p90,
+        distance_m=distance_to_training(points, fold),
     )
 
     chosen = np.sort(make_rng(seed, "shap").permutation(len(x))[: config.grade.shap_samples])
@@ -275,4 +277,6 @@ def run_grade_case(
             composites, (low, high), (p10, p90), log_y, uncapped, official, config.grade
         ),
         shap=pd.concat(parts, ignore_index=True)[list(SHAP_COLUMNS)],
+        official=np.stack(official),
+        widening=extra,
     )

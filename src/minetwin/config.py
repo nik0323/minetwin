@@ -1558,6 +1558,9 @@ class GradeModelConfig(_FrozenModel):
         shap_samples: compósitos con que se calcula la importancia de cada variable.
         min_calibration: compósitos mínimos para corregir el rango de un dominio por separado.
         noticeable_gain: cambio de R² desde el que una mejora se considera real.
+        buffers_m: anchos de la franja sin datos alrededor de la prueba, de menor a mayor (m).
+        bias_draws: sorteos de bloques para el intervalo del sesgo.
+        min_bias_blocks: bloques mínimos de un dominio para informar ese intervalo.
     """
 
     target: str
@@ -1566,6 +1569,16 @@ class GradeModelConfig(_FrozenModel):
     shap_samples: int = Field(ge=1)
     min_calibration: int = Field(ge=1)
     noticeable_gain: float = Field(ge=0)
+    buffers_m: tuple[float, ...] = Field(min_length=1)
+    bias_draws: int = Field(ge=2)
+    min_bias_blocks: int = Field(ge=2)
+
+    @field_validator("buffers_m")
+    @classmethod
+    def _buffers_increase(cls, value: tuple[float, ...]) -> tuple[float, ...]:
+        if value[0] <= 0 or any(b <= a for a, b in pairwise(value)):
+            raise ValueError("buffers_m debe tener anchos positivos, de menor a mayor")
+        return value
 
     @model_validator(mode="after")
     def _target_is_not_a_feature(self) -> Self:
