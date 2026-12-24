@@ -11,6 +11,7 @@ from minetwin.geostats.validation import (
     crossval_metrics,
     nearest_values,
     qkna_curve,
+    resampled_deviation,
     swath_table,
 )
 from minetwin.geostats.variography import Structure, VariogramModel
@@ -71,7 +72,7 @@ def test_swath_table_averages_blocks_and_composites_per_band() -> None:
 def test_cross_validation_leaves_the_whole_group_out() -> None:
     xyz, values, holes = holes_grid()
     out = cross_validate(xyz, values, holes, holes, MODEL, SEARCH)
-    assert list(out.columns) == ["estimate", "variance", "n_samples"]
+    assert list(out.columns) == ["estimate", "variance", "n_samples", "group_mean"]
     assert len(out) == len(values)
     assert out["estimate"].notna().all()
     # Sin el propio sondaje no hay estimación exacta: el error no es cero.
@@ -86,7 +87,7 @@ def test_crossval_metrics_on_a_known_case() -> None:
     true = np.array([1.0, 2.0, 3.0, 4.0])
     estimate = np.array([1.5, 2.0, 2.5, 4.0])
     variance = np.array([0.25, 0.25, 0.25, 0.25])
-    metrics = crossval_metrics(true, estimate, variance)
+    metrics = crossval_metrics(true, estimate, variance, np.full(4, 2.5))
     assert set(metrics) == set(CROSSVAL_METRICS)
     assert metrics["n"] == 4
     assert metrics["mean_error"] == pytest.approx(0.0)
@@ -97,7 +98,8 @@ def test_crossval_metrics_on_a_known_case() -> None:
     z = (estimate - true) / 0.5
     assert metrics["z_mean"] == pytest.approx(z.mean())
     assert metrics["z_variance"] == pytest.approx(z.var())
-    empty = crossval_metrics(np.array([np.nan]), np.array([np.nan]), np.array([np.nan]))
+    assert metrics["skill"] == pytest.approx(1 - 0.125 / 1.25)
+    empty = crossval_metrics(*(np.array([np.nan]),) * 4)
     assert empty["n"] == 0
     assert np.isnan(empty["rmse"])
 
@@ -130,3 +132,52 @@ def test_qkna_respects_min_samples_below_the_maximum() -> None:
     curve = qkna_curve(xyz, values, holes, xyz[:2], MODEL, offsets, search, [4, 8], 0.8)
     # Con 4 muestras como máximo no se alcanza el mínimo de 6: se baja el mínimo al máximo.
     assert curve.loc[curve["max_samples"] == 4, "blocks"].iloc[0] == 2
+
+
+def test_crossval_skill_compares_with_the_mean_of_the_other_groups() -> None:
+    xyz, values, holes = holes_grid()
+    out = cross_validate(xyz, values, holes, holes, MODEL, SEARCH)
+    first = holes == 0
+    np.testing.assert_allclose(out.loc[first, "group_mean"], values[~first].mean())
+    columns = [out[c].to_numpy() for c in ("estimate", "variance", "group_mean")]
+    assert crossval_metrics(values, *columns)["skill"] > 0.8  # la tendencia se predice bien
+    # Estimar con la misma media no gana nada; con una estimación peor se pierde.
+    mean = columns[2]
+    assert crossval_metrics(values, mean, columns[1], mean)["skill"] == pytest.approx(0.0)
+    assert crossval_metrics(values, mean + 5, columns[1], mean)["skill"] < 0
+
+
+def test_resampled_deviation_widens_with_noise() -> None:
+    xyz, values, holes = holes_grid()
+    targets = np.array([[x, y, -4.0] for x in range(5, 90, 10) for y in range(5, 90, 10)], float)
+    point = np.zeros((1, 3))
+
+    def interval(grades: np.ndarray) -> tuple[float, float]:
+        rng = np.random.default_rng(4)
+        return resampled_deviation(
+            xyz, grades, holes, holes, targets, MODEL, point, SEARCH, 40, rng
+        )
+
+    low, high = interval(values)
+    assert low < 0 < high
+    noisy = values * np.random.default_rng(5).lognormal(0.0, 1.5, len(set(holes)))[holes]
+    wide_low, wide_high = interval(noisy)
+    assert wide_high - wide_low > 2 * (high - low)
+
+
+def test_resampled_deviation_needs_several_groups() -> None:
+    xyz, values, holes = holes_grid()
+    groups = np.minimum(holes, 2)  # tres plataformas
+    out = resampled_deviation(
+        xyz,
+        values,
+        holes,
+        groups,
+        xyz[:3],
+        MODEL,
+        np.zeros((1, 3)),
+        SEARCH,
+        5,
+        np.random.default_rng(0),
+    )
+    assert np.isnan(out).all()

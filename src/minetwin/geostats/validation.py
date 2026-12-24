@@ -38,10 +38,13 @@ CROSSVAL_METRICS: Final = (
     "slope",
     "z_mean",
     "z_variance",
+    "skill",
 )
 """Métricas de la validación cruzada: compósitos estimados, medias del valor real y estimado,
 error medio (estimado − real) y RMSE (unidad de la ley), correlación, pendiente de la regresión del
-real sobre el estimado y media / varianza del error estandarizado `(estimado − real) / σ_OK`."""
+real sobre el estimado, media / varianza del error estandarizado `(estimado − real) / σ_OK` y
+ganancia frente a la media de los demás grupos (`1 − MSE / MSE de esa media`;
+≤ 0: el kriging no aporta)."""
 QKNA_COLUMNS: Final = (
     "max_samples",
     "blocks",
@@ -50,6 +53,8 @@ QKNA_COLUMNS: Final = (
     "slope_above",
     "mean_samples",
 )
+MIN_GROUPS: Final = 8
+"""Grupos mínimos para sortear la mitad y tener un intervalo con sentido."""
 _POINT: Final = np.zeros((1, 3))
 
 
@@ -121,14 +126,15 @@ def cross_validate(
         search: vecindario de búsqueda.
 
     Returns:
-        `estimate`, `variance` (varianza OK) y `n_samples` por dato, en el orden de entrada; NaN
-        donde no quedan vecinos suficientes.
+        `estimate`, `variance` (varianza OK), `n_samples` y `group_mean` (media de los datos de los
+        demás grupos) por dato, en el orden de entrada; NaN donde no quedan vecinos suficientes.
     """
     out = pd.DataFrame(
         {
             "estimate": np.full(len(values), np.nan),
             "variance": np.full(len(values), np.nan),
             "n_samples": np.zeros(len(values), dtype=np.int64),
+            "group_mean": np.full(len(values), np.nan),
         }
     )
     for group in np.unique(groups):
@@ -141,11 +147,13 @@ def cross_validate(
         out.loc[rows, "estimate"] = result["ok"].to_numpy()
         out.loc[rows, "variance"] = result["ok_var"].to_numpy()
         out.loc[rows, "n_samples"] = result["n_samples"].to_numpy()
+        if train.any():
+            out.loc[rows, "group_mean"] = float(values[train].mean())
     return out
 
 
 def crossval_metrics(
-    true: FloatArray, estimate: FloatArray, variance: FloatArray
+    true: FloatArray, estimate: FloatArray, variance: FloatArray, group_mean: FloatArray
 ) -> dict[str, float]:
     """Métricas de la validación cruzada (`CROSSVAL_METRICS`).
 
@@ -153,6 +161,7 @@ def crossval_metrics(
         true: valores reales.
         estimate: estimaciones (NaN = sin estimar; no cuentan).
         variance: varianzas de kriging.
+        group_mean: media de los demás grupos por dato (la referencia de `skill`).
 
     Returns:
         Métricas; con menos de dos estimaciones, NaN salvo `n`.
@@ -166,6 +175,7 @@ def crossval_metrics(
     error = e - t
     spread = float(np.var(e, ddof=1))
     z = error[v > 0] / np.sqrt(v[v > 0])
+    reference = float(((group_mean[ok] - t) ** 2).mean())
     return {
         "n": float(t.size),
         "mean_true": float(t.mean()),
@@ -176,7 +186,68 @@ def crossval_metrics(
         "slope": float(np.cov(t, e)[0, 1] / spread) if spread > 0 else nan,
         "z_mean": float(z.mean()) if z.size else nan,
         "z_variance": float(z.var()) if z.size else nan,
+        "skill": 1 - float((error**2).mean()) / reference if reference > 0 else nan,
     }
+
+
+def resampled_deviation(
+    data: FloatArray,
+    values: FloatArray,
+    holes: IntArray,
+    groups: IntArray,
+    targets: FloatArray,
+    model: VariogramModel,
+    offsets: FloatArray,
+    search: SearchConfig,
+    draws: int,
+    rng: np.random.Generator,
+) -> tuple[float, float]:
+    """Desvíos P5 y P95 de `media OK / media NN − 1` por el azar de qué plataformas se perforaron.
+
+    Cada sorteo repite las dos estimaciones con la mitad de los grupos. Con la mitad sin reposición,
+    la dispersión alrededor de la muestra completa es la de la muestra completa alrededor de la
+    población. Los desvíos se miden desde la mediana de los sorteos, porque una malla más rala
+    también cambia el nivel: se suman a la diferencia con todos los datos. El variograma queda fijo.
+
+    Args:
+        data: coordenadas de los datos `(n, 3)` (m).
+        values: valores `(n,)` (unidad de la ley).
+        holes: código del sondaje de cada dato.
+        groups: grupo de cada dato (plataforma) que se sortea junto.
+        targets: centros de los bloques `(t, 3)` (m).
+        model: modelo de variograma.
+        offsets: discretización del bloque `(d, 3)` (m).
+        search: vecindario de búsqueda.
+        draws: sorteos.
+        rng: generador aleatorio.
+
+    Returns:
+        `(P5, P95)` de los desvíos (fracción); NaN con menos de `MIN_GROUPS` grupos o sin
+        bloques estimados.
+    """
+    nan = float("nan")
+    codes = np.unique(groups)
+    if codes.size < MIN_GROUPS:
+        return nan, nan
+
+    def difference(keep: NDArray[np.bool_]) -> float:
+        x, z = data[keep], values[keep]
+        ok = krige(x, z, holes[keep], targets, model, offsets, search, 0.0)["ok"].to_numpy()
+        done = np.isfinite(ok)
+        nn = nearest_values(x, z, targets)[done]
+        return float(ok[done].mean() / nn.mean() - 1) if done.any() and nn.mean() > 0 else nan
+
+    half = np.array(
+        [
+            difference(np.isin(groups, rng.choice(codes, codes.size // 2, replace=False)))
+            for _ in range(draws)
+        ]
+    )
+    half = half[np.isfinite(half)]
+    if not half.size:
+        return nan, nan
+    low, high = np.quantile(half - np.median(half), [0.05, 0.95])
+    return float(low), float(high)
 
 
 def qkna_curve(

@@ -33,7 +33,7 @@ def validation_config() -> ValidationConfig:
         update={"width_horizontal_m": 20.0, "width_vertical_m": 10.0, "min_blocks": 4}
     )
     qkna = base.qkna.model_copy(update={"blocks_per_domain": 10, "max_samples": (8, 24)})
-    return base.model_copy(update={"swaths": swaths, "qkna": qkna})
+    return base.model_copy(update={"swaths": swaths, "qkna": qkna, "resampling_draws": 10})
 
 
 def block_model() -> pd.DataFrame:
@@ -66,6 +66,7 @@ def test_global_check_compares_ok_with_nearest_neighbour() -> None:
     assert row["difference"] == pytest.approx(row["ok_mean"] / row["nn_mean"] - 1)
     assert row["variance_ratio"] < 1  # el OK suaviza
     assert row["declustered_mean"] > 0
+    assert row["difference_low"] < row["difference"] < row["difference_high"]
 
 
 def test_swaths_cover_the_three_axes() -> None:
@@ -108,13 +109,19 @@ def test_report_has_all_validations_and_disclaimer() -> None:
 
 def test_report_flags_biases_and_poor_cross_validation() -> None:
     out = result()
-    biased = out.global_check.assign(difference=0.2)
-    poor = out.crossval_summary.assign(slope=0.5, z_variance=2.5)
+    biased = out.global_check.assign(difference=0.2, difference_low=0.1, difference_high=0.3)
+    poor = out.crossval_summary.assign(slope=0.5, z_variance=2.5, skill=-0.04)
     edited = ValidationResult(biased, out.swaths, out.crossval, poor, out.qkna)
     text = build_validation_report(edited, validation_config(), config())
     assert "+20 %" in text
     assert "pendiente 0.50" in text
     assert "varianza del error estandarizado 2.50" in text
+    assert "no se explica por el muestreo (P5–P95: +10 a +30 %)" in text
+    assert "no le gana a la media de los demás datos (-4 %)" in text
+    noise = biased.assign(difference_low=-0.1)
+    edited = ValidationResult(noise, out.swaths, out.crossval, poor, out.qkna)
+    text = build_validation_report(edited, validation_config(), config())
+    assert "cabe en el error de muestreo (P5–P95: -10 a +30 %)" in text
 
 
 def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

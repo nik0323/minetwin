@@ -15,10 +15,10 @@ Salidas: gold `validation_global`, `validation_swaths`, `validation_crossval`,
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 import pandas as pd
@@ -43,6 +43,7 @@ from minetwin.geostats.validation import (
     crossval_metrics,
     nearest_values,
     qkna_curve,
+    resampled_deviation,
     swath_table,
 )
 from minetwin.io.parquet import write_parquet_atomic
@@ -63,12 +64,15 @@ GLOBAL_COLUMNS: Final = (
     "nn_mean",
     "declustered_mean",
     "difference",
+    "difference_low",
+    "difference_high",
     "ok_variance",
     "nn_variance",
     "variance_ratio",
 )
 """Global por dominio: bloques estimados, medias OK, NN y desagrupada (unidad de la ley),
-diferencia relativa OK / NN, varianzas de los bloques OK y NN (unidad²) y su razón."""
+diferencia relativa OK / NN con su P5 y P95 por muestreo de plataformas, varianzas de los bloques OK
+y NN (unidad²) y su razón."""
 CROSSVAL_COLUMNS: Final = (
     "domain",
     "scheme",
@@ -81,6 +85,7 @@ CROSSVAL_COLUMNS: Final = (
     "estimate",
     "variance",
     "n_samples",
+    "group_mean",
 )
 SCHEME_LABELS: Final = {"hole": "sondaje", "pad": "plataforma"}
 AXES: Final = ("x", "y", "z")
@@ -128,7 +133,8 @@ def build_validation(
         models: gold `variogram_models`.
         kriging: `configs/kriging.yaml` (variable, vecindario y discretización).
         config: `configs/validation.yaml`.
-        seed: semilla del proyecto (muestra de bloques del QKNA, una por dominio).
+        seed: semilla del proyecto (muestra de bloques del QKNA y sorteo de plataformas, por
+            dominio).
 
     Returns:
         Tablas de la validación (vacías con sus columnas si no hay bloques estimados).
@@ -154,6 +160,22 @@ def build_validation(
         ok = mine[ok_column].to_numpy(dtype=np.float64)
         nn = nearest_values(xyz, values, centres)
         nn_var = float(nn.var())
+        difference = float(ok.mean() / nn.mean() - 1) if nn.mean() else np.nan
+        rng = np.random.default_rng(derive_seed(seed, "qkna", name))
+        take = min(config.qkna.blocks_per_domain, len(centres))
+        sample = centres[np.sort(rng.choice(len(centres), size=take, replace=False))]
+        low, high = resampled_deviation(
+            xyz,
+            values,
+            holes,
+            _groups(data, "pad", config.crossval.pad_m),
+            sample,
+            model,
+            offsets,
+            kriging.search,
+            config.resampling_draws,
+            np.random.default_rng(derive_seed(seed, "resampling", name)),
+        )
         global_rows.append(
             {
                 "domain": name,
@@ -161,7 +183,9 @@ def build_validation(
                 "ok_mean": float(ok.mean()),
                 "nn_mean": float(nn.mean()),
                 "declustered_mean": float(declustered.get(name, np.nan)),
-                "difference": float(ok.mean() / nn.mean() - 1) if nn.mean() else np.nan,
+                "difference": difference,
+                "difference_low": difference + low,
+                "difference_high": difference + high,
                 "ok_variance": float(ok.var()),
                 "nn_variance": nn_var,
                 "variance_ratio": float(ok.var() / nn_var) if nn_var > 0 else np.nan,
@@ -184,11 +208,9 @@ def build_validation(
                 .assign(domain=name, scheme=scheme, true=values)
                 .join(cv)
             )
-            scores = crossval_metrics(values, cv["estimate"].to_numpy(), cv["variance"].to_numpy())
+            columns = [cv[c].to_numpy() for c in ("estimate", "variance", "group_mean")]
+            scores = crossval_metrics(values, *columns)
             metrics.append({"domain": name, "scheme": scheme} | scores)
-        rng = np.random.default_rng(derive_seed(seed, "qkna", name))
-        take = min(config.qkna.blocks_per_domain, len(centres))
-        sample = centres[np.sort(rng.choice(len(centres), size=take, replace=False))]
         curve = qkna_curve(
             xyz,
             values,
@@ -223,6 +245,17 @@ def _n(value: float, digits: int = 0) -> str:
     return f"{value:,.{digits}f}".replace(",", " ")
 
 
+def _sampling_verdict(row: Mapping[Hashable, Any]) -> str:
+    """Dice si la diferencia OK / NN se explica por el muestreo (vacío sin intervalo)."""
+    low, high = float(row["difference_low"]), float(row["difference_high"])
+    if not np.isfinite(low + high):
+        return ""
+    verdict = (
+        "cabe en el error de muestreo" if low <= 0 <= high else "no se explica por el muestreo"
+    )
+    return f"; {verdict} (P5–P95: {100 * low:+.0f} a {100 * high:+.0f} %)"
+
+
 def review_notes(
     result: ValidationResult, config: ValidationConfig, kriging: KrigingConfig
 ) -> list[str]:
@@ -243,7 +276,7 @@ def review_notes(
         if abs(difference) > tolerance:
             notes.append(
                 f"- {r['domain']}: media OK {100 * difference:+.0f} % frente al vecino más "
-                f"cercano (tolerancia ±{100 * tolerance:.0f} %)."
+                f"cercano (tolerancia ±{100 * tolerance:.0f} %){_sampling_verdict(r)}."
             )
     low, high = config.crossval.z_variance_band
     threshold = config.qkna.slope_threshold
@@ -254,6 +287,13 @@ def review_notes(
             notes.append(
                 f"- {label}: pendiente {slope:.2f} < {threshold:g}: sesgo condicional (las "
                 "estimaciones altas sobrestiman y las bajas subestiman)."
+            )
+        skill = float(r["skill"])
+        if np.isfinite(skill) and skill <= 0:
+            notes.append(
+                f"- {label}: el kriging no le gana a la media de los demás datos "
+                f"({100 * skill:+.0f} %): a esa distancia, la ley de un compósito casi no "
+                "se predice con sus vecinos."
             )
         z_var = float(r["z_variance"])
         if np.isfinite(z_var) and not low <= z_var <= high:
@@ -277,6 +317,14 @@ def review_notes(
     return notes or ["- Sin avisos."]
 
 
+def _interval(row: Mapping[Hashable, Any]) -> str:
+    """P5–P95 de la diferencia OK / NN en % (— sin intervalo)."""
+    low, high = float(row["difference_low"]), float(row["difference_high"])
+    if not np.isfinite(low + high):
+        return "—"
+    return f"{100 * low:+.0f} a {100 * high:+.0f} %"
+
+
 def build_validation_report(
     result: ValidationResult, config: ValidationConfig, kriging: KrigingConfig
 ) -> str:
@@ -294,14 +342,16 @@ def build_validation_report(
     global_rows = "\n".join(
         f"| {r['domain']} | {_n(float(r['blocks']))} | {_n(float(r['ok_mean']))} | "
         f"{_n(float(r['nn_mean']))} | {_n(float(r['declustered_mean']))} | "
-        f"{100 * float(r['difference']):+.1f} % | {float(r['variance_ratio']):.2f} |"
+        f"{100 * float(r['difference']):+.1f} % | {_interval(r)} | "
+        f"{float(r['variance_ratio']):.2f} |"
         for r in result.global_check.to_dict("records")
     )
     cv_rows = "\n".join(
         f"| {r['domain']} | {SCHEME_LABELS[str(r['scheme'])]} | {_n(float(r['n']))} | "
         f"{_n(float(r['mean_true']))} | {_n(float(r['mean_estimate']))} | "
         f"{_n(float(r['rmse']))} | {float(r['correlation']):.2f} | {float(r['slope']):.2f} | "
-        f"{float(r['z_mean']):.2f} | {float(r['z_variance']):.2f} |"
+        f"{float(r['z_mean']):.2f} | {float(r['z_variance']):.2f} | "
+        f"{100 * float(r['skill']):+.0f} % |"
         for r in result.crossval_summary.to_dict("records")
     )
     qkna_rows = "\n".join(
@@ -326,9 +376,12 @@ def build_validation_report(
         f"máximos de {', '.join(str(n) for n in q.max_samples)} muestras.",
         "## Global y vecino más cercano\n\n"
         "Leyes en la unidad de la variable. Diferencia = media OK / media NN − 1. Razón de "
-        "varianzas = varianza de los bloques OK / NN (< 1: el OK suaviza, como debe).\n\n"
-        "| Dominio | Bloques | Media OK | Media NN | Media desagr. | Diferencia | "
-        "Razón var. |\n|---|---:|---:|---:|---:|---:|---:|\n" + global_rows,
+        "varianzas = varianza de los bloques OK / NN (< 1: el OK suaviza, como debe). P5–P95: "
+        "rango de la diferencia por muestreo, de repetir ambas estimaciones "
+        f"{config.resampling_draws} veces con la mitad de las plataformas. Si incluye el 0, los "
+        "datos no alcanzan para decir que el OK está sesgado.\n\n"
+        "| Dominio | Bloques | Media OK | Media NN | Media desagr. | Diferencia | P5–P95 | "
+        "Razón var. |\n|---|---:|---:|---:|---:|---:|---:|---:|\n" + global_rows,
         "## Swath plots\n\n"
         f"Franjas de {s.width_horizontal_m:g} m en X e Y y {s.width_vertical_m:g} m en Z, con "
         f"al menos {s.min_blocks} bloques: {swath_counts.get('x', 0)} en X, "
@@ -338,9 +391,11 @@ def build_validation_report(
         "## Validación cruzada\n\n"
         "Error = estimado − real. Pendiente de la regresión del real sobre el estimado (1 = sin "
         "sesgo condicional). z = error / σ_OK: media ~0 y varianza ~1 si la varianza de kriging "
-        "describe el error.\n\n"
+        "describe el error. Ganancia = 1 − MSE del kriging / MSE de usar la media de los demás "
+        "datos: bajo 0, los vecinos no ayudan a predecir un punto.\n\n"
         "| Dominio | Fuera | n | Media real | Media est. | RMSE | Correlación | Pendiente | "
-        "Media z | Var. z |\n|---|---|---:|---:|---:|---:|---:|---:|---:|---:|\n" + cv_rows,
+        "Media z | Var. z | Ganancia |\n"
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n" + cv_rows,
         "## QKNA\n\n"
         f"Medias sobre los bloques de la muestra; última columna: bloques con pendiente ≥ "
         f"{q.slope_threshold:g}. La 4.2 usa {kriging.search.max_samples} muestras.\n\n"
