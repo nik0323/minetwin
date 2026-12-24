@@ -1,0 +1,43 @@
+# Revisión de la estimación de QDP, SK y CL (tarea 4.5)
+
+## Problema
+La 4.3 dejó pendientes: el OK de QDP y SK queda bajo el vecino más cercano (−18 % y −10 %), su
+variograma de la ley ajusta mal (error 0.71 y 0.38) y CL no se estima. Se pidió revisar el variograma,
+los bordes blandos y las leyes extremas.
+
+## Diagnóstico (validación cruzada por sondaje y por plataforma, mismos compósitos)
+| Prueba | QDP | SK | BX | MB |
+|---|---|---|---|---|
+| Variograma deducido de normal scores: MSE frente al actual | 0.96 / 0.93 | 0.94 / 0.94 | 0.98 / 0.97 | — / 1.00 |
+| Además, leyes sobre P98 solo a 30 m | 0.89 / 0.89 | 0.92 / 0.93 | 0.96 / 0.96 | — / 0.97 |
+| Usar la media de los demás datos | 0.89 / 0.85 | 0.85 / 0.94 | 1.14 / 0.97 | — / 0.90 |
+| Borde blando con MB: MSE frente al borde duro | 2.04 / 1.32 | 0.98 / 0.97 | | |
+
+- El variograma de la ley con tope se ajustaba a un experimental dominado por pocas leyes extremas. El de
+  normal scores ajusta bien (0.13).
+- La diferencia entre OK y vecino más cercano cabe en el error de muestreo de QDP y SK: el vecino más
+  cercano no es una verdad contra la cual corregir.
+- En QDP y SK el kriging no le gana a la media: casi no hay ley predecible a la escala de los sondajes.
+  Es un límite de los datos y se informa.
+- Peso en el proyecto: QDP aporta 0.5 MUSD de margen y SK 115 de unos 4 170 en el rajo SGS.
+
+## Decisión
+1. **Variograma de la ley = el de normal scores llevado a leyes** (modelo bigaussiano, polinomios de
+   Hermite de la anamorfosis empírica): `γ(h) = Var(Z) − Σ φ_k² ρ(h)^k`. Conserva dirección y alcances, y
+   reparte las mesetas por mínimos cuadrados no negativos. Vale para todos los dominios y para el As.
+2. **La validación mide dos cosas más:** el intervalo P5–P95 de OK / NN por muestreo de plataformas (la mitad
+   de las plataformas en cada sorteo, que reproduce la varianza de la muestra completa) y la ganancia
+   frente a la media, `1 − MSE / MSE de la media`.
+3. **CL y NR quedan sin ley y se tratan como estéril**, dicho en el reporte. CL tiene 63 compósitos de 5
+   sondajes, con media desagrupada de 20 ppb.
+
+## No se adopta
+- **Bordes blandos:** en QDP duplican el error y en SK no cambian nada.
+- **Restringir leyes extremas en la búsqueda:** baja el MSE entre 1 y 7 % más. En QDP corrige el
+  sesgo (de +34 a +6 % por sondaje), pero en SK lo lleva de −13 a −23 % por plataforma. Agrega dos
+  parámetros, la ley ya tiene tope y el dominio que gana, QDP, casi no aporta margen.
+- **Ajustar libremente las esféricas al variograma deducido:** acorta los alcances y deja 808 bloques de SK
+  sin estimar.
+
+## Alcance
+Cambia el OK (y el As). La SGS, el IK y el escenario principal del plan usan otros modelos.
