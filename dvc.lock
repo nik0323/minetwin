@@ -14,8 +14,8 @@ stages:
       size: 1023
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/io/bronze.py
       hash: md5
       md5: dc5c75ef57e8994c5918e2f04ed9f3a3
@@ -88,8 +88,8 @@ stages:
       size: 22870
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/intervals.py
       hash: md5
       md5: 4479780f5821565d2fe904f084f0a1c7
@@ -219,8 +219,8 @@ stages:
       size: 23643
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/intervals.py
       hash: md5
       md5: 4479780f5821565d2fe904f084f0a1c7
@@ -268,7 +268,7 @@ stages:
     outs:
     - path: data/02_silver/silver.duckdb
       hash: md5
-      md5: 4dac2d22eaf7823bd61f9c99d9a8f62b
+      md5: 59ac28f181326e97eee01b77e300fd89
       size: 2895872
   quality:
     cmd: uv run python -m minetwin.silver.report
@@ -327,8 +327,8 @@ stages:
       size: 23643
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/intervals.py
       hash: md5
       md5: 4479780f5821565d2fe904f084f0a1c7
@@ -410,8 +410,8 @@ stages:
       size: 23643
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -458,8 +458,8 @@ stages:
       size: 57206
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -501,7 +501,7 @@ stages:
     deps:
     - path: data/02_silver/silver.duckdb
       hash: md5
-      md5: 4dac2d22eaf7823bd61f9c99d9a8f62b
+      md5: 59ac28f181326e97eee01b77e300fd89
       size: 2895872
     - path: data/03_gold/drillhole_traces.parquet
       hash: md5
@@ -536,8 +536,8 @@ stages:
       nfiles: 4
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/io/dbt_runner.py
       hash: md5
       md5: a751472f73fbf9acfb8f62ab5796b898
@@ -545,7 +545,7 @@ stages:
     outs:
     - path: data/03_gold/gold.duckdb
       hash: md5
-      md5: 68bdf526571a840caca3faffe6d09fc6
+      md5: 0473ec54ffaebba6ace35da0e1d1d8b3
       size: 1060864
   eda:
     cmd: uv run python -m minetwin.geostats.eda_io
@@ -556,8 +556,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -709,8 +709,8 @@ stages:
       nfiles: 6
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -842,8 +842,8 @@ stages:
       size: 28716
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -914,12 +914,12 @@ stages:
       size: 18562
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
-      md5: 2cab83b37b52b49c83b72e0f2dd389fe
-      size: 24165
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
     - path: src/minetwin/io/external.py
       hash: md5
       md5: 178a4f41b914a9baabf444ca540823ca
@@ -1037,7 +1037,7 @@ stages:
       size: 57206
     - path: data/03_gold/gold.duckdb
       hash: md5
-      md5: 68bdf526571a840caca3faffe6d09fc6
+      md5: 0473ec54ffaebba6ace35da0e1d1d8b3
       size: 1060864
     - path: data/03_gold/intervals_merged.parquet
       hash: md5
@@ -1045,8 +1045,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -1093,8 +1093,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -1208,8 +1208,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -1338,8 +1338,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/compositing.py
       hash: md5
       md5: 1e4a2b3a9501e530e058c6f3e83629fd
@@ -1471,16 +1471,16 @@ stages:
       size: 3058551
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
-      md5: 2cab83b37b52b49c83b72e0f2dd389fe
-      size: 24165
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -1528,12 +1528,12 @@ stages:
       size: 34298
     - path: data/03_gold/variogram_models.parquet
       hash: md5
-      md5: d7a462d2698623d137fa6b57e262bad7
-      size: 12500
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
     - path: reports/variografia.md
       hash: md5
-      md5: 9ea281c154ea25574b2af49b0ff13afc
-      size: 4809
+      md5: ec90ed6cf3b5b6bec4fd7c7530fb9f45
+      size: 4856
   kriging:
     cmd: uv run python -m minetwin.geostats.kriging_io
     deps:
@@ -1547,16 +1547,16 @@ stages:
       size: 60482
     - path: data/03_gold/variogram_models.parquet
       hash: md5
-      md5: d7a462d2698623d137fa6b57e262bad7
-      size: 12500
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
     - path: src/minetwin/block_model/grid.py
       hash: md5
       md5: f5cb5206bc363fdf104103728d94d3c9
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -1571,8 +1571,8 @@ stages:
       size: 16935
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -1617,26 +1617,26 @@ stages:
     outs:
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/block_model_summary.parquet
       hash: md5
-      md5: 842b587595a77718e98b42c0c1857181
+      md5: fb4cef6eb8758d2af7c2dd3c34f863c3
       size: 11549
     - path: reports/estimacion.md
       hash: md5
-      md5: d6aaf9c4b4f1be2add4f47c95d5f2864
-      size: 3145
+      md5: 153d0b98b4701f7129c90ba017b90402
+      size: 3144
   validation:
     cmd: uv run python -m minetwin.geostats.validation_io
     deps:
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/block_model_summary.parquet
       hash: md5
-      md5: 842b587595a77718e98b42c0c1857181
+      md5: fb4cef6eb8758d2af7c2dd3c34f863c3
       size: 11549
     - path: data/03_gold/composites_2m.parquet
       hash: md5
@@ -1644,16 +1644,16 @@ stages:
       size: 3058551
     - path: data/03_gold/variogram_models.parquet
       hash: md5
-      md5: d7a462d2698623d137fa6b57e262bad7
-      size: 12500
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
     - path: src/minetwin/block_model/grid.py
       hash: md5
       md5: f5cb5206bc363fdf104103728d94d3c9
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geology/implicit.py
       hash: md5
       md5: 61c1619a3bff5883364009c896845de2
@@ -1672,16 +1672,16 @@ stages:
       size: 16935
     - path: src/minetwin/geostats/validation.py
       hash: md5
-      md5: d0d1c10c606ca4264d52ab4577c54299
-      size: 11134
+      md5: 97f57e1b7561749f88184e1362e2215a
+      size: 11428
     - path: src/minetwin/geostats/validation_io.py
       hash: md5
-      md5: 67942d93473cca1cad59df28a65ae9c8
-      size: 20378
+      md5: 4424d06061ff90b9b54085f400818ef4
+      size: 20668
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -1737,7 +1737,10 @@ stages:
           - 32
           - 48
           slope_threshold: 0.8
-        resampling_draws: 200
+        resampling:
+          draws: 200
+          blocks_per_domain: 5000
+          min_groups: 8
         swaths:
           width_horizontal_m: 50.0
           width_vertical_m: 10.0
@@ -1745,51 +1748,51 @@ stages:
     outs:
     - path: data/03_gold/validation_crossval.parquet
       hash: md5
-      md5: 056db1d3ea68c2428bbbc9ada225a3ec
-      size: 2374176
+      md5: 524de96c880b915e62007ce013e925e9
+      size: 2374107
     - path: data/03_gold/validation_crossval_summary.parquet
       hash: md5
-      md5: 3e5e1e9c2310934dbc3879b4a46dee3c
+      md5: 5956d4db8745fac193b821d7bf15eb50
       size: 7825
     - path: data/03_gold/validation_global.parquet
       hash: md5
-      md5: cc99f4a579e37f443e07a0b55763c3dc
+      md5: c11b503d204814a27495b44ce0a42b89
       size: 7304
     - path: data/03_gold/validation_qkna.parquet
       hash: md5
-      md5: 4ce9b2af1479854182f65498841807ba
-      size: 5455
+      md5: 154db097788357fa139ac115f7bbb114
+      size: 5513
     - path: data/03_gold/validation_swaths.parquet
       hash: md5
-      md5: b3696af1b4b09a9cca0b609f62a31b25
+      md5: 67eb0cc562edb1ad31e89e4d1cd71014
       size: 26376
     - path: reports/validation.md
       hash: md5
-      md5: 1e9816a1d141a61212d110a730949e14
-      size: 6859
+      md5: dd6db803fc4b2bdce72bf5f0cda40144
+      size: 6584
   ik:
     cmd: uv run python -m minetwin.geostats.ik_io
     deps:
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/composites_2m.parquet
       hash: md5
       md5: 528ba93c8fbf41f075093c421cdfa391
       size: 3058551
     - path: data/03_gold/variogram_models.parquet
       hash: md5
-      md5: d7a462d2698623d137fa6b57e262bad7
-      size: 12500
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
     - path: src/minetwin/block_model/grid.py
       hash: md5
       md5: f5cb5206bc363fdf104103728d94d3c9
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -1812,12 +1815,12 @@ stages:
       size: 16935
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
-      md5: 2cab83b37b52b49c83b72e0f2dd389fe
-      size: 24165
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -1907,7 +1910,7 @@ stages:
       size: 4723
     - path: data/03_gold/ik_summary.parquet
       hash: md5
-      md5: 730284402c970633a30085d67d3daf43
+      md5: a77f4e8b82c6e37a14437d7ee5e3d7eb
       size: 6746
     - path: data/03_gold/ik_variograms.parquet
       hash: md5
@@ -1915,31 +1918,31 @@ stages:
       size: 6486
     - path: reports/ik.md
       hash: md5
-      md5: bda6a750db7eebf26196bad7fc7b99a5
+      md5: bea4280f9147cf6e92f4881e5e43a481
       size: 2077
   sgs:
     cmd: uv run python -m minetwin.geostats.sgs_io
     deps:
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/composites_2m.parquet
       hash: md5
       md5: 528ba93c8fbf41f075093c421cdfa391
       size: 3058551
     - path: data/03_gold/variogram_models.parquet
       hash: md5
-      md5: d7a462d2698623d137fa6b57e262bad7
-      size: 12500
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
     - path: src/minetwin/block_model/grid.py
       hash: md5
       md5: f5cb5206bc363fdf104103728d94d3c9
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -1962,8 +1965,8 @@ stages:
       size: 18562
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2049,19 +2052,19 @@ stages:
       size: 10782
     - path: data/03_gold/sgs_summary.parquet
       hash: md5
-      md5: 0d27b6d201eef2fedec4212772c57b05
+      md5: 2e0980e2526a583ec298488dee95eb39
       size: 8338
     - path: reports/sgs.md
       hash: md5
-      md5: 241e7664975d14f8b6d026d938e056f0
+      md5: b4f923443921fbf7ce25aa13252ae020
       size: 2007
   sgs_validation:
     cmd: uv run python -m minetwin.geostats.sgs_validation_io
     deps:
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/composites_2m.parquet
       hash: md5
       md5: 528ba93c8fbf41f075093c421cdfa391
@@ -2072,16 +2075,16 @@ stages:
       size: 19630
     - path: data/03_gold/variogram_models.parquet
       hash: md5
-      md5: d7a462d2698623d137fa6b57e262bad7
-      size: 12500
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
     - path: src/minetwin/block_model/grid.py
       hash: md5
       md5: f5cb5206bc363fdf104103728d94d3c9
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -2116,12 +2119,12 @@ stages:
       size: 17414
     - path: src/minetwin/geostats/validation.py
       hash: md5
-      md5: d0d1c10c606ca4264d52ab4577c54299
-      size: 11134
+      md5: 97f57e1b7561749f88184e1362e2215a
+      size: 11428
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2228,8 +2231,8 @@ stages:
     deps:
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/block_model_sgs.zarr
       hash: md5
       md5: 89c9f8e53ee64719f490bc3048843a40.dir
@@ -2253,8 +2256,8 @@ stages:
       size: 28716
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -2277,8 +2280,8 @@ stages:
       size: 18562
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2361,15 +2364,15 @@ stages:
       size: 402026
     - path: data/03_gold/grade_tonnage_summary.parquet
       hash: md5
-      md5: 39c8791c128ce13229d86394f7cc0124
-      size: 30609
+      md5: 24a57b92b95d600a963f1155a15cd277
+      size: 30614
     - path: data/03_gold/probability_tonnage.parquet
       hash: md5
       md5: 6240c863247ca601b0696995fa3363c9
       size: 4221
     - path: reports/recursos.md
       hash: md5
-      md5: b8a31c81d3fb0b891453c44921d48364
+      md5: e08808470ab21a22475f2e115a48aacf
       size: 4918
   geomet:
     cmd: uv run python -m minetwin.geomet.geomet_io
@@ -2380,8 +2383,8 @@ stages:
       size: 11308445
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/block_model_sgs.zarr
       hash: md5
       md5: 89c9f8e53ee64719f490bc3048843a40.dir
@@ -2405,8 +2408,8 @@ stages:
       size: 28716
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/geomet/geomet_io.py
       hash: md5
       md5: f9a3118ae9f12ce0109f0665e08e685c
@@ -2437,12 +2440,12 @@ stages:
       size: 18562
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
-      md5: 2cab83b37b52b49c83b72e0f2dd389fe
-      size: 24165
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2558,27 +2561,27 @@ stages:
     outs:
     - path: data/03_gold/arsenic_models.parquet
       hash: md5
-      md5: 3b9165fea94c17ff96b6de3a32591df7
-      size: 12513
+      md5: c85b3071113802a65af1c50bbea0f7fa
+      size: 12512
     - path: data/03_gold/block_geomet.parquet
       hash: md5
-      md5: f9e8d407afe58d326e82830e64f1e105
-      size: 15042710
+      md5: 9d02647a3ad0d2264b0a8f7531744c17
+      size: 15037767
     - path: data/03_gold/geomet_arsenic_bins.parquet
       hash: md5
-      md5: 7cad8dade13e78286433c1e11cf3e84a
-      size: 5752
+      md5: f53ce41d15a02536eb5dea1f21a5cfaa
+      size: 5757
     - path: data/03_gold/geomet_sensitivity.parquet
       hash: md5
-      md5: a9c65761c4e1e5fbd7a42dea3896a862
+      md5: dcf9c48179f67791afd48cc455d6ecf0
       size: 5163
     - path: data/03_gold/geomet_summary.parquet
       hash: md5
-      md5: 517179da7ecda7b203a3b2b32d4f7edd
+      md5: 94c7ac0b1a081524d788479164535694
       size: 39441
     - path: reports/geometalurgia.md
       hash: md5
-      md5: 2ac2e4a81b7e8f85888a7a179a2dce2d
+      md5: 8cf2098e4b77ca3851d07688658afb19
       size: 4463
   pit:
     cmd: uv run python -m minetwin.economics.pit_io
@@ -2589,12 +2592,12 @@ stages:
       size: 11308445
     - path: data/03_gold/block_geomet.parquet
       hash: md5
-      md5: f9e8d407afe58d326e82830e64f1e105
-      size: 15042710
+      md5: 9d02647a3ad0d2264b0a8f7531744c17
+      size: 15037767
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/block_model_sgs.zarr
       hash: md5
       md5: 89c9f8e53ee64719f490bc3048843a40.dir
@@ -2622,8 +2625,8 @@ stages:
       size: 28716
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -2686,12 +2689,12 @@ stages:
       size: 18562
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
-      md5: 2cab83b37b52b49c83b72e0f2dd389fe
-      size: 24165
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2779,24 +2782,24 @@ stages:
     outs:
     - path: data/03_gold/block_value.parquet
       hash: md5
-      md5: fb1e99e153a1739bcaa2b7bd9bff6175
-      size: 9507652
+      md5: bd807cc5a37525cb3fc67477f9e29c24
+      size: 9510228
     - path: data/03_gold/pit_scenarios.parquet
       hash: md5
-      md5: d651984a853cef3eafa2e76c7e15e94b
-      size: 15847
+      md5: b8262c30d10940ce728913e53f49f9c3
+      size: 15846
     - path: data/03_gold/pit_sensitivity.parquet
       hash: md5
-      md5: 9f05274d75f52c17301f68498896a8db
-      size: 6649
+      md5: 87f5e1151d76f36ad54940c7e6fd817a
+      size: 6644
     - path: data/03_gold/pit_surface.parquet
       hash: md5
-      md5: 4132ad2272fc5785c2fd4060b52fb08e
-      size: 684731
+      md5: 328eaf824664290f61740af98e79dac6
+      size: 684547
     - path: reports/rajo.md
       hash: md5
-      md5: 1cd38064b4a3d1bea5c70ee8c49f5c77
-      size: 5549
+      md5: 61c05e5d58334a09bb0fb3bb57225c3a
+      size: 5547
   plan:
     cmd: uv run python -m minetwin.economics.plan_io
     deps:
@@ -2806,12 +2809,12 @@ stages:
       size: 11308445
     - path: data/03_gold/block_geomet.parquet
       hash: md5
-      md5: f9e8d407afe58d326e82830e64f1e105
-      size: 15042710
+      md5: 9d02647a3ad0d2264b0a8f7531744c17
+      size: 15037767
     - path: data/03_gold/block_model.parquet
       hash: md5
-      md5: 68a1fe6d056339aa9878bba3a04a5cd0
-      size: 43922474
+      md5: 9ca5a47ab990aeff61b428c1b7425948
+      size: 43914593
     - path: data/03_gold/block_model_sgs.zarr
       hash: md5
       md5: 89c9f8e53ee64719f490bc3048843a40.dir
@@ -2843,8 +2846,8 @@ stages:
       size: 28716
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -2935,12 +2938,12 @@ stages:
       size: 18562
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
-      md5: 2cab83b37b52b49c83b72e0f2dd389fe
-      size: 24165
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
     - path: src/minetwin/io/external.py
       hash: md5
       md5: 178a4f41b914a9baabf444ca540823ca
@@ -3172,39 +3175,39 @@ stages:
     outs:
     - path: data/03_gold/mine_plan.parquet
       hash: md5
-      md5: deee0bd0ab9d4c8d11f1c577b67384cb
-      size: 16533
+      md5: b3ebae5a0e9717e3a22a3f1ff9c29fe5
+      size: 16550
     - path: data/03_gold/nested_pits.parquet
       hash: md5
-      md5: 0ff1622b6a206b70966aac34ba687ac8
-      size: 13856
+      md5: 41372a57d786e4f70d300a2ab2317b6f
+      size: 13857
     - path: data/03_gold/npv_distribution.parquet
       hash: md5
-      md5: 47e0cdeebc5a34d6898b8ed00fea7936
-      size: 11003
+      md5: b9ee4f9f515bf8819e5c0a8e7666fa9c
+      size: 10991
     - path: data/03_gold/plan_case_benches.parquet
       hash: md5
-      md5: 0d9eda588f5f37cf03c398d8ec5f1ec1
-      size: 26176
+      md5: 1a83acae339b2a94c9febea6293ec432
+      size: 26170
     - path: data/03_gold/plan_case_blocks.parquet
       hash: md5
-      md5: ea5a68e7dde4bfcf408f7cc56e6ef386
-      size: 3422988
+      md5: eb2d2798733b4094916605cc14ec7db0
+      size: 3422972
     - path: data/03_gold/plan_sensitivity.parquet
       hash: md5
-      md5: b26da9f5a67d9ef5967ed2245b4e16c8
+      md5: 0e2619369e35f21568c11325db2a7ec3
       size: 5050
     - path: data/03_gold/plan_summary.parquet
       hash: md5
-      md5: 7b3d01c1c514b8cc7e0332f7c4f7a1bd
-      size: 25386
+      md5: 89ad4e542bf616895397692026bde8a8
+      size: 25398
     - path: data/03_gold/plan_surface.parquet
       hash: md5
-      md5: ebf4647a9e8e48ace5f6607cc431f02e
-      size: 702425
+      md5: 099eddc79b64fcd906a8a745298330dd
+      size: 702402
     - path: reports/plan_minero.md
       hash: md5
-      md5: e104bd23998b6c5415a36711ca12da84
+      md5: 2afa771bb92229885d0b101bf5b72063
       size: 7640
   ml:
     cmd: uv run python -m minetwin.ml.ml_io
@@ -3219,8 +3222,8 @@ stages:
       size: 1660840
     - path: data/03_gold/variogram_models.parquet
       hash: md5
-      md5: d7a462d2698623d137fa6b57e262bad7
-      size: 12500
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
     - path: src/minetwin/block_model/grid.py
       hash: md5
       md5: f5cb5206bc363fdf104103728d94d3c9
@@ -3235,8 +3238,8 @@ stages:
       size: 28716
     - path: src/minetwin/config.py
       hash: md5
-      md5: 34ea9eb7b1cdb61fed0d6fdafa1fd55a
-      size: 68753
+      md5: 418b6ddcb5c9eb9dd8945f563f7878e1
+      size: 69171
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -3303,16 +3306,16 @@ stages:
       size: 18562
     - path: src/minetwin/geostats/validation.py
       hash: md5
-      md5: d0d1c10c606ca4264d52ab4577c54299
-      size: 11134
+      md5: 97f57e1b7561749f88184e1362e2215a
+      size: 11428
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: 39bb1862fd09aef524973938f6414aee
-      size: 27380
+      md5: 8c4bcf6cf5f2608fc034893918a958fd
+      size: 28673
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
-      md5: 2cab83b37b52b49c83b72e0f2dd389fe
-      size: 24165
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -3453,7 +3456,7 @@ stages:
       size: 5450
     - path: data/03_gold/ml_grade_metrics.parquet
       hash: md5
-      md5: d6695fdc59fccbc91bd211fa2c82ab4f
+      md5: 28d9fe628749be62a63fd9a29c79f777
       size: 28793
     - path: data/03_gold/ml_grade_predictions.parquet
       hash: md5
@@ -3465,5 +3468,5 @@ stages:
       size: 257315
     - path: reports/ml.md
       hash: md5
-      md5: c8da68232776792cf6361ad7ff5f407e
+      md5: 1737b051a79b7ecfa1a75c8dd7dc3de4
       size: 7626
