@@ -2,6 +2,7 @@
 
 from typing import Final
 
+import numpy as np
 import streamlit as st
 import ui
 
@@ -39,10 +40,30 @@ ui.figures(
     [
         (f"{100 * float(row['difference']):+.1f}", "%", "media OK frente al vecino más cercano"),
         (f"{float(row['variance_ratio']):.2f}", "", "razón de varianzas OK / NN"),
-        (f"{float(metrics['slope']):.2f}", "", "pendiente de la validación cruzada"),
+        (f"{100 * float(metrics['skill']):+.0f}", "%", "ganancia frente a usar la media"),
         (f"{float(metrics['z_variance']):.2f}", "", "varianza del error estandarizado"),
     ]
 )
+low, high = float(row["difference_low"]), float(row["difference_high"])
+verdict = []
+if np.isfinite(low + high):
+    verdict.append(
+        "Con otras plataformas, la diferencia con el vecino más cercano iría de "
+        f"{100 * low:+.0f} a {100 * high:+.0f} % (P5–P95): "
+        + (
+            "incluye el 0, así que los datos no alcanzan para decir que el modelo está sesgado."
+            if low <= 0 <= high
+            else "no incluye el 0, así que el muestreo no la explica."
+        )
+    )
+if float(metrics["skill"]) <= 0:
+    verdict.append(
+        f"Sin su {scheme_label.lower()}, un compósito se predice igual o peor que con la media "
+        "de los demás: a esa distancia la ley casi no es predecible, y conviene leer este dominio "
+        "por su ley media y no bloque a bloque."
+    )
+if verdict:
+    st.html(f'<p class="mt-note">{" ".join(verdict)}</p>')
 
 st.subheader("Swath plots")
 axis_label = st.segmented_control("Eje", list(AXES), default="Este (X)", key="axis") or "Este (X)"
@@ -63,8 +84,8 @@ with left:
     st.subheader("Validación cruzada")
     st.html(
         f'<p class="mt-hole">Cada compósito estimado sin su {scheme_label.lower()}, en escala '
-        "logarítmica. Con la nube más plana que la recta 1:1 hay sesgo condicional (pendiente "
-        "bajo 1).</p>"
+        f"logarítmica. Pendiente {float(metrics['slope']):.2f}: bajo 1 hay sesgo condicional (las "
+        "leyes altas se sobrestiman y las bajas se subestiman).</p>"
     )
     st.plotly_chart(
         crossval_figure(tables["crossval"], domain, scheme),

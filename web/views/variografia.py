@@ -39,9 +39,10 @@ if not domains:
 st.title("Variografía")
 st.html(
     '<p class="mt-lede">Cuánto se parecen dos leyes según la distancia y la dirección que las '
-    "separa. Los puntos son el variograma experimental de los compósitos; las líneas, el modelo "
-    "ajustado que usará el kriging. Los puntos huecos tienen pocos pares y no entran al "
-    "ajuste.</p>"
+    "separa. Los puntos son el variograma experimental de los compósitos; las líneas, el modelo. "
+    "Se ajusta en normal scores y de él se deduce el de la ley, que usa el kriging: el variograma "
+    "de la ley depende de unas pocas leyes extremas y sus puntos pueden quedar lejos de la línea. "
+    "Los puntos huecos tienen pocos pares y no entran al ajuste.</p>"
 )
 left, right = st.columns([3, 2])
 with left:

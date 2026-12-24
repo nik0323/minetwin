@@ -548,6 +548,9 @@ def test_validation_page_renders_and_switches(project: Path) -> None:
     assert len(app.get("plotly_chart")) == 3
     assert DISCLAIMER in _main_html(app)
     assert "vecino más cercano" in _html(app)
+    assert "ganancia frente a usar la media" in _html(app)
+    assert "P5–P95" in _html(app)
+    assert "casi no es predecible" not in _html(app)  # en el fixture la ley sigue una tendencia
     app.segmented_control(key="scheme").set_value("Plataforma").run()
     assert not app.exception
     for axis in ("Norte (Y)", "Cota (Z)"):
@@ -561,6 +564,21 @@ def test_validation_page_without_tables_explains_how_to_fix(project: Path) -> No
     app = AppTest.from_file(str(APP), default_timeout=60)
     app.switch_page("views/validacion.py").run()
     assert "make validation" in app.error[0].value
+
+
+def test_validation_page_warns_when_kriging_does_not_beat_the_mean(project: Path) -> None:
+    gold = project / "data" / "03_gold"
+    summary = pd.read_parquet(gold / "validation_crossval_summary.parquet")
+    summary.assign(skill=-0.08).to_parquet(gold / "validation_crossval_summary.parquet")
+    table = pd.read_parquet(gold / "validation_global.parquet")
+    table.assign(difference_low=0.1, difference_high=0.2).to_parquet(
+        gold / "validation_global.parquet"
+    )
+    app = AppTest.from_file(str(APP), default_timeout=60)
+    app.switch_page("views/validacion.py").run()
+    assert not app.exception
+    assert "casi no es predecible" in _html(app)
+    assert "el muestreo no la explica" in _html(app)
 
 
 def test_validation_page_without_domains_says_so(project: Path) -> None:
