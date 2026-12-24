@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 import pandas as pd
 import pytest
+import structlog
 from api.app import MAX_BODY_BYTES, create_app, from_environment
 from api.schemas import MAX_SAMPLES
 from sqlalchemy import make_url
@@ -282,6 +283,13 @@ async def test_the_contract_is_published_with_the_disclaimer(client: httpx.Async
         "/resources?cutoff=-1",
         "/economics/npv-distribution?scenario=otro",
         "/economics/runs/no-es-un-uuid",
+        "/drillholes/%00",
+        "/drillholes/a%00b/trace",
+        "/drillholes?domain=%00",
+        "/composites?domain=a%00b",
+        "/variograms/%00/x",
+        "/variograms/BX/%00",
+        "/resources?class=%00",
     ],
 )
 async def test_a_bad_filter_is_rejected_without_the_database(
@@ -326,7 +334,11 @@ async def test_the_deployed_app_reads_its_configuration(monkeypatch: pytest.Monk
     for name in ("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "MLFLOW_HTTP_REQUEST_TIMEOUT"):
         monkeypatch.setenv(name, "9")
         monkeypatch.delenv(name)
+    structlog.reset_defaults()
     transport = httpx.ASGITransport(app=from_environment())
+    # Sin configurar, structlog escribe las variables de cada error, con sus contraseñas.
+    assert structlog.is_configured()
+    structlog.reset_defaults()
     # MLflow reintenta por minutos con sus valores de fábrica.
     assert os.environ["MLFLOW_HTTP_REQUEST_MAX_RETRIES"] == "0"
     assert float(os.environ["MLFLOW_HTTP_REQUEST_TIMEOUT"]) <= 5

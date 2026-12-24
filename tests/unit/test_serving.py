@@ -1,5 +1,6 @@
 """Capa de servicio sin base de datos: tablas, dirección y configuración (tarea 8.1)."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -9,6 +10,7 @@ from sqlalchemy import create_engine
 
 from minetwin.config import load_api_config
 from minetwin.serving import load
+from minetwin.serving.cases import CaseModel, case_result
 from minetwin.serving.database import DataUnavailableError, database_url, reading
 from minetwin.serving.frames import case_config, load_identity, serving_frames, sources
 from tests.fixtures.pipeline import ROOT
@@ -145,3 +147,36 @@ def test_api_yaml(tmp_path: Path) -> None:
     bad.write_text(text, encoding="utf-8")
     with pytest.raises(ValidationError, match="rangos vacíos"):
         load_api_config(bad)
+
+
+def _model(blocks: pd.DataFrame, benches: pd.DataFrame, project: Path) -> CaseModel:
+    return CaseModel.build("x", blocks, benches, case_config(project))
+
+
+def test_a_case_without_ore_is_not_feasible(project: Path) -> None:
+    frames = serving_frames(project)
+    blocks, benches = frames["plan_case_block"], frames["plan_case_bench"]
+    model = _model(blocks, benches, project)
+    assert case_result(model, model.base)["feasible"] is True
+    # Con este precio paga tan poco mineral que el mejor plan se lo salta.
+    assert case_result(model, replace(model.base, price_usd_oz=1.0)) == {"feasible": False}
+    empty = _model(blocks.iloc[:0], benches.iloc[:0], project)
+    assert case_result(empty, empty.base) == {"feasible": False}
+
+
+def test_a_case_says_when_it_uses_the_largest_pit(project: Path) -> None:
+    frames = serving_frames(project)
+    model = _model(frames["plan_case_block"], frames["plan_case_bench"], project)
+    found = case_result(model, model.base)
+    largest = model.config.nested.revenue_factors[-1]
+    assert found["largest_pit"] is (found["revenue_factor"] == largest)
+
+
+def test_a_plan_that_never_processes_ore_is_not_feasible(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    frames = serving_frames(project)
+    model = _model(frames["plan_case_block"], frames["plan_case_bench"], project)
+    years = pd.DataFrame({"year": [1], "rock_t": 1.0, "ore_t": 0.0, "cash_usd": -1.0})
+    monkeypatch.setattr("minetwin.serving.cases.case_years", lambda *args: years)
+    assert case_result(model, model.base) == {"feasible": False}

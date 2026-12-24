@@ -76,7 +76,7 @@ def sources(root: Path) -> dict[str, Path]:
 
 
 def case_config(root: Path) -> dict[str, Any]:
-    """Configuración con que se calculó el plan; la API la lee de la base, no de sus archivos."""
+    """Configuración económica vigente; `load.check_plan` comprueba que el plan se hizo con ella."""
     configs = root / "configs"
     return {
         "economics": load_economics_config(configs / "economics.yaml").model_dump(mode="json"),
