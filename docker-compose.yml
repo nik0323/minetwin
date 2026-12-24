@@ -16,6 +16,8 @@ x-dagster: &dagster
   image: minetwin/dagster:dev
   environment:
     <<: *pg-env
+    # Con estas variables, el asset `serving_database` carga gold en la base de servicio (8.1).
+    POSTGRES_DB: ${POSTGRES_DB}
     # dbt/ se monta en solo lectura: artefactos y logs de dbt van al volumen de Dagster.
     DBT_TARGET_PATH: /opt/dagster/storage/dbt-target
     DBT_LOG_PATH: /opt/dagster/storage/dbt-logs
@@ -120,16 +122,21 @@ services:
       start_period: 40s
 
   api:
-    # API FastAPI (tarea 7.2): sirve el modelo de ley con el alias vigente en MLflow.
+    # API FastAPI: el modelo de ley con el alias vigente en MLflow (7.2) y los datos que
+    # `make load-postgis` deja en la base (8.1). Un solo proceso: la cola de casos vive en él.
     build:
       context: .
       dockerfile: docker/api/Dockerfile
     image: minetwin-api:0.1
     environment:
+      <<: *pg-env
+      POSTGRES_DB: ${POSTGRES_DB}
       MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8000"
     depends_on:
+      db:
+        condition: service_healthy
       mlflow:
         condition: service_healthy
     healthcheck:
