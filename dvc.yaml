@@ -1,0 +1,866 @@
+# Generado por `make dvc-yaml` (src/minetwin/io/dvc_pipeline.py): no editar a mano.
+# `make repro` rehace solo las etapas cuyas entradas cambiaron (ADR-035).
+stages:
+  bronze:
+    desc: CSV crudos a Parquet, sin cambiar valores.
+    cmd: uv run python -m minetwin.io.bronze
+    deps:
+    - data/00_raw
+    - data/raw_manifest.json
+    - src/minetwin/config.py
+    - src/minetwin/io/bronze.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/readers.py
+    params:
+    - configs/ingest.yaml: null
+    outs:
+    - data/01_bronze/assay.parquet
+    - data/01_bronze/collar.parquet
+    - data/01_bronze/domain_codification.parquet
+    - data/01_bronze/lithology.parquet
+    - data/01_bronze/survey.parquet
+  silver:
+    desc: Reglas de calidad Q1–Q15, dominios y cuarentena.
+    cmd: uv run python -m minetwin.silver.build
+    deps:
+    - configs/domain_mapping.csv
+    - data/01_bronze/assay.parquet
+    - data/01_bronze/collar.parquet
+    - data/01_bronze/domain_codification.parquet
+    - data/01_bronze/lithology.parquet
+    - data/01_bronze/survey.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/geology/domains.py
+    - src/minetwin/io/bronze.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/readers.py
+    - src/minetwin/schemas/silver.py
+    - src/minetwin/silver/build.py
+    - src/minetwin/silver/rules.py
+    - src/minetwin/silver/tables.py
+    params:
+    - configs/silver.yaml: null
+    outs:
+    - data/02_silver/assay.parquet
+    - data/02_silver/collar.parquet
+    - data/02_silver/domain_mapping.parquet
+    - data/02_silver/interval_gaps.parquet
+    - data/02_silver/lithology.parquet
+    - data/02_silver/load_audit.parquet
+    - data/02_silver/quarantine.parquet
+    - data/02_silver/survey.parquet
+  silver_duckdb:
+    desc: Tablas silver en una base DuckDB, para dbt.
+    cmd: uv run python -m minetwin.silver.duckdb_load
+    deps:
+    - data/02_silver/assay.parquet
+    - data/02_silver/collar.parquet
+    - data/02_silver/domain_mapping.parquet
+    - data/02_silver/interval_gaps.parquet
+    - data/02_silver/lithology.parquet
+    - data/02_silver/load_audit.parquet
+    - data/02_silver/quarantine.parquet
+    - data/02_silver/survey.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/geology/domains.py
+    - src/minetwin/io/bronze.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/readers.py
+    - src/minetwin/schemas/silver.py
+    - src/minetwin/silver/build.py
+    - src/minetwin/silver/duckdb_load.py
+    - src/minetwin/silver/rules.py
+    - src/minetwin/silver/tables.py
+    outs:
+    - data/02_silver/silver.duckdb
+  quality:
+    desc: Reporte de calidad de datos.
+    cmd: uv run python -m minetwin.silver.report
+    deps:
+    - data/01_bronze/assay.parquet
+    - data/01_bronze/collar.parquet
+    - data/01_bronze/domain_codification.parquet
+    - data/01_bronze/lithology.parquet
+    - data/01_bronze/survey.parquet
+    - data/02_silver/assay.parquet
+    - data/02_silver/collar.parquet
+    - data/02_silver/domain_mapping.parquet
+    - data/02_silver/interval_gaps.parquet
+    - data/02_silver/lithology.parquet
+    - data/02_silver/load_audit.parquet
+    - data/02_silver/quarantine.parquet
+    - data/02_silver/survey.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/geology/domains.py
+    - src/minetwin/io/bronze.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/readers.py
+    - src/minetwin/schemas/silver.py
+    - src/minetwin/silver/build.py
+    - src/minetwin/silver/report.py
+    - src/minetwin/silver/rules.py
+    - src/minetwin/silver/tables.py
+    params:
+    - configs/silver.yaml: null
+    outs:
+    - reports/data_quality.md
+  traces:
+    desc: Trazas de los sondajes por curvatura mínima.
+    cmd: uv run python -m minetwin.drillholes.traces
+    deps:
+    - data/02_silver/collar.parquet
+    - data/02_silver/survey.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    outs:
+    - data/03_gold/drillhole_traces.parquet
+  intervals:
+    desc: Ensayos y litología en los mismos tramos, con coordenadas.
+    cmd: uv run python -m minetwin.drillholes.merged
+    deps:
+    - data/02_silver/assay.parquet
+    - data/02_silver/collar.parquet
+    - data/02_silver/lithology.parquet
+    - data/03_gold/drillhole_traces.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    params:
+    - configs/silver.yaml:
+      - interval_tolerance_m
+      - suspect_collars
+    outs:
+    - data/03_gold/intervals_merged.parquet
+  dbt:
+    desc: Modelos gold tabulares y sus tests.
+    cmd: uv run python -m minetwin.io.dbt_runner build
+    deps:
+    - data/02_silver/silver.duckdb
+    - data/03_gold/drillhole_traces.parquet
+    - data/03_gold/intervals_merged.parquet
+    - dbt/dbt_project.yml
+    - dbt/macros
+    - dbt/models
+    - dbt/profiles.yml
+    - dbt/tests
+    - src/minetwin/config.py
+    - src/minetwin/io/dbt_runner.py
+    outs:
+    - data/03_gold/gold.duckdb
+  eda:
+    desc: Estadísticas por dominio, desagrupamiento y topes.
+    cmd: uv run python -m minetwin.geostats.eda_io
+    deps:
+    - data/03_gold/intervals_merged.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/geology/domains.py
+    - src/minetwin/geostats/capping.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/eda.py
+    - src/minetwin/geostats/eda_io.py
+    - src/minetwin/geostats/stats.py
+    - src/minetwin/io/bronze.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/readers.py
+    - src/minetwin/schemas/gold.py
+    - src/minetwin/schemas/silver.py
+    - src/minetwin/silver/build.py
+    - src/minetwin/silver/report.py
+    - src/minetwin/silver/rules.py
+    - src/minetwin/silver/tables.py
+    params:
+    - configs/eda.yaml: null
+    - configs/silver.yaml:
+      - au_detection_limit_ppb
+    outs:
+    - data/03_gold/eda_stats.parquet
+    - data/03_gold/grade_caps.parquet
+    - reports/eda.md
+  contrast:
+    desc: Contraste con depósitos públicos (USGS).
+    cmd: uv run python -m minetwin.geology.contrast_io
+    deps:
+    - configs/external/usgs_b1930_au_skarn.csv
+    - data/03_gold/grade_caps.parquet
+    - data/03_gold/intervals_merged.parquet
+    - data/external
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/geology/benchmark.py
+    - src/minetwin/geology/contrast_io.py
+    - src/minetwin/geostats/capping.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/eda.py
+    - src/minetwin/geostats/stats.py
+    - src/minetwin/io/external.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    params:
+    - configs/contrast.yaml: null
+    - configs/eda.yaml:
+      - censored
+      - declustering
+      - min_samples
+    - configs/silver.yaml:
+      - au_detection_limit_ppb
+    outs:
+    - data/03_gold/public_contrast.parquet
+    - reports/contraste_publico.md
+  prices:
+    desc: Serie mensual de precios de Au y Ag, desde las planillas ya descargadas.
+    cmd: uv run python -m minetwin.economics.prices_io build
+    deps:
+    - data/external
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/block_model/resources.py
+    - src/minetwin/block_model/resources_io.py
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/economics/block_value.py
+    - src/minetwin/economics/pit_io.py
+    - src/minetwin/economics/pit_optimization.py
+    - src/minetwin/economics/prices.py
+    - src/minetwin/economics/prices_io.py
+    - src/minetwin/economics/terrain.py
+    - src/minetwin/geomet/geomet_io.py
+    - src/minetwin/geomet/recovery.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/external.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/economics.yaml:
+      - revenue
+      - sensitivity
+    - configs/prices.yaml: null
+    outs:
+    - data/03_gold/gold_price_monthly.parquet
+    - data/03_gold/price_crosscheck.parquet
+    - data/03_gold/price_sources.parquet
+    - data/03_gold/price_summary.parquet
+    - reports/precios.md
+  viewer:
+    desc: Tramos y collares del visor 3D.
+    cmd: uv run python -m minetwin.viz.viewer_data
+    deps:
+    - data/03_gold/drillhole_traces.parquet
+    - data/03_gold/gold.duckdb
+    - data/03_gold/intervals_merged.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/geology/domains.py
+    - src/minetwin/io/dbt_runner.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/viz/drillholes3d.py
+    - src/minetwin/viz/theme.py
+    - src/minetwin/viz/viewer_data.py
+    outs:
+    - data/03_gold/viewer_collars.parquet
+    - data/03_gold/viewer_segments.parquet
+  domains:
+    desc: Contactos entre dominios y estadísticas de ley.
+    cmd: uv run python -m minetwin.geology.domain_validation
+    deps:
+    - data/03_gold/intervals_merged.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/geology/contacts.py
+    - src/minetwin/geology/domain_validation.py
+    - src/minetwin/geostats/capping.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/eda.py
+    - src/minetwin/geostats/stats.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    params:
+    - configs/domains.yaml: null
+    - configs/eda.yaml:
+      - censored
+    - configs/silver.yaml:
+      - au_detection_limit_ppb
+      - interval_tolerance_m
+    outs:
+    - data/03_gold/contact_classes.parquet
+    - data/03_gold/contact_profiles.parquet
+    - data/03_gold/domain_contacts.parquet
+    - data/03_gold/domain_grade_stats.parquet
+    - reports/dominios.md
+  solids:
+    desc: Sólidos de dominio y celdas del modelo.
+    cmd: uv run python -m minetwin.geology.solids_io
+    deps:
+    - data/03_gold/intervals_merged.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/geology/contacts.py
+    - src/minetwin/geology/domain_validation.py
+    - src/minetwin/geology/implicit.py
+    - src/minetwin/geology/solids_io.py
+    - src/minetwin/geostats/capping.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/eda.py
+    - src/minetwin/geostats/stats.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/vtk.py
+    - src/minetwin/schemas/gold.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/domains.yaml:
+      - estimation_domains
+    - configs/project.yaml:
+      - seed
+    - configs/solids.yaml: null
+    outs:
+    - data/03_gold/domain_cells.parquet
+    - data/03_gold/domain_solids.parquet
+    - data/03_gold/solids
+    - reports/solidos.md
+  composites:
+    desc: Compósitos por dominio.
+    cmd: uv run python -m minetwin.drillholes.compositing_io
+    deps:
+    - data/03_gold/drillhole_traces.parquet
+    - data/03_gold/grade_caps.parquet
+    - data/03_gold/intervals_merged.parquet
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/compositing.py
+    - src/minetwin/drillholes/compositing_io.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/geology/contacts.py
+    - src/minetwin/geology/domain_validation.py
+    - src/minetwin/geostats/capping.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/eda.py
+    - src/minetwin/geostats/stats.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    params:
+    - configs/composites.yaml: null
+    - configs/domains.yaml:
+      - estimation_domains
+    - configs/eda.yaml:
+      - censored
+      - elements
+    - configs/silver.yaml:
+      - au_detection_limit_ppb
+      - interval_tolerance_m
+    outs:
+    - data/03_gold/composite_metal_balance.parquet
+    - data/03_gold/composite_stats.parquet
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/composites_4m.parquet
+    - data/03_gold/composites_6m.parquet
+    - reports/compositos.md
+  variography:
+    desc: Variogramas experimentales y modelos por dominio.
+    cmd: uv run python -m minetwin.geostats.variography_io
+    deps:
+    - data/03_gold/composites_2m.parquet
+    - src/minetwin/config.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/project.yaml:
+      - seed
+    - configs/variography.yaml: null
+    outs:
+    - data/03_gold/variogram_azimuths.parquet
+    - data/03_gold/variogram_experimental.parquet
+    - data/03_gold/variogram_maps.parquet
+    - data/03_gold/variogram_models.parquet
+    - reports/variografia.md
+  kriging:
+    desc: Modelo de bloques por kriging ordinario y simple.
+    cmd: uv run python -m minetwin.geostats.kriging_io
+    deps:
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/domain_cells.parquet
+    - data/03_gold/variogram_models.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/config.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/io/parquet.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/eda.yaml:
+      - declustering
+    - configs/kriging.yaml: null
+    - configs/solids.yaml:
+      - cell_m
+    outs:
+    - data/03_gold/block_model.parquet
+    - data/03_gold/block_model_summary.parquet
+    - reports/estimacion.md
+  validation:
+    desc: Validación del modelo de bloques.
+    cmd: uv run python -m minetwin.geostats.validation_io
+    deps:
+    - data/03_gold/block_model.parquet
+    - data/03_gold/block_model_summary.parquet
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/variogram_models.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/config.py
+    - src/minetwin/geology/implicit.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/validation.py
+    - src/minetwin/geostats/validation_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/vtk.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/kriging.yaml: null
+    - configs/project.yaml:
+      - seed
+    - configs/validation.yaml: null
+    outs:
+    - data/03_gold/validation_crossval.parquet
+    - data/03_gold/validation_crossval_summary.parquet
+    - data/03_gold/validation_global.parquet
+    - data/03_gold/validation_qkna.parquet
+    - data/03_gold/validation_swaths.parquet
+    - reports/validation.md
+  ik:
+    desc: Kriging de indicadores de la mediana.
+    cmd: uv run python -m minetwin.geostats.ik_io
+    deps:
+    - data/03_gold/block_model.parquet
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/variogram_models.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/config.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/ik_io.py
+    - src/minetwin/geostats/indicator.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/contrast.yaml:
+      - cutoff_gpt
+    - configs/eda.yaml:
+      - declustering
+    - configs/ik.yaml: null
+    - configs/kriging.yaml: null
+    - configs/variography.yaml: null
+    outs:
+    - data/03_gold/block_model_ik.parquet
+    - data/03_gold/ik_cutoffs.parquet
+    - data/03_gold/ik_summary.parquet
+    - data/03_gold/ik_variograms.parquet
+    - reports/ik.md
+  sgs:
+    desc: Simulación gaussiana secuencial.
+    cmd: uv run python -m minetwin.geostats.sgs_io
+    deps:
+    - data/03_gold/block_model.parquet
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/variogram_models.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/config.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/contrast.yaml:
+      - cutoff_gpt
+    - configs/eda.yaml:
+      - declustering
+    - configs/kriging.yaml:
+      - block_size_m
+      - search
+      - variable
+    - configs/project.yaml:
+      - seed
+    - configs/sgs.yaml:
+      - batch_realizations
+      - lower_tail
+      - max_neighbors
+      - max_offsets
+      - nodes_per_block
+      - realizations
+      - upper_tail_factor
+    - configs/variography.yaml:
+      - variable
+    outs:
+    - data/03_gold/block_model_sgs.zarr
+    - data/03_gold/block_model_sgs_summary.parquet
+    - data/03_gold/sgs_realizations.parquet
+    - data/03_gold/sgs_summary.parquet
+    - reports/sgs.md
+  sgs_validation:
+    desc: Validación de la simulación.
+    cmd: uv run python -m minetwin.geostats.sgs_validation_io
+    deps:
+    - data/03_gold/block_model.parquet
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/variogram_experimental.parquet
+    - data/03_gold/variogram_models.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/config.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/indicator.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/sgs_validation.py
+    - src/minetwin/geostats/sgs_validation_io.py
+    - src/minetwin/geostats/validation.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/eda.yaml:
+      - declustering
+    - configs/kriging.yaml: null
+    - configs/project.yaml:
+      - seed
+    - configs/sgs.yaml: null
+    - configs/variography.yaml: null
+    outs:
+    - data/03_gold/sgs_validation_histogram.parquet
+    - data/03_gold/sgs_validation_summary.parquet
+    - data/03_gold/sgs_validation_variogram.parquet
+    - reports/sgs_validation.md
+  resources:
+    desc: Clasificación de recursos y curvas tonelaje-ley.
+    cmd: uv run python -m minetwin.block_model.resources_io
+    deps:
+    - data/03_gold/block_model.parquet
+    - data/03_gold/block_model_sgs.zarr
+    - data/03_gold/composites_2m.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/block_model/resources.py
+    - src/minetwin/block_model/resources_io.py
+    - src/minetwin/config.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/contrast.yaml:
+      - cutoff_gpt
+    - configs/densities.yaml: null
+    - configs/kriging.yaml:
+      - block_size_m
+      - variable
+    - configs/resources.yaml: null
+    outs:
+    - data/03_gold/block_class.parquet
+    - data/03_gold/grade_tonnage.parquet
+    - data/03_gold/grade_tonnage_summary.parquet
+    - data/03_gold/probability_tonnage.parquet
+    - reports/recursos.md
+  geomet:
+    desc: As por bloque, recuperación de Au y penalidad.
+    cmd: uv run python -m minetwin.geomet.geomet_io
+    deps:
+    - data/03_gold/block_class.parquet
+    - data/03_gold/block_model.parquet
+    - data/03_gold/block_model_sgs.zarr
+    - data/03_gold/composites_2m.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/block_model/resources.py
+    - src/minetwin/block_model/resources_io.py
+    - src/minetwin/config.py
+    - src/minetwin/geomet/geomet_io.py
+    - src/minetwin/geomet/recovery.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/contrast.yaml:
+      - cutoff_gpt
+    - configs/eda.yaml:
+      - declustering
+    - configs/geomet.yaml: null
+    - configs/kriging.yaml: null
+    - configs/project.yaml:
+      - seed
+    - configs/resources.yaml:
+      - cutoffs_gpt
+    - configs/variography.yaml: null
+    outs:
+    - data/03_gold/arsenic_models.parquet
+    - data/03_gold/block_geomet.parquet
+    - data/03_gold/geomet_arsenic_bins.parquet
+    - data/03_gold/geomet_sensitivity.parquet
+    - data/03_gold/geomet_summary.parquet
+    - reports/geometalurgia.md
+  pit:
+    desc: Valor de bloque y rajo óptimo.
+    cmd: uv run python -m minetwin.economics.pit_io
+    deps:
+    - data/03_gold/block_class.parquet
+    - data/03_gold/block_geomet.parquet
+    - data/03_gold/block_model.parquet
+    - data/03_gold/block_model_sgs.zarr
+    - data/03_gold/intervals_merged.parquet
+    - data/03_gold/viewer_collars.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/block_model/resources.py
+    - src/minetwin/block_model/resources_io.py
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/economics/block_value.py
+    - src/minetwin/economics/pit_io.py
+    - src/minetwin/economics/pit_optimization.py
+    - src/minetwin/economics/terrain.py
+    - src/minetwin/geomet/geomet_io.py
+    - src/minetwin/geomet/recovery.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/contrast.yaml:
+      - cutoff_gpt
+    - configs/densities.yaml:
+      - densities
+    - configs/economics.yaml: null
+    - configs/geomet.yaml:
+      - penalty
+      - recovery
+    - configs/kriging.yaml:
+      - block_size_m
+      - variable
+    - configs/project.yaml:
+      - seed
+    - configs/solids.yaml:
+      - pad_m
+    outs:
+    - data/03_gold/block_value.parquet
+    - data/03_gold/pit_scenarios.parquet
+    - data/03_gold/pit_sensitivity.parquet
+    - data/03_gold/pit_surface.parquet
+    - reports/rajo.md
+  plan:
+    desc: Rajos anidados, plan minero y distribución del VAN.
+    cmd: uv run python -m minetwin.economics.plan_io
+    deps:
+    - data/03_gold/block_class.parquet
+    - data/03_gold/block_geomet.parquet
+    - data/03_gold/block_model.parquet
+    - data/03_gold/block_model_sgs.zarr
+    - data/03_gold/gold_price_monthly.parquet
+    - data/03_gold/intervals_merged.parquet
+    - data/03_gold/viewer_collars.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/block_model/resources.py
+    - src/minetwin/block_model/resources_io.py
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/economics/block_value.py
+    - src/minetwin/economics/npv.py
+    - src/minetwin/economics/pit_io.py
+    - src/minetwin/economics/pit_optimization.py
+    - src/minetwin/economics/plan_io.py
+    - src/minetwin/economics/prices.py
+    - src/minetwin/economics/prices_io.py
+    - src/minetwin/economics/schedule.py
+    - src/minetwin/economics/terrain.py
+    - src/minetwin/geomet/geomet_io.py
+    - src/minetwin/geomet/recovery.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/external.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/contrast.yaml:
+      - cutoff_gpt
+    - configs/densities.yaml:
+      - densities
+    - configs/economics.yaml: null
+    - configs/geomet.yaml:
+      - penalty
+      - recovery
+    - configs/kriging.yaml:
+      - block_size_m
+      - variable
+    - configs/mine_plan.yaml: null
+    - configs/project.yaml:
+      - seed
+    - configs/solids.yaml:
+      - pad_m
+    outs:
+    - data/03_gold/mine_plan.parquet
+    - data/03_gold/nested_pits.parquet
+    - data/03_gold/npv_distribution.parquet
+    - data/03_gold/plan_sensitivity.parquet
+    - data/03_gold/plan_summary.parquet
+    - data/03_gold/plan_surface.parquet
+    - reports/plan_minero.md
+  ml:
+    desc: Casos de machine learning con validación espacial.
+    cmd: uv run python -m minetwin.ml.ml_io
+    deps:
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/intervals_merged.parquet
+    - data/03_gold/variogram_models.parquet
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/block_model/resources.py
+    - src/minetwin/block_model/resources_io.py
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/economics/block_value.py
+    - src/minetwin/economics/pit_io.py
+    - src/minetwin/economics/pit_optimization.py
+    - src/minetwin/economics/terrain.py
+    - src/minetwin/geology/implicit.py
+    - src/minetwin/geomet/geomet_io.py
+    - src/minetwin/geomet/recovery.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/validation.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/vtk.py
+    - src/minetwin/ml/anomalies.py
+    - src/minetwin/ml/boosting.py
+    - src/minetwin/ml/domains.py
+    - src/minetwin/ml/evaluate.py
+    - src/minetwin/ml/features.py
+    - src/minetwin/ml/grade.py
+    - src/minetwin/ml/ml_io.py
+    - src/minetwin/ml/spatial_cv.py
+    - src/minetwin/schemas/gold.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/contrast.yaml:
+      - cutoff_gpt
+    - configs/kriging.yaml:
+      - search
+    - configs/ml.yaml:
+      - anomaly
+      - cv
+      - domain
+      - grade
+      - log_floor
+      - model
+    - configs/project.yaml:
+      - seed
+    outs:
+    - data/03_gold/ml_anomalies.parquet
+    - data/03_gold/ml_anomaly_detection.parquet
+    - data/03_gold/ml_domain_confusion.parquet
+    - data/03_gold/ml_domain_metrics.parquet
+    - data/03_gold/ml_domain_review.parquet
+    - data/03_gold/ml_grade_intervals.parquet
+    - data/03_gold/ml_grade_metrics.parquet
+    - data/03_gold/ml_grade_predictions.parquet
+    - data/03_gold/ml_grade_shap.parquet
+    - reports/ml.md
