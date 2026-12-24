@@ -62,10 +62,11 @@ def test_web_health() -> None:
 def test_the_api_reads_the_mlflow_registry() -> None:
     port = os.environ.get("API_PORT", "8080")
     assert http_status(f"http://127.0.0.1:{port}/health") == 200
-    # 200 con lista vacía o no: la API llegó a MLflow por la red interna.
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/ml/models", timeout=60) as response:
         body = json.loads(response.read())
-    assert set(body) == {"versions", "serving"}
+    # Con o sin modelos: la API llegó a MLflow por la red interna.
+    assert body["registry_available"] is True
+    assert {"versions", "serving"} <= set(body)
 
 
 def test_dagster_webserver_responds() -> None:
