@@ -466,6 +466,28 @@ def pit_layer(surface: pd.DataFrame, scenario: str) -> go.Surface:
     )
 
 
+def near_ties(nested: pd.DataFrame, scenario: str, tolerance: float) -> pd.DataFrame:
+    """Rajos finales vecinos del mejor que valen casi lo mismo.
+
+    Args:
+        nested: tabla `nested_pits`.
+        scenario: escenario.
+        tolerance: diferencia máxima con el mejor VAN (fracción).
+
+    Returns:
+        Filas seguidas alrededor del mejor, incluido; vacío si ningún rajo tiene VAN positivo.
+    """
+    data = nested[nested["scenario"] == scenario].sort_values("revenue_factor")
+    npv = data["npv_plan_usd"].to_numpy()
+    if not len(npv) or npv.max() <= 0:
+        return data.iloc[:0]
+    close = npv >= (1 - tolerance) * npv.max()
+    best = int(npv.argmax())
+    first = best - int(np.argmin(np.append(close[: best + 1][::-1], False))) + 1
+    last = best + int(np.argmin(np.append(close[best:], False)))
+    return data.iloc[first:last]
+
+
 def nested_figure(nested: pd.DataFrame, scenario: str, height: int = 400) -> go.Figure:
     """VAN de cada rajo anidado según cómo se explote.
 
