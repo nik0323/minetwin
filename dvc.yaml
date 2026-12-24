@@ -534,20 +534,10 @@ stages:
       - cutoff_gpt
     - configs/eda.yaml:
       - declustering
-    - configs/kriging.yaml:
-      - block_size_m
-      - search
-      - variable
+    - configs/kriging.yaml: null
     - configs/project.yaml:
       - seed
-    - configs/sgs.yaml:
-      - batch_realizations
-      - lower_tail
-      - max_neighbors
-      - max_offsets
-      - nodes_per_block
-      - realizations
-      - upper_tail_factor
+    - configs/sgs.yaml: null
     - configs/variography.yaml:
       - variable
     outs:
@@ -844,13 +834,7 @@ stages:
       - cutoff_gpt
     - configs/kriging.yaml:
       - search
-    - configs/ml.yaml:
-      - anomaly
-      - cv
-      - domain
-      - grade
-      - log_floor
-      - model
+    - configs/ml.yaml: null
     - configs/project.yaml:
       - seed
     outs:

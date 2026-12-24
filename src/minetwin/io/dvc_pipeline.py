@@ -369,20 +369,11 @@ def stages(root: Path) -> tuple[Stage, ...]:
             (*zarr, *gold(*sgs_io.TABLES), report_file(sgs_io.REPORT_NAME)),
             seed
             | {
-                # Es la etapa más lenta: solo las claves que cambian la simulación.
                 "composites": ("default_length_m",),
-                "kriging": ("block_size_m", "search", "variable"),
+                "kriging": _ALL,
                 "variography": ("variable",),
                 "eda": ("declustering",),
-                "sgs": (
-                    "batch_realizations",
-                    "lower_tail",
-                    "max_neighbors",
-                    "max_offsets",
-                    "nodes_per_block",
-                    "realizations",
-                    "upper_tail_factor",
-                ),
+                "sgs": _ALL,
                 "contrast": ("cutoff_gpt",),
             },
         ),
@@ -449,7 +440,7 @@ def stages(root: Path) -> tuple[Stage, ...]:
             {
                 "project": ("seed",),
                 "composites": ("default_length_m",),
-                "ml": ("anomaly", "cv", "domain", "grade", "log_floor", "model"),
+                "ml": _ALL,
                 "contrast": ("cutoff_gpt",),
                 "kriging": ("search",),
             },
