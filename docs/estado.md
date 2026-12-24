@@ -4,9 +4,12 @@
 > Última actualización: 2026-12-24
 
 ## Posición actual
-- **Fase activa:** 8 — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 en la rama `feat/8.1-postgis-api`
-  (ADR-036, PR #35) y 8.2 en `feat/8.2-web-api` (ADR-037, apilada sobre la 8.1); ninguna integrada todavía.
-  Sigue 8.3 (deploy público: **preguntar antes de publicar o crear cuentas**).
+- **Fase activa:** 8 — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
+  fast-forward (2026-12-24, PR #35 y #36; ADR-036 y 037), CI verde.
+- **La 8.3 (publicar) queda para el final**, por decisión del usuario (2026-12-24): primero se deja listo el
+  resto. Al retomarla: **preguntar antes de publicar o crear cuentas**. Opción recomendada, sin aprobar:
+  Fly.io (web y API, con apagado automático) y Neon (base).
+- **Propuesto como siguiente:** impuestos y costos fijos en el plan minero (pendiente de la 6.3).
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
 - **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
