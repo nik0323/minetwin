@@ -1057,7 +1057,7 @@ def test_a_table_is_downloaded_once_until_it_changes(project: Path, api: WebApi)
     pd.read_parquet(path).iloc[:-1].to_parquet(path)
     ui_catalog_expires()
     _page("recursos")
-    assert len(api.downloads) == 4
+    assert api.downloads[2:] == ["resources/probability"]  # la otra tabla no cambió
 
 
 def ui_catalog_expires() -> None:
@@ -1077,6 +1077,26 @@ def test_a_load_in_the_middle_does_not_mix_data(
     assert "recarga la página" in _page("recursos").error[0].value
     monkeypatch.setattr("minetwin.io.api_client.request_bytes", real)
     assert not _page("recursos").error
+
+
+@pytest.mark.parametrize("dataset", ["solids", "estimation", "plan"])
+def test_the_viewer_explains_a_cut_download(
+    project: Path, monkeypatch: pytest.MonkeyPatch, dataset: str
+) -> None:
+    gold = project / "data" / "03_gold"
+    write_vtk_polydata(tetra(), gold / "solids" / "BX.vtk", "BX")
+    pd.DataFrame({"domain": ["BX"], "volume_m3": [1.0]}).to_parquet(gold / "domain_solids.parquet")
+    real = api_client.request_bytes
+
+    def cut(url: str, path: str) -> tuple[bytes, str]:
+        if path.startswith(f"/datasets/{dataset}/"):
+            raise ApiError("la API no responde")
+        return real(url, path)
+
+    monkeypatch.setattr("minetwin.io.api_client.request_bytes", cut)
+    app = _page("visor")
+    assert not app.exception
+    assert "No se pudieron bajar los datos" in app.error[0].value
 
 
 def _case_api(result: dict[str, object] | None, sent: list[object]) -> object:
@@ -1149,3 +1169,27 @@ def test_plan_page_says_when_a_case_fails(project: Path, monkeypatch: pytest.Mon
     app.button[0].click().run()
     assert not app.exception
     assert "error al resolver el caso" in app.error[0].value
+
+
+def test_a_case_is_not_compared_with_an_old_plan(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """La página sigue abierta mientras entra una carga nueva."""
+    year = {"year": 1, "rock_t": 1.0, "ore_t": 1.0, "cash_usd": 1.0, "cumulative_npv_usd": 1.0}
+    result: dict[str, object] = {
+        "feasible": True,
+        "npv_usd": 9e8,
+        "irr": 0.1,
+        "operating_years": 9.0,
+        "largest_pit": False,
+        "ore_t": 40e6,
+        "years": [year],
+    }
+    monkeypatch.setattr("minetwin.io.api_client.request_json", _case_api(result, []))
+    app = _page("plan")
+    path = project / "data" / "03_gold" / "plan_summary.parquet"
+    pd.read_parquet(path).assign(npv_usd=9e8).to_parquet(path)
+    app.button[0].click().run()
+    assert not app.exception
+    assert any("recarga la página" in i.value for i in app.info)
+    assert "respecto del plan vigente" not in _main_html(app)

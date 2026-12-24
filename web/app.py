@@ -1,6 +1,7 @@
 """Punto de entrada de la web (Streamlit multipágina, tarea 2.6). Correr con `make web`."""
 
 import streamlit as st
+import ui
 
 st.set_page_config(
     page_title="minetwin",
@@ -27,4 +28,8 @@ navigation = st.navigation(
         st.Page("views/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
     ]
 )
-navigation.run()
+try:
+    navigation.run()
+except ui.NoDataError as exc:
+    # Una descarga cortada o una carga nueva a mitad de la página.
+    st.error(str(exc))

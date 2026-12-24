@@ -20,15 +20,17 @@ def _request(base_url: str, path: str, payload: object, timeout_s: float) -> tup
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout_s) as response:
-            return response.read(), str(response.headers.get("ETag", "")).strip('"')
+            etag = str(response.headers.get("ETag", ""))
+            # Un proxy que comprime la respuesta marca la versión como débil (`W/"…"`).
+            return response.read(), etag.removeprefix("W/").strip('"')
     except urllib.error.HTTPError as exc:
         try:
             detail = str(json.loads(exc.read())["detail"])
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, OSError, http.client.HTTPException):
             detail = f"la API respondió {exc.code}"
         raise ApiError(detail) from exc
     except (OSError, http.client.HTTPException) as exc:
-        raise ApiError(f"la API no responde en {base_url}") from exc
+        raise ApiError("la API no responde") from exc
 
 
 def request_bytes(base_url: str, path: str, timeout_s: float = 60.0) -> tuple[bytes, str]:

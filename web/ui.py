@@ -6,7 +6,9 @@ este archivo) solo usa `configs/`.
 """
 
 import os
+import threading
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
@@ -100,6 +102,9 @@ def api_url() -> str:
     return os.environ.get("MINETWIN_API_URL", "http://127.0.0.1:8080")
 
 
+RELOAD: Final = "Los datos se acaban de actualizar: recarga la página."
+
+
 class NoDataError(RuntimeError):
     """Faltan los datos de una página; el mensaje dice qué hacer y se puede mostrar."""
 
@@ -136,24 +141,41 @@ def _entry(name: str) -> dict[str, Any]:
     return found[name]
 
 
-@st.cache_resource(max_entries=16, show_spinner="Cargando datos…")
-def _tables(url: str, name: str, versions: tuple[tuple[str, str], ...]) -> dict[str, pd.DataFrame]:
-    """Tablas de un conjunto, en caché mientras no cambie su contenido.
+@dataclass
+class _Slot:
+    """Última versión bajada de una tabla."""
 
-    Todas las visitas comparten las mismas tablas, sin copiarlas: el modelo de bloques ocupa unos
-    100 MB. Las páginas no las modifican.
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    version: str = ""
+    frame: pd.DataFrame = field(default_factory=pd.DataFrame)
+
+
+@st.cache_resource(show_spinner=False)
+def _slot(url: str, name: str, table: str) -> _Slot:
+    """Lugar de una tabla, común a todas las visitas."""
+    del url, name, table  # solo forman parte de la clave de la caché
+    return _Slot()
+
+
+def _table(url: str, name: str, table: str, version: str) -> pd.DataFrame:
+    """Tabla de un conjunto; se baja solo si cambió su contenido.
+
+    Todas las visitas comparten la misma tabla, sin copiarla, y solo queda en memoria la última
+    versión: el modelo de bloques ocupa unos 100 MB. Las páginas no las modifican.
     """
-    out = {}
-    for table, version in versions:
-        try:
-            content, found = api_client.request_bytes(url, f"/datasets/{name}/{table}")
-        except ApiError as exc:
-            raise NoDataError(f"No se pudieron bajar los datos: {exc}.") from exc
-        if found != version:
-            _catalog.clear()  # hubo una carga después de leer el catálogo
-            raise NoDataError("Los datos se acaban de actualizar: recarga la página.")
-        out[table] = from_parquet(content)
-    return out
+    slot = _slot(url, name, table)
+    with slot.lock:
+        if slot.version != version:
+            try:
+                with st.spinner("Cargando datos…"):
+                    content, found = api_client.request_bytes(url, f"/datasets/{name}/{table}")
+            except ApiError as exc:
+                raise NoDataError(f"No se pudieron bajar los datos: {exc}.") from exc
+            if found != version:
+                _catalog.clear()  # hubo una carga después de leer el catálogo
+                raise NoDataError(RELOAD)
+            slot.frame, slot.version = from_parquet(content), version
+        return slot.frame
 
 
 def load(name: str) -> dict[str, pd.DataFrame]:
@@ -162,8 +184,11 @@ def load(name: str) -> dict[str, pd.DataFrame]:
     Raises:
         NoDataError: si la API no responde o el conjunto no está cargado.
     """
-    versions = tuple((str(t["name"]), str(t["version"])) for t in _entry(name)["tables"])
-    return _tables(api_url(), name, versions)
+    url = api_url()
+    return {
+        str(t["name"]): _table(url, name, str(t["name"]), str(t["version"]))
+        for t in _entry(name)["tables"]
+    }
 
 
 def require(name: str) -> dict[str, pd.DataFrame]:
@@ -175,8 +200,15 @@ def require(name: str) -> dict[str, pd.DataFrame]:
         st.stop()
 
 
-def version(name: str) -> str:
-    """Huella de un conjunto, para las cachés que dependen de él; vacía si no hay datos."""
+def version(name: str, fresh: bool = False) -> str:
+    """Huella de un conjunto, para las cachés que dependen de él; vacía si no hay datos.
+
+    Args:
+        name: conjunto.
+        fresh: vuelve a preguntar a la API en vez de usar el catálogo guardado (hasta 15 s).
+    """
+    if fresh:
+        _catalog.clear()
     try:
         return "-".join(str(t["version"]) for t in _entry(name)["tables"])
     except NoDataError:
