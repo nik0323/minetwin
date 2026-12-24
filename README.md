@@ -35,6 +35,7 @@ make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_mani
 make external  # descarga las fuentes públicas (USGS, Banco Mundial, Cochilco) a data/external (una vez)
 make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → gold → contraste
 make ml-track  # registra los casos de ML y el modelo de ley en MLflow (requiere make up)
+make load-postgis  # copia los resultados a PostGIS, de donde lee la API (requiere make up)
 make web       # web (resumen, visor 3D, recursos, plan, ML Lab) en http://127.0.0.1:8501
 ```
 

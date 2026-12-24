@@ -95,4 +95,5 @@ nav:
       - "033 Los sondajes con coordenadas sospechosas no entran a la estimación": adr/033-sondajes-sospechosos-fuera-de-la-estimacion.md
       - "034 Registro de modelos en MLflow y API de predicción": adr/034-registro-mlflow-y-api-de-prediccion.md
       - "035 Pipeline de DVC generado y aislado del entorno": adr/035-pipeline-de-dvc.md
+      - "036 Capa de servicio en PostGIS y casos económicos en la API": adr/036-capa-de-servicio-en-postgis.md
   - Referencia del código: referencia.md

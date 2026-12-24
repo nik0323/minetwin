@@ -4,9 +4,11 @@
 > Última actualización: 2026-12-23
 
 ## Posición actual
-- **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). 7.1 en `master`
-  (PR #31), igual que la salida de los 17 sondajes de Q12 de la estimación (PR #32, ADR-033) y la 7.2
-  (PR #33, ADR-034). 7.3 en la rama `feat/7.3-dvc` (ADR-035); con ella se cierra la fase y sigue la 8.
+- **Fase activa:** 8 — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 en la rama `feat/8.1-postgis-api`
+  (ADR-036). Siguen 8.2 (la web consume la API) y 8.3 (deploy público: **preguntar antes de publicar o
+  crear cuentas**).
+- **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
+  (PR #31 a #34; ADR-033, 034 y 035).
 - **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
   las de su fecha, con esos sondajes adentro.
 - **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel entró
@@ -764,6 +766,19 @@
   - **Pendiente del usuario:** elegir el remoto privado (`make dvc ARGS="remote add --local -d …"`);
     mientras tanto la única copia versionada es la caché de su equipo.
 
+- 2026-12-23: **tarea 8.1** (rama `feat/8.1-postgis-api`, ADR-036). Gold en PostGIS y API de datos.
+  - `minetwin.serving`: 14 tablas (887 662 filas, 143 MB) que se reemplazan en una transacción en unos
+    10 s. `make load-postgis` o el asset `serving_database`.
+  - API: sondajes, compósitos, variogramas, bancos y secciones, recursos, VAN y casos económicos. Con los
+    datos reales las consultas toman entre 5 y 50 ms, y 200 bancos pedidos de a 60 responden sin errores.
+  - Un caso económico toma cerca de 1 s (unos 10 s el primero tras reiniciar). Con los supuestos vigentes
+    repite el VAN del pipeline: 568 MUSD.
+  - El plan guarda dos tablas gold más (`plan_case_blocks`, `plan_case_benches`): un caso se resuelve sin
+    el modelo de bloques.
+  - Errores que aparecieron, con test: carga y lectura simultáneas se bloqueaban entre sí; un proyecto sin
+    ningún plan que pague no se podía cargar.
+  - Queda fuera: `/plant/stream` (Fase 10) y `kpi_snapshot` (se decide en la 8.2).
+
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
 - EDA: censurados como DL/2, sin desagrupar Carbonates/QDP y rango de celdas hasta 300 m se dejan
@@ -786,7 +801,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 036); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 037); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
