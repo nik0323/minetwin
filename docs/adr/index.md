@@ -43,3 +43,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 036 | [Capa de servicio en PostGIS y casos económicos en la API](036-capa-de-servicio-en-postgis.md) | aceptado |
 | 037 | [Los datos de la web viajan por la API en Parquet](037-datos-de-la-web-por-la-api.md) | aceptado |
 | 038 | [El plan se elige por su VAN después de los impuestos de Chile y con costos fijos](038-impuestos-chilenos-y-costos-fijos.md) | aceptado |
+| 039 | [El variograma de la ley se deduce del de sus normal scores](039-variograma-de-la-ley-desde-normal-scores.md) | aceptado |
