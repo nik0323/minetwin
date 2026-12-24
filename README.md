@@ -44,6 +44,18 @@ de la Fase 1 existe también por separado: `make bronze`, `make silver`, `make q
 stack levantado, los jobs `fase1_ingesta` y `pipeline` se lanzan desde Dagster. El job `precios`
 actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make prices`.
 
+### Reproducir los resultados (DVC)
+
+`dvc.yaml` describe las 25 etapas de raw a gold y `dvc.lock` guarda sus huellas:
+
+```bash
+make repro                 # rehace solo lo que cambió; desde cero tarda unos 20 min
+make dvc ARGS="status"     # qué cambió desde la última vez
+make dvc ARGS="commit"     # registra lo que se rehízo con make o con Dagster
+make dvc ARGS="remote add --local -d privado RUTA"   # remoto privado: un disco o una nube
+make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
+```
+
 | Servicio | URL local |
 |---|---|
 | Dagster | http://127.0.0.1:3000 |

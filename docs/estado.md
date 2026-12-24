@@ -5,8 +5,8 @@
 
 ## Posición actual
 - **Fase activa:** 7 — Machine learning (`docs/PLAN_MAESTRO.md` §10). 7.1 en `master`
-  (PR #31), igual que la salida de los 17 sondajes de Q12 de la estimación (PR #32, ADR-033). 7.2 en la
-  rama `feat/7.2-mlflow-api` (ADR-034); sigue la 7.3 (DVC).
+  (PR #31), igual que la salida de los 17 sondajes de Q12 de la estimación (PR #32, ADR-033) y la 7.2
+  (PR #33, ADR-034). 7.3 en la rama `feat/7.3-dvc` (ADR-035); con ella se cierra la fase y sigue la 8.
 - **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
   las de su fecha, con esos sondajes adentro.
 - **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel entró
@@ -741,8 +741,25 @@
     que faltan el rango no valía (ahora se exige la muestra completa); un MLflow colgado frenaba las
     predicciones; había respuestas 500 sin formato; el rango de los elementos era global (ahora por
     dominio) y no se decía que el Au es con tope. Contra el Au sin tope el sesgo es mayor (QDP −23 %).
-  - **Pendiente del usuario:** `make up && make ml-track` para dejar el modelo en su MLflow; las pruebas
-    con datos reales se hicieron en un servidor temporal.
+  - Modelo registrado en el MLflow del usuario (versión 1), servido por la API en Docker. Al hacerlo
+    apareció un error: la ruta de un modelo registrado desde Windows no existía en el contenedor Linux.
+
+- 2026-12-23: **tarea 7.3** (rama `feat/7.3-dvc`, ADR-035; diseño en
+  `docs/superpowers/specs/2026-12-23-dvc-design.md`).
+  - `dvc.yaml` con 25 etapas de raw a gold, generado por `make dvc-yaml`. `make repro` rehace solo lo que
+    cambió. Los datos crudos y las fuentes públicas entran por `raw.dvc` y `external.dvc`.
+  - **Comprobado con los datos reales:** un clon limpio que solo recibió los crudos y las fuentes públicas
+    rehízo las 25 etapas en unos 20 min. 104 de las 106 salidas tienen la misma huella; las otras dos son
+    las bases DuckDB, que cambian de bytes en cada corrida pero tienen las mismas filas.
+  - En CI, el trabajo `dvc` corre `make dvc-smoke`: DVC de verdad sobre un proyecto sintético.
+  - MLflow en Docker usa un solo proceso y sin ejecutor de trabajos: baja de 2.5 a 0.4 GB. El equipo del
+    usuario tiene 16 GB y el recálculo, con el stack levantado, llega a ocupar toda la memoria física.
+  - Errores que aparecieron, con test: en Dagster, dbt no dependía de `silver_duckdb` y podía leer la
+    base anterior; las tablas de dbt cambiaban de orden en cada corrida; `make bronze` y `make silver`
+    fallaban en Windows al guardar su salida en un archivo; sin `WEB_PORT` en `.env`, la web salía en un
+    puerto al azar.
+  - **Pendiente del usuario:** elegir el remoto privado (`make dvc ARGS="remote add --local -d …"`);
+    mientras tanto la única copia versionada es la caché de su equipo.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
@@ -766,7 +783,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 035); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 036); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
