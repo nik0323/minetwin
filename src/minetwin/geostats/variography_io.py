@@ -503,9 +503,9 @@ def build_variography_report(
         f"(`{config.variable}`, para el kriging) no se ajusta a su experimental, que depende de "
         "unas pocas leyes extremas: se deduce del de sus normal scores "
         f"(`{config.normal_score_variable}`, para la SGS) con el modelo bigaussiano, por "
-        "polinomios de Hermite (ADR-039). Conserva la dirección y los alcances, su "
-        f"meseta es la varianza de los datos y su pepita sube, porque la ley pierde "
-        f"continuidad antes que sus rangos. {skipped}",
+        "polinomios de Hermite y descontando el ruido del despiking (ADR-039). Conserva la "
+        "dirección y los alcances, y su meseta es la varianza de los datos. Cambia el reparto: una "
+        f"ley asimétrica pierde continuidad antes que sus rangos. {skipped}",
         "## Modelos\n\n"
         "Estructuras: meseta × esf(alcance mayor / menor / vertical). La pepita va también como "
         "porcentaje de la meseta. El ajuste es el error cuadrático medio ponderado, relativo a la "
