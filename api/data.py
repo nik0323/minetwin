@@ -1,4 +1,4 @@
-"""Rutas de datos y economía sobre la capa de servicio (tarea 8.1, PLAN §8)."""
+"""Rutas de datos y economía sobre la capa de servicio (tareas 8.1 y 8.2, PLAN §8)."""
 
 from collections.abc import Callable
 from typing import Annotated, Any, Concatenate, Final
@@ -13,6 +13,7 @@ from api.schemas_data import (
     BlockField,
     BlockModelSummary,
     CaseRequest,
+    Catalog,
     CollarPage,
     CompositePage,
     EconomicsRun,
@@ -33,6 +34,7 @@ from minetwin.serving.database import reading
 
 # Postgres no admite el carácter nulo en un texto.
 _TEXT: Final = r"^[^\x00]+$"
+PARQUET: Final = "application/vnd.apache.parquet"
 Code = Annotated[str, Query(max_length=40, pattern=_TEXT)]
 Name = Annotated[str, Path(max_length=40, pattern=_TEXT)]
 Finite = Annotated[float, Query(allow_inf_nan=False)]
@@ -201,5 +203,24 @@ def data_router(engine: Engine, runner: CaseRunner, config: ApiConfig) -> APIRou
     def run_status(run_id: UUID) -> EconomicsRun:
         """Estado y resultado de un caso económico."""
         return EconomicsRun.model_validate({"disclaimer": DISCLAIMER, **runner.get(run_id)})
+
+    @router.get("/datasets", tags=["web"])
+    def catalog() -> Catalog:
+        """Conjuntos de tablas que usa la web de este proyecto.
+
+        Cambian con sus páginas: para integrar otro sistema, usa las demás rutas.
+        """
+        return Catalog.model_validate({"items": ask(queries.datasets)})
+
+    @router.get(
+        "/datasets/{dataset}/{table}",
+        tags=["web"],
+        response_class=Response,
+        responses={200: {"content": {PARQUET: {}}}, **_responses(404)},
+    )
+    def web_table(dataset: Name, table: Name) -> Response:
+        """Una tabla de la web en Parquet, con su versión como `ETag`."""
+        found = ask(queries.web_content, dataset, table)
+        return Response(found.content, media_type=PARQUET, headers={"ETag": f'"{found.version}"'})
 
     return router

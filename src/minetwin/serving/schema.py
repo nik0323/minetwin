@@ -15,6 +15,7 @@ from sqlalchemy import (
     Double,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
     SmallInteger,
@@ -263,6 +264,27 @@ plan_case_bench = Table(
     Column("rock_t", Double, nullable=False),
     Column("haul_usd", Double, nullable=False),
     PrimaryKeyConstraint("shell", "bench"),
+)
+
+web_dataset = Table(
+    "web_dataset",
+    serving,
+    Column("name", Text, primary_key=True),
+    Column("position", SmallInteger, nullable=False, comment="orden en el catálogo"),
+    Column("missing", Text, comment="qué falta y cómo calcularlo; nulo si está completo"),
+    comment="Conjuntos de tablas de la web, uno por página (minetwin.viz.datasets).",
+)
+
+web_table = Table(
+    "web_table",
+    serving,
+    Column("dataset", Text, nullable=False),
+    Column("name", Text, nullable=False),
+    Column("version", Text, nullable=False, comment="huella del contenido"),
+    Column("rows", Integer, nullable=False),
+    Column("bytes", Integer, nullable=False),
+    Column("content", LargeBinary, nullable=False, comment="Parquet"),
+    PrimaryKeyConstraint("dataset", "name"),
 )
 
 economics_run = Table(

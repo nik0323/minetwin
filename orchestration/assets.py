@@ -1311,16 +1311,22 @@ def machine_learning(
     "existe `MINETWIN_DATABASE_URL` o `POSTGRES_HOST`.",
 )
 def serving_database(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
-    """Reemplaza el esquema `serving` en una transacción (tarea 8.1, ADR-036)."""
+    """Reemplaza el esquema `serving` en una transacción (tareas 8.1 y 8.2, ADR-036 y 037)."""
     url = database_url()
     if url is None:
         return
     engine = connect_engine(url)
     try:
-        load_id, counts = load_project(engine, paths.root_path())
+        loaded = load_project(engine, paths.root_path())
     finally:
         engine.dispose()
-    yield dg.MaterializeResult(metadata={"carga": load_id, **counts})
+    yield dg.MaterializeResult(
+        metadata={
+            "carga": loaded.load_id,
+            "web_sin_calcular": ", ".join(loaded.missing) or "(nada)",
+            **loaded.counts,
+        }
+    )
 
 
 phase1_assets: list[dg.AssetsDefinition] = [

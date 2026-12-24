@@ -108,6 +108,18 @@ def test_an_unreachable_database_does_not_leak_its_address() -> None:
     assert str(failure.value) == "la base de datos no responde"
 
 
+def test_the_load_command_warns_about_pages_without_data(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("MINETWIN_DATABASE_URL", DEAD)
+    monkeypatch.setattr(load, "load_frames", lambda *args: {"plan": 4})
+    assert load.main(["--root", str(project)]) == 0
+    shown = capsys.readouterr().out
+    assert "1 tablas, 4 filas" in shown
+    assert "make ml" in shown
+    assert "estimation" not in shown
+
+
 def test_load_command_explains_what_is_missing(
     project: Path,
     tmp_path: Path,

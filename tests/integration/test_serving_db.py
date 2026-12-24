@@ -25,6 +25,7 @@ from minetwin.serving.cases import INTERRUPTED, CaseRunner, QueueFullError
 from minetwin.serving.database import connect_engine, current_load, reading
 from minetwin.serving.frames import case_config, serving_frames
 from minetwin.serving.schema import drillhole, economics_run
+from minetwin.viz.datasets import BUILDERS, build_datasets, from_parquet
 from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_db import temporary_database
 from tests.fixtures.serving_gold import make_serving_project
@@ -103,7 +104,7 @@ def test_a_failed_load_changes_nothing(engine: Engine, project: Path) -> None:
         before = current_load(connection)
     broken = {**frames, "plan": frames["plan"].drop(columns="npv_usd")}
     with pytest.raises(ValueError, match=r"plan.*npv_usd"):
-        load.load_frames(engine, broken, "otra", case_config(project))
+        load.load_frames(engine, broken, "otra", case_config(project), [])
     with reading(engine, 5) as connection:
         assert current_load(connection) == before
         assert connection.execute(select(func.count()).select_from(drillhole)).scalar() == 3
@@ -114,7 +115,8 @@ def test_a_reader_never_mixes_two_loads(engine: Engine, project: Path) -> None:
     frames, config = serving_frames(project), case_config(project)
     with reading(engine, 20) as connection:
         before = current_load(connection)
-        worker = threading.Thread(target=load.load_frames, args=(engine, frames, before, config))
+        everything = (engine, frames, before, config, build_datasets(project))
+        worker = threading.Thread(target=load.load_frames, args=everything)
         worker.start()
         worker.join(3)
         assert worker.is_alive()
@@ -129,6 +131,38 @@ def test_a_reader_never_mixes_two_loads(engine: Engine, project: Path) -> None:
 def test_reading_cannot_write(engine: Engine) -> None:
     with pytest.raises(Exception, match="read-only"), reading(engine, 5) as connection:
         connection.execute(text("DELETE FROM serving.drillhole"))
+
+
+# --- conjuntos de la web
+
+
+@pytest.mark.anyio
+async def test_the_web_tables_travel_whole(client: httpx.AsyncClient, project: Path) -> None:
+    items = {d["name"]: d for d in (await _get(client, "/datasets"))["items"]}
+    assert list(items) == list(BUILDERS)
+    want = {d.name: d for d in build_datasets(project)}
+    assert "make variography" in items["variography"]["missing"]  # el fixture no trae los mapas
+    assert items["variography"]["tables"] == []
+    estimation = items["estimation"]
+    assert estimation["missing"] is None
+    assert {t["name"] for t in estimation["tables"]} == {"blocks", "summary", "composites"}
+    for table in estimation["tables"]:
+        known = next(t for t in want["estimation"].tables if t.name == table["name"])
+        response = await client.get(
+            f"/datasets/estimation/{table['name']}", headers={"Accept-Encoding": "gzip"}
+        )
+        assert response.status_code == 200
+        assert response.content == known.content
+        assert len(response.content) == table["bytes"]
+        assert "content-encoding" not in response.headers  # ya va comprimido
+        assert response.headers["etag"] == f'"{table["version"]}"' == f'"{known.version}"'
+        assert len(from_parquet(response.content)) == table["rows"]
+
+
+@pytest.mark.anyio
+async def test_an_unknown_web_table_is_not_found(client: httpx.AsyncClient) -> None:
+    for path in ("/datasets/plan/nada", "/datasets/nada/blocks"):
+        assert "nada" in (await _get(client, path, 404))["detail"]
 
 
 # --- sondajes y compósitos

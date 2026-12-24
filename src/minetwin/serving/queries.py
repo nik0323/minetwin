@@ -25,6 +25,8 @@ from minetwin.serving.schema import (
     station,
     variogram,
     variogram_point,
+    web_dataset,
+    web_table,
 )
 
 type Row = dict[str, Any]
@@ -342,3 +344,43 @@ def npv_distribution(connection: Connection, scenario: str) -> Row:
     n = npv_bin.c
     query = select(n.risk, n.low_usd, n.high_usd, n.share).where(n.scenario == scenario)
     return {**found[0], "bins": _rows(connection, query.order_by(n.risk, n.low_usd))}
+
+
+def datasets(connection: Connection) -> list[Row]:
+    """Catálogo de los conjuntos de la web: qué tablas trae cada uno y su versión."""
+    t = web_table.c
+    tables: dict[str, list[Row]] = {}
+    for row in _rows(connection, select(t.dataset, t.name, t.version, t.rows, t.bytes)):
+        tables.setdefault(row.pop("dataset"), []).append(row)
+    found = _rows(connection, select(web_dataset).order_by(web_dataset.c.position))
+    return [
+        {"name": d["name"], "missing": d["missing"], "tables": tables.get(d["name"], [])}
+        for d in found
+    ]
+
+
+@dataclass(frozen=True)
+class WebContent:
+    """Una tabla de la web.
+
+    Attributes:
+        version: huella del contenido.
+        content: Parquet.
+    """
+
+    version: str
+    content: bytes
+
+
+def web_content(connection: Connection, dataset: str, name: str) -> WebContent:
+    """Contenido de una tabla de la web.
+
+    Raises:
+        NotFoundError: si no está cargada.
+    """
+    t = web_table.c
+    query = select(t.version, t.content).where(t.dataset == dataset, t.name == name)
+    found = connection.execute(query).first()
+    if found is None:
+        raise NotFoundError(f"no hay una tabla {name!r} en el conjunto {dataset!r}")
+    return WebContent(found.version, bytes(found.content))
