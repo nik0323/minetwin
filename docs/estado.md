@@ -9,14 +9,16 @@
 - **La 8.3 (publicar) queda para el final**, por decisión del usuario (2026-12-24): primero se deja listo el
   resto. Al retomarla: **preguntar antes de publicar o crear cuentas**. Opción recomendada, sin aprobar:
   Fly.io (web y API, con apagado automático) y Neon (base).
-- **Tarea 6.5 (impuestos de Chile y costos fijos):** terminada en `feat/6.5-impuestos-costos-fijos`, sin
-  integrar (ADR-038). Las cifras vigentes del plan son las suyas.
-- **Orden propuesto para lo que sigue:** (1) revisar la estimación de QDP, SK y CL; (2) validación de ML con
-  separación entre bloques y corrección de sesgo por dominio; (3) módulo de planta (M10); (4) páginas de
-  metodología, README e informe LaTeX; (5) revisión final de la web y su memoria; (6) publicar.
+- **Tarea 4.5 (revisión de la estimación de QDP, SK y CL):** terminada en `feat/4.5-estimacion-qdp-sk-cl`, sin
+  integrar (ADR-039). Las cifras vigentes de recursos, rajo y plan son las suyas.
+- **Tarea 6.5 (impuestos de Chile y costos fijos):** en `master` por fast-forward (2026-12-24, PR #37; ADR-038),
+  CI verde.
+- **Orden acordado para lo que sigue:** (1) validación de ML con separación entre bloques y corrección de
+  sesgo por dominio; (2) módulo de planta (M10); (3) páginas de metodología, README e informe LaTeX;
+  (4) revisión final de la web y su memoria; (5) publicar.
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
-- **Cifras vigentes:** las del cierre de Q12, más abajo. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
+- **Cifras vigentes:** las de la 4.5, al final de "Hecho"; lo que ella no toca, las del cierre de Q12. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
   las de su fecha, con esos sondajes adentro.
 - **Fase 6 cerrada** (2026-12-23): 6.1 a 6.4 y el panel ejecutivo. El panel entró
   con el PR #30.
@@ -803,6 +805,25 @@
     de probabilidad; un caso podía compararse con un plan anterior a la última carga.
   - **Para la 8.3:** la web ocupa unos 0.8 GB de memoria (350 MB son librerías), justo para un plan gratuito
     de 1 GB. La primera visita tras arrancar tarda entre 10 y 13 s; las siguientes, entre 1 y 2 s.
+- 2026-12-24: **tarea 4.5** (rama `feat/4.5-estimacion-qdp-sk-cl`, ADR-039; diseño en
+  `docs/superpowers/specs/2026-12-24-estimacion-qdp-sk-cl-design.md`). Cierra los pendientes de la 4.3.
+  - El variograma de la ley (Au y As) se deduce del de sus normal scores (`variography.grade_model`): mismos alcances,
+    meseta = varianza, sin el ruido de desempatar las leyes repetidas. Error cuadrático lejos de los datos: SK −5 a
+    −6 %, BX −2 a −3 %, QDP −1 a −4 %, MB igual. Cerca casi no cambia, salvo MB (−6 %).
+  - Sin bloques OK negativos y con 2 292 bloques más, que también se simulan.
+  - OK / vecino más cercano: BX +7 %, MB +8 %, QDP −22 %, SK −12 %. En BX y SK no es concluyente. En QDP el
+    muestreo solo no lo explica (P5–P95 de −38 a −6 %) y en MB queda al límite (+1 a +16 %).
+  - Sin su sondaje, el kriging no le gana a la media en QDP (−12 %) ni en SK (−19 %); sin la plataforma, en ningún
+    dominio. La web y el reporte lo dicen.
+  - CL y NR quedan sin ley y los rajos los tratan como estéril (4 496 bloques).
+  - Probado y descartado: bordes blandos con MB, limitar a 30 m las leyes sobre el P98 y kriging simple.
+  - Recursos sobre 0.5 g/t: 92.4 Mt y 4 646 koz (SGS), 4 310 koz (OK). Plan: VAN 300 → 287 MUSD y TIR 9.0 % (SGS),
+    P50 46 (P10–P90 −947 a 1 438), negativo 48 %; OK 654 → 594. Con el oro a 4 400 USD/oz, 1 512.
+    Los rajos de factor 0.55 a 1.05 siguen casi empatados (263 a 287).
+  - **La revisión independiente corrigió:** la pepita inflada por los empates (QDP 63 → 20 %), el intervalo de
+    muestreo sin reflejar y textos que exageraban o decían al revés el sesgo condicional.
+  - **Pendientes:** la SGS usa normal scores con ese ruido de desempate y puede quedarse corta en continuidad en QDP y
+    MB; kriging simple si QDP o SK llegan a importar.
 
 ## Decisiones del usuario (2026-12-16)
 Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de silver: ADR-024):
