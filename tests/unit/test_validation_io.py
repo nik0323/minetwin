@@ -33,7 +33,8 @@ def validation_config() -> ValidationConfig:
         update={"width_horizontal_m": 20.0, "width_vertical_m": 10.0, "min_blocks": 4}
     )
     qkna = base.qkna.model_copy(update={"blocks_per_domain": 10, "max_samples": (8, 24)})
-    return base.model_copy(update={"swaths": swaths, "qkna": qkna, "resampling_draws": 10})
+    resampling = base.resampling.model_copy(update={"draws": 10})
+    return base.model_copy(update={"swaths": swaths, "qkna": qkna, "resampling": resampling})
 
 
 def block_model() -> pd.DataFrame:
@@ -67,6 +68,24 @@ def test_global_check_compares_ok_with_nearest_neighbour() -> None:
     assert row["variance_ratio"] < 1  # el OK suaviza
     assert row["declustered_mean"] > 0
     assert row["difference_low"] < row["difference"] < row["difference_high"]
+
+
+def test_no_sampling_interval_with_few_pads() -> None:
+    few = validation_config()
+    few = few.model_copy(
+        update={"resampling": few.resampling.model_copy(update={"min_groups": 1000})}
+    )
+    _, summary = estimate_domains(
+        composites(),
+        models(),
+        blocks_from_cells(cells(), 20.0, (10.0, 10.0, 5.0))[1],
+        config(),
+        declustering(),
+    )
+    out = build_validation(block_model(), summary, composites(), models(), config(), few, seed=7)
+    assert np.isnan(out.global_check["difference_low"]).all()
+    text = build_validation_report(out, few, config())
+    assert "P5–P95:" not in text.split("## Avisos")[1]
 
 
 def test_swaths_cover_the_three_axes() -> None:
@@ -116,12 +135,12 @@ def test_report_flags_biases_and_poor_cross_validation() -> None:
     assert "+20 %" in text
     assert "pendiente 0.50" in text
     assert "varianza del error estandarizado 2.50" in text
-    assert "no se explica por el muestreo (P5–P95: +10 a +30 %)" in text
+    assert "el muestreo solo no la explica (P5–P95: +10 a +30 %)" in text
     assert "no le gana a la media de los demás datos (-4 %)" in text
     noise = biased.assign(difference_low=-0.1)
     edited = ValidationResult(noise, out.swaths, out.crossval, poor, out.qkna)
     text = build_validation_report(edited, validation_config(), config())
-    assert "cabe en el error de muestreo (P5–P95: -10 a +30 %)" in text
+    assert "no concluyente (P5–P95: -10 a +30 %)" in text
 
 
 def test_main_writes_tables_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

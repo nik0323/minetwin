@@ -5,13 +5,14 @@ import pandas as pd
 import pytest
 
 from minetwin.config import SearchConfig
+from minetwin.geostats.kriging import krige
 from minetwin.geostats.validation import (
     CROSSVAL_METRICS,
     cross_validate,
     crossval_metrics,
     nearest_values,
     qkna_curve,
-    resampled_deviation,
+    resampled_interval,
     swath_table,
 )
 from minetwin.geostats.variography import Structure, VariogramModel
@@ -147,37 +148,57 @@ def test_crossval_skill_compares_with_the_mean_of_the_other_groups() -> None:
     assert crossval_metrics(values, mean + 5, columns[1], mean)["skill"] < 0
 
 
-def test_resampled_deviation_widens_with_noise() -> None:
+def test_resampled_interval_widens_with_noise() -> None:
     xyz, values, holes = holes_grid()
     targets = np.array([[x, y, -4.0] for x in range(5, 90, 10) for y in range(5, 90, 10)], float)
     point = np.zeros((1, 3))
 
     def interval(grades: np.ndarray) -> tuple[float, float]:
         rng = np.random.default_rng(4)
-        return resampled_deviation(
-            xyz, grades, holes, holes, targets, MODEL, point, SEARCH, 40, rng
-        )
+        return resampled_interval(xyz, grades, holes, holes, targets, MODEL, point, SEARCH, 40, rng)
 
     low, high = interval(values)
-    assert low < 0 < high
+    assert low < 1 < high
     noisy = values * np.random.default_rng(5).lognormal(0.0, 1.5, len(set(holes)))[holes]
     wide_low, wide_high = interval(noisy)
-    assert wide_high - wide_low > 2 * (high - low)
+    assert wide_high / wide_low > (high / low) ** 2
 
 
-def test_resampled_deviation_needs_several_groups() -> None:
+def test_resampled_interval_is_reflected() -> None:
+    """Un grupo rico y aislado pesa distinto en OK y NN: las mitades se desvían hacia un lado."""
     xyz, values, holes = holes_grid()
-    groups = np.minimum(holes, 2)  # tres plataformas
-    out = resampled_deviation(
+    grades = np.where(holes == 12, 60.0, values)
+    targets = np.array([[x, y, -4.0] for x in range(5, 90, 10) for y in range(5, 90, 10)], float)
+    point = np.zeros((1, 3))
+    low, high = resampled_interval(
+        xyz, grades, holes, holes, targets, MODEL, point, SEARCH, 60, np.random.default_rng(1)
+    )
+    rng = np.random.default_rng(1)
+
+    def log_ratio(keep: np.ndarray) -> float:
+        ok = krige(xyz[keep], grades[keep], holes[keep], targets, MODEL, point, SEARCH, 0.0)["ok"]
+        return float(np.log(ok.mean() / nearest_values(xyz[keep], grades[keep], targets).mean()))
+
+    halves = [np.isin(holes, rng.choice(25, 12, replace=False)) for _ in range(60)]
+    logs = np.array([log_ratio(keep) for keep in halves])
+    q05, q95 = np.quantile(logs - np.median(logs), [0.05, 0.95])
+    assert low == pytest.approx(np.exp(-q95))
+    assert high == pytest.approx(np.exp(-q05))
+
+
+def test_resampled_interval_without_estimates_is_nan() -> None:
+    xyz, values, holes = holes_grid()
+    far = np.array([[1e5, 1e5, 0.0]])
+    out = resampled_interval(
         xyz,
         values,
         holes,
-        groups,
-        xyz[:3],
+        holes,
+        far,
         MODEL,
         np.zeros((1, 3)),
         SEARCH,
-        5,
+        3,
         np.random.default_rng(0),
     )
     assert np.isnan(out).all()
