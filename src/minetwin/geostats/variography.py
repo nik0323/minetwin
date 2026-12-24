@@ -610,15 +610,38 @@ def hermite_variances(values: FloatArray, degrees: int) -> FloatArray:
     return np.asarray((terms @ jumps) ** 2, dtype=np.float64)
 
 
+def untied_correlation(values: FloatArray, correlation: FloatArray) -> FloatArray:
+    """Correlación de la gaussiana de la ley, sin el ruido de desempatar al azar.
+
+    Los normal scores con desempate aleatorio son `g(Y) + ruido`, con `g` la media de los puntajes
+    de cada grupo de leyes iguales. El ruido es independiente entre datos, así que su correlación es
+    `Σ g_k² ρ^k` (`hermite_variances` de `g`), menor que la `ρ` de `Y`. Se invierte esa curva.
+
+    Args:
+        values: leyes sin NaN (unidad de la ley), con sus empates.
+        correlation: correlación de los normal scores desempatados (0–1).
+
+    Returns:
+        `ρ` (0–1), del mismo tamaño que `correlation`; 1 si supera lo que los empates permiten.
+    """
+    _, group = np.unique(np.sort(values), return_inverse=True)
+    scores = norm.ppf((np.arange(1, len(values) + 1) - 0.5) / len(values))
+    means = np.bincount(group, weights=scores) / np.bincount(group)
+    parts = hermite_variances(means[group], HERMITE_DEGREES)
+    rho = np.linspace(0.0, 1.0, 2001)
+    seen = (rho[:, None] ** np.arange(1, HERMITE_DEGREES + 1)) @ parts
+    return np.asarray(np.interp(correlation, seen, rho), dtype=np.float64)
+
+
 def grade_model(
     values: FloatArray, scores: VariogramModel, lag_m: float, max_lag_m: float
 ) -> VariogramModel:
     """Variograma de la ley deducido del de sus normal scores (modelo bigaussiano, ADR-039).
 
-    `γ(h) = Var(Z) − Σ φ_k² ρ(h)^k`, con `ρ` el correlograma de los normal scores y `φ_k²` de
-    `hermite_variances`. La curva se expresa con las mismas estructuras (dirección y alcances) y
-    mesetas de mínimos cuadrados no negativos, con error relativo, en las tres direcciones
-    principales. La meseta total es la varianza de los datos.
+    `γ(h) = Var(Z) − Σ φ_k² ρ(h)^k`, con `ρ` el correlograma de los normal scores (sin el ruido del
+    desempate, `untied_correlation`) y `φ_k²` de `hermite_variances`. La curva se expresa con las
+    mismas estructuras (dirección y alcances) y mesetas de mínimos cuadrados no negativos, con error
+    relativo, en las tres direcciones principales. La meseta total es la varianza de los datos.
 
     Args:
         values: leyes sin NaN (unidad de la ley).
@@ -636,7 +659,8 @@ def grade_model(
     distances = np.arange(lag_m / 2, RANGE_LIMIT_FACTOR * max_lag_m, lag_m)
     axes = _fixed_axes(scores.azimuth_deg, scores.dip_deg, scores.rake_deg)
     h = np.vstack([distances[:, None] * axis for axis in axes])
-    rho = np.clip(1 - variogram_value(scores, h) / scores.total_sill, 0.0, 1.0)
+    seen = np.clip(1 - variogram_value(scores, h) / scores.total_sill, 0.0, 1.0)
+    rho = untied_correlation(values, seen)
     parts = hermite_variances(values, HERMITE_DEGREES)
     gamma = variance - (rho[:, None] ** np.arange(1, HERMITE_DEGREES + 1)) @ parts
     shapes = [np.ones(len(h))]

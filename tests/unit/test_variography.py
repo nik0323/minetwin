@@ -23,6 +23,7 @@ from minetwin.geostats.variography import (
     select_major_azimuth,
     tied_fraction,
     unit_vector,
+    untied_correlation,
     variogram_map,
     variogram_value,
 )
@@ -358,3 +359,31 @@ def test_grade_model_without_structure_or_variance() -> None:
     assert nugget.nugget == pytest.approx(values.var())
     scores = VariogramModel(0.5, (Structure(0.5, 50.0, 50.0, 50.0),), 0.0)
     assert grade_model(np.full(20, 3.0), scores, 10.0, 200.0).total_sill == 0.0
+
+
+@pytest.mark.parametrize(("tied", "rho"), [(0.6, 0.9), (0.6, 0.6), (0.3, 0.8), (0.0, 0.7)])
+def test_untied_correlation_removes_the_noise_of_random_tie_breaking(
+    tied: float, rho: float
+) -> None:
+    rng = np.random.default_rng(6)
+    n = 100_000
+    first = rng.normal(size=n)
+    second = rho * first + np.sqrt(1 - rho**2) * rng.normal(size=n)
+    grades = np.exp(np.concatenate([first, second]))
+    grades = np.maximum(grades, np.quantile(grades, tied))  # límite de detección
+    scores = normal_scores(grades, rng)
+    seen = np.corrcoef(scores[:n], scores[n:])[0, 1]
+    assert untied_correlation(grades, np.array([seen]))[0] == pytest.approx(rho, abs=0.015)
+    # Y con ella el modelo bigaussiano da el variograma verdadero de la ley.
+    gamma = ((grades[:n] - grades[n:]) ** 2).mean() / 2
+    parts = hermite_variances(grades, 80)
+    deduced = grades.var() - parts @ rho ** np.arange(1, 81)
+    assert deduced == pytest.approx(gamma, rel=0.05)
+
+
+def test_grade_model_does_not_inherit_the_nugget_of_the_ties() -> None:
+    grades = np.exp(np.random.default_rng(7).normal(size=5000))
+    grades = np.maximum(grades, np.quantile(grades, 0.6))
+    scores = VariogramModel(0.4, (Structure(0.6, 100.0, 100.0, 50.0),))
+    tied = grade_model(grades, scores, 10.0, 200.0)
+    assert tied.nugget / tied.total_sill < 0.3  # con el ρ de los scores daría sobre 0.5
