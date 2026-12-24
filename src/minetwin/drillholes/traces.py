@@ -4,10 +4,14 @@ La lógica está en `minetwin.drillholes.desurvey`; aquí solo se lee silver, se
 `data/03_gold/drillhole_traces.parquet` de forma atómica.
 """
 
+import argparse
+import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
 
+from minetwin.config import find_project_root, load_project_config
 from minetwin.drillholes.desurvey import build_traces
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.schemas.gold import DRILLHOLE_TRACES
@@ -62,3 +66,33 @@ def holes_above_collar(traces: pd.DataFrame, *, tol_m: float) -> list[str]:
     collar_z = ordered.groupby("hole_id")["z"].transform("first")
     rising = ordered.loc[ordered["z"] > collar_z + tol_m, "hole_id"]
     return sorted(set(rising.tolist()))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Punto de entrada de la línea de comandos.
+
+    Args:
+        argv: argumentos (sin el nombre del programa); `None` usa `sys.argv`.
+
+    Returns:
+        Código de salida: 0 si se escribió, 1 si falta una entrada.
+    """
+    parser = argparse.ArgumentParser(
+        prog="python -m minetwin.drillholes.traces",
+        description="Trazas de los sondajes en data/03_gold.",
+    )
+    parser.add_argument("--root", type=Path, default=None, help="raíz del repositorio")
+    args = parser.parse_args(argv)
+    root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
+    paths = load_project_config(root / "configs" / "project.yaml").paths
+    try:
+        traces = write_traces(paths.resolve("silver", root), paths.resolve("gold", root))
+    except FileNotFoundError as exc:
+        print(f"error: {exc}; corre antes `make silver`", file=sys.stderr)
+        return 1
+    print(f"trazas: {traces['hole_id'].nunique()} sondajes, {len(traces)} estaciones")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

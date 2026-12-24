@@ -2,7 +2,7 @@
 
 Solo orquesta: `dagster-dbt` lee el manifiesto del proyecto `dbt/` y corre `dbt build` (modelos y
 tests). Las fuentes dbt declaran en `meta.dagster.asset_key` los assets de Python que las producen
-(`silver_collar`, `intervals_merged`, `drillhole_traces`), así el grafo queda conectado.
+(`silver_duckdb`, `intervals_merged`, `drillhole_traces`), así el grafo queda conectado.
 
 - El manifiesto se regenera al cargar las definiciones si falta o si cambió el proyecto dbt.
 - `DBT_TARGET_PATH` (variable de dbt) cambia la carpeta de artefactos; en el contenedor apunta a

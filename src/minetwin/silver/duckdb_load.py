@@ -5,12 +5,17 @@ queda una base a medio cargar. Los Parquet siguen siendo la fuente; DuckDB es un
 cómoda (`data/02_silver/silver.duckdb`).
 """
 
+import argparse
 import os
 import re
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 import duckdb
+
+from minetwin.config import find_project_root, load_project_config
+from minetwin.silver.build import SILVER_TABLES
 
 DUCKDB_NAME = "silver.duckdb"
 _IDENTIFIER = re.compile(r"[a-z][a-z0-9_]*")
@@ -54,3 +59,32 @@ def load_silver_duckdb(silver_dir: Path, db_path: Path, tables: Sequence[str]) -
     finally:
         tmp.unlink(missing_ok=True)
     return counts
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Punto de entrada de la línea de comandos.
+
+    Args:
+        argv: argumentos (sin el nombre del programa); `None` usa `sys.argv`.
+
+    Returns:
+        Código de salida: 0 si se escribió, 1 si falta una entrada.
+    """
+    parser = argparse.ArgumentParser(
+        prog="python -m minetwin.silver.duckdb_load", description="Carga data/02_silver en DuckDB."
+    )
+    parser.add_argument("--root", type=Path, default=None, help="raíz del repositorio")
+    args = parser.parse_args(argv)
+    root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
+    silver = load_project_config(root / "configs" / "project.yaml").paths.resolve("silver", root)
+    try:
+        counts = load_silver_duckdb(silver, silver / DUCKDB_NAME, SILVER_TABLES)
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"{DUCKDB_NAME}: {len(counts)} tablas, {sum(counts.values())} filas")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

@@ -4,12 +4,15 @@ Cada segmento sale de `minetwin.drillholes.intervals.merge_intervals` (división
 su punto medio se ubica sobre la traza desurveyada (`minetwin.drillholes.desurvey.locate`).
 """
 
-from collections.abc import Collection
+import argparse
+import sys
+from collections.abc import Collection, Sequence
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from minetwin.config import find_project_root, load_project_config, load_silver_config
 from minetwin.drillholes.desurvey import locate
 from minetwin.drillholes.intervals import merge_intervals
 from minetwin.drillholes.traces import TRACES_TABLE, read_gold
@@ -134,3 +137,39 @@ def write_intervals_merged(
     )
     write_parquet_atomic(merged, gold_dir / f"{MERGED_TABLE}.parquet")
     return merged
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Punto de entrada de la línea de comandos.
+
+    Args:
+        argv: argumentos (sin el nombre del programa); `None` usa `sys.argv`.
+
+    Returns:
+        Código de salida: 0 si se escribió, 1 si falta una entrada.
+    """
+    parser = argparse.ArgumentParser(
+        prog="python -m minetwin.drillholes.merged",
+        description="Intervalos con punto medio en data/03_gold.",
+    )
+    parser.add_argument("--root", type=Path, default=None, help="raíz del repositorio")
+    args = parser.parse_args(argv)
+    root: Path = args.root if args.root is not None else find_project_root(Path.cwd())
+    paths = load_project_config(root / "configs" / "project.yaml").paths
+    silver = load_silver_config(root / "configs" / "silver.yaml")
+    try:
+        merged = write_intervals_merged(
+            paths.resolve("silver", root),
+            paths.resolve("gold", root),
+            tol=silver.interval_tolerance_m,
+            exclude_suspect=silver.suspect_collars.exclude_from_estimation,
+        )
+    except FileNotFoundError as exc:
+        print(f"error: {exc}; corre antes `make silver` y `make intervals`", file=sys.stderr)
+        return 1
+    print(f"intervalos: {len(merged)} segmentos de {merged['hole_id'].nunique()} sondajes")
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
