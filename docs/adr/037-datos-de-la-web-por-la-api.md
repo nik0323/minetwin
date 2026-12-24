@@ -25,10 +25,12 @@ completas, y el modelo de bloques tiene 644 mil filas.
 - **Dejar la lectura directa como respaldo:** dos caminos que probar, y el error de uno taparía al otro.
 
 ## Consecuencias (positivas / negativas)
-- (+) La web no necesita `data/` ni unir tablas: ocupa menos memoria y arranca con la API como única dependencia.
+- (+) La web no necesita `data/` ni unir tablas: su única dependencia es la API.
 - (+) Una página nueva agrega un conjunto, no una ruta.
 - (−) `make web` necesita la API con datos (`make up` y `make load-postgis`), también en desarrollo.
 - (−) Las tablas repiten en la base parte de lo que ya está por filas: con los datos reales son 40 MB más
   (170 en total, de los 500 de un plan gratuito).
+- (−) La web ocupa unos 0.8 GB con todas las páginas abiertas: 350 MB son librerías y 90 el modelo de bloques.
+  Es justo para un plan gratuito de 1 GB (se ve en la 8.3).
 - (−) `/datasets` es un contrato entre la web y su propia API: terceros deben usar las rutas tipadas.
 - (−) La configuración de la web puede no ser la de los datos cargados si se despliegan por separado.

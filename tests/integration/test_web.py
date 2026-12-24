@@ -40,6 +40,7 @@ from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
 from minetwin.ml.ml_io import TABLES as ML_TABLES
 from minetwin.ml.ml_io import result_frames as ml_frames
+from minetwin.viz.datasets import build_datasets, from_parquet
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.fixtures.public_sources import register_fake_prices
 from tests.fixtures.web_api import WebApi, install, serve
@@ -1025,6 +1026,13 @@ def test_no_page_reads_the_data_folder(
     assert not app.exception
     assert not app.error
     assert app.title
+    # Las tablas se comparten entre visitas: ninguna página puede modificarlas.
+    import ui
+
+    for dataset in build_datasets(project):
+        for table in dataset.tables:
+            shared = ui.load(dataset.name)[table.name]
+            pd.testing.assert_frame_equal(shared, from_parquet(table.content))
 
 
 @pytest.mark.parametrize("name", [p for p in PAGES if p != "proyecto"])

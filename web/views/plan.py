@@ -265,14 +265,16 @@ def try_case(current: Mapping[Any, Any]) -> None:
             for name, (_, value, scale, _, _) in fields.items()
             if not math.isclose(chosen[name], value * scale)
         }
-        st.session_state.pop("case_result", None)
+        st.session_state.pop("case", None)
         try:
             with st.spinner("Rehaciendo el plan…"):
-                st.session_state["case_result"] = ui.solve_case(changes)
+                st.session_state["case"] = (ui.version("plan"), ui.solve_case(changes))
         except ApiError as exc:
             st.error(f"No se pudo calcular: {exc}.")
-    if "case_result" in st.session_state:
-        _show_case(st.session_state["case_result"], current)
+    plan_version, result = st.session_state.get("case", ("", None))
+    # Tras una carga nueva, el plan con que se compara ya es otro.
+    if result is not None and plan_version == ui.version("plan"):
+        _show_case(result, current)
 
 
 current_plan = summary[summary["scenario"] == SENSITIVITY_SCENARIO].to_dict("records")
