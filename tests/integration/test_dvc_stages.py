@@ -128,6 +128,10 @@ def test_each_stage_declares_all_it_reads_and_writes(
             if file in stage.params and not declared:
                 continue  # el archivo completo
             assert used <= declared, f"{stage.name} usa {used - declared} de {file}.yaml"
+            # Si una clave declarada no se lee, los datos sintéticos no recorren esa rama y otra
+            # clave olvidada en ella pasaría sin aviso: ahí se declara el archivo completo.
+            unread = declared - used
+            assert not unread, f"{stage.name} no llegó a leer {unread} de {file}.yaml"
 
 
 @pytest.fixture
@@ -166,17 +170,13 @@ def test_dvc_repro_rebuilds_gold_and_only_what_changed(dvc_project: Path) -> Non
     assert all(o.exists() for o in outs)
     assert "Running stage" not in dvc("repro")
 
-    # Una clave que solo usa ML no rehace la estimación, y la del registro no rehace nada.
+    # Una clave de ML no rehace la estimación.
     ml = root / "configs" / "ml.yaml"
     loaded = yaml.safe_load(ml.read_text(encoding="utf-8"))
-    loaded["registry"]["refresh_s"] += 1
-    ml.write_text(yaml.safe_dump(loaded, allow_unicode=True), encoding="utf-8")
-    assert "Running stage" not in dvc("repro")
     loaded["anomaly"]["trees"] += 1
     ml.write_text(yaml.safe_dump(loaded, allow_unicode=True), encoding="utf-8")
     again = dvc("repro")
-    assert "Running stage 'ml'" in again
-    assert "Running stage 'kriging'" not in again
+    assert [x for x in again.splitlines() if "Running stage" in x] == ["Running stage 'ml':"]
 
     # Lo borrado vuelve de la caché, sin calcular.
     shutil.rmtree(root / "data" / "03_gold")

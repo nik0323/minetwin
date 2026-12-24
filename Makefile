@@ -158,10 +158,10 @@ DVC_VERSION := 3.67.1
 DVC := uvx --python 3.12 --exclude-newer 2026-12-20 --from dvc==$(DVC_VERSION) dvc
 export DVC_NO_ANALYTICS := 1
 
-repro:  ## Rehace con DVC solo lo que cambió, de raw a gold (todo desde cero: ~20 min)
+repro: verify-raw  ## Rehace con DVC solo lo que cambió, de raw a gold (todo desde cero: ~20 min)
 	PYTHONUTF8=1 $(DVC) repro
 
-dvc:  ## Corre un comando de DVC: make dvc ARGS="status" (o "push", "pull", "commit", "dag")
+dvc:  ## Corre un comando de DVC: make dvc ARGS="status" (o "push", "pull", "commit kriging", "dag")
 	PYTHONUTF8=1 $(DVC) $(ARGS)
 
 dvc-yaml:  ## Regenera dvc.yaml desde src/minetwin/io/dvc_pipeline.py
