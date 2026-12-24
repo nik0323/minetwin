@@ -49,6 +49,7 @@ docs = [
 ]
 api = [
     { include-group = "mlops" },
+    { include-group = "serving" },
     "fastapi>=0.168.4",
     "uvicorn>=0.58",
 ]
@@ -70,6 +71,10 @@ orchestration = [
 web = [
     "plotly>=7.2",
     "streamlit>=1.68",
+]
+serving = [
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0",
 ]
 
 [tool.uv]

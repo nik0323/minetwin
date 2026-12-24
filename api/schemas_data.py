@@ -1,0 +1,303 @@
+"""Contrato de los datos: sondajes, bloques, recursos y economía (tarea 8.1)."""
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+BlockField = Literal[
+    "au_ok",
+    "au_sgs",
+    "p10",
+    "p50",
+    "p90",
+    "prob_above",
+    "as_ppm",
+    "recovery",
+    "margin_usd_t",
+]
+Amount = Annotated[float, Field(allow_inf_nan=False)]
+Scenario = Literal["ok", "sgs", "ok_as", "sgs_as"]
+
+
+class Paged(BaseModel):
+    """Datos de la paginación."""
+
+    total: int = Field(description="Filas que cumplen el filtro.")
+    limit: int
+    offset: int
+
+
+class Collar(BaseModel):
+    """Sondaje."""
+
+    hole_id: str
+    campaign: int | None = Field(description="Año.")
+    hole_type: str | None
+    x: float = Field(description="Este, grilla local (m).")
+    y: float = Field(description="Norte, grilla local (m).")
+    z: float = Field(description="Cota (msnm).")
+    max_depth_m: float | None
+    au_gpt: float | None = Field(description="Au medio ponderado por largo (g/t).")
+    main_domain: str | None = Field(description="Dominio registrado con más metros.")
+
+
+class CollarPage(Paged):
+    """Página de sondajes."""
+
+    items: list[Collar]
+
+
+class Station(BaseModel):
+    """Punto de la traza."""
+
+    depth_m: float
+    azimuth_deg: float | None = Field(description="0–360, horario desde el Norte.")
+    dip_deg: float | None = Field(description="Negativo hacia abajo.")
+    x: float
+    y: float
+    z: float
+
+
+class Trace(BaseModel):
+    """Traza desurveyada."""
+
+    hole_id: str
+    points: list[Station]
+
+
+class Interval(BaseModel):
+    """Tramo de ensayo y litología."""
+
+    depth_from_m: float
+    depth_to_m: float
+    sample_id: str | None
+    au_gpt: float | None
+    au_below_dl: bool | None = Field(description="Au bajo el límite de detección.")
+    ag_ppm: float | None
+    as_ppm: float | None
+    cu_ppm: float | None
+    zn_ppm: float | None
+    rock_type: str | None
+    domain: str | None = Field(description="Dominio registrado.")
+
+
+class HoleDetail(BaseModel):
+    """Collar, traza e intervalos."""
+
+    collar: Collar
+    survey: list[Station]
+    intervals: list[Interval]
+
+
+class Composite(BaseModel):
+    """Compósito del soporte de estimación."""
+
+    hole_id: str
+    domain: str = Field(description="Dominio de estimación.")
+    depth_from_m: float
+    depth_to_m: float
+    x: float
+    y: float
+    z: float
+    au_gpt: float | None = Field(description="Au sin tope (g/t).")
+    au_capped_gpt: float | None = Field(description="Au con tope (g/t).")
+    ag_ppm: float | None
+    as_ppm: float | None
+    cu_ppm: float | None
+    zn_ppm: float | None
+
+
+class CompositePage(Paged):
+    """Página de compósitos."""
+
+    items: list[Composite]
+
+
+class VariogramRef(BaseModel):
+    """Variograma disponible."""
+
+    domain: str
+    variable: str = Field(description="`_ns`: normal score.")
+    samples: int
+
+
+class VariogramPoint(BaseModel):
+    """Punto del variograma experimental."""
+
+    direction: str
+    lag: int
+    distance_m: float | None
+    gamma: float | None = Field(description="Semivarianza (unidad de la variable al cuadrado).")
+    pairs: int
+
+
+class Variogram(VariogramRef):
+    """Modelo ajustado y variograma experimental."""
+
+    variance: float
+    model: dict[str, Any] = Field(description="Pepita, ángulos (°) y estructuras (rangos en m).")
+    experimental: list[VariogramPoint]
+
+
+class DomainBlocks(BaseModel):
+    """Bloques de un dominio."""
+
+    domain: str
+    blocks: int
+    estimated_blocks: int
+    volume_m3: float
+    composites: int
+    declustered_au_gpt: float | None = Field(description="Media desagrupada de los compósitos.")
+    au_ok_gpt: float | None = Field(description="Media del kriging ordinario.")
+
+
+class BlockModelSummary(BaseModel):
+    """Extensión del modelo (centros de bloque, m) y resumen por dominio."""
+
+    blocks: int
+    x_min: float | None
+    x_max: float | None
+    y_min: float | None
+    y_max: float | None
+    z_min: float | None
+    z_max: float | None
+    fields: dict[str, str] = Field(description="Campos que se pueden pedir y su unidad.")
+    domains: list[DomainBlocks]
+
+
+class Slice(BaseModel):
+    """Corte del modelo por columnas: el elemento n de cada lista es el mismo bloque."""
+
+    field: str
+    unit: str
+    cutoff: float | None
+
+
+class Bench(Slice):
+    """Banco: vista en planta."""
+
+    z: float = Field(description="Centro del banco (msnm), el más cercano al pedido.")
+    x: list[float]
+    y: list[float]
+    domain: list[str]
+    value: list[float]
+
+
+class Section(Slice):
+    """Sección vertical."""
+
+    axis: Literal["x", "y"]
+    at: float = Field(description="Centro del plano de bloques (m), el más cercano al pedido.")
+    across: list[float] = Field(description="Norte si `axis` es x; Este si es y (m).")
+    z: list[float]
+    domain: list[str]
+    value: list[float]
+
+
+class Resource(BaseModel):
+    """Recursos sobre una ley de corte; percentiles de la simulación y valor del kriging."""
+
+    domain: str
+    category: str
+    cutoff_gpt: float
+    tonnes_p10: float | None
+    tonnes_p50: float | None
+    tonnes_p90: float | None
+    tonnes_ok: float | None
+    grade_gpt_p10: float | None
+    grade_gpt_p50: float | None
+    grade_gpt_p90: float | None
+    grade_gpt_ok: float | None
+    ounces_p10: float | None
+    ounces_p50: float | None
+    ounces_p90: float | None
+    ounces_ok: float | None
+
+
+class Resources(BaseModel):
+    """Recursos."""
+
+    disclaimer: str
+    items: list[Resource]
+
+
+class NpvBin(BaseModel):
+    """Intervalo del histograma del VAN."""
+
+    risk: str = Field(description="`total`, o solo por ley (`grade`) o por precio (`price`).")
+    low_usd: float
+    high_usd: float
+    share: float = Field(description="Fracción de los casos.")
+
+
+class NpvDistribution(BaseModel):
+    """Plan de un escenario y distribución de su VAN, antes de impuestos."""
+
+    disclaimer: str
+    scenario: Scenario
+    npv_usd: float
+    npv_p10_usd: float
+    npv_p50_usd: float
+    npv_p90_usd: float
+    negative_share: float = Field(description="Fracción de los casos con VAN negativo.")
+    irr: float | None
+    ore_t: float
+    total_t: float
+    operating_years: float
+    bins: list[NpvBin]
+
+
+class CaseRequest(BaseModel):
+    """Supuestos que cambian; los demás quedan en su valor vigente (`configs/`)."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"example": {"price_usd_oz": 3500, "cost_factor": 1.1}}
+    )
+
+    price_usd_oz: Amount | None = Field(None, description="Precio del Au (USD/oz).")
+    cost_factor: Amount | None = Field(None, description="Factor sobre los costos de operación.")
+    capex_factor: Amount | None = Field(None, description="Factor sobre la inversión inicial.")
+    discount_rate: Amount | None = Field(None, description="Tasa de descuento anual (fracción).")
+    plant_mt_y: Amount | None = Field(None, description="Capacidad de planta (Mt/año).")
+    mining_mt_y: Amount | None = Field(None, description="Capacidad de mina (Mt/año).")
+    max_benches_y: int | None = Field(None, description="Bancos por fase y año.")
+
+
+class CaseYear(BaseModel):
+    """Un año del plan."""
+
+    year: int = Field(description="1 = primer gasto.")
+    rock_t: float
+    ore_t: float
+    cash_usd: float
+    cumulative_npv_usd: float
+
+
+class CaseResult(BaseModel):
+    """Plan de mayor VAN con los supuestos pedidos."""
+
+    feasible: bool = Field(description="Falso si ningún bloque paga la planta.")
+    npv_usd: float | None = None
+    irr: float | None = None
+    payback_years: float | None = None
+    operating_years: float | None = None
+    revenue_factor: float | None = Field(None, description="Factor de ingreso del rajo final.")
+    phases: int | None = None
+    ore_t: float | None = None
+    total_t: float | None = None
+    years: list[CaseYear] = []
+
+
+class EconomicsRun(BaseModel):
+    """Estado de un caso económico."""
+
+    disclaimer: str
+    id: UUID
+    status: Literal["queued", "running", "done", "failed"]
+    params: dict[str, float] = Field(description="Supuestos completos, con los vigentes.")
+    created_at: datetime
+    finished_at: datetime | None
+    result: CaseResult | None
+    error: str | None

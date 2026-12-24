@@ -39,6 +39,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
   `resources_report`: clasificación y curvas tonelaje-ley con bandas (5.3).
 - `ml_*`, `ml_report`: ley de Au, dominio y ensayos anómalos con validación espacial (7.1).
 - `ml_grade_model`: modelo de ley en el registro de MLflow, si hay servidor (7.2).
+- `serving_database`: gold en PostgreSQL + PostGIS para la API, si hay base (8.1).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
   implícito, con sus VTK en `data/03_gold/solids/` y la partición en celdas (3.2).
 
@@ -120,6 +121,9 @@ from minetwin.ml.ml_io import REPORT_NAME as ML_REPORT_NAME
 from minetwin.ml.ml_io import TABLES as ML_TABLES
 from minetwin.ml.ml_io import read_inputs, write_result
 from minetwin.ml.ml_io import result_frames as ml_frames
+from minetwin.serving.database import connect_engine, database_url
+from minetwin.serving.frames import sources
+from minetwin.serving.load import load_project
 from minetwin.silver.build import SILVER_TABLES, build_silver_from_bronze
 from minetwin.silver.duckdb_load import DUCKDB_NAME, load_silver_duckdb
 from minetwin.silver.report import REPORT_NAME, read_silver_tables, write_quality_report
@@ -1299,6 +1303,26 @@ def machine_learning(
         )
 
 
+@dg.asset(
+    deps=["silver_collar" if name == "collar" else name for name in sources(_DEFINITIONS_ROOT)],
+    group_name="serving",
+    output_required=False,
+    description="Gold en PostgreSQL + PostGIS, de donde lee la API (8.1). Solo se materializa si "
+    "existe `MINETWIN_DATABASE_URL` o `POSTGRES_HOST`.",
+)
+def serving_database(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Reemplaza el esquema `serving` en una transacción (tarea 8.1, ADR-036)."""
+    url = database_url()
+    if url is None:
+        return
+    engine = connect_engine(url)
+    try:
+        load_id, counts = load_project(engine, paths.root_path())
+    finally:
+        engine.dispose()
+    yield dg.MaterializeResult(metadata={"carga": load_id, **counts})
+
+
 phase1_assets: list[dg.AssetsDefinition] = [
     raw_files,
     bronze,
@@ -1326,4 +1350,5 @@ phase1_assets: list[dg.AssetsDefinition] = [
     open_pit,
     mine_planning,
     machine_learning,
+    serving_database,
 ]

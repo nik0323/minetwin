@@ -1,7 +1,9 @@
-"""Aplicación FastAPI: estado, modelos registrados y predicción de Au (tarea 7.2, PLAN §8)."""
+"""Aplicación FastAPI: estado, modelos y predicción de Au (7.2), y los datos (8.1, PLAN §8)."""
 
 import math
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Final
@@ -10,9 +12,12 @@ import pandas as pd
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from api.data import data_router
 from api.schemas import (
     DomainSummary,
     ElementSummary,
@@ -27,9 +32,12 @@ from api.schemas import (
     Problem,
     ServingModel,
 )
-from minetwin.config import find_project_root, load_ml_config
+from minetwin.config import ApiConfig, find_project_root, load_api_config, load_ml_config
 from minetwin.ml.ml_io import DISCLAIMER
 from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedModel
+from minetwin.serving.cases import CaseRunner, QueueFullError
+from minetwin.serving.database import DataUnavailableError, connect_engine, database_url
+from minetwin.serving.queries import InvalidFilterError, NotFoundError
 from minetwin.utils.logging import get_logger
 
 PPB_PER_GPT: Final = 1000.0
@@ -122,25 +130,44 @@ def _serving(served: ServedModel) -> ServingModel:
     )
 
 
-def create_app(champion: ChampionModel) -> FastAPI:
+def create_app(champion: ChampionModel, engine: Engine, config: ApiConfig) -> FastAPI:
     """Arma la aplicación.
 
     Args:
         champion: acceso al modelo vigente.
+        engine: motor de la base de servicio.
+        config: `configs/api.yaml`.
 
     Returns:
-        Aplicación lista para servir; arranca aunque no haya modelo.
+        Aplicación lista para servir; arranca aunque no haya modelo ni base.
     """
-    app = FastAPI(title="minetwin", version="0.1.0", description=_DESCRIPTION)
+    runner = CaseRunner(engine, config.economics, config.statement_timeout_s)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        runner.close()
+        engine.dispose()
+
+    app = FastAPI(title="minetwin", version="0.2.0", description=_DESCRIPTION, lifespan=lifespan)
     app.add_middleware(LimitBody)
+    app.add_middleware(GZipMiddleware, minimum_size=2000)
+    app.include_router(data_router(engine, runner, config))
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
         return _problem(request.url.path, exc.status_code, str(exc.detail))
 
-    @app.exception_handler(ModelUnavailableError)
-    async def unavailable(request: Request, exc: ModelUnavailableError) -> JSONResponse:
-        return _problem(request.url.path, HTTPStatus.SERVICE_UNAVAILABLE, str(exc))
+    def answer(kind: type[Exception], status: HTTPStatus) -> None:
+        @app.exception_handler(kind)
+        async def handled(request: Request, exc: Exception) -> JSONResponse:
+            return _problem(request.url.path, status, str(exc))
+
+    answer(ModelUnavailableError, HTTPStatus.SERVICE_UNAVAILABLE)
+    answer(DataUnavailableError, HTTPStatus.SERVICE_UNAVAILABLE)
+    answer(NotFoundError, HTTPStatus.NOT_FOUND)
+    answer(InvalidFilterError, HTTPStatus.UNPROCESSABLE_ENTITY)
+    answer(QueueFullError, HTTPStatus.TOO_MANY_REQUESTS)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -228,7 +255,10 @@ def create_app(champion: ChampionModel) -> FastAPI:
 
 
 def from_environment() -> FastAPI:
-    """Aplicación con `configs/ml.yaml` y `MLFLOW_TRACKING_URI` (para `uvicorn --factory`)."""
+    """Aplicación según `configs/` y las variables de entorno (para `uvicorn --factory`).
+
+    Usa `MLFLOW_TRACKING_URI` y la base de `minetwin.serving.database.database_url`.
+    """
     # Con el servidor caído, MLflow reintenta por minutos: la API debe contestar antes.
     os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "0")
     os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "3")
@@ -236,4 +266,8 @@ def from_environment() -> FastAPI:
     root = Path(given) if given else find_project_root(Path.cwd())
     registry = load_ml_config(root / "configs" / "ml.yaml").registry
     uri = os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
-    return create_app(ChampionModel(uri, registry))
+    # Sin variables, la base del stack: la API arranca igual y sus rutas de datos responden 503.
+    url = database_url() or database_url({"POSTGRES_HOST": "127.0.0.1"})
+    assert url is not None
+    config = load_api_config(root / "configs" / "api.yaml")
+    return create_app(ChampionModel(uri, registry), connect_engine(url), config)
