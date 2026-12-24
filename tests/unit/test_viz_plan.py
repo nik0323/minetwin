@@ -5,7 +5,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from minetwin.economics.plan_io import TABLES, result_frames
+from minetwin.economics.plan_io import (
+    CASE_BENCHES_TABLE,
+    CASE_BLOCKS_TABLE,
+    TABLES,
+    result_frames,
+)
 from minetwin.viz.plan import (
     GAIN_COLOR,
     LOSS_COLOR,
@@ -30,7 +35,8 @@ def test_load_plan_requires_tables(tmp_path: Path) -> None:
     for name, frame in zip(TABLES, result_frames(result()), strict=True):
         frame.to_parquet(tmp_path / f"{name}.parquet")
     assert plan_stamp(tmp_path) > 0
-    assert len(load_plan(tmp_path)) == len(TABLES)
+    # Las tablas de casos son para la API: la web no las lee.
+    assert len(load_plan(tmp_path)) == len(set(TABLES) - {CASE_BLOCKS_TABLE, CASE_BENCHES_TABLE})
 
 
 def test_npv_figure_splits_losses_from_gains() -> None:

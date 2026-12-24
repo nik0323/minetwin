@@ -6,6 +6,7 @@ Requiere el stack levantado (`make up`). Se excluye de `make check`; se ejecuta 
 import json
 import os
 import subprocess
+import urllib.error
 import urllib.request
 
 import pytest
@@ -105,3 +106,13 @@ def test_dagster_code_location_loads_phase1_assets() -> None:
         "data_quality_report",
         "drillhole_summary",
     } <= keys
+
+
+def test_api_reaches_the_database() -> None:
+    """Responde con datos o, si nadie los ha cargado, dice cómo hacerlo."""
+    port = os.environ.get("API_PORT", "8080")
+    try:
+        status, detail = http_status(f"http://127.0.0.1:{port}/drillholes?limit=1"), ""
+    except urllib.error.HTTPError as error:
+        status, detail = error.code, json.load(error)["detail"]
+    assert status == 200 or (status == 503 and "make load-postgis" in detail)
