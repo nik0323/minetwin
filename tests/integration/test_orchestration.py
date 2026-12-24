@@ -23,10 +23,12 @@ from minetwin.config import (
     load_prices_config,
 )
 from minetwin.drillholes.desurvey import build_traces
+from minetwin.serving.frames import serving_frames
 from tests.fixtures.ml_registry import empty_registry
 from tests.fixtures.ml_registry import inputs as ml_inputs
 from tests.fixtures.pipeline import CSV_BY_TABLE, make_project
 from tests.fixtures.public_sources import GOLD_LINK, FakeWeb
+from tests.fixtures.serving_gold import check_frames
 from tests.unit.test_intervals_merged import COLLAR, SURVEY, silver_assay, silver_lithology
 from tests.unit.test_ml_io import result as ml_run
 
@@ -196,8 +198,10 @@ COMPOSITE_KEYS = {
         "composites_report",
     )
 }
+SERVING_KEYS = {dg.AssetKey("serving_database")}
 ALL_KEYS = (
     ALL_KEYS
+    | SERVING_KEYS
     | DBT_KEYS
     | EDA_KEYS
     | CONTRAST_KEYS
@@ -285,13 +289,16 @@ def test_definitions_load() -> None:
 
 
 def test_materialize_phase1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    for name in ("MLFLOW_TRACKING_URI", "MINETWIN_DATABASE_URL", "POSTGRES_HOST"):
+        monkeypatch.delenv(name, raising=False)
     root = make_project(tmp_path)
     result = materialize(root)
     assert result.success
     materialized = {m.asset_key for m in result.get_asset_materialization_events()}
-    # El modelo solo se registra si hay un servidor de MLflow.
-    assert materialized == ALL_KEYS - {dg.AssetKey("ml_grade_model")}
+    # El modelo solo se registra si hay un servidor de MLflow; los datos solo se cargan si hay base.
+    assert materialized == ALL_KEYS - {dg.AssetKey("ml_grade_model")} - SERVING_KEYS
+    # Las tablas que produce el pipeline son las que espera la capa de servicio.
+    check_frames(serving_frames(root))
 
     checks = {
         (e.asset_key.to_user_string(), e.check_name): e.passed

@@ -633,6 +633,67 @@ class VariographyConfig(_FrozenModel):
         return f"{self.variable}_ns"
 
 
+type Range = tuple[float, float]
+
+
+class CaseLimitsConfig(_FrozenModel):
+    """Casos económicos que acepta la API (tarea 8.1).
+
+    Attributes:
+        max_queued: casos en espera antes de rechazar el siguiente.
+        max_stored: casos que se guardan en la base.
+        price_usd_oz: rango del precio del Au (USD/oz).
+        cost_factor: rango del factor sobre los costos.
+        capex_factor: rango del factor sobre la inversión.
+        discount_rate: rango de la tasa de descuento (fracción).
+        plant_mt_y: rango de la capacidad de planta (Mt/año).
+        mining_mt_y: rango de la capacidad de mina (Mt/año).
+        max_benches_y: rango de bancos por fase y año.
+    """
+
+    max_queued: PositiveInt
+    max_stored: PositiveInt
+    price_usd_oz: Range
+    cost_factor: Range
+    capex_factor: Range
+    discount_rate: Range
+    plant_mt_y: Range
+    mining_mt_y: Range
+    max_benches_y: Range
+
+    @property
+    def ranges(self) -> dict[str, Range]:
+        """Rango de cada supuesto que se puede cambiar."""
+        return {
+            name: getattr(self, name)
+            for name in type(self).model_fields
+            if name not in ("max_queued", "max_stored")
+        }
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        bad = [name for name, (low, high) in self.ranges.items() if low >= high]
+        if bad:
+            raise ValueError(f"rangos vacíos: {bad}")
+        return self
+
+
+class ApiConfig(_FrozenModel):
+    """Límites de la API de datos (tarea 8.1).
+
+    Attributes:
+        page_size: filas por página si no se piden.
+        max_page_size: máximo de filas por página.
+        statement_timeout_s: tiempo máximo de una consulta (s).
+        economics: casos económicos.
+    """
+
+    page_size: PositiveInt
+    max_page_size: PositiveInt
+    statement_timeout_s: PositiveInt
+    economics: CaseLimitsConfig
+
+
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
     """Lee un YAML cuyo nivel superior debe ser un mapeo clave → valor.
 
@@ -1731,6 +1792,18 @@ def load_ml_config(path: Path) -> MlConfig:
         Parámetros de los casos de ML, validados e inmutables.
     """
     return MlConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_api_config(path: Path) -> ApiConfig:
+    """Carga `configs/api.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Límites de la API de datos, validados e inmutables.
+    """
+    return ApiConfig.model_validate(_read_yaml_mapping(path))
 
 
 def load_mine_plan_config(path: Path) -> MinePlanConfig:

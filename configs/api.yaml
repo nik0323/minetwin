@@ -1,0 +1,23 @@
+# Límites de la API de datos (tarea 8.1, PLAN §8).
+# Esquema: minetwin.config.ApiConfig (claves desconocidas = error).
+
+# [SUPUESTO: filas por página; 1 000 intervalos ocupan unos 250 kB en JSON.]
+page_size: 100
+max_page_size: 1000
+
+# [SUPUESTO: con índices, la consulta más pesada toma décimas de segundo.]
+statement_timeout_s: 10
+
+economics:
+  # Casos en espera antes de rechazar el siguiente. [SUPUESTO: cada uno toma ~1 s y corren de a uno.]
+  max_queued: 10
+  # Casos que se guardan; se borran los más viejos.
+  max_stored: 500
+  # Rangos aceptados. [SUPUESTO: amplios; con los extremos un caso toma menos de 2 s.]
+  price_usd_oz: [500.0, 10000.0]
+  cost_factor: [0.5, 2.0]
+  capex_factor: [0.5, 2.0]
+  discount_rate: [0.0, 0.2]
+  plant_mt_y: [1.0, 20.0]
+  mining_mt_y: [10.0, 150.0]
+  max_benches_y: [1, 30]

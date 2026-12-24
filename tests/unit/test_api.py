@@ -11,8 +11,11 @@ import pandas as pd
 import pytest
 from api.app import MAX_BODY_BYTES, create_app, from_environment
 from api.schemas import MAX_SAMPLES
+from sqlalchemy import make_url
 
+from minetwin.config import load_api_config
 from minetwin.ml.serving import ChampionModel, ModelUnavailableError
+from minetwin.serving.database import connect_engine
 from tests.fixtures.ml_registry import empty_registry, register
 from tests.unit.test_ml_io import ROOT, config, result
 
@@ -40,8 +43,11 @@ def champion(tmp_path_factory: pytest.TempPathFactory) -> ChampionModel:
 
 
 def _client(champion: ChampionModel) -> httpx.AsyncClient:
+    # Sin base: las rutas de datos se prueban en `tests/integration/test_serving_db.py`.
+    engine = connect_engine(make_url("postgresql+psycopg://u:secreta@127.0.0.1:1/nada"))
+    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"))
     # Como un servidor real: el error llega como respuesta, no como excepción.
-    transport = httpx.ASGITransport(app=create_app(champion), raise_app_exceptions=False)
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     return httpx.AsyncClient(transport=transport, base_url="http://test")
 
 
@@ -235,8 +241,81 @@ async def test_unknown_routes_are_problems_too(client: httpx.AsyncClient) -> Non
 @pytest.mark.anyio
 async def test_the_contract_is_published_with_the_disclaimer(client: httpx.AsyncClient) -> None:
     body = (await client.get("/openapi.json")).json()
-    assert set(body["paths"]) == {"/health", "/ml/models", URL}
+    assert set(body["paths"]) == {
+        "/health",
+        "/ml/models",
+        URL,
+        "/drillholes",
+        "/drillholes/{hole_id}",
+        "/drillholes/{hole_id}/trace",
+        "/composites",
+        "/variograms",
+        "/variograms/{domain}/{variable}",
+        "/block-model/summary",
+        "/block-model/bench/{z}",
+        "/block-model/section",
+        "/resources",
+        "/economics/npv-distribution",
+        "/economics/run",
+        "/economics/runs/{run_id}",
+    }
+    names = set(body["components"]["schemas"]["CaseRequest"]["properties"])
+    assert names == set(load_api_config(ROOT / "configs" / "api.yaml").economics.ranges)
     assert "no es un reporte conforme a JORC" in body["info"]["description"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/drillholes?limit=0",
+        "/drillholes?limit=1001",
+        "/drillholes?offset=-1",
+        "/drillholes?bbox=1,2,3",
+        "/drillholes?bbox=3,0,1,1",
+        "/drillholes?bbox=nan,0,1,1",
+        "/composites?min_au=nan",
+        "/block-model/bench/nan",
+        "/block-model/bench/2000?field=au_ppb",
+        "/block-model/section?axis=z&value=1",
+        "/block-model/section?axis=x",
+        "/resources?cutoff=-1",
+        "/economics/npv-distribution?scenario=otro",
+        "/economics/runs/no-es-un-uuid",
+    ],
+)
+async def test_a_bad_filter_is_rejected_without_the_database(
+    client: httpx.AsyncClient, path: str
+) -> None:
+    _is_problem(await client.get(path), 422)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"price_usd_oz": 1},
+        {"max_benches_y": 1.5},
+        {"plant_mt_y": "mucho"},
+        {"precio": 3000},
+        {"discount_rate": None, "cost_factor": 5},
+    ],
+)
+async def test_a_case_out_of_range_is_rejected(
+    client: httpx.AsyncClient, body: dict[str, Any]
+) -> None:
+    _is_problem(await client.post("/economics/run", json=body), 422)
+
+
+@pytest.mark.anyio
+async def test_without_a_database_the_data_routes_say_so(client: httpx.AsyncClient) -> None:
+    for response in (
+        await client.get("/drillholes"),
+        await client.post("/economics/run", json={}),
+        await client.get("/economics/runs/00000000-0000-0000-0000-000000000000"),
+    ):
+        body = _is_problem(response, 503)
+        assert body["detail"] == "la base de datos no responde"
 
 
 @pytest.mark.anyio
