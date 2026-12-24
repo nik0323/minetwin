@@ -17,8 +17,9 @@ Decisión: [ADR-038](../../adr/038-impuestos-chilenos-y-costos-fijos.md). Tasas 
 2. Costos = mina + planta + gastos generales + parte fija de la capacidad ociosa + sostenimiento + cierre.
 3. Resultado operacional = ventas − costos − depreciación normal (9 años).
 4. Royalty = tasa × resultado operacional, si es positivo. La tasa sale de las ventas promedio de hasta seis
-   años, divididas por el precio del cobre, y del margen. La regalía privada no se descuenta de esta base: es
-   la lectura prudente de una regla que depende del contrato.
+   años, divididas por el precio del cobre, y del margen. La regalía privada no se descuenta de esta base (art. 6
+   N° 4 letra e). Si royalty + 35 % de la renta pasa del 45.5 % del resultado (46.5 % sobre 80 000 t), el
+   royalty se rebaja hasta el límite.
 5. Renta = ventas − regalía privada − costos − depreciación acelerada (3 años) − royalty − pérdidas
    anteriores. Si es positiva paga 23 %; si no, se arrastra.
 6. Flujo = ventas − regalía privada − costos − inversión − royalty − impuesto.
@@ -35,6 +36,6 @@ ese último año. Los gastos anteriores entran como pérdida.
 - Pink Sheet del Banco Mundial: cobre, promedio de 5 años.
 
 ## Comprobaciones
-- Tasas del royalty contra cuentas a mano en cada tipo de tramo.
+- Tasas del royalty y su límite contra cuentas a mano.
 - El cálculo cruzado repite el de un caso a la vez, y el riesgo repite el VAN del plan con sus leyes.
 - El flujo de cada plan cierra con el valor de sus bloques menos inversión, costos fijos e impuestos.

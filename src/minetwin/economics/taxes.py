@@ -5,7 +5,9 @@ Reglas, con sus tasas en `configs/mine_plan.yaml`:
 - **Royalty minero** (ley 21.591, art. 4: explotadores que no venden cobre). La tasa depende de las
   ventas, medidas en toneladas equivalentes de cobre, promedio de los últimos seis años. Hasta
   12 000 t no se paga; hasta 50 000 t es un promedio por tramos; sobre eso depende del margen. Se
-  aplica al resultado operacional con depreciación normal y sin pérdidas de años anteriores.
+  aplica al resultado operacional con depreciación normal y sin pérdidas de años anteriores. Si
+  junto con la renta de la empresa y sus dueños (35 %) pasa del 45.5 % de ese resultado (46.5 %
+  sobre 80 000 t), se rebaja hasta ahí (art. 8).
 - **Impuesto de primera categoría**: sobre la renta con depreciación acelerada, descontado el
   royalty. Las pérdidas se arrastran sin plazo, y no se devuelve impuesto por ellas.
 
@@ -21,6 +23,7 @@ from numpy.typing import NDArray
 from minetwin.config import TaxConfig
 
 FloatArray = NDArray[np.float64]
+type Scalars = tuple[float, float, float, int, float, float, float, float]
 
 
 @dataclass(frozen=True)
@@ -28,15 +31,16 @@ class TaxRules:
     """Parámetros en la forma que usa el cálculo compilado.
 
     Attributes:
-        scalars: tasa de renta, precio del cobre (USD/t), tasa sobre el último tramo de margen y
-            años que promedian las ventas.
+        scalars: tasa de renta, precio del cobre (USD/t), tasa sobre el último tramo de margen,
+            años que promedian las ventas, carga de renta hasta los dueños, límite de carga total
+            con ventas menores y mayores, y ventas que los separan (t de cobre equivalente).
         sales_t: límites de los tramos de ventas (t de cobre equivalente).
         sales_rates: tasa de cada tramo (fracción); uno menos que `sales_t`.
         margins: límite superior de cada tramo de margen (fracción).
         margin_rates: tasa de cada tramo (fracción).
     """
 
-    scalars: tuple[float, float, float, int]
+    scalars: Scalars
     sales_t: FloatArray
     sales_rates: FloatArray
     margins: FloatArray
@@ -52,6 +56,10 @@ def tax_rules(config: TaxConfig) -> TaxRules:
             royalty.copper_usd_t,
             royalty.top_margin_rate,
             royalty.averaging_years,
+            royalty.owners_rate,
+            royalty.burden_limit,
+            royalty.burden_limit_large,
+            royalty.large_sales_t,
         ),
         np.array(royalty.sales_t, dtype=np.float64),
         np.array(royalty.sales_rates, dtype=np.float64),
@@ -94,7 +102,7 @@ def _taxes(
     private_royalty: float,
     normal: FloatArray,
     accelerated: FloatArray,
-    scalars: tuple[float, float, float, int],
+    scalars: Scalars,
     sales_t: FloatArray,
     sales_rates: FloatArray,
     margins: FloatArray,
@@ -103,11 +111,11 @@ def _taxes(
     income_tax: FloatArray,
 ) -> None:
     """Llena `royalty` e `income_tax` (USD por año)."""
-    income_rate, copper, top_rate, window = scalars
+    income_rate, copper, top_rate, window, owners, limit, limit_large, large_t = scalars
     losses, first = 0.0, -1
     for y in range(len(sales)):
         operating = sales[y] - costs[y] - normal[y]
-        royalty[y] = 0.0
+        royalty[y], tonnes = 0.0, 0.0
         if first < 0 and sales[y] > 0:
             first = y
         if operating > 0 and sales[y] > 0:
@@ -122,7 +130,13 @@ def _taxes(
                 margins,
                 margin_rates,
             )
-        taxable = sales[y] * (1 - private_royalty) - costs[y] - accelerated[y] - royalty[y] - losses
+        before = sales[y] * (1 - private_royalty) - costs[y] - accelerated[y] - losses
+        if royalty[y] > 0:
+            # Límite de carga (art. 8): lo que cede es el royalty, que a su vez rebaja la renta.
+            allowed = operating * (limit if tonnes <= large_t else limit_large)
+            if royalty[y] + owners * max(0.0, before - royalty[y]) > allowed:
+                royalty[y] = max(0.0, (allowed - owners * before) / (1 - owners))
+        taxable = before - royalty[y]
         losses = max(0.0, -taxable)
         income_tax[y] = income_rate * max(0.0, taxable)
 
@@ -138,7 +152,7 @@ def _crossed_npv(
     normal: FloatArray,
     accelerated: FloatArray,
     factors: FloatArray,
-    scalars: tuple[float, float, float, int],
+    scalars: Scalars,
     sales_t: FloatArray,
     sales_rates: FloatArray,
     margins: FloatArray,

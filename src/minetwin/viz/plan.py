@@ -273,7 +273,7 @@ def years_figure(years: pd.DataFrame, scenario: str, height: int = 620) -> go.Fi
 
 MONEY: Final = {
     "sales_usd": "Ventas netas",
-    "costs_usd": "Costos de operación",
+    "costs_usd": "Operación y cierre",
     "capex_usd": "Inversión inicial",
     "private_royalty_usd": "Regalía privada",
     "mining_royalty_usd": "Royalty minero",

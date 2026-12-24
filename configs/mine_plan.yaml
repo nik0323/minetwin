@@ -61,7 +61,7 @@ tax:
   # [SUPUESTO: toda la inversión inicial con esa vida útil.]
   depreciation_years: 9
   accelerated_years: 3
-  # Ley 21.591, art. 4 y 5: explotadores que no venden cobre.
+  # Ley 21.591, art. 4, 5 y 8: explotadores que no venden cobre.
   royalty:
     # [SUPUESTO: promedio de los últimos 5 años del Pink Sheet a 2026-11 (9 915 USD/t), igual criterio
     #  que el oro. El de ese mes es 13 109.]
@@ -72,6 +72,11 @@ tax:
     margins: [0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85]
     margin_rates: [0.05, 0.08, 0.105, 0.13, 0.155, 0.18, 0.21, 0.24, 0.275, 0.31, 0.345]
     top_margin_rate: 0.14
+    # Art. 8: límite a la suma del royalty y la renta de la empresa y sus dueños.
+    owners_rate: 0.35
+    burden_limit: 0.455
+    burden_limit_large: 0.465
+    large_sales_t: 80000.0
 
 price_risk:
   # La volatilidad se mide en la serie del Pink Sheet: variaciones a `horizon_years` de los últimos

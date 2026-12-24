@@ -139,11 +139,13 @@ st.subheader("Adónde va el dinero")
 taxes = float(row["mining_royalty_usd"]) + float(row["income_tax_usd"])
 profit = float(row["npv_pretax_usd"])
 st.html(
-    '<p class="mt-hole">Toda la vida de la mina en el caso base. Por el royalty minero y el '
-    f"impuesto a la renta se pagan {_number(taxes / 1e6)} MUSD, y el VAN pasa de "
-    f"{_number(profit / 1e6)} a {_millions('npv_usd')} MUSD. Reglas de Chile: renta de "
-    f"{100 * config.tax.income_rate:g} % y royalty según ventas y margen. Con la planta a media "
-    f"carga se paga igual todo el gasto general y el "
+    '<p class="mt-hole">Suma de toda la vida de la mina en el caso base, sin descontar. El Estado '
+    f"recibe {_number(taxes / 1e6)} MUSD: el royalty minero, que depende de las ventas y el "
+    f"margen, y el impuesto a la renta de {100 * config.tax.income_rate:g} %, con las reglas de "
+    "Chile. La regalía privada es de quien vendió la propiedad. Traídos a valor presente, los "
+    f"impuestos bajan el VAN de {_number(profit / 1e6)} a {_millions('npv_usd')} MUSD.</p>"
+    '<p class="mt-hole">Si falta mineral, los costos no bajan del todo: se paga igual el '
+    f"{100 * config.fixed_costs.ga_share:g} % de los gastos generales y el "
     f"{100 * config.fixed_costs.processing_share:g} % del costo de planta.</p>"
 )
 st.plotly_chart(money_figure(row), width="stretch", config=CHART, key="money")
@@ -231,7 +233,8 @@ def _show_case(result: dict[str, Any], current: Mapping[Any, Any]) -> None:
             (
                 irr,
                 "%" if result["irr"] is not None else "",
-                f"de TIR; paga {_number(float(result['taxes_usd']) / 1e6)} MUSD en impuestos",
+                f"de TIR; paga {_number(float(result['taxes_usd']) / 1e6)} MUSD de "
+                "impuestos en total, sin descontar",
             ),
             (_number(float(result["operating_years"])), "años", "de operación"),
             (_number(float(result["ore_t"]) / 1e6), "Mt", "de mineral a planta"),

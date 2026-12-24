@@ -106,11 +106,34 @@ def test_the_crossed_npv_matches_one_case_at_a_time() -> None:
             assert got[r, p] == pytest.approx(cash @ factors)
 
 
-def test_the_limit_on_the_total_burden_never_binds() -> None:
-    """Art. 8: royalty más 35 % de la renta, a lo más 45.5 % del resultado. Por eso no se modela."""
-    for margin in np.linspace(0.01, 1.0, 100):
-        rate = one_year(60_000, float(margin))
-        assert rate + 0.35 * (1 - rate) < 0.455
+@pytest.mark.parametrize(
+    ("sales", "costs", "normal", "expected"),
+    [
+        # Renta de 200 y resultado operacional de 156: 45.5 % son 70.98, y 35 % de la renta, 70.
+        (600.0, 400.0, 44.0, (0.455 * 156 - 0.35 * 200) / 0.65),
+        # Sobre 80 000 t el límite sube a 46.5 %.
+        (900.0, 700.0, 46.0, (0.465 * 154 - 0.35 * 200) / 0.65),
+        # La sola renta ya supera el límite: no queda royalty, pero tampoco se devuelve nada.
+        (600.0, 420.0, 100.0, 0.0),
+        # Sin nada raro el límite no actúa: 5 % del resultado.
+        (600.0, 400.0, 0.0, 0.05 * 200),
+    ],
+)
+def test_the_royalty_gives_way_to_the_limit_on_the_total_burden(
+    sales: float, costs: float, normal: float, expected: float
+) -> None:
+    """Art. 8, con la inversión ya depreciada para la renta y todavía no para el royalty."""
+    unit = 1e6 * COPPER / 10_000  # 600 son 60 000 t de cobre
+    royalty, income = yearly_taxes(
+        np.array([sales * unit]),
+        np.array([costs * unit]),
+        0.0,
+        np.array([normal * unit]),
+        np.zeros(1),
+        RULES,
+    )
+    assert royalty[0] / unit == pytest.approx(expected)
+    assert income[0] / unit == pytest.approx(TAX.income_rate * (sales - costs - expected))
 
 
 def test_brackets_must_grow_and_match_their_rates() -> None:

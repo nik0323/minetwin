@@ -252,9 +252,11 @@ def evaluate_plan(
     last = max(
         float((shares[-1] * rock).sum()) / (schedule.mining_mt_y * 1e6),
         float((shares[-1] * ore).sum()) / (schedule.plant_mt_y * 1e6),
+        float(shares[-1].sum(axis=1).max()) / schedule.max_benches_y,
     )
     ore_y = per_year(shares, ore)
-    # Toneladas de planta llena; el último año cuenta según lo que ocupa de la capacidad.
+    # Toneladas de planta llena; el último año cuenta según lo que ocupa de mina, planta o
+    # bancos por fase, lo que más demore.
     full = np.full(len(gain), schedule.plant_mt_y * 1e6)
     full[-1] *= min(last, 1.0)
     fixed_plant = terms.fixed.processing_share * terms.processing_usd_t
