@@ -9,7 +9,7 @@ source:
   citation: "E. Magalhães, Quality Prediction in a Mining Process, Kaggle, CC0 (dominio público)"
 
 # Primera hora que se usa: antes hay un corte de 13 días en el registro.
-start: 2017-03-29T12:00:00
+start: "2017-03-29T12:00:00"
 # Horas seguidas con el mismo ensayo desde las que se considera que el laboratorio estaba parado.
 # [SUPUESTO: 4; dos ensayos seguidos iguales ocurren por redondeo, cuatro no.]
 frozen_hours: 4
