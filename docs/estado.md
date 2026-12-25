@@ -1,10 +1,11 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-24
+> Última actualización: 2026-12-25
 
 ## Posición actual
-- **Tarea 10.1 (módulo de planta, M10, Fase 10):** terminada en `feat/10.1-planta` (ADR-041), sin integrar.
+- **Tarea 11.1 (metodología, README e informe, Fase 11):** terminada en `docs/11.1-comunicacion` (ADR-042), sin integrar.
+- **Tarea 10.1 (módulo de planta, M10, Fase 10):** en `master` por fast-forward (2026-12-24, PR #40; ADR-041).
 - **Fase 8** — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
   fast-forward (2026-12-24, PR #35 y #36; ADR-036 y 037), CI verde.
 - **La 8.3 (publicar) queda para el final**, por decisión del usuario (2026-12-24): primero se deja listo el
@@ -17,7 +18,7 @@
 - **Tarea 6.5 (impuestos de Chile y costos fijos):** en `master` por fast-forward (2026-12-24, PR #37; ADR-038),
   CI verde.
 - **Orden acordado para lo que sigue:** (1) módulo de planta (M10, hecho); (2) páginas de metodología, README e
-  informe LaTeX; (3) revisión final de la web y su memoria; (4) publicar.
+  informe LaTeX (hecho); (3) revisión final de la web y su memoria; (4) publicar.
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
 - **Cifras vigentes:** las de la 4.5, al final de "Hecho"; lo que ella no toca, las del cierre de Q12. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
@@ -901,3 +902,18 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     sílice baja y 70 % con alta; una transmisión lenta ocupaba su lugar por horas; 4 mutaciones pasaban los tests.
   - **Pendientes:** el atraso real del laboratorio no se conoce `[SUPUESTO: 1 h]`; calibrar el rango por nivel; un cliente que
     deja de leer el replay y se corta deja un `error_inesperado` en el registro, sin otro efecto.
+- 2026-12-25: **tarea 11.1** (rama `docs/11.1-comunicacion`, ADR-042; diseño en
+  `docs/superpowers/specs/2026-12-24-comunicacion-design.md`). El proyecto contado para quien no estuvo.
+  - `docs/informe.pdf`: memoria de cálculo de 10 páginas en LaTeX. `docs/methodology/`: ocho páginas. README y portada con
+    resultados, límites y capturas al día.
+  - Las cifras se citan por nombre y salen de gold: tras un recálculo, `make cifras` y `make informe`. Un test falla si
+    `docs/cifras.json` difiere de gold y otro si el PDF quedó atrasado. **Hay que releer las frases que citan lo que cambió.**
+  - Sin cambios en gold ni en DVC.
+  - **La revisión independiente corrigió:** los textos decían "probabilidad de perder dinero" cuando es de un VAN negativo (con
+    2 100 USD/oz el VAN es negativo y la TIR, +2.1 %); la media de MB y QDP figuraba como defendible; no se decía que
+    decir siempre "mármol" acierta tanto como los sólidos (64.4 contra 63.6 %); la simulación no se compara con otra librería;
+    la mitad de la caída del R² con 200 m sin datos es por entrenar con menos; en GitHub las páginas mostraban nombres en
+    vez de números.
+  - **Pendientes:** el panel que decide Indicado supone 2.2 Mt/año (`configs/resources.yaml`, de la 5.1) y el plan procesa 5: con
+    un panel de 5 Mt el error bajaría y algún bloque podría pasar a Indicado. Video y publicación de la Fase 11, para después
+    de publicar.

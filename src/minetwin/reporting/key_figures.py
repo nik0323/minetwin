@@ -110,6 +110,12 @@ def _estimation(book: _Book, gold: Path) -> None:
     near = (solids["nn_accuracy"] * solids["sample_m"]).sum() / solids["sample_m"].sum()
     book.add("solidos.acierto", hits, "metros con dominio acertado sin su plataforma (%)", 1, 100)
     book.add("solidos.vecino", near, "lo mismo con el vecino más cercano (%)", 1, 100)
+    model = solids["cv_accuracy"].mean()
+    book.add("solidos.acierto_dominio", model, "promedio del acierto por dominio (%)", 0, 100)
+    near = solids["nn_accuracy"].mean()
+    book.add("solidos.vecino_dominio", near, "ídem, vecino más cercano (%)", 0, 100)
+    share = solids["sample_m"].max() / solids["sample_m"].sum()
+    book.add("solidos.mayoria", share, "acierto de decir siempre MB (%)", 1, 100)
     book.add("solidos.volumen", solids["volume_m3"].sum(), "volumen modelado (Mm³)", 0, 1e-6)
     book.add("compositos.n", len(composites), "compósitos de 2 m")
     book.add("compositos.estimables", composites["estimable"].sum(), "compósitos estimables")
@@ -188,6 +194,8 @@ def _resources(book: _Book, gold: Path, cutoff_gpt: float) -> None:
         book.add(
             f"geomet.{domain}.koz_ok", row["recovered_ounces_ok"], "koz recuperables OK", 0, 1e-3
         )
+        book.add(f"geomet.{domain}.as_p50", row["as_ppm_p50"], "As SGS (ppm)")
+        book.add(f"geomet.{domain}.recuperacion_p50", row["recovery_p50"], "ídem SGS (%)", 1, 100)
         book.add(f"geomet.{domain}.koz_p50", row["recovered_ounces_p50"], "ídem SGS", 0, 1e-3)
 
 
@@ -296,6 +304,8 @@ def _ml(book: _Book, gold: Path) -> None:
     domain = _by(pd.read_parquet(gold / "ml_domain_metrics.parquet"), "scheme")
     book.add("ml.dominio.azar", domain["random"]["accuracy"], "aciertos al azar (%)", 0, 100)
     book.add("ml.dominio.bloque", domain["block"]["accuracy"], "ídem, bloques (%)", 0, 100)
+    balanced = domain["block"]["balanced_accuracy"]
+    book.add("ml.dominio.promedio", balanced, "promedio por dominio, bloques (%)", 0, 100)
     review = pd.read_parquet(gold / "ml_domain_review.parquet")
     book.add("ml.dominio.tramos", len(review), "tramos por revisar")
 
@@ -384,20 +394,21 @@ def read_figures(path: Path) -> dict[str, KeyFigure]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """`make cifras`: actualiza `docs/cifras.json`, `docs/latex/cifras.tex` y el README."""
-    from minetwin.reporting.embed import latex_definitions, update_marked
+    """`make cifras`: actualiza `docs/cifras.json`, `docs/latex/cifras.tex` y las páginas."""
+    from minetwin.reporting.embed import latex_definitions, marked_pages, update_marked
 
     argparse.ArgumentParser(description=main.__doc__).parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     root = find_project_root(Path.cwd())
     figures = key_figures(root)
-    docs, readme = root / "docs", root / "README.md"
+    docs = root / "docs"
     write_figures(figures, docs / FIGURES_FILE)
     (docs / "latex" / "cifras.tex").write_text(
         latex_definitions(figures), encoding="utf-8", newline="\n"
     )
-    text = update_marked(readme.read_text(encoding="utf-8"), figures)
-    readme.write_text(text, encoding="utf-8", newline="\n")
+    for page in marked_pages(root):
+        text = update_marked(page.read_text(encoding="utf-8"), figures)
+        page.write_text(text, encoding="utf-8", newline="\n")
     logging.info("%d cifras en docs/%s", len(figures), FIGURES_FILE)
     return 0
 

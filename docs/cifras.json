@@ -75,6 +75,18 @@
   "text": "58.8",
   "what": "lo mismo con el vecino más cercano (%)"
  },
+ "solidos.acierto_dominio": {
+  "text": "28",
+  "what": "promedio del acierto por dominio (%)"
+ },
+ "solidos.vecino_dominio": {
+  "text": "28",
+  "what": "ídem, vecino más cercano (%)"
+ },
+ "solidos.mayoria": {
+  "text": "64.4",
+  "what": "acierto de decir siempre MB (%)"
+ },
  "solidos.volumen": {
   "text": "322",
   "what": "volumen modelado (Mm³)"
@@ -763,6 +775,14 @@
   "text": "3 648",
   "what": "koz recuperables OK"
  },
+ "geomet.TOTAL.as_p50": {
+  "text": "427",
+  "what": "As SGS (ppm)"
+ },
+ "geomet.TOTAL.recuperacion_p50": {
+  "text": "85.9",
+  "what": "ídem SGS (%)"
+ },
  "geomet.TOTAL.koz_p50": {
   "text": "3 989",
   "what": "ídem SGS"
@@ -778,6 +798,14 @@
  "geomet.BX.koz_ok": {
   "text": "2 408",
   "what": "koz recuperables OK"
+ },
+ "geomet.BX.as_p50": {
+  "text": "733",
+  "what": "As SGS (ppm)"
+ },
+ "geomet.BX.recuperacion_p50": {
+  "text": "83.9",
+  "what": "ídem SGS (%)"
  },
  "geomet.BX.koz_p50": {
   "text": "2 634",
@@ -795,6 +823,14 @@
   "text": "924",
   "what": "koz recuperables OK"
  },
+ "geomet.MB.as_p50": {
+  "text": "158",
+  "what": "As SGS (ppm)"
+ },
+ "geomet.MB.recuperacion_p50": {
+  "text": "90.1",
+  "what": "ídem SGS (%)"
+ },
  "geomet.MB.koz_p50": {
   "text": "1 092",
   "what": "ídem SGS"
@@ -811,6 +847,14 @@
   "text": "311",
   "what": "koz recuperables OK"
  },
+ "geomet.SK.as_p50": {
+  "text": "331",
+  "what": "As SGS (ppm)"
+ },
+ "geomet.SK.recuperacion_p50": {
+  "text": "87.9",
+  "what": "ídem SGS (%)"
+ },
  "geomet.SK.koz_p50": {
   "text": "235",
   "what": "ídem SGS"
@@ -826,6 +870,14 @@
  "geomet.QDP.koz_ok": {
   "text": "5",
   "what": "koz recuperables OK"
+ },
+ "geomet.QDP.as_p50": {
+  "text": "72",
+  "what": "As SGS (ppm)"
+ },
+ "geomet.QDP.recuperacion_p50": {
+  "text": "91.2",
+  "what": "ídem SGS (%)"
  },
  "geomet.QDP.koz_p50": {
   "text": "41",
@@ -1474,6 +1526,10 @@
  "ml.dominio.bloque": {
   "text": "67",
   "what": "ídem, bloques (%)"
+ },
+ "ml.dominio.promedio": {
+  "text": "51",
+  "what": "promedio por dominio, bloques (%)"
  },
  "ml.dominio.tramos": {
   "text": "21",

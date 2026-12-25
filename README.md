@@ -13,15 +13,17 @@ económico, con geoestadística propia, optimización de rajo, machine learning,
 | Pregunta | Respuesta | Cuánto confiar |
 |---|---|---|
 | ¿Cuánto oro hay? | **<!-- cifra:recursos.TOTAL.koz_p50 -->4 646<!-- /cifra --> koz** en <!-- cifra:recursos.TOTAL.mt_p50 -->92.4<!-- /cifra --> Mt a <!-- cifra:recursos.TOTAL.ley_p50 -->1.57<!-- /cifra --> g/t, sobre 0.5 g/t | Todo es Inferido: ningún bloque llega a Indicado |
-| ¿Cuánto vale sacarlo? | VAN de **<!-- cifra:plan.sgs.van -->287<!-- /cifra --> MUSD** después de impuestos, con el oro a <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz | Con precio y ley inciertos, la mediana es <!-- cifra:plan.sgs.p50 -->46<!-- /cifra --> MUSD y hay <!-- cifra:plan.sgs.negativo -->48<!-- /cifra --> % de probabilidad de perder |
+| ¿Cuánto vale sacarlo? | VAN de **<!-- cifra:plan.sgs.van -->287<!-- /cifra --> MUSD** después de impuestos, con el oro a <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz | Con precio y ley inciertos, la mediana es <!-- cifra:plan.sgs.p50 -->46<!-- /cifra --> MUSD y hay <!-- cifra:plan.sgs.negativo -->48<!-- /cifra --> % de probabilidad de un VAN negativo |
 | ¿De qué depende? | Del precio, y de poder vender el concentrado con arsénico | Si el de As alto no se vende, el VAN baja a <!-- cifra:plan.sgs_as.van -->−491<!-- /cifra --> MUSD |
-| ¿Se puede predecir el oro desde otros elementos? | R² de **<!-- cifra:ml.ml.bloque -->0.59<!-- /cifra -->** en zonas que el modelo no vio | Al azar daría <!-- cifra:ml.ml.azar -->0.66<!-- /cifra -->; con 200 m sin datos alrededor baja a <!-- cifra:ml.lejos.r2 -->0.43<!-- /cifra --> |
+| ¿Se puede predecir el oro desde otros elementos? | R² de **<!-- cifra:ml.ml.bloque -->0.59<!-- /cifra -->** en zonas que el modelo no vio | Al azar daría <!-- cifra:ml.ml.azar -->0.66<!-- /cifra -->; con 200 m sin datos alrededor, y menos datos para entrenar, baja a <!-- cifra:ml.lejos.r2 -->0.43<!-- /cifra --> |
 | ¿Se puede anticipar la sílice de una planta? | R² de **<!-- cifra:planta.principal -->0.43<!-- /cifra -->** solo con ensayos anteriores | Los sensores no ayudan, y un valor más alto exige datos que llegan junto con la respuesta |
 
-El detalle está en el **[informe técnico (PDF)](docs/informe.pdf)** y en las [páginas de metodología](docs/methodology/), que se leen con
-`make docs`.
+El detalle está en el **[informe técnico (PDF)](docs/informe.pdf)** y en las [páginas de metodología](docs/methodology/index.md).
 
-![Sección vertical con la ley estimada, el terreno supuesto y el rajo óptimo](docs/img/informe/seccion.png)
+koz: miles de onzas de oro. Mt: millones de toneladas. VAN: valor de los flujos de dinero descontados al <!-- cifra:supuesto.descuento -->5<!-- /cifra --> % anual; si es negativo, el
+proyecto rinde menos que eso. R²: parte de la variación explicada, de 0 a 1. Inferido: la categoría de recurso de menor confianza.
+
+![Sección vertical con la ley del kriging, el terreno supuesto y el rajo óptimo de la simulación](docs/img/informe/seccion.png)
 
 ![Visor 3D: sondajes por ley de oro y sólido de brecha](docs/img/visor-3d.png)
 
@@ -36,8 +38,8 @@ CSV crudos → bronze → silver → gold ──→ PostGIS → API (FastAPI) �
 Dagster orquesta · DVC versiona los datos · dbt, pandera y pytest comprueban
 ```
 
-- **Algoritmos propios, comprobados con librerías.** Variogramas, kriging, simulación y pseudoflujo están escritos con numba y los tests
-  los comparan con gstools, pykrige, scikit-gstat y SciPy.
+- **Algoritmos propios, comprobados con librerías.** Los tests comparan los variogramas con scikit-gstat y gstools, el kriging con
+  pykrige y gstools, y el pseudoflujo con SciPy. La simulación se controla con sus propias estadísticas.
 - **Validación sin trampas.** Nunca se separa al azar lo que es vecino en el espacio o en el tiempo, salvo para medir cuánto engaña.
 - **Supuestos a la vista.** Todo lo que no sale de los datos está en `configs/`, marcado `[SUPUESTO]` con su justificación.
 - **Decisiones escritas.** Cada decisión de arquitectura tiene su [ADR](docs/adr/).
@@ -81,7 +83,7 @@ actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make pric
 `dvc.yaml` describe las 26 etapas de raw a gold y `dvc.lock` guarda sus huellas:
 
 ```bash
-make repro                 # rehace solo lo que cambió; desde cero tarda unos 20 min
+make repro                 # rehace solo lo que cambió; desde cero tarda más de 20 min
 make dvc ARGS="status"     # qué cambió desde la última vez
 make dvc ARGS="commit kriging"   # registra una etapa que se rehízo con make o con Dagster
 make dvc ARGS="checkout"   # devuelve los datos a la última versión registrada
@@ -107,7 +109,7 @@ make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 ## Documentación
 
 - [Informe técnico (PDF)](docs/informe.pdf): memoria de cálculo.
-- [Metodología](docs/methodology/): un tema por página, con sus límites. `make docs` sirve el sitio con las cifras y fórmulas.
+- [Metodología](docs/methodology/index.md): un tema por página, con sus límites. `make docs` la sirve como sitio, con buscador.
 - [Decisiones de arquitectura](docs/adr/), [plan completo](docs/PLAN_MAESTRO.md) y [estado actual](docs/estado.md).
 
 Las cifras de este archivo, de la metodología y del informe salen de los resultados: tras un recálculo, `make cifras` las actualiza y

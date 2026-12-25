@@ -47,10 +47,6 @@ extra_javascript:
   - javascripts/mathjax.js
   - https://unpkg.com/mathjax@3.2.2/es5/tex-mml-chtml.js
 
-# Pone las cifras de docs/cifras.json donde dice {{ nombre }} (ADR-042).
-hooks:
-  - src/minetwin/reporting/mkdocs_hook.py
-
 plugins:
   - search:
       lang: es

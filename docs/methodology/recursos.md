@@ -12,19 +12,22 @@ cambia entre ellos es lo que no se sabe.
 
 | Dominio | Mt | Au (g/t) | koz (P50) | P10 a P90 | koz, kriging |
 |---|---:|---:|---:|---:|---:|
-| BX | {{ recursos.BX.mt_p50 }} | {{ recursos.BX.ley_p50 }} | {{ recursos.BX.koz_p50 }} | {{ recursos.BX.koz_p10 }} a {{ recursos.BX.koz_p90 }} | {{ recursos.BX.koz_ok }} |
-| MB | {{ recursos.MB.mt_p50 }} | {{ recursos.MB.ley_p50 }} | {{ recursos.MB.koz_p50 }} | {{ recursos.MB.koz_p10 }} a {{ recursos.MB.koz_p90 }} | {{ recursos.MB.koz_ok }} |
-| SK | {{ recursos.SK.mt_p50 }} | {{ recursos.SK.ley_p50 }} | {{ recursos.SK.koz_p50 }} | {{ recursos.SK.koz_p10 }} a {{ recursos.SK.koz_p90 }} | {{ recursos.SK.koz_ok }} |
-| QDP | {{ recursos.QDP.mt_p50 }} | {{ recursos.QDP.ley_p50 }} | {{ recursos.QDP.koz_p50 }} | {{ recursos.QDP.koz_p10 }} a {{ recursos.QDP.koz_p90 }} | {{ recursos.QDP.koz_ok }} |
-| **Total** | **{{ recursos.TOTAL.mt_p50 }}** | **{{ recursos.TOTAL.ley_p50 }}** | **{{ recursos.TOTAL.koz_p50 }}** | {{ recursos.TOTAL.koz_p10 }} a {{ recursos.TOTAL.koz_p90 }} | {{ recursos.TOTAL.koz_ok }} |
+| BX | <!-- cifra:recursos.BX.mt_p50 -->41.9<!-- /cifra --> | <!-- cifra:recursos.BX.ley_p50 -->2.33<!-- /cifra --> | <!-- cifra:recursos.BX.koz_p50 -->3 136<!-- /cifra --> | <!-- cifra:recursos.BX.koz_p10 -->2 908<!-- /cifra --> a <!-- cifra:recursos.BX.koz_p90 -->3 344<!-- /cifra --> | <!-- cifra:recursos.BX.koz_ok -->2 899<!-- /cifra --> |
+| MB | <!-- cifra:recursos.MB.mt_p50 -->42.6<!-- /cifra --> | <!-- cifra:recursos.MB.ley_p50 -->0.89<!-- /cifra --> | <!-- cifra:recursos.MB.koz_p50 -->1 212<!-- /cifra --> | <!-- cifra:recursos.MB.koz_p10 -->1 174<!-- /cifra --> a <!-- cifra:recursos.MB.koz_p90 -->1 256<!-- /cifra --> | <!-- cifra:recursos.MB.koz_ok -->1 047<!-- /cifra --> |
+| SK | <!-- cifra:recursos.SK.mt_p50 -->6.0<!-- /cifra --> | <!-- cifra:recursos.SK.ley_p50 -->1.39<!-- /cifra --> | <!-- cifra:recursos.SK.koz_p50 -->268<!-- /cifra --> | <!-- cifra:recursos.SK.koz_p10 -->247<!-- /cifra --> a <!-- cifra:recursos.SK.koz_p90 -->292<!-- /cifra --> | <!-- cifra:recursos.SK.koz_ok -->358<!-- /cifra --> |
+| QDP | <!-- cifra:recursos.QDP.mt_p50 -->2.1<!-- /cifra --> | <!-- cifra:recursos.QDP.ley_p50 -->0.68<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_p50 -->45<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_p10 -->40<!-- /cifra --> a <!-- cifra:recursos.QDP.koz_p90 -->50<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_ok -->6<!-- /cifra --> |
+| **Total** | **<!-- cifra:recursos.TOTAL.mt_p50 -->92.4<!-- /cifra -->** | **<!-- cifra:recursos.TOTAL.ley_p50 -->1.57<!-- /cifra -->** | **<!-- cifra:recursos.TOTAL.koz_p50 -->4 646<!-- /cifra -->** | <!-- cifra:recursos.TOTAL.koz_p10 -->4 422<!-- /cifra --> a <!-- cifra:recursos.TOTAL.koz_p90 -->4 871<!-- /cifra --> | <!-- cifra:recursos.TOTAL.koz_ok -->4 310<!-- /cifra --> |
 
-Todo es **Inferido**. Un bloque es Indicado si está cerca de tres sondajes, al menos tres participan en su estimación y la ley de un
-año de producción se conoce con ±15 % al 90 % de confianza `[SUPUESTO]`. Hay bloques que cumplen lo primero y lo segundo; ninguno,
-lo tercero.
+Los P50 de los dominios no suman el del total: cada uno es la mediana de su propia distribución.
 
-!!! warning "La banda no es toda la incertidumbre"
-    Mide solo la variabilidad de la ley, con todo lo demás fijo. No incluye la densidad (supuesta: ±10 % mueve las onzas
-    ±10 %), la forma de los sólidos ni el variograma.
+Todo es **Inferido**, la categoría de menor confianza: hay un sondaje a 50 m o menos. Un bloque sería Indicado si está cerca de tres
+sondajes, al menos tres participan en su estimación y la ley de un panel de 200 × 200 × 20 m (unas 2.2 Mt) se conoce con ±15 % al 90 %
+de confianza `[SUPUESTO]`. Hay bloques que cumplen lo primero y lo segundo; ninguno, lo tercero.
+
+Ese panel representa un año de producción a 2.2 Mt/año, pero el plan procesa <!-- cifra:supuesto.planta -->5<!-- /cifra --> Mt/año. Con un panel más grande el error bajaría y
+algún bloque podría llegar a Indicado.
+
+> **La banda no es toda la incertidumbre.** Mide solo la variabilidad de la ley, con todo lo demás fijo. No incluye la densidad (supuesta: ±10 % mueve las onzas ±10 %), la forma de los sólidos ni el variograma.
 
 ## Por qué el kriging y la simulación difieren
 

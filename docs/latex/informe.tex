@@ -54,7 +54,7 @@ arsénico y calcula, con código propio y reproducible, sus recursos, un rajo, u
   Todo es Inferido: ningún bloque cumple el criterio de Medido ni de Indicado.
 \item \textbf{Valor.} Con el oro a \cifra{supuesto.precio}~USD/oz\supuesto{} el plan vale \cifra{plan.sgs.van}~MUSD
   después de impuestos, con una TIR de \cifra{plan.sgs.tir}~\%. Con precio y ley inciertos, el valor mediano es
-  \cifra{plan.sgs.p50}~MUSD y la probabilidad de perder dinero, \cifra{plan.sgs.negativo}~\%.
+  \cifra{plan.sgs.p50}~MUSD y la probabilidad de que sea negativo, \cifra{plan.sgs.negativo}~\%: rendiría menos que la tasa de descuento.
 \item \textbf{Qué manda.} El precio explica el \cifra{plan.sgs.por_precio}~\% de esa variación. El arsénico puede
   cerrar el proyecto: si el material de As alto no se puede vender, el VAN baja a \cifra{plan.sgs_as.van}~MUSD.
 \item \textbf{Cuánto confiar.} Lejos de los sondajes la estimación es débil. Sin los datos de la plataforma más
@@ -116,8 +116,9 @@ QDP & \cifra{dominio.QDP.metros} & \cifra{dominio.QDP.ley} & \cifra{dominio.QDP.
 
 Los sólidos salen de un modelo implícito: para cada dominio se interpola la distancia con signo a su contacto y cada celda
 de 20~m toma el dominio de menor distancia. Prediciendo plataformas de sondajes que el modelo no vio, acierta el
-\cifra{solidos.acierto}~\% de los metros; copiar la roca de la muestra más cercana acierta el \cifra{solidos.vecino}~\%. La
-forma de los cuerpos es, entonces, una fuente importante de error que las bandas de este informe no incluyen.
+\cifra{solidos.acierto}~\% de los metros; copiar la roca de la muestra más cercana acierta el \cifra{solidos.vecino}~\%, pero
+decir siempre mármol acertaría \cifra{solidos.mayoria}~\%. En el promedio por dominio, el modelo y el vecino empatan
+(\cifra{solidos.acierto_dominio} y \cifra{solidos.vecino_dominio}~\%). La forma de los cuerpos es, entonces, una fuente importante de error que las bandas de este informe no incluyen.
 
 \section{Estimación de la ley}
 
@@ -212,10 +213,11 @@ QDP & \cifra{sgs.QDP.media} & \cifra{sgs.QDP.p10} a \cifra{sgs.QDP.p90} & \cifra
 
 Las toneladas son volumen por densidad\supuesto{} (2.65~t/m³ en BX, 2.70 en MB, 3.00 en SK y 2.79 en QDP). Un bloque es Medido o
 Indicado si está cerca de tres sondajes, participan al menos tres en su estimación y la ley de un panel de tres meses o de un año,
-respectivamente, se conoce con ±15~\% al 90~\% de confianza\supuesto. Es Inferido si tiene un sondaje a 50~m o menos.
+respectivamente, se conoce con ±15~\% al 90~\% de confianza\supuesto. El panel anual mide 200~×~200~×~20~m, unas 2.2~Mt. Es Inferido si tiene un sondaje a 50~m o menos.
 
 \begin{table}[htbp]\centering\small
-\caption{Recurso Inferido sobre 0.5~g/t. Simulación: P50, con P10 a P90 en las onzas. No considera rajo ni economía.}\label{tab:recursos}
+\caption{Recurso Inferido sobre 0.5~g/t. Simulación: P50, con P10 a P90 en las onzas. No considera rajo ni economía.
+Los P50 de los dominios no suman el del total.}\label{tab:recursos}
 \begin{tabular}{lrrrrrrr}\toprule
  & \multicolumn{4}{c}{Simulación} & \multicolumn{3}{c}{Kriging}\\\cmidrule(lr){2-5}\cmidrule(l){6-8}
 Dominio & Mt & Au (g/t) & koz & P10 a P90 & Mt & Au (g/t) & koz\\\midrule
@@ -229,6 +231,7 @@ Total & \cifra{recursos.TOTAL.mt_p50} & \cifra{recursos.TOTAL.ley_p50} & \cifra{
 La banda de las onzas es angosta porque solo mide la variabilidad de la ley con todo lo demás fijo, y se promedia sobre cientos de miles
 de bloques. No incluye la densidad (±10~\% mueve las onzas ±10~\%), la forma de los sólidos ni el variograma. Lo que
 impide llegar a Indicado es el error de los paneles: ninguno baja del 15~\%.
+El panel anual supone 2.2~Mt/año y el plan procesa \cifra{supuesto.planta}; con uno más grande el error bajaría y algún bloque podría llegar a Indicado.
 
 \figura{tonelaje-ley}{Curvas tonelaje-ley del material clasificado. La línea punteada marca 0.5~g/t. Sobre cortes altos el kriging da menos
 oro, porque suaviza las leyes.}
@@ -241,8 +244,9 @@ la recuperación es una función supuesta\supuesto{} del arsénico estimado en c
 R=0.92-0.10\,\log_{10}\!\left(\frac{\mathrm{As}}{100\ \mathrm{ppm}}\right),\qquad 0.60\le R\le0.92 .
 \end{equation}
 
-Sobre 0.5~g/t el arsénico medio es \cifra{geomet.TOTAL.as}~ppm (\cifra{geomet.BX.as} en BX) y la recuperación,
-\cifra{geomet.TOTAL.recuperacion}~\%. De las \cifra{recursos.TOTAL.koz_p50}~koz se recuperarían \cifra{geomet.TOTAL.koz_p50}. La
+Sobre 0.5~g/t, con las leyes del kriging, el arsénico medio es \cifra{geomet.TOTAL.as}~ppm (\cifra{geomet.BX.as} en BX) y la recuperación,
+\cifra{geomet.TOTAL.recuperacion}~\%; con la simulación, \cifra{geomet.TOTAL.as_p50}~ppm y
+\cifra{geomet.TOTAL.recuperacion_p50}~\%, y de las \cifra{recursos.TOTAL.koz_p50}~koz se recuperarían \cifra{geomet.TOTAL.koz_p50}. La
 penalidad es de 2.50~USD por tonelada de concentrado por cada 0.1~\% de As sobre 0.2~\%\supuesto. Sobre 1~\% de As el concentrado puede
 no tener comprador, y por eso todo lo que sigue se calcula también sin vender ese material.
 
@@ -277,7 +281,7 @@ Kriging, sin vender As alto & \cifra{rajo.ok_as.mineral} & \cifra{rajo.ok_as.em}
 Simulación, sin vender As alto & \cifra{rajo.sgs_as.mineral} & \cifra{rajo.sgs_as.em} & \cifra{rajo.sgs_as.ley} & \cifra{rajo.sgs_as.koz} & \cifra{rajo.sgs_as.valor} & \cifra{rajo.sgs_as.profundidad}\\
 \bottomrule\end{tabular}\end{table}
 
-\figura{seccion}{Sección con más material extraído. Los bloques sobre el terreno supuesto se ven apagados: el cálculo los trata
+\figura{seccion}{Sección con más material extraído. Los colores son la ley del kriging; el rajo es el óptimo de la simulación, antes de descontar. Los bloques sobre el terreno supuesto se ven apagados: el cálculo los trata
 como aire. El terreno se interpola desde los collares y se equivoca en \cifra{rajo.error_terreno}~m, en promedio, al predecir una plataforma que no usó.}
 
 \section{Plan minero y valor}
@@ -289,7 +293,7 @@ actual neto después de impuestos:
 \mathrm{VAN}=\sum_{t}\frac{S_t-C_t-I_t-T_t}{(1+d)^t},\qquad d=\cifra{supuesto.descuento}~\pct,
 \end{equation}
 con ventas netas $S$, costos $C$, inversión $I$ (\cifra{plan.sgs.inversion}~MUSD iniciales\supuesto) e impuestos $T$: el royalty minero de
-la ley 21.591 para quienes no venden cobre y el impuesto de primera categoría de 23~\%, con depreciación acelerada y pérdidas que se arrastran.
+la ley 21.591 para quienes no venden cobre y el impuesto de primera categoría de 23~\% (la tasa desde 2029, ley 21.850), con depreciación acelerada y pérdidas que se arrastran.
 Es una búsqueda entre planes, no un óptimo demostrado.
 
 \begin{table}[htbp]\centering\small
@@ -314,13 +318,13 @@ baja sobre 1.05.}
 El plan se evalúa, sin cambiarlo, con cada realización de ley y con 20\,000 trayectorias de precio. El precio es un paseo aleatorio con media
 de \cifra{supuesto.precio}~USD/oz y la volatilidad de los últimos 20 años.
 
-\figura{riesgo-van}{Distribución del VAN con las leyes de la simulación. En naranjo, los casos que pierden dinero. Las barras de los extremos juntan lo
+\figura{riesgo-van}{Distribución del VAN con las leyes de la simulación. En naranjo, los casos con VAN negativo: rinden menos que el 5~\% anual. Las barras de los extremos juntan lo
 que cae más allá. Las escalas verticales son distintas.}
 
 Con las leyes de la simulación el VAN va de \cifra{plan.sgs.p10} a \cifra{plan.sgs.p90}~MUSD (P10 a P90), con mediana
 \cifra{plan.sgs.p50}. Es menor que el caso base porque la distribución es asimétrica y los impuestos se llevan parte de los
 casos buenos sin compensar los malos. Con las leyes del kriging el caso base es mayor (\cifra{plan.ok.van}~MUSD), pero la mediana es
-\cifra{plan.ok.p50} y la probabilidad de perder, \cifra{plan.ok.negativo}~\%: al enfrentarlo a las realizaciones, sus leyes
+\cifra{plan.ok.p50} y la probabilidad de un VAN negativo, \cifra{plan.ok.negativo}~\%: al enfrentarlo a las realizaciones, sus leyes
 resultan optimistas. El plan no reacciona al precio; una mina real recortaría o crecería, así que las pérdidas están exageradas y las ganancias,
 cortas.
 
@@ -342,10 +346,11 @@ valida: dos muestras vecinas son casi iguales, y si una entrena y la otra prueba
 vio, no explica nada.}
 
 La cifra que se informa es la de bloques: $R^2=\cifra{ml.ml.bloque}$. Con una franja de 200~m sin datos alrededor baja a
-\cifra{ml.lejos.r2} y subestima el oro (sesgo de \cifra{ml.lejos.sesgo}~\%). El modelo no reemplaza al kriging: necesita el ensayo de los otros elementos
+\cifra{ml.lejos.r2} y subestima el oro (sesgo de \cifra{ml.lejos.sesgo}~\%). Cerca de la mitad de esa caída es por entrenar con menos datos:
+al quitar la misma cantidad al azar da \cifra{ml.lejos.control}. El modelo no reemplaza al kriging: necesita el ensayo de los otros elementos
 en el mismo punto. Sirve para completar un Au faltante o revisar un ensayo, no para llenar bloques sin muestras.
 
-El mismo enfoque aplicado al dominio acierta \cifra{ml.dominio.bloque}~\% de los compósitos y señala
+El mismo enfoque aplicado al dominio acierta \cifra{ml.dominio.bloque}~\% de los compósitos (\cifra{ml.dominio.promedio}~\% en promedio por dominio) y señala
 \cifra{ml.dominio.tramos} tramos cuyo registro geológico conviene revisar.
 
 \subsection{Sensor virtual de sílice}
@@ -364,17 +369,17 @@ el laboratorio demore una hora\supuesto; con cuatro baja a \cifra{planta.princip
 
 \section{Reproducibilidad}
 
-Todo se rehace desde los archivos entregados con \texttt{make repro}: 26 etapas en DVC, unos 20 minutos. Los datos crudos se verifican por
-SHA-256 y las semillas son fijas. Los tests comparan los algoritmos propios con librerías independientes y corren en cada
-cambio. Las cifras de este documento salen de esas tablas y no se escriben a mano. El código, las decisiones y sus alternativas están
+Todo se rehace desde los archivos entregados y las fuentes públicas con \texttt{make repro}: 26 etapas en DVC. Los datos crudos se verifican por
+SHA-256 y las semillas son fijas. Los tests comparan el variograma, el kriging y el pseudoflujo con librerías independientes; la
+simulación se controla con sus propias estadísticas. Las cifras de este documento salen de esas tablas y no se escriben a mano. El código, las decisiones y sus alternativas están
 en \url{https://github.com/nik0323/minetwin}.
 
 \section{Límites}
 
 \begin{enumerate}
 \item \textbf{Todo el recurso es Inferido.} En un estudio real no podría sustentar reservas ni una decisión de inversión.
-\item \textbf{Densidad, recuperación, talud, costos e inversión son supuestos.} Los de BX y SK, donde está gran parte del metal, no tienen
-  fuente para su densidad.
+\item \textbf{Densidad, recuperación, talud, costos, inversión y venta del concentrado son supuestos.} Las densidades de BX y SK, donde está gran parte del
+  metal, no tienen fuente.
 \item \textbf{El terreno es una superficie interpolada} desde los collares, no una topografía.
 \item \textbf{El arsénico no varía entre realizaciones}, aunque sube con el oro. El valor con las leyes de la simulación sale algo optimista.
 \item \textbf{El riesgo solo incluye ley y precio.} Faltan densidad, sólidos, recuperación, costos e inversión.

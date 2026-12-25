@@ -174,7 +174,7 @@ def swaths(table: pd.DataFrame) -> Figure:
 def section(blocks: pd.DataFrame, surface: pd.DataFrame, scenario: str = "sgs") -> Figure:
     """Sección vertical con la ley estimada, el terreno y el rajo.
 
-    El corte es el que más metal tiene dentro del rajo.
+    El corte es el que suma más profundidad extraída.
 
     Args:
         blocks: `block_model` (columnas x, y, z y `au_ppb_ok`).

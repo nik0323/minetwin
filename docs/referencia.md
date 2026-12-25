@@ -172,5 +172,3 @@ está en `dbt/models/gold/schema.yml`.
 ::: minetwin.reporting.embed
 
 ::: minetwin.reporting.figures
-
-::: minetwin.reporting.mkdocs_hook
