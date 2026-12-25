@@ -4,7 +4,10 @@
 > Última actualización: 2026-12-25
 
 ## Posición actual
-- **Tarea 11.1 (metodología, README e informe, Fase 11):** terminada en `docs/11.1-comunicacion` (ADR-042), sin integrar.
+- **Tarea 11.1 (metodología, README e informe, Fase 11):** terminada (2026-12-25, PR #41; ADR-042). Se integra por
+  fast-forward al pasar la CI.
+- **Lo que sigue:** revisión final de la web. Bajar la memoria (~0.8 GB) y la primera carga (10 a 13 s en Resumen y Visor), y mirar
+  todas las páginas en escritorio y móvil. Después, publicar (8.3), preguntando antes.
 - **Tarea 10.1 (módulo de planta, M10, Fase 10):** en `master` por fast-forward (2026-12-24, PR #40; ADR-041).
 - **Fase 8** — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
   fast-forward (2026-12-24, PR #35 y #36; ADR-036 y 037), CI verde.
