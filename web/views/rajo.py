@@ -173,6 +173,7 @@ st.dataframe(
         }
     ),
     hide_index=True,
+    placeholder="—",
     width="stretch",
     column_config={
         "name": "Rajo",

@@ -54,3 +54,4 @@ def test_plotly_template_uses_tokens() -> None:
     assert template.layout.paper_bgcolor == BASALT
     assert template.layout.font.color == LOGSHEET
     assert "Barlow" in template.layout.font.family
+    assert template.layout.separators == ". "

@@ -165,6 +165,7 @@ st.dataframe(
         }
     ),
     hide_index=True,
+    placeholder="—",
     width="stretch",
     column_config={
         "domain": "Dominio",
@@ -205,6 +206,7 @@ st.dataframe(
         }
     ),
     hide_index=True,
+    placeholder="—",
     width="stretch",
     column_config={
         "slope": "Puntos por década de As",

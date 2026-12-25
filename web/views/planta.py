@@ -119,6 +119,7 @@ st.plotly_chart(drift_figure(drift), width="stretch", config=CHART, key="plant_d
 st.dataframe(
     monthly.assign(coverage=100 * monthly["coverage"]),
     hide_index=True,
+    placeholder="—",
     width="stretch",
     column_config={
         "month": st.column_config.DateColumn("Mes", format="MM-YYYY"),

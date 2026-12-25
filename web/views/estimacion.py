@@ -148,6 +148,7 @@ table = summary.assign(
 st.dataframe(
     table,
     hide_index=True,
+    placeholder="—",
     width="stretch",
     column_config={
         "domain": "Dominio",

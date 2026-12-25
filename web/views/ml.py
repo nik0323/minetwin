@@ -134,6 +134,7 @@ def _versions(models: dict[str, Any]) -> None:
     st.dataframe(
         frame,
         hide_index=True,
+        placeholder="—",
         width="stretch",
         column_order=("version", "served", "r2_block", "comparable", "created"),
         column_config={
@@ -345,6 +346,7 @@ else:
         st.dataframe(
             review.assign(probability=100 * review["probability"].astype(float)),
             hide_index=True,
+            placeholder="—",
             width="stretch",
             height=380,
             column_order=(
@@ -408,6 +410,7 @@ with right:
             }
         ),
         hide_index=True,
+        placeholder="—",
         width="stretch",
         height=380,
         column_config={
