@@ -690,11 +690,13 @@ class StreamLimitsConfig(_FrozenModel):
         max_open: transmisiones abiertas a la vez.
         max_hours: horas por transmisión.
         hours_per_s: velocidad mínima y máxima (horas de planta por segundo).
+        max_seconds: duración máxima de una transmisión (s).
     """
 
     max_open: PositiveInt
     max_hours: PositiveInt
     hours_per_s: tuple[PositiveFloat, PositiveFloat]
+    max_seconds: PositiveInt
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:
@@ -1592,19 +1594,11 @@ class DriftConfig(_FrozenModel):
 
     Attributes:
         bins: clases de igual frecuencia en el período de referencia.
-        mild: PSI desde el que el cambio es leve.
         strong: PSI desde el que el cambio es fuerte.
     """
 
     bins: int = Field(ge=2)
-    mild: float = Field(gt=0)
     strong: float = Field(gt=0)
-
-    @model_validator(mode="after")
-    def _ordered(self) -> Self:
-        if self.strong <= self.mild:
-            raise ValueError("strong debe superar a mild")
-        return self
 
 
 class PlantConfig(_FrozenModel):

@@ -45,7 +45,8 @@ def replay_rows(
         hours: tabla `plant_hours`.
         count: máximo de horas.
         start: primera hora; `None` parte desde el principio.
-        after: última hora ya recibida: sigue desde la siguiente y manda sobre `start`.
+        after: última hora ya recibida: sigue desde la siguiente y manda sobre `start`. Si era la
+            última de la tabla, no queda nada por enviar.
 
     Returns:
         Por hora: `hour`, `status`, `silica` (%; `None` si el ensayo no es válido), `forecast`,
@@ -59,7 +60,7 @@ def replay_rows(
         kept = hours[hours["hour"] > after]
     elif start is not None:
         kept = hours[hours["hour"] >= start]
-    if kept.empty:
+    if kept.empty and after != hours["hour"].max():
         first, last = hours["hour"].min(), hours["hour"].max()
         raise queries.InvalidFilterError(
             f"no hay horas en ese período: van de {first:%Y-%m-%dT%H:%M} a {last:%Y-%m-%dT%H:%M}"

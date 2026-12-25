@@ -68,12 +68,14 @@ def test_drift_figure_writes_the_real_index_in_each_cell() -> None:
     drift = pd.DataFrame(
         {
             "month": pd.to_datetime(["2017-06-01", "2017-07-01"] * 2),
+            "control": [True, False] * 2,
             "sensor": ["amine", "amine", "starch", "starch"],
             "hours": 700,
-            "psi": [0.1, 0.2, 4.5, 0.3],
+            "psi": [9.0, 0.2, 0.1, 4.5],
         }
     )
     (heat,) = drift_figure(drift).data
     assert list(heat.y) == ["Amina", "Almidón"]  # el que más cambió queda arriba
-    assert heat.text[1][0] == "4.50"
+    assert heat.text[1][1] == "4.50"
+    assert list(heat.x) == ["06-2017<br>(control)", "07-2017"]
     assert heat.zmax < 4.5

@@ -47,14 +47,24 @@ def plant_router(engine: Engine, config: ApiConfig) -> APIRouter:
         responses={status: {"model": Problem} for status in (404, 422, 429, 503)}, tags=["planta"]
     )
 
+    # Alias de tipo: depende de la configuración.
+    Speed = Annotated[  # noqa: N806
+        float, Query(ge=slow, le=fast, description="Horas por segundo.")
+    ]
+
     # Como dependencia: un error llega con su código, antes de que empiece la respuesta.
     def rows(
         start: Annotated[datetime | None, Query(description="Primera hora, sin zona.")] = None,
         hours: Annotated[int, Query(ge=1, le=limits.max_hours)] = 24,
+        speed: Speed = 1.0,
         last_event_id: Annotated[datetime | None, Header()] = None,
     ) -> Iterator[list[dict[str, Any]]]:
         if any(t is not None and t.tzinfo is not None for t in (start, last_event_id)):
             raise InvalidFilterError("las horas van sin zona horaria, como en la fuente")
+        if hours / speed > limits.max_seconds:
+            raise InvalidFilterError(
+                f"duraría más de {limits.max_seconds} s: pide menos horas o más velocidad"
+            )
         if not slots.acquire(blocking=False):
             raise QueueFullError("hay demasiadas transmisiones abiertas: intenta más tarde")
         try:
@@ -66,13 +76,14 @@ def plant_router(engine: Engine, config: ApiConfig) -> APIRouter:
     @router.get("/plant/stream", response_class=EventSourceResponse)
     async def stream(
         found: Annotated[list[dict[str, Any]], Depends(rows)],
-        speed: Annotated[float, Query(ge=slow, le=fast, description="Horas por segundo.")] = 1.0,
+        speed: Speed = 1.0,
     ) -> AsyncIterator[ServerSentEvent]:
         """Reproduce el registro de una planta de flotación de hierro, hora por hora.
 
         Son datos públicos de 2017, no una planta en línea, y no tienen relación con el proyecto
         aurífero. Cada evento `hour` trae un `PlantHour`; `end` avisa que no hay más y el cliente
-        debe cerrar. Si se corta, `Last-Event-ID` sigue desde la hora siguiente.
+        debe cerrar. Si se corta, `Last-Event-ID` sigue desde la hora siguiente y vuelve a
+        contar `hours` desde ahí.
         """
         for position, row in enumerate(found):
             if position:

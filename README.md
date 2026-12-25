@@ -32,7 +32,7 @@ Los datos no se versionan. Con el `.zip` entregado en `data/`:
 
 ```bash
 make raw       # extrae el zip a data/00_raw (solo lectura) y crea data/raw_manifest.json
-make external  # descarga las fuentes públicas (USGS, Banco Mundial, Cochilco) a data/external (una vez)
+make external  # descarga las fuentes públicas (USGS, Banco Mundial, Cochilco, Kaggle) a data/external (una vez)
 make pipeline  # Dagster: crudos → bronze → silver → silver.duckdb → reporte → gold → contraste
 make ml-track  # registra los casos de ML y el modelo de ley en MLflow (requiere make up)
 make load-postgis  # copia los resultados a PostGIS, de donde los leen la API y la web (requiere make up)
@@ -49,7 +49,7 @@ actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make pric
 
 ### Reproducir los resultados (DVC)
 
-`dvc.yaml` describe las 25 etapas de raw a gold y `dvc.lock` guarda sus huellas:
+`dvc.yaml` describe las 26 etapas de raw a gold y `dvc.lock` guarda sus huellas:
 
 ```bash
 make repro                 # rehace solo lo que cambió; desde cero tarda unos 20 min

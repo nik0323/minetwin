@@ -16,7 +16,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `public_contrast`, `public_contrast_report`: contraste con datos públicos (2.5). Leen
   `data/external/`, que se descarga aparte con `make external` (ADR-025): sin esas fuentes, o si no
   calzan con su SHA-256, el asset falla con un mensaje que lo dice.
-- `price_files`: descarga las planillas de precios. Es el único asset que usa la red: queda fuera
+- `price_files`: descarga las planillas de precios. Usa la red, como `plant_files`: queda fuera
   del job `pipeline` y lo corre el job `precios`, programado cada mes (6.4, ADR-031).
 - `gold_price_monthly`, `price_summary`, `price_crosscheck`, `price_sources`, `price_report`:
   precios desde las planillas registradas, con tres checks que avisan sin bloquear (6.4).

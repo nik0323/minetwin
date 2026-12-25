@@ -16,6 +16,7 @@ from minetwin.plant.soft_sensor import (
     COMPARISONS,
     LAST,
     SoftSensor,
+    _linear,
     error_metrics,
     error_range,
     lab_features,
@@ -58,7 +59,7 @@ def _r2(model: str, delay_h: int = 1) -> float:
     [
         ("lab_delays_h: [1,", "lab_delays_h: [0, 1,", "antes de que termine"),
         ("lab_delay_h: 1", "lab_delay_h: 9", "lab_delays_h"),
-        ("strong: 0.25", "strong: 0.05", "superar"),
+        ("strong: 0.25", "strong: 0", "strong"),
         ("first_train: 0.4", "first_train: 1.4", "first_train"),
     ],
 )
@@ -153,6 +154,7 @@ def test_sensors_help_when_the_amine_decides() -> None:
     assert _r2("lab") > _r2("mean") + 0.2
     assert _r2("lab", 1) > _r2("lab", 3)  # un ensayo más viejo dice menos
     assert _r2("sensors", 1) == _r2("sensors", 3)
+    assert _r2("iron") > _r2("trees_lab_sensors")
     assert _r2("iron_random") > _r2("trees_lab_sensors")
     m = result().metrics
     assert (m["n"] == m["n"].iloc[0]).all()
@@ -214,8 +216,67 @@ def test_drift_is_measured_by_month_after_the_reference() -> None:
     end = pd.Timestamp("2017-04-20")
     table.loc[table.index >= pd.Timestamp("2017-05-01"), "air_1"] += 40
     out = drift_table(table, ["air_1", "air_2"], end, 10)
+    assert not out["control"].any()  # abril no está completo dentro de la referencia
     assert out["month"].unique().tolist() == [pd.Timestamp(d) for d in ("2017-04-01", "2017-05-01")]
     psi = out.set_index(["month", "sensor"])["psi"]
     assert psi[(pd.Timestamp("2017-05-01"), "air_1")] > 1
     assert psi[(pd.Timestamp("2017-05-01"), "air_2")] < 0.2
     assert out["hours"].tolist()[0] == 11 * 24
+
+
+def test_the_control_compares_months_inside_the_reference() -> None:
+    table = hourly().copy()
+    table.loc[table.index < pd.Timestamp("2017-05-01"), "air_1"] += 40
+    out = drift_table(table, ["air_1", "air_2"], pd.Timestamp("2017-05-20"), 10)
+    control = out[out["control"]]
+    assert control["month"].unique().tolist() == [pd.Timestamp("2017-04-01")]
+    psi = dict(zip(control["sensor"], control["psi"], strict=True))
+    assert psi["air_1"] > 1
+    assert psi["air_2"] < 0.2
+    assert out.loc[~out["control"], "month"].unique().tolist() == [pd.Timestamp("2017-05-01")]
+
+
+def test_later_assays_never_reach_an_earlier_forecast() -> None:
+    """De extremo a extremo: cambiar el último tramo no mueve nada de los anteriores."""
+    table = hourly().copy()
+    last = np.flatnonzero(temporal_splits(len(table), config().validation)[-1][1])[0]
+    late = table.index[last:]
+    table.loc[late, ["silica", "iron_concentrate", *SENSORS]] *= 5
+    before = result().predictions
+    after = run_soft_sensor(table, config(), 1).predictions
+    kept = before.index < late[0]
+    pd.testing.assert_frame_equal(after[kept], before[kept])
+    # Los límites y el relleno del propio tramo salen solo del entrenamiento.
+    for limit in ("p10", "p90"):
+        own, known = ((p[limit] / p["lab"]).loc[late] for p in (after, before))
+        np.testing.assert_allclose(own, known)
+
+
+def test_the_gain_draws_whole_weeks() -> None:
+    gain = result().gain
+    tested = hourly().loc[result().predictions.index, "usable"]
+    first = len(hourly()) - len(tested)
+    weeks = np.unique((first + np.flatnonzero(tested)) // (24 * 7))
+    assert (gain["weeks"] == len(weeks)).all()
+
+
+def test_mixing_hours_uses_the_neighbours_of_each_hour() -> None:
+    """Con un sensor que solo identifica la época, mezclar horas parece acertar."""
+    table = hourly().copy()
+    slow = table["silica"].rolling(48, min_periods=1).mean()
+    table["silica"] = slow + 0.01 * np.sin(np.arange(len(table)))
+    table[list(SENSORS)] = 0.0
+    table["amine"] = np.arange(len(table), dtype=float)
+    changes = {"lab_delays_h": (1,)}
+    metrics = run_soft_sensor(table, config().model_copy(update=changes), 1).metrics
+    r2 = metrics.set_index("model")["r2"]
+    assert r2["sensors_random"] > 0.8
+    assert r2["sensors"] < 0.3
+
+
+def test_missing_values_are_filled_with_the_training_median() -> None:
+    old = pd.DataFrame({"a": [1.0, 2.0, 3.0, np.nan]})
+    known = np.array([1.0, 2.0, 3.0, 2.0])
+    filled = _linear(old, known, pd.DataFrame({"a": [2.0]}))
+    alone, beside = (_linear(old, known, pd.DataFrame({"a": v})) for v in ([np.nan], [np.nan, 900]))
+    assert alone[0] == beside[0] == filled[0]

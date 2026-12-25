@@ -87,6 +87,9 @@ async def test_a_cut_stream_continues_after_the_last_hour(client: httpx.AsyncCli
     headers = {"Last-Event-ID": first[1]["id"]}
     again = _events((await client.get(URL, params={"hours": 1}, headers=headers)).text)
     assert pd.Timestamp(again[0]["data"]["hour"]) == result().hours["hour"].iloc[2]
+    headers = {"Last-Event-ID": result().hours["hour"].iloc[-1].isoformat()}
+    (end,) = _events((await client.get(URL, headers=headers)).text)
+    assert end["data"] == {"hours": 0}
 
 
 @pytest.mark.anyio
@@ -98,6 +101,7 @@ async def test_a_cut_stream_continues_after_the_last_hour(client: httpx.AsyncCli
         {"speed": 1000},
         {"hours": 0},
         {"hours": 100_000},
+        {"hours": 1000, "speed": 0.1},
         {"start": "2030-01-01T00:00:00"},
         {"start": "2017-06-01T00:00:00Z"},
     ],

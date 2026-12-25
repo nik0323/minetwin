@@ -4,9 +4,11 @@ import functools
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
+from minetwin.plant.drift import DRIFT_COLUMNS
 from minetwin.plant.plant_io import (
     FROZEN,
     MISSING,
@@ -15,12 +17,14 @@ from minetwin.plant.plant_io import (
     PlantResult,
     build_plant,
     build_plant_report,
+    coverage_note,
     drift_note,
     lab_note,
     main,
     metric,
     number,
     sensors_note,
+    stopped_lab_note,
 )
 from minetwin.plant.soft_sensor import GAIN_COLUMNS
 from tests.fixtures.plant_data import hourly_truth, raw_plant, write_zip
@@ -89,15 +93,40 @@ def test_numbers_read_well(value: float, digits: int, text: str) -> None:
     assert number(value, digits) == text
 
 
-def test_the_drift_note_counts_months_without_change() -> None:
-    month = pd.to_datetime(["2017-06-01", "2017-06-01", "2017-07-01", "2017-07-01"])
-    drift = pd.DataFrame(
-        {"month": month, "sensor": ["a", "b"] * 2, "hours": 1, "psi": [0.1, 0.0, 0.3, 0.5]}
-    )
-    monthly = pd.DataFrame({"rmse": [0.5, 0.7]})
-    text = drift_note(drift, monthly, 0.25)
-    assert text.startswith("Entre 0 y 2 de los 2 sensores")
-    assert "0.50 a 0.70" in text
+def _drift(control: float, test: float) -> pd.DataFrame:
+    months = pd.to_datetime(["2017-04-01", "2017-06-01", "2017-07-01"])
+    rows = [
+        (month, k == 0, sensor, 1, value)
+        for k, month in enumerate(months)
+        for sensor, value in (("a", control if k == 0 else test), ("b", 0.0 if k == 1 else 0.3))
+    ]
+    return pd.DataFrame(rows, columns=list(DRIFT_COLUMNS))
+
+
+def test_the_drift_note_only_claims_a_change_beyond_the_control() -> None:
+    usual = drift_note(_drift(2.0, 2.0), 0.25)
+    assert "entre 1 y 2 de los 2 sensores" in usual
+    assert "variación normal" in usual
+    assert "mayor que esa variación" in drift_note(_drift(0.1, 5.0), 0.25)
+    alone = _drift(2.0, 2.0)
+    assert "No hay meses completos" in drift_note(alone[~alone["control"]], 0.25)
+
+
+def test_the_coverage_is_told_by_level() -> None:
+    n = 100
+    level = np.arange(n, dtype=float)
+    hours = pd.DataFrame({"status": OK, "lab": level, "p10": level - 1, "p90": level + 1})
+    hours["silica"] = level + np.where(level >= 80, 5.0, 0.0)
+    text = coverage_note(hours)
+    assert "contiene 80 %" in text
+    assert "100 % en el quinto" in text
+    assert "y 0 % en el de la más alta" in text
+
+
+def test_the_stopped_lab_is_counted_apart() -> None:
+    hours = pd.DataFrame({"status": [OK, FROZEN, MISSING], "silica": [1.0, 1.0, np.nan]})
+    hours = hours.assign(lab=[2.0, 2.0, 9.0], last=[3.0, 1.0, 9.0])
+    assert "cambia −50 %" in stopped_lab_note(hours)
 
 
 def test_the_report_says_what_it_is_and_is_repeatable() -> None:

@@ -14,12 +14,14 @@ from minetwin.plant.plant_io import (
     MONTHLY_TABLE,
     OK,
     ORIGIN,
+    coverage_note,
     drift_note,
     lab_note,
     leak_note,
     metric,
     number,
     sensors_note,
+    stopped_lab_note,
 )
 from minetwin.plant.soft_sensor import MAIN
 from minetwin.viz.plant import delay_figure, drift_figure, forecast_figure, models_figure
@@ -105,13 +107,14 @@ _note(lab_note(gain, delay))
 _note(sensors_note(gain, delay))
 st.plotly_chart(models_figure(metrics, delay), width="stretch", config=CHART, key="plant_models")
 _note(leak_note(metrics, delay))
+_note(f"{coverage_note(hours)} {stopped_lab_note(hours)}")
 
 st.subheader("Cuánto importa la demora del laboratorio")
 _note("Mientras más tarda el ensayo, menos dice el último sobre la hora que se predice.")
 st.plotly_chart(delay_figure(metrics), width="stretch", config=CHART, key="plant_delay")
 
 st.subheader("Cambio del proceso")
-_note(drift_note(drift, monthly, config.drift.strong))
+_note(drift_note(drift, config.drift.strong))
 st.plotly_chart(drift_figure(drift), width="stretch", config=CHART, key="plant_drift")
 st.dataframe(
     monthly.assign(coverage=100 * monthly["coverage"]),
@@ -128,5 +131,6 @@ st.dataframe(
 )
 st.html(
     f'<p class="mt-note mt-footer">Fuente: {config.source.citation}. El PSI compara cada mes con '
-    "el período de entrenamiento inicial: 0 es igual y desde 0.25 el cambio es fuerte.</p>"
+    f"el período de entrenamiento inicial: 0 es igual y desde {config.drift.strong:g} el cambio es "
+    "fuerte. Los meses de control son del entrenamiento y se comparan con el resto de él.</p>"
 )
