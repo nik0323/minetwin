@@ -33,6 +33,6 @@ completas, y el modelo de bloques tiene 644 mil filas.
 - (−) Las tablas repiten en la base parte de lo que ya está por filas: con los datos reales son 40 MB más
   (170 en total, de los 500 de un plan gratuito).
 - (−) La web ocupa unos 0.8 GB con todas las páginas abiertas: 350 MB son librerías y 90 el modelo de bloques.
-  Es justo para un plan gratuito de 1 GB (se ve en la 8.3).
+  Es justo para un plan gratuito de 1 GB (se ve en la 8.3). *Resuelto en el ADR-043: 285 MB.*
 - (−) `/datasets` es un contrato entre la web y su propia API: terceros deben usar las rutas tipadas.
 - (−) La configuración de la web puede no ser la de los datos cargados si se despliegan por separado.
