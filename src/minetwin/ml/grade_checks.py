@@ -1,7 +1,4 @@
-"""Límites del modelo de ley (tarea 7.4, ADR-040): franja sin datos y sesgo por dominio.
-
-Ninguna de las dos tablas cambia el modelo: dicen hasta dónde sirve y si conviene corregirlo.
-"""
+"""Límites del modelo de ley (tarea 7.4, ADR-040): franja sin datos y sesgo por dominio."""
 
 from collections.abc import Mapping, Sequence
 from typing import Final
@@ -39,7 +36,11 @@ from minetwin.utils.seeds import derive_seed, make_rng
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
 THINNED: Final = "geochem_thinned"
-"""El mismo modelo sin igual cantidad de datos, por sondajes al azar: separa cercanía y cantidad."""
+"""El mismo modelo sin igual cantidad de datos, por bloques al azar: separa cercanía y cantidad."""
+RICH: Final = "RICOS"
+"""Compósitos de los bloques con más metal."""
+REST: Final = "RESTO"
+"""Compósitos de los demás bloques."""
 BUFFER_COLUMNS: Final = (
     "repeat",
     "buffer_m",
@@ -57,6 +58,9 @@ BIAS_COLUMNS: Final = (
     "bias",
     "bias_low",
     "bias_high",
+    "bias_uncapped",
+    "uncapped_low",
+    "uncapped_high",
     "corrected_bias",
     "rmse",
     "corrected_rmse",
@@ -70,6 +74,13 @@ def _places(domain: NDArray[np.str_], whole: str) -> list[tuple[str, NDArray[np.
     """Todo el depósito y cada dominio, con sus filas."""
     everything = (whole, np.ones(len(domain), dtype=np.bool_))
     return [everything, *((str(d), domain == d) for d in np.unique(domain))]
+
+
+def richest_blocks(blocks: NDArray[np.str_], grade: FloatArray, count: int) -> NDArray[np.bool_]:
+    """Filas de los `count` bloques con mayor suma de ley (metal; compósitos del mismo largo)."""
+    index = np.unique(blocks, return_inverse=True)[1]
+    metal = np.bincount(index, weights=grade)
+    return np.isin(index, np.argsort(-metal, kind="stable")[:count])
 
 
 def buffer_table(
@@ -93,31 +104,45 @@ def buffer_table(
         seed: la misma semilla que recibió `run_grade_case`.
 
     Returns:
-        `BUFFER_COLUMNS` por reparto, franja (m; 0 = bloques vecinos), modelo y dominio, sobre todos
-        los compósitos: `train_n`, compósitos de entrenamiento por grupo (promedio); `distance_m`,
-        mediana de la distancia al más cercano (m); `coverage`, parte de los ensayos dentro del
-        rango P10–P90 que da el modelo (solo `geochem` en el primer reparto; NaN en el resto).
+        `BUFFER_COLUMNS` por reparto, franja (m; 0 = bloques vecinos), modelo y lugar (todo, cada
+        dominio, `RICH` y `REST`), siempre en los mismos compósitos: una franja que deja algún grupo
+        sin datos de entrenamiento no se mide. `train_n`, compósitos de entrenamiento por grupo
+        (promedio); `distance_m`, mediana de la distancia al más cercano (m); `coverage`, parte de
+        los ensayos dentro del rango P10–P90 que da el modelo (solo `geochem` en el primer reparto;
+        NaN en el resto).
     """
     y = composites[config.grade.target].to_numpy(dtype=np.float64)
     log_y = np.log10(y)
     x = grade_features(composites, intervals, config.grade.elements, config.log_floor)
     points = composites[list(POSITION)].to_numpy(dtype=np.float64)
     holes = composites["hole_id"].to_numpy(dtype=np.str_)
+    blocks = spatial_groups(composites, config.cv)["block"]
+    rich = richest_blocks(blocks, y, config.grade.rich_blocks)
     places = _places(composites["domain"].to_numpy(dtype=np.str_), EVERYWHERE)
+    places += [(RICH, rich), (REST, ~rich)]
     boosted = mean_predictor(config.model, derive_seed(seed, "grade"))
     limits = [
         quantile_predictor(QUANTILES[k], config.model, derive_seed(seed, "q", k)) for k in (0, 2)
     ]
     workers = config.model.workers
+    official = [folds[OFFICIAL_SCHEME] for folds in repeats]
+    kept = {
+        b: [buffered_training(points, holes, fold, b) for fold in official]
+        for b in (0.0, *config.grade.buffers_m)
+    }
+    usable = {
+        b: trainings
+        for b, trainings in kept.items()
+        if all(rows.any() for training in trainings for rows in training.values())
+    }
     rows: list[tuple[object, ...]] = []
-    for repeat, folds in enumerate(repeats):
-        fold = folds[OFFICIAL_SCHEME]
-        for buffer_m in (0.0, *config.grade.buffers_m):
-            near = buffered_training(points, holes, fold, buffer_m)
+    for repeat, fold in enumerate(official):
+        for buffer_m, by_repeat in usable.items():
+            near = by_repeat[repeat]
             trainings = {"geochem": near, "domain_mean": near}
             if buffer_m:
                 rng = make_rng(seed, "thinned", repeat, int(buffer_m))
-                trainings[THINNED] = thinned_training(holes, fold, near, rng)
+                trainings[THINNED] = thinned_training(blocks, fold, near, rng)
             inside: NDArray[np.bool_] | None = None
             if repeat == 0:
                 if buffer_m:
@@ -137,8 +162,7 @@ def buffer_table(
                     estimate = case.official[repeat]
                 distance = distance_to_training(points, fold, training)
                 size = float(np.mean([kept.sum() for kept in training.values()]))
-                for place, where in places:
-                    here = where & np.isfinite(estimate)
+                for place, here in places:
                     values = regression_metrics(y[here], estimate[here], cutoff)
                     covered = float("nan")
                     if inside is not None and model == "geochem" and here.any():
@@ -158,8 +182,8 @@ def bias_table(
 ) -> pd.DataFrame:
     """Sesgo por dominio, su intervalo y qué haría corregirlo (tabla `ml_grade_bias`).
 
-    La corrección multiplica cada dominio por ensayado / predicho en los demás grupos. El intervalo
-    (P5–P95) sortea bloques con reposición y deja fijo el modelo.
+    La corrección, que no se aplica, multiplica cada dominio por ensayado / predicho en
+    los demás grupos. El intervalo (P5–P95) sortea bloques con reposición y deja fijo el modelo.
 
     Args:
         composites: los compósitos con que se calculó `case`.
@@ -169,11 +193,13 @@ def bias_table(
         seed: semilla.
 
     Returns:
-        `BIAS_COLUMNS` para el total y cada dominio: sesgos como fracción de la ley media; `rmse`
+        `BIAS_COLUMNS` para el total y cada dominio: sesgos como fracción de la ley media, contra el
+        Au con tope (el que se predice) y sin tope (`uncapped`); `rmse`
         en ppb; `mse_ratio`, error cuadrático corregido sobre el original, con su intervalo. Los
         intervalos son NaN con menos de `min_bias_blocks` bloques.
     """
     y = composites[config.grade.target].to_numpy(dtype=np.float64)
+    uncapped = composites[config.grade.target.removesuffix("_cap")].to_numpy(dtype=np.float64)
     domain = composites["domain"].to_numpy(dtype=np.str_)
     blocks = pd.factorize(spatial_groups(composites, config.cv)["block"])[0].astype(np.int64)
     grade = config.grade
@@ -191,11 +217,11 @@ def bias_table(
     rows = []
     for place, here in _places(domain, ALL_DOMAINS):
         groups = blocks[here]
-        low, high = ratio_interval(
-            mean[here], y[here], groups, grade.bias_draws, grade.min_bias_blocks, seed
-        )
-        error = ratio_interval(
-            after[here], before[here], groups, grade.bias_draws, grade.min_bias_blocks, seed
+        (low, high), (low_uncapped, high_uncapped), error = (
+            ratio_interval(
+                top[here], bottom[here], groups, grade.bias_draws, grade.min_bias_blocks, seed
+            )
+            for top, bottom in ((mean, y), (mean, uncapped), (after, before))
         )
         total = float(y[here].sum())
         rows.append(
@@ -206,6 +232,9 @@ def bias_table(
                 float(mean[here].sum()) / total - 1,
                 low - 1,
                 high - 1,
+                float(mean[here].sum() / uncapped[here].sum()) - 1,
+                low_uncapped - 1,
+                high_uncapped - 1,
                 float(fixed[here].sum()) / total - 1,
                 float(np.sqrt(before[here].mean())),
                 float(np.sqrt(after[here].mean())),

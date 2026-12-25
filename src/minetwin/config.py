@@ -1561,6 +1561,7 @@ class GradeModelConfig(_FrozenModel):
         buffers_m: anchos de la franja sin datos alrededor de la prueba, de menor a mayor (m).
         bias_draws: sorteos de bloques para el intervalo del sesgo.
         min_bias_blocks: bloques mínimos de un dominio para informar ese intervalo.
+        rich_blocks: bloques con más metal que se miden aparte.
     """
 
     target: str
@@ -1572,6 +1573,7 @@ class GradeModelConfig(_FrozenModel):
     buffers_m: tuple[float, ...] = Field(min_length=1)
     bias_draws: int = Field(ge=2)
     min_bias_blocks: int = Field(ge=2)
+    rich_blocks: int = Field(ge=1)
 
     @field_validator("buffers_m")
     @classmethod

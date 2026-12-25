@@ -62,6 +62,8 @@ from minetwin.ml.grade import (
 from minetwin.ml.grade_checks import (
     BIAS_COLUMNS,
     BUFFER_COLUMNS,
+    REST,
+    RICH,
     THINNED,
     bias_table,
     buffer_table,
@@ -315,9 +317,11 @@ def _position_note(metrics: pd.DataFrame, config: MlConfig) -> str:
     return f"{text}."
 
 
-def _buffer_means(buffer: pd.DataFrame) -> dict[tuple[str, float], dict[str, float]]:
-    """Media de los repartos sobre todos los compósitos, por `(modelo, franja en m)`."""
-    whole = buffer[buffer["domain"] == EVERYWHERE]
+def _buffer_means(
+    buffer: pd.DataFrame, place: str = EVERYWHERE
+) -> dict[tuple[str, float], dict[str, float]]:
+    """Media de los repartos en un lugar, por `(modelo, franja en m)`."""
+    whole = buffer[buffer["domain"] == place]
     names = ["r2", "bias", "auc", "distance_m", "coverage"]
     mean = whole.groupby(["model", "buffer_m"])[names].mean().reset_index()
     return {
@@ -326,11 +330,12 @@ def _buffer_means(buffer: pd.DataFrame) -> dict[tuple[str, float], dict[str, flo
     }
 
 
-def buffer_note(buffer: pd.DataFrame) -> str:
+def buffer_note(buffer: pd.DataFrame, rich_blocks: int) -> str:
     """Qué pasa con el modelo de ley al alejar los datos de entrenamiento.
 
     Args:
         buffer: tabla `ml_grade_buffer`.
+        rich_blocks: bloques con más metal que la tabla mide aparte.
 
     Returns:
         Texto para el reporte y la web.
@@ -338,19 +343,34 @@ def buffer_note(buffer: pd.DataFrame) -> str:
     mean = _buffer_means(buffer)
     wide = max(b for _, b in mean)
     near, far = mean[("geochem", 0.0)], mean[("geochem", wide)]
-    control = mean[(THINNED, wide)]["r2"]
+    text = (
+        "Los bloques son vecinos: la mitad de los compósitos tiene un dato de entrenamiento a "
+        f"menos de {near['distance_m']:.0f} m."
+    )
+    if not wide:
+        return text
+    text += (
+        f" Con una franja de {wide:g} m sin datos alrededor de la prueba, el R² pasa de "
+        f"{_n(near['r2'], 2)} a {_n(far['r2'], 2)} y el sesgo de {_percent(near['bias'])} a "
+        f"{_percent(far['bias'])}. Al quitar la misma cantidad de datos por bloques al azar, el R² "
+        f"es {_n(mean[(THINNED, wide)]['r2'], 2)}."
+    )
+    rest = _buffer_means(buffer, REST)
+    before, after = rest[("geochem", 0.0)], rest[("geochem", wide)]
+    if np.isfinite(before["r2"]):
+        rich = _buffer_means(buffer, RICH)[("geochem", 0.0)]
+        text += (
+            f" Sin los {rich_blocks} bloques con más metal, el R² pasa de {_n(before['r2'], 2)} a "
+            f"{_n(after['r2'], 2)}. Aun sin franja, el sesgo es {_percent(rich['bias'])} en esos "
+            f"bloques y {_percent(before['bias'])} en el resto."
+        )
     apart = buffer[(buffer["model"] == "geochem") & (buffer["buffer_m"] == wide)]
-    covered = apart[apart["domain"] != EVERYWHERE].groupby("domain")["coverage"].mean()
-    worst = str(covered.idxmin())
+    apart = apart[~apart["domain"].isin([EVERYWHERE, RICH, REST])]
+    covered = apart.groupby("domain")["coverage"].mean()
     return (
-        f"Los bloques son vecinos: la mitad de los compósitos tiene un dato de entrenamiento a "
-        f"menos de {near['distance_m']:.0f} m. Con una franja de {wide:g} m sin datos alrededor de "
-        f"la prueba, el R² pasa de {_n(near['r2'], 2)} a {_n(far['r2'], 2)} y el sesgo de "
-        f"{_percent(near['bias'])} a {_percent(far['bias'])}. Al quitar la misma cantidad "
-        f"de datos al azar, el R² es {_n(control, 2)}. El orden de las leyes "
-        f"(AUC) pasa de {_n(near['auc'], 2)} a {_n(far['auc'], 2)}, y el rango P10–P90 contiene el "
-        f"{100 * near['coverage']:.0f} % de los ensayos sin franja y el "
-        f"{100 * far['coverage']:.0f} % con ella (el peor es {worst}, con "
+        f"{text} El orden de las leyes (AUC) pasa de {_n(near['auc'], 2)} a {_n(far['auc'], 2)}, y "
+        f"el rango P10–P90 contiene el {100 * near['coverage']:.0f} % de los ensayos sin franja y "
+        f"el {100 * far['coverage']:.0f} % con ella (el peor dominio es {covered.idxmin()}, con "
         f"{100 * float(covered.min()):.0f} %)."
     )
 
@@ -376,8 +396,12 @@ def scarce_domain_note(confusion: pd.DataFrame) -> str:
     )
 
 
+def _interval(low: float, high: float) -> str:
+    return f"{_percent(low)} a {_percent(high)}" if np.isfinite(low) else "—"
+
+
 def bias_note(bias: pd.DataFrame) -> str:
-    """Si el sesgo del modelo de ley se distingue del azar y si conviene corregirlo.
+    """Sesgo del modelo de ley, si se distingue de 0 y qué haría corregirlo por dominio.
 
     Args:
         bias: tabla `ml_grade_bias`.
@@ -387,27 +411,34 @@ def bias_note(bias: pd.DataFrame) -> str:
     """
     row = bias[bias["domain"] == ALL_DOMAINS].to_dict("records")[0]
     total = {str(k): float(v) for k, v in row.items() if k != "domain"}
-    size, low, high = total["bias"], total["bias_low"], total["bias_high"]
-    text = (
-        f"El ML con geoquímica {'subestima' if size < 0 else 'sobrestima'} la ley media en "
-        f"{100 * abs(size):.0f} %."
-    )
+    low, high = total["bias_low"], total["bias_high"]
+    text = f"El sesgo del ML con geoquímica es {_percent(total['bias'])}."
     if np.isfinite(low):
-        chance = "cabe en el azar" if low <= 0 <= high else "no se explica por el azar"
-        text += (
-            f" Ese sesgo {chance} de qué bloques se perforaron: el intervalo va de {_percent(low)} "
-            f"a {_percent(high)}."
-        )
+        span = f"El intervalo ({_interval(low, high)})"
+        if low <= 0 <= high:
+            text += (
+                f" {span} incluye el 0, pero es ancho: con {total['blocks']:.0f} bloques no se "
+                "puede medir mejor."
+            )
+        else:
+            text += f" {span} no incluye el 0."
+    text += (
+        " Contra el Au sin tope, el que corresponde al completar ensayos, es "
+        f"{_percent(total['bias_uncapped'])}"
+    )
+    if np.isfinite(total["uncapped_low"]):
+        text += f" ({_interval(total['uncapped_low'], total['uncapped_high'])})"
+    text += ": el modelo aprende leyes con tope, que tienen menos metal."
     change = 100 * (total["mse_ratio"] - 1)
     if not np.isfinite(total["ratio_low"]) or total["ratio_low"] <= 1 <= total["ratio_high"]:
-        verdict = "no cambia el error de forma clara, así que no se corrige"
+        effect = "no cambia el error de forma clara"
     elif change > 0:
-        verdict = f"sube el error cuadrático {change:.0f} %, así que no se corrige"
+        effect = f"sube el error cuadrático {change:.0f} %"
     else:
-        verdict = f"baja el error cuadrático {-change:.0f} %: conviene agregarlo al modelo"
+        effect = f"baja el error cuadrático {-change:.0f} %"
     return (
-        f"{text} Multiplicar cada dominio por su propio factor deja el sesgo en "
-        f"{_percent(total['corrected_bias'])} y {verdict}."
+        f"{text} Multiplicar además cada dominio por su propio factor lo dejaría en "
+        f"{_percent(total['corrected_bias'])} y {effect}; no se aplica."
     )
 
 
@@ -430,21 +461,32 @@ def _buffer_rows(buffer: pd.DataFrame) -> list[list[str]]:
 
 
 def _bias_rows(bias: pd.DataFrame) -> list[list[str]]:
-    """Sesgo de cada dominio con su intervalo y lo que haría corregirlo."""
-    return [
-        [
-            str(r["domain"]),
-            str(r["blocks"]),
-            _percent(float(r["bias"])),
-            f"{_percent(float(r['bias_low']))} a {_percent(float(r['bias_high']))}"
-            if np.isfinite(float(r["bias_low"]))
-            else "—",
-            _percent(float(r["corrected_bias"])),
-            _n(float(r["rmse"])),
-            _n(float(r["corrected_rmse"])),
-        ]
-        for r in bias.to_dict("records")
-    ]
+    """Sesgo de cada dominio con sus intervalos y lo que haría corregirlo."""
+    rows = []
+    for record in bias.to_dict("records"):
+        r = {str(k): float(v) for k, v in record.items() if k != "domain"}
+        rows.append(
+            [
+                str(record["domain"]),
+                f"{r['blocks']:.0f}",
+                _percent(r["bias"]),
+                _interval(r["bias_low"], r["bias_high"]),
+                _percent(r["bias_uncapped"]),
+                _interval(r["uncapped_low"], r["uncapped_high"]),
+                _percent(r["corrected_bias"]),
+                f"× {_n(r['mse_ratio'], 2)}",
+            ]
+        )
+    return rows
+
+
+def _unmeasured(buffer: pd.DataFrame, config: MlConfig) -> list[str]:
+    """Aviso de las franjas que dejan algún grupo sin datos de entrenamiento."""
+    missing = [b for b in config.grade.buffers_m if b not in set(buffer["buffer_m"])]
+    if not missing:
+        return []
+    names = ", ".join(f"{_n(b)} m" for b in missing)
+    return [f"Sin medir: {names}. Esa franja deja algún grupo sin datos de entrenamiento."]
 
 
 def _domain_grade_rows(metrics: pd.DataFrame) -> list[list[str]]:
@@ -533,29 +575,36 @@ def _grade_sections(result: MlResult, config: MlConfig, cutoff: float) -> list[s
         "misma muestra: sirve para completar Au faltante o revisar ensayos. El kriging estima "
         "donde no hay muestra, y por eso sigue siendo el que llena el modelo de bloques.",
         "### Con los datos más lejos",
-        buffer_note(result.grade_buffer),
+        buffer_note(result.grade_buffer, config.grade.rich_blocks),
         "Sobre todos los compósitos. La franja saca del entrenamiento los sondajes que tienen "
         "alguna muestra a menos de esa distancia de la prueba. El control quita la misma cantidad "
-        "de datos, por sondajes al azar: la diferencia entre ambos es lo que aporta la cercanía. "
-        "El kriging no se mide: con una franja igual a su radio de búsqueda no le quedan vecinos.",
+        "de datos, por bloques enteros al azar: la diferencia entre ambos es, a lo más, lo que "
+        "aporta la cercanía, porque la franja también puede quitar tipos de roca o leyes que no "
+        "hay en otra parte. El kriging no se mide: con una franja igual a su radio de búsqueda no "
+        "le quedan vecinos.",
         markdown_table(
             ["Franja", "Dato más cercano", "R²", "R² control", "Sesgo", "AUC", "Dentro de P10–P90"],
             _buffer_rows(result.grade_buffer),
         ),
+        *_unmeasured(result.grade_buffer, config),
         "### Sesgo por dominio",
         bias_note(result.grade_bias),
-        "Bloques vecinos, sobre todos los compósitos. El intervalo (P5–P95) sortea bloques; sin "
-        f"él, el dominio tiene menos de {config.grade.min_bias_blocks}. El factor de cada dominio "
-        "se mide en los otros grupos.",
+        "Bloques vecinos, sobre todos los compósitos; las tablas de arriba usan solo los que el "
+        "kriging alcanza, y por eso su sesgo es otro. La predicción ya lleva un factor único que "
+        "iguala la media en el entrenamiento. El intervalo (P5–P95) sortea bloques y deja fijo el "
+        f"modelo; no se informa con menos de {config.grade.min_bias_blocks} bloques. Las dos "
+        "últimas columnas son lo que pasaría al multiplicar cada dominio por un factor medido en "
+        "los otros grupos.",
         markdown_table(
             [
                 "Dominio",
                 "Bloques",
                 "Sesgo",
                 "Intervalo",
-                "Sesgo corregido",
-                "RMSE (ppb)",
-                "RMSE corregido",
+                "Sin tope",
+                "Intervalo sin tope",
+                "Con factor propio",
+                "Error cuadrático",
             ],
             _bias_rows(result.grade_bias),
         ),

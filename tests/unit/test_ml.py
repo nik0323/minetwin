@@ -16,7 +16,13 @@ from minetwin.ml.anomalies import (
     local_deviation,
     unique_assays,
 )
-from minetwin.ml.boosting import class_predictor, contributions, fit_mean
+from minetwin.ml.boosting import (
+    balance_factor,
+    class_predictor,
+    contributions,
+    fit_mean,
+    mean_predictor,
+)
 from minetwin.ml.domains import review_runs
 from minetwin.ml.evaluate import (
     classification_metrics,
@@ -150,6 +156,14 @@ def test_the_control_drops_as_much_data_wherever_it_is() -> None:
         assert rows.sum() == kept[fold].sum()  # sondajes del mismo largo
         assert (pd.Series(rows).groupby(holes).nunique() == 1).all()
     assert any((control[f] != kept[f]).any() for f in kept)
+
+
+def test_the_control_keeps_something_when_no_group_fits() -> None:
+    groups = np.array(["A"] * 5 + ["B"] * 3 + ["C"] * 2)
+    folds = np.array([0] * 5 + [1] * 5)
+    one = {0: np.arange(10) == 9}
+    kept = thinned_training(groups, folds, one, np.random.default_rng(0))[0]
+    assert np.unique(groups[kept]).tolist() == ["C"]  # el más chico, aunque se pase
 
 
 def test_out_of_fold_uses_only_the_training_it_is_given() -> None:
@@ -364,6 +378,19 @@ def test_contributions_add_up_to_the_logarithm_of_the_prediction() -> None:
     )
     np.testing.assert_allclose(rest, rest.iloc[0], atol=1e-6)
     assert contributions(model, x)["a"].min() < 0 < contributions(model, x)["a"].max()
+
+
+def test_the_mean_model_keeps_the_mean_of_its_training() -> None:
+    data = ml_composites()
+    x = grade_features(data, ml_intervals(data), ["as_ppm_cap"], FLOOR)
+    # Ruido asimétrico: con objetivo gamma, la suma de lo predicho no iguala a la de lo real.
+    y = data["au_ppb_cap"].to_numpy() * np.random.default_rng(0).lognormal(0, 1.5, len(data))
+    model = fit_mean(x, y, BOOSTING, 1)
+    raw = np.asarray(model.predict(x))
+    factor = balance_factor(model, x, y)
+    assert abs(raw.sum() / y.sum() - 1) > 0.005
+    assert factor == pytest.approx(y.sum() / raw.sum())
+    np.testing.assert_allclose(mean_predictor(BOOSTING, 1)(x, y, x), factor * raw)
 
 
 def test_a_rare_class_weighs_as_much_as_the_common_one() -> None:

@@ -49,6 +49,9 @@ grade:
   bias_draws: 2000
   # [SUPUESTO: con menos de 8 bloques el sorteo no representa al dominio; igual que en la 4.5.]
   min_bias_blocks: 8
+  # Bloques con más metal que se miden aparte. [SUPUESTO: 3; juntos tienen la mitad del Au con tope de los
+  # compósitos y dominan el error total.]
+  rich_blocks: 3
   # [SUPUESTO: compósitos al azar bastan para la importancia de cada variable.]
   shap_samples: 3000
 

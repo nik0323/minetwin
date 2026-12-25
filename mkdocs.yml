@@ -99,5 +99,5 @@ nav:
       - "037 Los datos de la web viajan por la API en Parquet": adr/037-datos-de-la-web-por-la-api.md
       - "038 El plan se elige por su VAN después de los impuestos de Chile y con costos fijos": adr/038-impuestos-chilenos-y-costos-fijos.md
       - "039 El variograma de la ley se deduce del de sus normal scores": adr/039-variograma-de-la-ley-desde-normal-scores.md
-      - "040 Límites del modelo de ley: franja sin datos y sesgo sin corregir": adr/040-limites-del-modelo-de-ley.md
+      - "040 Factor único y límites del modelo de ley": adr/040-factor-unico-y-limites-del-modelo-de-ley.md
   - Referencia del código: referencia.md

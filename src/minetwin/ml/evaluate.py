@@ -125,6 +125,9 @@ def stratum_factors(
 ) -> FloatArray:
     """Factor que deja sin sesgo a cada estrato, medido en los demás grupos.
 
+    Las predicciones de los demás grupos vienen de modelos que sí vieron el evaluado: la fuga es
+    leve y favorece a la corrección, igual que en `conformal_widening`.
+
     Args:
         true: valores reales.
         estimate: predicciones fuera de grupo, en la misma unidad.

@@ -43,7 +43,7 @@ MODEL_COLORS: Final = {
 CONTROL_COLOR: Final = "#9CC4F2"
 BUFFER_LINES: Final = {
     "geochem": ("Sin los datos cercanos", ML_COLOR, None),
-    THINNED: ("Sin la misma cantidad, al azar", CONTROL_COLOR, "dash"),
+    THINNED: ("Sin otros bloques, al azar", CONTROL_COLOR, "dash"),
     "domain_mean": (MODELS["domain_mean"], LOST_COLOR, "dot"),
 }
 """Nombre, color y trazo de cada línea de `buffer_figure`."""
@@ -181,62 +181,53 @@ def buffer_figure(buffer: pd.DataFrame, height: int = 380) -> go.Figure:
 
 
 def bias_figure(bias: pd.DataFrame, height: int = 380) -> go.Figure:
-    """Sesgo de cada dominio con su intervalo y el que quedaría al corregirlo.
+    """Sesgo de cada dominio con su intervalo, contra el Au con tope y sin tope.
 
     Args:
         bias: tabla `ml_grade_bias`.
         height: alto (px).
 
     Returns:
-        Un punto con su intervalo P5–P95 por dominio y otro, hueco, con el sesgo corregido (%). Los
-        dominios sin intervalo no se dibujan: tienen muy pocos bloques.
+        Dos puntos con su intervalo P5–P95 por dominio (%). Los dominios sin intervalo no se
+        dibujan: tienen muy pocos bloques.
     """
     data = bias[bias["bias_low"].notna()].iloc[::-1]
     names = ["Total" if d == ALL_DOMAINS else str(d) for d in data["domain"]]
-    now, low, high, corrected = (
-        100 * data[c].to_numpy(dtype=np.float64)
-        for c in ("bias", "bias_low", "bias_high", "corrected_bias")
-    )
-    fig = go.Figure(
-        go.Scatter(
-            x=now,
-            y=names,
-            name="Sesgo e intervalo",
-            mode="markers",
-            marker={"size": 11, "color": ML_COLOR, "line": {"color": BASALT, "width": 2}},
-            error_x={
-                "type": "data",
-                "symmetric": False,
-                "array": high - now,
-                "arrayminus": now - low,
-                "color": ML_COLOR,
-                "thickness": 2,
-                "width": 5,
-            },
-            customdata=np.column_stack([low, high]),
-            hovertemplate="%{y}: sesgo %{x:+.0f} % (%{customdata[0]:+.0f} a "
-            "%{customdata[1]:+.0f} %)<extra></extra>",
+    fig = go.Figure()
+    for name, column, prefix, color, shift in (
+        ("Contra el Au con tope", "bias", "bias", ML_COLOR, 0.14),
+        ("Contra el Au sin tope", "bias_uncapped", "uncapped", LOGSHEET, -0.14),
+    ):
+        now, low, high = (
+            100 * data[c].to_numpy(dtype=np.float64)
+            for c in (column, f"{prefix}_low", f"{prefix}_high")
         )
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=corrected,
-            y=names,
-            name="Si se corrigiera",
-            mode="markers",
-            marker={
-                "size": 9,
-                "symbol": "diamond-open",
-                "color": LOGSHEET,
-                "line": {"color": LOGSHEET, "width": 1.5},
-            },
-            hovertemplate="%{y}: corregido, %{x:+.0f} %<extra></extra>",
+        fig.add_trace(
+            go.Scatter(
+                x=now,
+                y=np.arange(len(names)) + shift,
+                name=name,
+                mode="markers",
+                marker={"size": 10, "color": color, "line": {"color": BASALT, "width": 2}},
+                error_x={
+                    "type": "data",
+                    "symmetric": False,
+                    "array": high - now,
+                    "arrayminus": now - low,
+                    "color": color,
+                    "thickness": 2,
+                    "width": 5,
+                },
+                text=names,
+                customdata=np.column_stack([low, high]),
+                hovertemplate=f"%{{text}}<br>{name}: %{{x:+.0f}} % (%{{customdata[0]:+.0f}} a "
+                "%{customdata[1]:+.0f} %)<extra></extra>",
+            )
         )
-    )
     fig.add_vline(x=0, line={"color": PENCIL, "width": 1})
     _layout(fig, height)
     fig.update_xaxes(title_text="Sesgo de la ley media", ticksuffix=" %", tickformat="+d")
-    fig.update_yaxes(showgrid=False)
+    fig.update_yaxes(showgrid=False, tickvals=list(range(len(names))), ticktext=names)
     return fig
 
 
