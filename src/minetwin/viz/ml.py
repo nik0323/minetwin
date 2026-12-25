@@ -226,8 +226,10 @@ def bias_figure(bias: pd.DataFrame, height: int = 380) -> go.Figure:
         )
     fig.add_vline(x=0, line={"color": PENCIL, "width": 1})
     _layout(fig, height)
-    fig.update_xaxes(title_text="Sesgo de la ley media", ticksuffix=" %", tickformat="+d")
-    fig.update_yaxes(showgrid=False, tickvals=list(range(len(names))), ticktext=names)
+    fig.update_xaxes(title_text="Sesgo de la ley media", ticksuffix=" %", tickformat="d")
+    fig.update_yaxes(
+        showgrid=False, zeroline=False, tickvals=list(range(len(names))), ticktext=names
+    )
     return fig
 
 
