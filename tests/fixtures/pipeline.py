@@ -5,6 +5,7 @@ from pathlib import Path
 
 from minetwin.config import load_contrast_config, load_ingest_config
 from minetwin.io.manifest import build_manifest, write_manifest
+from tests.fixtures.plant_data import register_fake_plant
 from tests.fixtures.public_sources import register_fake_sources
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,4 +47,5 @@ def make_project(root: Path) -> Path:
     write_manifest(build_manifest(raw), root / "data" / "raw_manifest.json")
     contrast = load_contrast_config(root / "configs" / "contrast.yaml")
     register_fake_sources(root / "data" / "external", contrast.sources)
+    register_fake_plant(root)
     return root

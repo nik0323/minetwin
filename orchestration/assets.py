@@ -38,6 +38,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `block_class`, `grade_tonnage`, `grade_tonnage_summary`, `probability_tonnage`,
   `resources_report`: clasificación y curvas tonelaje-ley con bandas (5.3).
 - `ml_*`, `ml_report`: ley de Au, dominio y ensayos anómalos con validación espacial (7.1).
+- `plant_files`, `plant_*`, `plant_report`: descarga y sensor virtual de sílice (10.1).
 - `ml_grade_model`: modelo de ley en el registro de MLflow, si hay servidor (7.2).
 - `serving_database`: gold en PostgreSQL + PostGIS para la API y la web, si hay base (8.1 y 8.2).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
@@ -116,11 +117,16 @@ from minetwin.geostats.variography_io import TABLES as VARIOGRAM_TABLES
 from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.geostats.variography_io import write_variography
 from minetwin.io.bronze import ingest_bronze
+from minetwin.io.external import download_sources
 from minetwin.io.manifest import read_manifest, verify_raw
 from minetwin.ml.ml_io import REPORT_NAME as ML_REPORT_NAME
 from minetwin.ml.ml_io import TABLES as ML_TABLES
 from minetwin.ml.ml_io import read_inputs, write_result
 from minetwin.ml.ml_io import result_frames as ml_frames
+from minetwin.plant.plant_io import REPORT_NAME as PLANT_REPORT_NAME
+from minetwin.plant.plant_io import TABLES as PLANT_TABLES
+from minetwin.plant.plant_io import result_frames as plant_frames
+from minetwin.plant.plant_io import write_plant
 from minetwin.serving.database import connect_engine, database_url
 from minetwin.serving.frames import sources
 from minetwin.serving.load import load_project
@@ -1303,6 +1309,55 @@ def machine_learning(
         )
 
 
+@dg.asset(group_name="external")
+def plant_files(paths: ProjectPaths, http: HttpClient) -> dg.MaterializeResult:
+    """Registro público de la planta en `data/external/` (usa la red; tarea 10.1, ADR-041)."""
+    source = paths.plant().source
+    entry = download_sources([source], paths.layer("external"), http.get)[source.name]
+    return dg.MaterializeResult(metadata={"sha256": entry["sha256"], "bajado": entry["downloaded"]})
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=["plant_files"],
+                group_name="gold",
+                description="Sensor virtual de sílice, planta pública de hierro (10.1).",
+            )
+            for name in PLANT_TABLES
+        ),
+        dg.AssetSpec(
+            "plant_report",
+            deps=["plant_files"],
+            group_name="reports",
+            description="Reporte de la planta (reports/planta.md).",
+        ),
+    ]
+)
+def flotation_plant(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Validación temporal del sensor virtual y cambio del proceso (sin red; tarea 10.1)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_plant(paths.root_path())
+    for name, frame in zip(PLANT_TABLES, plant_frames(result), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / PLANT_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="plant_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 # Lo que copia la carga: las tablas de la API y las de cada página de la web.
 SERVED_TABLES: tuple[str, ...] = tuple(
     sorted(
@@ -1310,7 +1365,7 @@ SERVED_TABLES: tuple[str, ...] = tuple(
         | {SEGMENTS_TABLE, COLLARS_TABLE, SOLIDS_TABLE}
         | {*DOMAIN_TABLES, *VARIOGRAM_TABLES, *VALIDATION_TABLES, *IK_TABLES, *SGS_TABLES}
         | {*SGS_VALIDATION_TABLES, *RESOURCES_TABLES, *GEOMET_TABLES, *PIT_TABLES}
-        | {*PLAN_TABLES, *PRICE_TABLES, *ML_TABLES}
+        | {*PLAN_TABLES, *PRICE_TABLES, *ML_TABLES, *PLANT_TABLES}
     )
 )
 
@@ -1368,5 +1423,7 @@ phase1_assets: list[dg.AssetsDefinition] = [
     open_pit,
     mine_planning,
     machine_learning,
+    plant_files,
+    flotation_plant,
     serving_database,
 ]

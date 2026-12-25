@@ -23,6 +23,7 @@ from minetwin.config import (
     KrigingConfig,
     MinePlanConfig,
     MlConfig,
+    PlantConfig,
     PricesConfig,
     ResourcesConfig,
     VariographyConfig,
@@ -35,6 +36,7 @@ from minetwin.config import (
     load_kriging_config,
     load_mine_plan_config,
     load_ml_config,
+    load_plant_config,
     load_prices_config,
     load_resources_config,
     load_solids_config,
@@ -311,6 +313,12 @@ def economics_config(root: str) -> EconomicsConfig:
 def mine_plan_config(root: str) -> MinePlanConfig:
     """`configs/mine_plan.yaml`."""
     return load_mine_plan_config(Path(root) / "configs" / "mine_plan.yaml")
+
+
+@st.cache_data
+def plant_config(root: str) -> PlantConfig:
+    """`configs/plant.yaml`."""
+    return load_plant_config(Path(root) / "configs" / "plant.yaml")
 
 
 @st.cache_data

@@ -24,3 +24,10 @@ economics:
   plant_mt_y: [1.0, 20.0]
   mining_mt_y: [10.0, 150.0]
   max_benches_y: [1, 30]
+
+stream:
+  # Transmisiones abiertas a la vez. [SUPUESTO: cada una guarda unos 2 MB; protege al servicio.]
+  max_open: 20
+  max_hours: 1000
+  # Velocidad aceptada, en horas de planta por segundo. [SUPUESTO: de una lectura cada 10 s a 50 por s.]
+  hours_per_s: [0.1, 50.0]

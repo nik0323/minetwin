@@ -47,6 +47,7 @@ ASSET_OF = {
     "pit": "pit_scenarios",
     "plan": "mine_plan",
     "ml": "ml_grade_metrics",
+    "plant": "plant_hours",
 }
 
 

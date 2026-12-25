@@ -26,7 +26,7 @@ phase1_job = dg.define_asset_job(
 )
 pipeline_job = dg.define_asset_job(
     "pipeline",
-    selection=dg.AssetSelection.all() - dg.AssetSelection.assets("price_files"),
+    selection=dg.AssetSelection.all() - dg.AssetSelection.assets("price_files", "plant_files"),
     description="Todos los assets que no usan la red: Fase 1 + gold y reportes.",
     # Kriging, IK y SGS usan todos los hilos (numba) y hasta ~2.5 GB cada uno: más pasos a la vez
     # no aceleran y dejan sin memoria un equipo de 16 GB.

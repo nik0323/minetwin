@@ -27,6 +27,7 @@ from minetwin.viz.geomet import load_geomet
 from minetwin.viz.ml import load_ml
 from minetwin.viz.pit import load_pit
 from minetwin.viz.plan import load_plan
+from minetwin.viz.plant import load_plant
 from minetwin.viz.prices import load_prices
 from minetwin.viz.resources import load_resources
 from minetwin.viz.simulation import load_simulation
@@ -192,6 +193,7 @@ BUILDERS: Final[Mapping[str, Callable[[Path], Tables]]] = {
     # Las claves son los campos de `PriceResult`.
     "prices": _from_gold(lambda gold: dict(vars(load_prices(gold)))),
     "ml": _from_gold(load_ml),
+    "plant": _from_gold(load_plant),
 }
 """Conjunto → función que lo arma desde la raíz del repositorio."""
 

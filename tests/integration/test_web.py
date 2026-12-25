@@ -1,5 +1,6 @@
 """Prueba de humo de la web (Streamlit `AppTest`) sobre un proyecto temporal (tarea 2.6)."""
 
+import base64
 import functools
 import json
 import re
@@ -40,6 +41,9 @@ from minetwin.io.parquet import write_parquet_atomic
 from minetwin.io.vtk import write_vtk_polydata
 from minetwin.ml.ml_io import TABLES as ML_TABLES
 from minetwin.ml.ml_io import result_frames as ml_frames
+from minetwin.plant.plant_io import TABLES as PLANT_TABLES
+from minetwin.plant.plant_io import metric
+from minetwin.plant.plant_io import result_frames as plant_frames
 from minetwin.viz.datasets import build_datasets, from_parquet
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.fixtures.public_sources import register_fake_prices
@@ -56,6 +60,7 @@ from tests.unit.test_kriging_io import models as kriging_models
 from tests.unit.test_ml_io import result as ml_run
 from tests.unit.test_pit_io import result as pit_run
 from tests.unit.test_plan_io import result as plan_run
+from tests.unit.test_plant_io import result as plant_run
 from tests.unit.test_resources_io import run as resources_run
 from tests.unit.test_sgs_io import run as sgs_run
 from tests.unit.test_sgs_validation_io import run as sgs_validation_run
@@ -152,6 +157,7 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
         "prices.yaml",
         "composites.yaml",
         "api.yaml",
+        "plant.yaml",
     ):
         shutil.copy(ROOT / "configs" / name, configs / name)
     (configs / "domain_mapping.csv").write_text(
@@ -195,6 +201,8 @@ def template(tmp_path_factory: pytest.TempPathFactory) -> Path:
             frame = frame.replace({"cutoff_gpt": {0.3: 0.5}}) if "cutoff_gpt" in frame else frame
         write_parquet_atomic(frame, gold / f"{name}.parquet")
     for name, frame in zip(ML_TABLES, ml_frames(ml_run()), strict=True):
+        write_parquet_atomic(frame, gold / f"{name}.parquet")
+    for name, frame in zip(PLANT_TABLES, plant_frames(plant_run()), strict=True):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
     for name, frame in zip(PIT_TABLES, pit_frames(pit_run()), strict=True):
         write_parquet_atomic(frame, gold / f"{name}.parquet")
@@ -869,6 +877,41 @@ def test_ml_page_says_when_a_case_is_empty(
 def test_ml_page_without_tables_explains_how_to_fix(project: Path) -> None:
     (project / "data" / "03_gold" / "ml_grade_metrics.parquet").unlink()
     assert "make ml" in _ml_page().error[0].value
+
+
+def _plant_page() -> AppTest:
+    return AppTest.from_file(str(APP), default_timeout=60).switch_page("views/planta.py").run()
+
+
+def test_plant_page_renders_and_says_it_is_another_plant(project: Path) -> None:
+    app = _plant_page()
+    assert not app.exception
+    assert app.title[0].value == "Planta"
+    assert DISCLAIMER in app.warning[0].value
+    assert "planta de flotación de hierro" in app.warning[0].value
+    assert len(app.get("plotly_chart")) == 4
+    r2 = metric(plant_run().metrics, 1, "lab", "r2")
+    assert _figures(app)[0].startswith(f"{r2:.2f}")
+
+
+def test_plant_replay_only_shows_assays_that_have_arrived(project: Path) -> None:
+    app = _plant_page()
+    app.slider(key="plant_position").set_value(100).run()
+    spec = json.loads(app.get("plotly_chart")[0].proto.spec)
+    traces = {t["name"]: t for t in spec["data"]}
+    hours = plant_run().hours["hour"]
+    assert pd.Timestamp(traces["Predicción"]["x"][-1]) == hours.iloc[171]
+    sent = traces["Ensayo"]["y"]  # Plotly manda los arreglos en base64
+    shown = np.frombuffer(base64.b64decode(sent["bdata"]), dtype=sent["dtype"])
+    assert np.isnan(shown[-1])
+    assert np.isfinite(shown[-2])
+    app.toggle(key="plant_playing").set_value(True).run()
+    assert app.session_state["plant_position"] == 102
+
+
+def test_plant_page_without_tables_explains_how_to_fix(project: Path) -> None:
+    (project / "data" / "03_gold" / "plant_gain.parquet").unlink()
+    assert "make plant" in _plant_page().error[0].value
 
 
 def test_pit_page_renders_and_switches(project: Path) -> None:
