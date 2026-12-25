@@ -160,7 +160,9 @@ def random_hole(draw: st.DrawFn) -> pd.DataFrame:
         depth += draw(st.sampled_from([0.0, 0.0, 0.0, 1.5, 0.0005]))
         length = draw(st.floats(min_value=0.1, max_value=7.0))
         domain = draw(st.sampled_from(["A", "B", "C", None]))
-        value = draw(st.one_of(st.none(), st.floats(min_value=0.0, max_value=1e4)))
+        # Cero o una ley posible: bajo 1e-300 el metal relativo depende del redondeo del computador.
+        grade = st.one_of(st.just(0.0), st.floats(min_value=1e-6, max_value=1e4))
+        value = draw(st.one_of(st.none(), grade))
         rows.append(("H1", depth, depth + length, domain, value))
         depth += length
     out = frame(rows)
