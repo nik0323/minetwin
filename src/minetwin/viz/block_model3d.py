@@ -54,6 +54,11 @@ def available_block_layers(blocks: pd.DataFrame) -> list[BlockLayer]:
     ]
 
 
+def available_cell_layers(cells: pd.DataFrame) -> list[BlockLayer]:
+    """Propiedades que traen las celdas de `parent_cells`."""
+    return [layer for layer in BLOCK_LAYERS if layer in cells.columns]
+
+
 def parent_cells(blocks: pd.DataFrame, factor: Sequence[int]) -> pd.DataFrame:
     """Agrupa los bloques estimados en celdas madre.
 

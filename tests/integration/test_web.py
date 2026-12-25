@@ -451,6 +451,14 @@ def test_viewer_draws_the_block_model_on_demand(project: Path) -> None:
     assert any(n.startswith("Recuperación de Au: ") for n in _scene_names(app))
 
 
+def test_viewer_does_not_download_the_block_model(project: Path, api: WebApi) -> None:
+    app = _viewer()
+    app.selectbox(key="blocks").set_value("Ley OK").run()
+    assert not app.exception
+    assert "estimation/cells" in api.downloads
+    assert "estimation/blocks" not in api.downloads  # el 90 % de los datos de la web
+
+
 def test_viewer_without_block_model_has_no_block_control(project: Path) -> None:
     (project / "data" / "03_gold" / "block_model.parquet").unlink()
     app = _viewer()

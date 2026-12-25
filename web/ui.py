@@ -39,16 +39,14 @@ from minetwin.config import (
     load_plant_config,
     load_prices_config,
     load_resources_config,
-    load_solids_config,
     load_variography_config,
 )
 from minetwin.io import api_client
 from minetwin.io.api_client import ApiError
 from minetwin.viz.block_model3d import (
     BlockLayer,
-    available_block_layers,
+    available_cell_layers,
     block_traces,
-    parent_cells,
 )
 from minetwin.viz.datasets import from_parquet, solids_from, viewer_from
 from minetwin.viz.drillholes3d import (
@@ -88,6 +86,9 @@ _CSS: Final = """
   @media (max-width: 760px) {
     .mt-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .mt-figure:nth-child(3) { padding-left: 0; border-left: 0; }
+    /* Sin mouse, las barras de herramientas quedan fijas y tapan leyendas y textos: de la de
+       los gráficos se deja solo "pantalla completa". */
+    .modebar-group:not(:last-child), [data-testid="stElementToolbar"] { display: none !important; }
   }
 </style>
 """
@@ -193,6 +194,18 @@ def load(name: str) -> dict[str, pd.DataFrame]:
     }
 
 
+def load_table(name: str, table: str) -> pd.DataFrame:
+    """Una sola tabla de un conjunto, sin bajar las demás.
+
+    Raises:
+        NoDataError: como `load`.
+    """
+    versions = {str(t["name"]): str(t["version"]) for t in _entry(name)["tables"]}
+    if table not in versions:
+        raise NoDataError("Los datos cargados son de una versión anterior: `make load-postgis`.")
+    return _table(api_url(), name, table, versions[table])
+
+
 def require(name: str) -> dict[str, pd.DataFrame]:
     """Como `load`, pero sin datos muestra qué falta y detiene la página."""
     try:
@@ -228,7 +241,8 @@ def solids(version: str) -> dict[str, Solid]:
     return solids_from(load("solids")) if version else {}
 
 
-@st.cache_resource(max_entries=24, show_spinner="Dibujando la escena…")
+# Cada escena ocupa varios MB: se guardan las últimas.
+@st.cache_resource(max_entries=8, show_spinner="Dibujando la escena…")
 def scene_figure(
     root: str,
     color_by: ColorBy,
@@ -255,10 +269,10 @@ def scene_figure(
     colors = estimation_colors(domains_config(root), data.colors)
     layers = solid_traces(solids(version("solids")), solid_domains, colors)
     if block_layer is not None:
-        cells = block_cells(root, version("estimation"))
+        cells = load_table("estimation", "cells")
         layers = [*layers, *block_traces(cells, block_layer, block_threshold)]
     if pit_scenario is not None:
-        layers = [*layers, pit_layer(load("plan")["surface"], pit_scenario)]
+        layers = [*layers, pit_layer(load_table("plan", "surface"), pit_scenario)]
     return drillhole_figure(
         selected, data.traces, data.collars, color_by, data.colors, bounds, layers
     )
@@ -270,19 +284,11 @@ def variography_config(root: str) -> VariographyConfig:
     return load_variography_config(Path(root) / "configs" / "variography.yaml")
 
 
-@st.cache_data(max_entries=2, show_spinner="Agrupando el modelo de bloques…")
-def block_cells(root: str, version: str) -> pd.DataFrame:
-    """Bloques agrupados en las celdas de los sólidos, para el visor 3D (caché por versión)."""
-    del version  # solo forma parte de la clave de la caché
-    cell_m = load_solids_config(Path(root) / "configs" / "solids.yaml").cell_m
-    size = kriging_config(root).block_size_m
-    factor = tuple(round(cell_m / s) for s in size)
-    return parent_cells(load("estimation")["blocks"], factor)
-
-
 def block_layers() -> list[BlockLayer]:
     """Propiedades de los bloques disponibles para el visor (vacío sin modelo de bloques)."""
-    return available_block_layers(load("estimation")["blocks"]) if version("estimation") else []
+    if not version("estimation"):
+        return []
+    return available_cell_layers(load_table("estimation", "cells"))
 
 
 @st.cache_data

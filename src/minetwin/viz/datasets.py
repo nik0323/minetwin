@@ -19,8 +19,10 @@ from minetwin.config import (
     load_kriging_config,
     load_project_config,
     load_silver_config,
+    load_solids_config,
 )
 from minetwin.io.vtk import TriangleMesh
+from minetwin.viz.block_model3d import parent_cells
 from minetwin.viz.domains import load_domain_tables
 from minetwin.viz.estimation import load_estimation
 from minetwin.viz.geomet import load_geomet
@@ -98,11 +100,18 @@ def web_blocks(blocks: pd.DataFrame) -> pd.DataFrame:
     Returns:
         Sin las columnas que ninguna figura usa y con las propiedades en precisión simple. Quedan
         en doble las coordenadas (m), que en simple perderían decimales, y las probabilidades
-        simuladas (0-1): son múltiplos exactos de 1/n y el visor las compara con un umbral.
+        simuladas (0-1): son múltiplos exactos de 1/n y el visor las compara con un umbral. Los
+        textos quedan como categorías y los índices, en 16 bits si caben.
     """
     kept = blocks.drop(columns=[c for c in _NOT_DRAWN if c in blocks])
     floats = [c for c in kept.select_dtypes("float64") if c not in _EXACT]
-    return kept.astype(dict.fromkeys(floats, "float32"))
+    # Estricto: las figuras recorren hasta el índice mayor más uno.
+    integers = [c for c in kept.select_dtypes("int64") if kept[c].max() < np.iinfo(np.int16).max]
+    return kept.astype(
+        dict.fromkeys(floats, "float32")
+        | dict.fromkeys(integers, "int16")
+        | dict.fromkeys(kept.select_dtypes("str"), "category")
+    )
 
 
 def _gold(root: Path) -> Path:
@@ -168,10 +177,14 @@ def solids_from(tables: Mapping[str, pd.DataFrame]) -> dict[str, Solid]:
 
 def _estimation(root: Path) -> Tables:
     composites = load_composites_config(root / "configs" / "composites.yaml")
-    variable = load_kriging_config(root / "configs" / "kriging.yaml").variable
+    kriging = load_kriging_config(root / "configs" / "kriging.yaml")
+    cell_m = load_solids_config(root / "configs" / "solids.yaml").cell_m
     table = composites.table_name(composites.default_length_m)
-    found = load_estimation(_gold(root), table, variable)
-    return {**found, "blocks": web_blocks(found["blocks"])}
+    found = load_estimation(_gold(root), table, kriging.variable)
+    blocks = found["blocks"]
+    # El visor dibuja celdas de los sólidos: con ellas no necesita bajar los bloques.
+    cells = parent_cells(blocks, tuple(round(cell_m / size) for size in kriging.block_size_m))
+    return {**found, "blocks": web_blocks(blocks), "cells": cells}
 
 
 def _from_gold(load: Callable[[Path], Tables]) -> Callable[[Path], Tables]:

@@ -107,7 +107,7 @@ with st.sidebar:
             )
     show_pit = (
         plan_version != ""
-        and f"{SENSITIVITY_SCENARIO}_m" in ui.load("plan")["surface"]
+        and f"{SENSITIVITY_SCENARIO}_m" in ui.load_table("plan", "surface")
         and st.toggle(
             "Rajo por fases",
             key="pit",

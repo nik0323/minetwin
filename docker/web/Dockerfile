@@ -10,6 +10,12 @@ ENV PIP_NO_CACHE_DIR=1 \
     PYTHONUNBUFFERED=1 \
     MINETWIN_ROOT=/opt/minetwin
 
+# Devuelve al sistema la memoria que se libera: sin esto, cada tabla grande y cada escena dejan
+# su hueco y la web se queda con cientos de MB que no usa (ADR-043).
+ENV MALLOC_ARENA_MAX=2 \
+    MALLOC_TRIM_THRESHOLD_=16777216 \
+    ARROW_DEFAULT_MEMORY_POOL=system
+
 # LightGBM usa OpenMP y la imagen slim no lo trae.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \
@@ -31,4 +37,4 @@ USER web
 WORKDIR /opt/minetwin/web
 
 EXPOSE 8501
-CMD ["streamlit", "run", "app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
+CMD ["python", "serve.py", "--server.address", "0.0.0.0", "--server.port", "8501"]
