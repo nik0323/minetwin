@@ -45,3 +45,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 038 | [El plan se elige por su VAN después de los impuestos de Chile y con costos fijos](038-impuestos-chilenos-y-costos-fijos.md) | aceptado |
 | 039 | [El variograma de la ley se deduce del de sus normal scores](039-variograma-de-la-ley-desde-normal-scores.md) | aceptado |
 | 040 | [Factor único y límites del modelo de ley](040-factor-unico-y-limites-del-modelo-de-ley.md) | aceptado |
+| 041 | [Sensor virtual de planta con validación temporal, sin Evidently](041-sensor-virtual-de-planta.md) | aceptado |
