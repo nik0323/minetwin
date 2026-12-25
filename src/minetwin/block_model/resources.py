@@ -14,7 +14,6 @@ from typing import Final
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.spatial import KDTree
 
 from minetwin.config import CategoryConfig, ClassificationConfig
 
@@ -45,6 +44,8 @@ def hole_distances(
     Returns:
         Distancias `(t, k)` crecientes (m); ∞ donde no hay tantos sondajes a menos de `max_m`.
     """
+    from scipy.spatial import KDTree
+
     best = np.full((len(targets), k), np.inf)
     for hole in np.unique(holes):
         found, _ = KDTree(data[holes == hole]).query(

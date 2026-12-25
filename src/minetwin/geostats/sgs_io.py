@@ -17,11 +17,10 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import numpy as np
 import pandas as pd
-import xarray as xr
 
 from minetwin.config import (
     DeclusteringConfig,
@@ -50,6 +49,9 @@ from minetwin.geostats.sgs import (
 )
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.utils.seeds import derive_seed
+
+if TYPE_CHECKING:
+    import xarray as xr
 
 ZARR_NAME: Final = "block_model_sgs.zarr"
 BLOCK_TABLE: Final = "block_model_sgs_summary"
@@ -291,7 +293,7 @@ def build_sgs(
     )
 
 
-def to_dataset(result: SgsResult, variable: str) -> xr.Dataset:
+def to_dataset(result: SgsResult, variable: str) -> "xr.Dataset":
     """Dataset xarray de las realizaciones (ADR-028).
 
     Args:
@@ -301,6 +303,8 @@ def to_dataset(result: SgsResult, variable: str) -> xr.Dataset:
     Returns:
         Dataset con dimensiones `block` y `realization` y las coordenadas de los bloques.
     """
+    import xarray as xr
+
     blocks = result.blocks
     coords: dict[str, tuple[str, np.ndarray] | np.ndarray] = {
         column: ("block", blocks[column].to_numpy()) for column in ("i", "j", "k", "x", "y", "z")
@@ -310,7 +314,7 @@ def to_dataset(result: SgsResult, variable: str) -> xr.Dataset:
     return xr.Dataset({variable: (("block", "realization"), result.values)}, coords=coords)
 
 
-def write_zarr(dataset: xr.Dataset, path: Path) -> None:
+def write_zarr(dataset: "xr.Dataset", path: Path) -> None:
     """Escribe el Dataset en Zarr de forma atómica (carpeta temporal y renombre).
 
     Args:

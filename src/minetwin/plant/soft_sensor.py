@@ -8,9 +8,6 @@ from typing import Final
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from sklearn.linear_model import RidgeCV
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
 from minetwin.config import PlantConfig, PlantValidationConfig
 from minetwin.ml.boosting import mean_predictor
@@ -168,6 +165,10 @@ def out_of_sample(
 
 def _linear(x: pd.DataFrame, y: FloatArray, new: pd.DataFrame) -> FloatArray:
     """Regresión lineal regularizada; lo que falta se llena con la mediana del entrenamiento."""
+    from sklearn.linear_model import RidgeCV
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
     typical = x.median()
     model = make_pipeline(StandardScaler(), RidgeCV(np.logspace(0, 5, 12)))
     model.fit(x.fillna(typical), y)

@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-import duckdb
 import pandas as pd
 
 from minetwin.config import find_project_root, load_project_config
@@ -50,6 +49,8 @@ def write_viewer_data(gold_dir: Path) -> pd.DataFrame:
     Raises:
         FileNotFoundError: si falta alguna tabla de entrada.
     """
+    import duckdb
+
     inputs = [gold_dir / "intervals_merged.parquet", gold_dir / f"{TRACES_TABLE}.parquet"]
     for path in [*inputs, gold_dir / GOLD_DUCKDB_NAME]:
         if not path.is_file():

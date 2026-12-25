@@ -24,7 +24,6 @@ from typing import Final, cast
 import numba
 import numpy as np
 from numpy.typing import NDArray
-from scipy.stats import norm
 
 from minetwin.geostats.kriging import _covariance, _solve, search_radii
 from minetwin.geostats.variography import VariogramModel, rotation_axes
@@ -106,6 +105,8 @@ def normal_score_transform(
     Returns:
         `(y, tabla)`: normal scores de los datos en su orden y la tabla de la inversa.
     """
+    from scipy.stats import norm
+
     order = np.lexsort((rng.random(len(values)), values))
     w = weights[order]
     cum = (np.cumsum(w) - w / 2) / w.sum()

@@ -21,7 +21,6 @@ from typing import Final
 
 import numpy as np
 import pandas as pd
-import xarray as xr
 
 from minetwin.block_model.resources import (
     CATEGORIES,
@@ -608,6 +607,8 @@ def load_realizations(gold: Path, blocks: pd.DataFrame, variable: str) -> np.nda
     Raises:
         ValueError: si las realizaciones son de otro modelo de bloques.
     """
+    import xarray as xr
+
     with xr.open_zarr(gold / ZARR_NAME, chunks=None, consolidated=False) as dataset:
         simulated = np.asarray(dataset[f"{grade_prefix(variable)}_sgs"].to_numpy())
         same = len(dataset["i"]) == len(blocks) and all(

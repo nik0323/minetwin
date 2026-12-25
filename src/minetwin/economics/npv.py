@@ -9,7 +9,6 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.optimize import brentq
 
 from minetwin.config import FinanceConfig
 
@@ -56,6 +55,7 @@ def irr(cash_usd: FloatArray) -> float:
         Tasa anual (fracción) que hace cero el VAN, la mayor si hay varias; NaN si no hay entre
         −50 % y 1 000 %.
     """
+    from scipy.optimize import brentq
 
     def value(rate: float) -> float:
         return float(cash_usd @ discount_factors(rate, len(cash_usd)))

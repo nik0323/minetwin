@@ -11,7 +11,6 @@ from typing import Final
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.spatial import cKDTree
 
 from minetwin.config import CrossValidationConfig
 from minetwin.geology.implicit import group_folds, pad_groups
@@ -111,6 +110,8 @@ def buffered_training(
     Returns:
         Grupo → filas. Un sondaje con alguna muestra a menos de `buffer_m` de la prueba sale entero.
     """
+    from scipy.spatial import cKDTree
+
     out = {}
     for fold in np.unique(folds):
         rest = folds != fold
@@ -161,6 +162,8 @@ def distance_to_training(
     Returns:
         Distancia (m) a la muestra de entrenamiento más cercana; infinita si no hay.
     """
+    from scipy.spatial import cKDTree
+
     out = np.full(len(points), np.inf)
     for fold in np.unique(folds):
         held = folds == fold

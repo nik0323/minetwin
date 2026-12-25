@@ -8,9 +8,8 @@ import json
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Final, Self
+from typing import TYPE_CHECKING, Final, Self
 
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
@@ -20,6 +19,9 @@ from minetwin.ml.boosting import balance_factor, fit_mean, fit_quantile
 from minetwin.ml.features import grade_features, log_elements
 from minetwin.ml.grade import QUANTILES
 from minetwin.utils.seeds import derive_seed
+
+if TYPE_CHECKING:
+    import lightgbm as lgb
 
 FloatArray = NDArray[np.float64]
 BOOSTERS: Final = ("mean", "p10", "p50", "p90")
@@ -78,7 +80,7 @@ class GradeModel:
         factor: multiplica la media para conservar la del entrenamiento (`balance_factor`).
     """
 
-    boosters: Mapping[str, lgb.Booster]
+    boosters: "Mapping[str, lgb.Booster]"
     elements: tuple[str, ...]
     rocks: tuple[str, ...]
     domains: Mapping[str, DomainInfo]
@@ -189,6 +191,8 @@ class GradeModel:
     @classmethod
     def load(cls, folder: Path) -> Self:
         """Lee un modelo escrito por `save`."""
+        import lightgbm as lgb
+
         meta = json.loads((folder / _META).read_text(encoding="utf-8"))
         domains = {}
         for name, info in meta["domains"].items():
