@@ -920,7 +920,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     un panel de 5 Mt el error bajaría y algún bloque podría pasar a Indicado. Video y publicación de la Fase 11, para después
     de publicar.
 - 2026-12-25: **tarea 11.2** (rama `feat/11.2-revision-web`, ADR-043). Revisión final de la web.
-  - Memoria tras recorrer las 15 páginas: de unos 735 a 285 MB. Primera visita: Resumen de 9.4 a 1.5 s, Visor de 10.1 a 2.6 s.
+  - Memoria tras recorrer las 15 páginas: de unos 735 a 285 MB. Primera visita: Resumen de 9.4 a 1.6 s, Visor de 10.1 a 2.8 s.
   - Las librerías de cálculo se importan donde se usan; el visor baja celdas ya agrupadas en vez de los bloques; la imagen de la web
     limita la memoria que retiene el asignador y arranca con `web/serve.py`.
   - Los 20 módulos de cálculo tocados son iguales salvo dónde importan (comparados por su árbol sintáctico), y DVC no vio

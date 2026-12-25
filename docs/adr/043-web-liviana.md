@@ -27,7 +27,7 @@ de 1 GB. Medido en su contenedor:
 - **Un plan con más memoria:** cuesta y no arregla la espera.
 
 ## Consecuencias (positivas / negativas)
-- (+) 285 MB tras recorrer todo dos veces. La primera visita toma 1.5 s en Resumen y 2.6 s en el Visor.
+- (+) 285 MB tras recorrer todo dos veces. La primera visita toma 1.6 s en Resumen y 2.8 s en el Visor.
 - (−) Los imports dentro de funciones se apartan de la costumbre; el test explica por qué.
 - (−) Un import que falta aparece al llamar la función, no al cargar el módulo.
 - (−) Los ajustes de memoria son de glibc: no actúan en Windows (`make web`) ni en una imagen Alpine.
