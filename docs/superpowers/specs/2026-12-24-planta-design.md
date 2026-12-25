@@ -23,14 +23,14 @@ Kaggle "Quality Prediction in a Mining Process" (CC0): flotación inversa de **h
 | Información | Modelo | R² |
 |---|---|---:|
 | Media histórica | — | −0.05 |
-| Solo sensores | árboles | −0.08 |
+| Solo sensores | árboles | −0.06 |
 | Repetir el último ensayo (1 h) | — | 0.29 |
 | Ensayos anteriores | lineal | **0.43** |
 | Ensayos anteriores y sensores | lineal | 0.38 |
 | Ensayos anteriores | árboles | 0.41 |
 | Ensayos anteriores y sensores | árboles | 0.40 |
-| Solo sensores, horas mezcladas al azar | árboles | 0.27 |
-| Al azar y con el hierro del mismo ensayo | árboles | 0.74 |
+| Solo sensores, horas mezcladas al azar | árboles | 0.29 |
+| Al azar y con el hierro del mismo ensayo | árboles | 0.75 |
 
 Los sensores no aportan: al sumarlos, el error cuadrático sube 9 % en el lineal (P5–P95: 5 a 13 %) y no cambia de forma
 medible en los árboles (+1 %, de −2 a +4 %). Con 2 h de atraso del laboratorio lo mejor baja a 0.27 y con 4 h a 0.11.
