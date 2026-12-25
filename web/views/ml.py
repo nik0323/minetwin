@@ -54,7 +54,11 @@ def _number(value: float, digits: int = 0) -> str:
 
 
 def _note(text: str) -> None:
-    st.html(f'<p class="mt-hole">{text}</p>')
+    """Uno o más párrafos (separados por una línea en blanco); el % no se separa de su número."""
+    whole = text.replace(" %", "\u00a0%")
+    first, *more = whole.split("\n\n")
+    spaced = "".join(f'<p class="mt-hole" style="margin-top:0.7rem">{part}</p>' for part in more)
+    st.html(f'<p class="mt-hole">{first}</p>{spaced}')
 
 
 def _percent(value: float) -> str:

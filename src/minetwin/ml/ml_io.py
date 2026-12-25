@@ -360,18 +360,18 @@ def buffer_note(buffer: pd.DataFrame, rich_blocks: int) -> str:
     if np.isfinite(before["r2"]):
         rich = _buffer_means(buffer, RICH)[("geochem", 0.0)]
         text += (
-            f" Sin los {rich_blocks} bloques con más metal, el R² pasa de {_n(before['r2'], 2)} a "
-            f"{_n(after['r2'], 2)}. Aun sin franja, el sesgo es {_percent(rich['bias'])} en esos "
-            f"bloques y {_percent(before['bias'])} en el resto."
+            f"\n\nSin los {rich_blocks} bloques con más metal, el R² pasa de "
+            f"{_n(before['r2'], 2)} a {_n(after['r2'], 2)}. Aun sin franja, el sesgo es "
+            f"{_percent(rich['bias'])} en esos bloques y {_percent(before['bias'])} en el resto."
         )
     apart = buffer[(buffer["model"] == "geochem") & (buffer["buffer_m"] == wide)]
     apart = apart[~apart["domain"].isin([EVERYWHERE, RICH, REST])]
     covered = apart.groupby("domain")["coverage"].mean()
     return (
-        f"{text} El orden de las leyes (AUC) pasa de {_n(near['auc'], 2)} a {_n(far['auc'], 2)}, y "
-        f"el rango P10–P90 contiene el {100 * near['coverage']:.0f} % de los ensayos sin franja y "
-        f"el {100 * far['coverage']:.0f} % con ella (el peor dominio es {covered.idxmin()}, con "
-        f"{100 * float(covered.min()):.0f} %)."
+        f"{text}\n\nEl orden de las leyes (AUC) pasa de {_n(near['auc'], 2)} a "
+        f"{_n(far['auc'], 2)}, y el rango P10–P90 contiene el {100 * near['coverage']:.0f} % de "
+        f"los ensayos sin franja y el {100 * far['coverage']:.0f} % con ella (el peor dominio es "
+        f"{covered.idxmin()}, con {100 * float(covered.min()):.0f} %)."
     )
 
 
@@ -423,7 +423,7 @@ def bias_note(bias: pd.DataFrame) -> str:
         else:
             text += f" {span} no incluye el 0."
     text += (
-        " Contra el Au sin tope, el que corresponde al completar ensayos, es "
+        "\n\nContra el Au sin tope, el que corresponde al completar ensayos, es "
         f"{_percent(total['bias_uncapped'])}"
     )
     if np.isfinite(total["uncapped_low"]):
@@ -437,7 +437,7 @@ def bias_note(bias: pd.DataFrame) -> str:
     else:
         effect = f"baja el error cuadrático {-change:.0f} %"
     return (
-        f"{text} Multiplicar además cada dominio por su propio factor lo dejaría en "
+        f"{text}\n\nMultiplicar además cada dominio por su propio factor lo dejaría en "
         f"{_percent(total['corrected_bias'])} y {effect}; no se aplica."
     )
 

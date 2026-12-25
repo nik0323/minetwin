@@ -788,7 +788,7 @@ def test_ml_page_tries_the_served_model(project: Path, monkeypatch: pytest.Monke
     html = _main_html(app)
     assert "2.00" in html
     assert "+20" in html
-    assert "+15 %" in html  # contra el Au sin tope
+    assert "+15\u00a0%" in html  # contra el Au sin tope
     assert "0.0012" in html  # una ley baja no se muestra como 0.00
     assert "As fuera del rango" not in html
     app.number_input(key="try_as_ppm_MB").set_value(5000.0).run()
