@@ -41,9 +41,11 @@ COMPARISONS: Final = (
 """`(modelo, base)`. Las dos últimas miden qué agregan los sensores a un mismo tipo de modelo."""
 LEAKS: Final = {
     "sensors_random": "Solo sensores, horas al azar",
-    "iron_random": "Al azar y con el hierro del mismo ensayo",
+    "iron": "Árboles con el hierro del mismo ensayo",
+    "iron_random": "Con ese hierro y horas al azar",
 }
-"""Formas de validar que hacen trampa: solo se publican para medir cuánto inflan (ADR-032)."""
+"""Trampas: solo se publican para medir cuánto inflan (ADR-032). Las del hierro llevan además los
+ensayos anteriores y los sensores, como `trees_lab_sensors`."""
 LAST: Final = "lab_last"
 AGE: Final = "lab_age_h"
 METRICS: Final = ("n", "bias", "mae", "rmse", "r2")
@@ -309,8 +311,14 @@ def run_soft_sensor(hourly: pd.DataFrame, config: PlantConfig, seed: int) -> Sof
     fold = make_rng(seed, "plant", "random").permutation(len(hourly)) % parts
     shuffled = [(fold != k, fold == k) for k in range(parts)]
     with_iron = lab.join(sensors).join(hourly[["iron_concentrate"]])
-    for name, x in zip(LEAKS, (sensors, with_iron), strict=True):
-        score(config.lab_delay_h, name, out_of_sample(trees, x, y, usable, shuffled))
+    cheats = {
+        "sensors_random": (sensors, shuffled),
+        "iron": (with_iron, splits),
+        "iron_random": (with_iron, shuffled),
+    }
+    for name in LEAKS:
+        x, how = cheats[name]
+        score(config.lab_delay_h, name, out_of_sample(trees, x, y, usable, how))
 
     low, high = error_range(_linear, lab, y, usable, splits)
     limits = {"p10": main[MAIN] * low, "p90": main[MAIN] * high}

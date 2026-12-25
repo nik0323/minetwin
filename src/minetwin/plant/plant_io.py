@@ -56,6 +56,8 @@ STATUS_LABELS: Final = {
     INTERPOLATED: "Valor interpolado",
     MISSING: "Sin registro",
 }
+LEVELS: Final = 5
+"""Grupos de igual tamaño, por predicción, en que se revisa la cobertura."""
 MONTHLY_COLUMNS: Final = ("month", "n", "silica", "rmse", "rmse_last", "coverage")
 SENSOR_LABELS: Final = {
     "starch": "Almidón",
@@ -227,27 +229,92 @@ def sensors_note(gain: pd.DataFrame, delay_h: int) -> str:
 
 def leak_note(metrics: pd.DataFrame, delay_h: int) -> str:
     """Cuánto inflan el resultado las dos trampas habituales con este dataset."""
-    honest, sensors = (metric(metrics, delay_h, m, "r2") for m in (MAIN, "sensors"))
-    mixed, iron = (metric(metrics, delay_h, m, "r2") for m in LEAKS)
+
+    def r2(model: str) -> str:
+        return number(metric(metrics, delay_h, model, "r2"), 2)
+
     return (
-        f"Mezclar las horas al azar lleva el R² de los sensores de {number(sensors, 2)} a "
-        f"{number(mixed, 2)}, porque cada hora de prueba queda entre dos horas vistas. Si además "
-        f"se usa el hierro del mismo ensayo, sube a {number(iron, 2)}, pero ese dato llega junto "
-        f"con la sílice que se quiere adelantar. Sin trampas, el mejor llega a {number(honest, 2)}."
+        f"Usar el hierro del mismo ensayo lleva el R² de los árboles de {r2('trees_lab_sensors')} "
+        f"a {r2('iron')}, incluso validando hacia adelante; pero ese dato llega junto con la "
+        f"sílice que se quiere adelantar. Mezclar las horas al azar, con cada hora de prueba entre "
+        f"dos ya vistas, lleva el de los sensores solos de {r2('sensors')} a "
+        f"{r2('sensors_random')}. Con las dos trampas se llega a {r2('iron_random')}; sin ellas, "
+        f"el modelo principal queda en {r2(MAIN)}."
     )
 
 
-def drift_note(drift: pd.DataFrame, monthly: pd.DataFrame, strong: float) -> str:
-    """Cuántos sensores cambiaron y si el error cambió con ellos."""
-    changed = drift[drift["psi"] >= strong].groupby("month")["sensor"].nunique()
-    counts = changed.reindex(pd.Index(drift["month"].unique()), fill_value=0)
+def drift_note(drift: pd.DataFrame, strong: float) -> str:
+    """Cuántos sensores cambiaron, comparado con lo que ya variaban en el entrenamiento.
+
+    Args:
+        drift: tabla `plant_drift`.
+        strong: PSI desde el que el cambio es fuerte.
+
+    Returns:
+        Una conclusión que solo habla de un cambio si supera al control.
+    """
+    test, control = drift[~drift["control"]], drift[drift["control"]]
+
+    def counts(part: pd.DataFrame) -> str:
+        found = (part["psi"] >= strong).groupby(part["month"]).sum()
+        low, high = int(found.min()), int(found.max())
+        return str(low) if low == high else f"entre {low} y {high}"
+
     total = drift["sensor"].nunique()
-    low, high = (number(float(v), 2) for v in (monthly["rmse"].min(), monthly["rmse"].max()))
-    return (
-        f"Entre {counts.min()} y {counts.max()} de los {total} sensores cambiaron con fuerza cada "
-        f"mes respecto del período de entrenamiento inicial (PSI de {strong:g} o más). El error "
-        f"mensual del modelo principal, que no usa sensores, va de {low} a {high} puntos de %."
+    text = (
+        f"En los meses de prueba, {counts(test)} de los {total} sensores difieren con fuerza del "
+        f"entrenamiento (PSI de {strong:g} o más)."
     )
+    if control.empty:
+        return f"{text} No hay meses completos de entrenamiento para saber si eso es normal."
+    middle, usual = float(test["psi"].median()), float(control["psi"].median())
+    verdict = (
+        "El cambio es mayor que esa variación."
+        if middle > float(control.groupby("month")["psi"].median().max())
+        else "Es la variación normal de esta planta, no la señal de un cambio nuevo."
+    )
+    return (
+        f"{text} Pero dentro del propio entrenamiento, un mes contra los otros, ya difieren "
+        f"{counts(control)} (PSI mediano {number(usual, 2)}, contra {number(middle, 2)} en la "
+        f"prueba). {verdict}"
+    )
+
+
+def coverage_note(hours: pd.DataFrame) -> str:
+    """Cobertura del rango P10–P90, total y según lo alta que es la predicción."""
+    valid = hours[hours["status"] == OK]
+    inside = valid["silica"].between(valid["p10"], valid["p90"])
+    level = pd.qcut(valid[MAIN].rank(method="first"), LEVELS, labels=False)
+    by_level = 100 * inside.groupby(level).mean()
+    total, low, high = (
+        number(float(v)) for v in (100 * inside.mean(), by_level.iloc[0], by_level.iloc[-1])
+    )
+    return (
+        f"El rango P10–P90 contiene {total} % de los ensayos (se espera {number(100 * COVERAGE)} "
+        f"%), pero no es parejo: {low} % en el quinto de las horas con la predicción más baja y "
+        f"{high} % en el de la más alta."
+    )
+
+
+def stopped_lab_note(hours: pd.DataFrame) -> str:
+    """Cuánto cambia la mejora si se cuentan las horas con el laboratorio parado."""
+    known = hours[hours["status"].isin([OK, FROZEN])]
+    own, last = (((known[c] - known["silica"]) ** 2).sum() for c in (MAIN, "last"))
+    return (
+        "Dejar fuera las horas con el laboratorio parado favorece algo al modelo: con ellas, su "
+        f"error cuadrático cambia {_signed(float(own / last))} % respecto de repetir el último "
+        "ensayo."
+    )
+
+
+def drift_by_month(drift: pd.DataFrame) -> pd.DataFrame:
+    """PSI por sensor (filas, del que más cambió al que menos) y mes (columnas con su rótulo)."""
+    label = drift["month"].dt.strftime("%m-%Y") + np.where(drift["control"], " (control)", "")
+    table = drift.assign(label=label).pivot(index="sensor", columns="label", values="psi")
+    table = table[label.unique()]
+    order = drift[~drift["control"]].groupby("sensor")["psi"].max().sort_values(ascending=False)
+    out: pd.DataFrame = table.loc[order.index]
+    return out
 
 
 def build_plant_report(result: PlantResult, config: PlantConfig) -> str:
@@ -286,14 +353,11 @@ def build_plant_report(result: PlantResult, config: PlantConfig) -> str:
         ]
         for row in result.monthly.to_dict("records")
     ]
-    worst = result.drift.pivot(index="sensor", columns="month", values="psi")
-    worst = worst.loc[worst.max(axis=1).sort_values(ascending=False).index]
+    worst = drift_by_month(result.drift)
     drift_rows = [
         [SENSOR_LABELS[str(name)], *(number(float(v), 2) for v in row)]
         for name, row in zip(worst.index, worst.to_numpy(), strict=True)
     ]
-    covered = hours[hours["status"] == OK]
-    inside = covered["silica"].between(covered["p10"], covered["p90"]).mean()
     parts = [
         "# Planta: sensor virtual de sílice",
         f"> {DISCLAIMER}.",
@@ -305,10 +369,10 @@ def build_plant_report(result: PlantResult, config: PlantConfig) -> str:
         "## Resultado",
         lab_note(result.gain, delay),
         sensors_note(result.gain, delay),
-        f"El rango P10–P90 contiene {number(100 * inside)} % de los ensayos (se espera "
-        f"{number(100 * COVERAGE)} %).",
+        coverage_note(hours),
         markdown_table(["Modelo", "Sesgo (%)", "MAE (%)", "RMSE (%)", "R²"], model_rows),
-        "Las leyes y los errores están en puntos de % de SiO₂. Las dos últimas filas hacen trampa.",
+        "Las leyes y los errores están en puntos de % de SiO₂. Las tres últimas filas "
+        "hacen trampa.",
         "## Por qué circulan resultados mejores",
         leak_note(metrics, delay),
         "## Atraso del laboratorio",
@@ -322,9 +386,11 @@ def build_plant_report(result: PlantResult, config: PlantConfig) -> str:
             month_rows,
         ),
         "## Cambio del proceso",
-        drift_note(result.drift, result.monthly, config.drift.strong),
-        markdown_table(["Sensor", *(f"{m:%Y-%m}" for m in worst.columns)], drift_rows),
+        drift_note(result.drift, config.drift.strong),
+        markdown_table(["Sensor", *worst.columns], drift_rows),
         "## Límites",
+        f"- {stopped_lab_note(hours)}\n"
+        "- El modelo principal se eligió después de ver las pruebas, entre los siete comparados.\n"
         "- Una sola planta y unos seis meses; sin búsqueda de hiperparámetros.\n"
         "- La fuente no describe la instrumentación, el muestreo ni el atraso del laboratorio.\n"
         "- Los sensores podrían servir con otro resumen o con el tiempo de residencia de la "

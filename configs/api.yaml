@@ -31,3 +31,5 @@ stream:
   max_hours: 1000
   # Velocidad aceptada, en horas de planta por segundo. [SUPUESTO: de una lectura cada 10 s a 50 por s.]
   hours_per_s: [0.1, 50.0]
+  # Duración máxima (s): una transmisión lenta no debe ocupar su lugar por horas. [SUPUESTO: 10 min.]
+  max_seconds: 600

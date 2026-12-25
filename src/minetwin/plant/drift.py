@@ -8,7 +8,7 @@ import pandas as pd
 from numpy.typing import NDArray
 
 FloatArray = NDArray[np.float64]
-DRIFT_COLUMNS: Final = ("month", "sensor", "hours", "psi")
+DRIFT_COLUMNS: Final = ("month", "control", "sensor", "hours", "psi")
 _EMPTY_SHARE: Final = 1e-3
 """Parte mínima de cada clase: una clase vacía daría un índice infinito."""
 
@@ -40,7 +40,10 @@ def population_stability(reference: FloatArray, current: FloatArray, bins: int) 
 def drift_table(
     hourly: pd.DataFrame, sensors: Sequence[str], reference_end: pd.Timestamp, bins: int
 ) -> pd.DataFrame:
-    """PSI de cada sensor en cada mes posterior a la referencia.
+    """PSI de cada sensor en cada mes posterior a la referencia, con un control.
+
+    El control compara cada mes completo de la referencia con el resto de ella: dice cuánto cambia
+    el proceso sin salir del entrenamiento.
 
     Args:
         hourly: salida de `hourly_table`.
@@ -49,22 +52,36 @@ def drift_table(
         bins: clases del PSI.
 
     Returns:
-        `DRIFT_COLUMNS`; `month` es el primer día del mes.
+        `DRIFT_COLUMNS`; `month` es el primer día del mes y `control` marca los de la referencia.
     """
     before = hourly[hourly.index < reference_end]
     after = hourly[hourly.index >= reference_end]
+    months = before.index.to_series().dt.to_period("M")
+    whole = [
+        m
+        for m in months.unique()
+        if m.start_time >= hourly.index[0]
+        and (m + 1).start_time <= reference_end
+        and (months != m).any()
+    ]
+    cases = [(m.start_time, True, before[months != m], before[months == m]) for m in whole]
+    cases += [
+        (month, False, before, part)
+        for month, part in after.groupby(after.index.to_series().dt.to_period("M").dt.start_time)
+    ]
     rows = [
         (
             month,
+            control,
             sensor,
             len(part),
             population_stability(
-                before[sensor].to_numpy(dtype=np.float64),
+                base[sensor].to_numpy(dtype=np.float64),
                 part[sensor].to_numpy(dtype=np.float64),
                 bins,
             ),
         )
-        for month, part in after.groupby(after.index.to_series().dt.to_period("M").dt.start_time)
+        for month, control, base, part in cases
         for sensor in sensors
     ]
     return pd.DataFrame(rows, columns=list(DRIFT_COLUMNS))

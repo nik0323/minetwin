@@ -30,10 +30,11 @@ Kaggle "Quality Prediction in a Mining Process" (CC0): flotación inversa de **h
 | Ensayos anteriores | árboles | 0.41 |
 | Ensayos anteriores y sensores | árboles | 0.40 |
 | Solo sensores, horas mezcladas al azar | árboles | 0.29 |
-| Al azar y con el hierro del mismo ensayo | árboles | 0.75 |
+| Ensayos, sensores y el hierro del mismo ensayo | árboles | 0.69 |
+| Lo mismo, con las horas al azar | árboles | 0.75 |
 
 Los sensores no aportan: al sumarlos, el error cuadrático sube 9 % en el lineal (P5–P95: 5 a 13 %) y no cambia de forma
-medible en los árboles (+1 %, de −2 a +4 %). Con 2 h de atraso del laboratorio lo mejor baja a 0.27 y con 4 h a 0.11.
+medible en los árboles (+1 %, de −2 a +5 %). Con 2 h de atraso del laboratorio lo mejor baja a 0.27 y con 4 h a 0.11.
 
 ## Decisiones
 - **Se predice la hora que termina**, con los sensores hasta esa hora y los ensayos hasta `atraso` horas antes. Atraso de
@@ -46,7 +47,8 @@ medible en los árboles (+1 %, de −2 a +4 %). Con 2 h de atraso del laboratori
 - Las ganancias se miden por pares (contra repetir el último ensayo, y con y sin sensores en el mismo tipo de
   modelo) con un intervalo que sortea semanas.
 - El rango P10–P90 sale del error en la parte final de cada entrenamiento, nunca de la prueba.
-- Cambio del proceso: PSI mensual de cada sensor frente al primer tramo de entrenamiento, al lado del error de cada mes.
+- Cambio del proceso: PSI mensual de cada sensor frente al primer tramo de entrenamiento, con un control: cada mes del
+  entrenamiento contra el resto de él.
 - Replay: `GET /plant/stream` (SSE) entrega las horas guardadas a la velocidad pedida.
 - La web lo presenta como módulo aparte y dice que es una planta de hierro.
 

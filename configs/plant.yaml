@@ -11,7 +11,8 @@ source:
 # Primera hora que se usa: antes hay un corte de 13 días en el registro.
 start: "2017-03-29T12:00:00"
 # Horas seguidas con el mismo ensayo desde las que se considera que el laboratorio estaba parado.
-# [SUPUESTO: 4; dos ensayos seguidos iguales ocurren por redondeo, cuatro no.]
+# [SUPUESTO: 4; dos o tres ensayos seguidos iguales son pocos (2.6 % de las horas) y pueden ser reales. Sin
+#  ellos el R² baja de 0.43 a 0.41.]
 frozen_hours: 4
 
 # Horas entre el fin de una hora y su ensayo. [SUPUESTO: 1; la fuente no lo dice. Se publica con todos.]
@@ -45,8 +46,7 @@ model:
   threads: 2
   workers: 3
 
-# Cambio del proceso (PSI). [SUPUESTO: umbrales habituales, 0.1 leve y 0.25 fuerte, con 10 clases.]
+# Cambio del proceso (PSI). [SUPUESTO: umbral habitual de cambio fuerte, 0.25, con 10 clases.]
 drift:
   bins: 10
-  mild: 0.1
   strong: 0.25

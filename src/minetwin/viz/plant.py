@@ -18,6 +18,7 @@ from minetwin.plant.plant_io import (
     SENSOR_LABELS,
     STATUS_LABELS,
     TABLES,
+    drift_by_month,
     number,
 )
 from minetwin.plant.soft_sensor import LEAKS, MAIN, MODELS
@@ -235,15 +236,14 @@ def drift_figure(drift: pd.DataFrame, height: int = 560) -> go.Figure:
         height: alto (px).
 
     Returns:
-        Mapa de calor con el PSI escrito en cada celda.
+        Mapa de calor con el PSI escrito en cada celda; primero, los meses de control.
     """
-    table = drift.pivot(index="sensor", columns="month", values="psi")
-    table = table.loc[table.max(axis=1).sort_values().index]
+    table = drift_by_month(drift).iloc[::-1]
     values = table.to_numpy(dtype=np.float64)
     fig = go.Figure(
         go.Heatmap(
             z=values,
-            x=[f"{m:%m-%Y}" for m in table.columns],
+            x=[str(c).replace(" (", "<br>(") for c in table.columns],
             y=[SENSOR_LABELS[str(s)] for s in table.index],
             zmin=0,
             zmax=MAX_PSI,

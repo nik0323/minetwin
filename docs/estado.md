@@ -4,18 +4,19 @@
 > Última actualización: 2026-12-24
 
 ## Posición actual
-- **Fase activa:** 8 — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
+- **Tarea activa:** 10.1 — módulo de planta (M10, Fase 10) en `feat/10.1-planta` (ADR-041), en revisión.
+- **Fase 8** — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
   fast-forward (2026-12-24, PR #35 y #36; ADR-036 y 037), CI verde.
 - **La 8.3 (publicar) queda para el final**, por decisión del usuario (2026-12-24): primero se deja listo el
   resto. Al retomarla: **preguntar antes de publicar o crear cuentas**. Opción recomendada, sin aprobar:
   Fly.io (web y API, con apagado automático) y Neon (base).
-- **Tarea 7.4 (validación del ML con franja sin datos y sesgo):** terminada en `feat/7.4-validacion-ml`, sin integrar
-  (ADR-040). Sus cifras de ML reemplazan a las de la 7.1 y 7.2.
+- **Tarea 7.4 (validación del ML con franja sin datos y sesgo):** en `master` por fast-forward (2026-12-24, PR #39;
+  ADR-040), CI verde. Sus cifras de ML reemplazan a las de la 7.1 y 7.2.
 - **Tarea 4.5 (revisión de la estimación de QDP, SK y CL):** en `master` por fast-forward (2026-12-24, PR #38;
   ADR-039). Las cifras vigentes de recursos, rajo y plan son las suyas.
 - **Tarea 6.5 (impuestos de Chile y costos fijos):** en `master` por fast-forward (2026-12-24, PR #37; ADR-038),
   CI verde.
-- **Orden acordado para lo que sigue:** (1) módulo de planta (M10); (2) páginas de metodología, README e
+- **Orden acordado para lo que sigue:** (1) módulo de planta (M10, activo); (2) páginas de metodología, README e
   informe LaTeX; (3) revisión final de la web y su memoria; (4) publicar.
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
