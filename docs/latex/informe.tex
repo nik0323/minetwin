@@ -17,6 +17,7 @@
 
 \newcommand{\figura}[2]{\begin{figure}[htbp]\centering
   \includegraphics[width=\linewidth]{figuras/#1.pdf}\caption{#2}\label{fig:#1}\end{figure}}
+\newcommand{\pct}{\symbol{37}} % sin el espacio que babel pone antes de \%
 \newcommand{\supuesto}{\textsuperscript{\tiny[S]}}
 \captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
 \setlist{nosep,leftmargin=*}
@@ -31,6 +32,8 @@ de los sondajes al valor económico}
 \author{Nicolás Santana}
 \date{Diciembre de 2026}
 
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.85}
 \makeatletter\setlength{\@fptop}{0pt}\setlength{\@fpsep}{24pt}\setlength{\@fpbot}{0pt plus 1fil}\makeatother
 
 \begin{document}
@@ -143,7 +146,7 @@ Línea punteada: varianza de los datos.}
 los datos, que se miden hasta 200~m.}\label{tab:variogramas}
 \begin{tabular}{lrrrrrr}\toprule
  & & & Pepita & \multicolumn{3}{c}{Alcance (m)}\\\cmidrule(l){5-7}
-Dominio & Compósitos & Azimut (°) & (\unspacedpercent{} de la meseta) & Mayor & Menor & Vertical\\\midrule
+Dominio & Compósitos & Azimut (°) & (\pct{} de la meseta) & Mayor & Menor & Vertical\\\midrule
 BX & \cifra{variograma.BX.n} & \cifra{variograma.BX.azimut} & \cifra{variograma.BX.pepita} & \cifra{variograma.BX.mayor} & \cifra{variograma.BX.menor} & \cifra{variograma.BX.vertical}\\
 MB & \cifra{variograma.MB.n} & \cifra{variograma.MB.azimut} & \cifra{variograma.MB.pepita} & \cifra{variograma.MB.mayor} & \cifra{variograma.MB.menor} & \cifra{variograma.MB.vertical}\\
 SK & \cifra{variograma.SK.n} & \cifra{variograma.SK.azimut} & \cifra{variograma.SK.pepita} & \cifra{variograma.SK.mayor} & \cifra{variograma.SK.menor} & \cifra{variograma.SK.vertical}\\
@@ -166,9 +169,9 @@ por sondaje, hasta a 200~m\supuesto. El código propio coincide con pykrige y gs
 \caption{Validación del kriging. La diferencia es contra el vecino más cercano, con su rango por muestreo. La ganancia es la parte
 del error cuadrático que se evita frente a usar la media; si es negativa, la media predice mejor.}\label{tab:validacion}
 \begin{tabular}{lrrrrrr}\toprule
- & \multicolumn{2}{c}{Au medio (g/t)} & Diferencia & Rango & \multicolumn{2}{c}{Ganancia (\unspacedpercent) sin}\\
+ & \multicolumn{2}{c}{Au medio (g/t)} & Diferencia & Rango & \multicolumn{2}{c}{Ganancia (\pct) sin}\\
 \cmidrule(lr){2-3}\cmidrule(l){6-7}
-Dominio & Kriging & Vecino & (\unspacedpercent) & P5 a P95 & el sondaje & la plataforma\\\midrule
+Dominio & Kriging & Vecino & (\pct) & P5 a P95 & el sondaje & la plataforma\\\midrule
 BX & \cifra{kriging.BX.ok} & \cifra{kriging.BX.nn} & \cifra{kriging.BX.diferencia} & \cifra{kriging.BX.diferencia_p5} a \cifra{kriging.BX.diferencia_p95} & \cifra{kriging.BX.ganancia_sondaje} & \cifra{kriging.BX.ganancia_plataforma}\\
 MB & \cifra{kriging.MB.ok} & \cifra{kriging.MB.nn} & \cifra{kriging.MB.diferencia} & \cifra{kriging.MB.diferencia_p5} a \cifra{kriging.MB.diferencia_p95} & \cifra{kriging.MB.ganancia_sondaje} & \cifra{kriging.MB.ganancia_plataforma}\\
 SK & \cifra{kriging.SK.ok} & \cifra{kriging.SK.nn} & \cifra{kriging.SK.diferencia} & \cifra{kriging.SK.diferencia_p5} a \cifra{kriging.SK.diferencia_p95} & \cifra{kriging.SK.ganancia_sondaje} & \cifra{kriging.SK.ganancia_plataforma}\\
@@ -198,7 +201,7 @@ bloque.
 1. El error es la diferencia media entre el variograma simulado y el modelo, relativa a la meseta.}\label{tab:sgs}
 \begin{tabular}{lrrrrr}\toprule
  & \multicolumn{2}{c}{Au (g/t)} & \multicolumn{2}{c}{Normal scores} & Error del\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Dominio & Media & P10 a P90 & Media & Varianza & variograma (\unspacedpercent)\\\midrule
+Dominio & Media & P10 a P90 & Media & Varianza & variograma (\pct)\\\midrule
 BX & \cifra{sgs.BX.media} & \cifra{sgs.BX.p10} a \cifra{sgs.BX.p90} & \cifra{sgs.BX.media_ns} & \cifra{sgs.BX.varianza_ns} & \cifra{sgs.BX.error}\\
 MB & \cifra{sgs.MB.media} & \cifra{sgs.MB.p10} a \cifra{sgs.MB.p90} & \cifra{sgs.MB.media_ns} & \cifra{sgs.MB.varianza_ns} & \cifra{sgs.MB.error}\\
 SK & \cifra{sgs.SK.media} & \cifra{sgs.SK.p10} a \cifra{sgs.SK.p90} & \cifra{sgs.SK.media_ns} & \cifra{sgs.SK.varianza_ns} & \cifra{sgs.SK.error}\\
@@ -283,7 +286,7 @@ Se generan rajos anidados multiplicando el precio por factores de 0.30 a 1.30. C
 fases para una planta de \cifra{supuesto.planta}~Mt/año y una mina de \cifra{supuesto.mina}~Mt/año\supuesto, y se elige el de mayor valor
 actual neto después de impuestos:
 \begin{equation}
-\mathrm{VAN}=\sum_{t}\frac{S_t-C_t-I_t-T_t}{(1+d)^t},\qquad d=\cifra{supuesto.descuento}\% ,
+\mathrm{VAN}=\sum_{t}\frac{S_t-C_t-I_t-T_t}{(1+d)^t},\qquad d=\cifra{supuesto.descuento}~\pct,
 \end{equation}
 con ventas netas $S$, costos $C$, inversión $I$ (\cifra{plan.sgs.inversion}~MUSD iniciales\supuesto) e impuestos $T$: el royalty minero de
 la ley 21.591 para quienes no venden cobre y el impuesto de primera categoría de 23~\%, con depreciación acelerada y pérdidas que se arrastran.
@@ -293,7 +296,7 @@ Es una búsqueda entre planes, no un óptimo demostrado.
 \caption{Plan de cada escenario, con el precio base.}\label{tab:plan}
 \begin{tabular}{lrrrrrr}\toprule
  & Mineral & koz & Años de & \multicolumn{2}{c}{VAN (MUSD)} & TIR\\\cmidrule(lr){5-6}
-Leyes de diseño & (Mt) & recup. & operación & antes de imp. & después & (\unspacedpercent)\\\midrule
+Leyes de diseño & (Mt) & recup. & operación & antes de imp. & después & (\pct)\\\midrule
 Kriging & \cifra{plan.ok.mineral} & \cifra{plan.ok.koz} & \cifra{plan.ok.anos} & \cifra{plan.ok.van_antes} & \cifra{plan.ok.van} & \cifra{plan.ok.tir}\\
 Simulación & \cifra{plan.sgs.mineral} & \cifra{plan.sgs.koz} & \cifra{plan.sgs.anos} & \cifra{plan.sgs.van_antes} & \cifra{plan.sgs.van} & \cifra{plan.sgs.tir}\\
 Kriging, sin vender As alto & \cifra{plan.ok_as.mineral} & \cifra{plan.ok_as.koz} & \cifra{plan.ok_as.anos} & \cifra{plan.ok_as.van_antes} & \cifra{plan.ok_as.van} & \cifra{plan.ok_as.tir}\\
