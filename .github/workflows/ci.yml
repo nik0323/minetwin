@@ -56,3 +56,10 @@ jobs:
         run: uv sync --locked
       - name: make dvc-smoke (dvc repro sobre un proyecto sintético)
         run: make dvc-smoke
+
+  informe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: make informe (compila el PDF en el contenedor de LaTeX)
+        run: make informe

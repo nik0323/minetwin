@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track plant load-postgis api web pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke
+	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track plant load-postgis api web pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke cifras informe
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -47,6 +47,15 @@ docs:  ## Sirve la documentación MkDocs en http://127.0.0.1:8000
 
 docs-build:  ## Construye la documentación en modo estricto (falla con advertencias)
 	uv run mkdocs build --strict
+
+cifras:  ## Actualiza las cifras y figuras del README, la metodología y el informe desde gold (ADR-042)
+	uv run python -m minetwin.reporting.key_figures
+	uv run python -m minetwin.reporting.figures
+
+informe:  ## Compila docs/latex/informe.tex en un contenedor → docs/informe.pdf (requiere Docker)
+	docker build -t minetwin/latex:dev docker/latex
+	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR)/docs/latex:/informe" minetwin/latex:dev -outdir=salida informe.tex
+	cp docs/latex/salida/informe.pdf docs/informe.pdf
 
 ARCHIVE ?= data/GRUPO_4_ASSAYS_V002.zip
 
