@@ -27,8 +27,8 @@ from minetwin.viz.plant import delay_figure, drift_figure, forecast_figure, mode
 CHART: Final = {"displaylogo": False, "displayModeBar": False}
 NUM: Final = st.column_config.NumberColumn
 WINDOW_H: Final = 72
+# Horas de planta que avanza cada cuadro del replay.
 STEP_H: Final = 2
-"""Horas de planta que avanza cada cuadro del replay."""
 
 
 def _note(text: str) -> None:
@@ -101,7 +101,8 @@ st.caption(
 )
 
 st.subheader("Qué información sirve")
-_note(f"{lab_note(gain, delay)} {sensors_note(gain, delay)}")
+_note(lab_note(gain, delay))
+_note(sensors_note(gain, delay))
 st.plotly_chart(models_figure(metrics, delay), width="stretch", config=CHART, key="plant_models")
 _note(leak_note(metrics, delay))
 

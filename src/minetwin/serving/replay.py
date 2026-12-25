@@ -1,5 +1,6 @@
 """Replay de la planta: las horas guardadas, listas para enviarse una a una (tarea 10.1)."""
 
+import io
 from collections.abc import Hashable, Mapping
 from datetime import datetime
 from typing import Any, Final
@@ -12,7 +13,6 @@ from minetwin.plant.plant_io import HOURS_TABLE, OK
 from minetwin.plant.soft_sensor import MAIN
 from minetwin.serving import queries
 from minetwin.serving.database import reading
-from minetwin.viz.datasets import from_parquet
 
 DATASET: Final = "plant"
 
@@ -31,7 +31,9 @@ def load_hours(engine: Engine, timeout_s: int) -> pd.DataFrame:
         NotFoundError: si la planta no está cargada.
     """
     with reading(engine, timeout_s) as connection:
-        return from_parquet(queries.web_content(connection, DATASET, HOURS_TABLE).content)
+        content = queries.web_content(connection, DATASET, HOURS_TABLE).content
+    # Sin `minetwin.viz`: la imagen de la API no trae Plotly.
+    return pd.read_parquet(io.BytesIO(content))
 
 
 def replay_rows(

@@ -20,6 +20,8 @@ from sqlalchemy import Engine, delete, func, insert, select, text
 from minetwin.config import load_api_config
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
 from minetwin.ml.serving import ChampionModel
+from minetwin.plant.plant_io import TABLES as PLANT_TABLES
+from minetwin.plant.plant_io import result_frames as plant_frames
 from minetwin.serving import load, queries
 from minetwin.serving.cases import INTERRUPTED, CaseRunner, QueueFullError
 from minetwin.serving.database import connect_engine, current_load, reading
@@ -30,6 +32,7 @@ from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_db import temporary_database
 from tests.fixtures.serving_gold import make_serving_project
 from tests.unit.test_ml_io import config as ml_config
+from tests.unit.test_plant_io import result as plant_run
 
 pytestmark = pytest.mark.docker
 CONFIG = load_api_config(ROOT / "configs" / "api.yaml")
@@ -42,7 +45,10 @@ def anyio_backend() -> str:
 
 @pytest.fixture(scope="module")
 def project(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return make_serving_project(tmp_path_factory.mktemp("servicio"))
+    root = make_serving_project(tmp_path_factory.mktemp("servicio"))
+    for name, frame in zip(PLANT_TABLES, plant_frames(plant_run()), strict=True):
+        frame.to_parquet(root / "data" / "03_gold" / f"{name}.parquet")
+    return root
 
 
 @pytest.fixture(scope="module")
@@ -445,3 +451,12 @@ def test_the_dagster_asset_loads_the_project(
         with reading(opened, 5) as connection:
             assert queries.drillholes(connection, 1, 0).total == 3
         opened.dispose()
+
+
+@pytest.mark.anyio
+async def test_the_plant_replay_reads_the_loaded_table(client: httpx.AsyncClient) -> None:
+    response = await client.get("/plant/stream", params={"hours": 2, "speed": 50})
+    assert response.status_code == 200, response.text
+    sent = [line for line in response.text.splitlines() if line.startswith("id: ")]
+    want = plant_run().hours["hour"].iloc[:2]
+    assert sent == [f"id: {hour.isoformat()}" for hour in want]

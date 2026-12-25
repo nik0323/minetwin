@@ -246,6 +246,7 @@ async def test_the_contract_is_published_with_the_disclaimer(client: httpx.Async
         "/health",
         "/ml/models",
         URL,
+        "/plant/stream",
         "/drillholes",
         "/drillholes/{hole_id}",
         "/drillholes/{hole_id}/trace",
