@@ -1,5 +1,6 @@
 """Tests de `dvc.yaml`: está al día, declara lo que cada etapa usa y calza con Dagster (7.3)."""
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -157,3 +158,10 @@ def test_main_writes_and_checks_the_file(
     assert yaml.safe_load((tmp_path / DVC_FILE).read_text(encoding="utf-8")) == build_pipeline(
         tmp_path
     )
+
+
+def test_dvc_can_store_every_parameter() -> None:
+    """DVC guarda los parámetros como JSON: una fecha sin comillas en un YAML lo hace fallar."""
+    for name in {file for stage in STAGES.values() for file in stage.params}:
+        text = (ROOT / "configs" / f"{name}.yaml").read_text(encoding="utf-8")
+        json.dumps(yaml.safe_load(text))
