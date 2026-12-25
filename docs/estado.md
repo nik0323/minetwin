@@ -4,10 +4,9 @@
 > Última actualización: 2026-12-25
 
 ## Posición actual
-- **Tarea 11.1 (metodología, README e informe, Fase 11):** terminada (2026-12-25, PR #41; ADR-042). Se integra por
-  fast-forward al pasar la CI.
-- **Lo que sigue:** revisión final de la web. Bajar la memoria (~0.8 GB) y la primera carga (10 a 13 s en Resumen y Visor), y mirar
-  todas las páginas en escritorio y móvil. Después, publicar (8.3), preguntando antes.
+- **Tarea 11.2 (revisión final de la web):** terminada en la rama `feat/11.2-revision-web` (2026-12-25, ADR-043).
+- **Lo que sigue:** publicar (8.3), **preguntando antes** de crear cuentas o publicar. Después, el video y el post de la Fase 11.
+- **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
 - **Tarea 10.1 (módulo de planta, M10, Fase 10):** en `master` por fast-forward (2026-12-24, PR #40; ADR-041).
 - **Fase 8** — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
   fast-forward (2026-12-24, PR #35 y #36; ADR-036 y 037), CI verde.
@@ -21,7 +20,7 @@
 - **Tarea 6.5 (impuestos de Chile y costos fijos):** en `master` por fast-forward (2026-12-24, PR #37; ADR-038),
   CI verde.
 - **Orden acordado para lo que sigue:** (1) módulo de planta (M10, hecho); (2) páginas de metodología, README e
-  informe LaTeX (hecho); (3) revisión final de la web y su memoria; (4) publicar.
+  informe LaTeX (hecho); (3) revisión final de la web y su memoria (hecho); (4) publicar.
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
 - **Cifras vigentes:** las de la 4.5, al final de "Hecho"; lo que ella no toca, las del cierre de Q12. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
@@ -920,3 +919,14 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - **Pendientes:** el panel que decide Indicado supone 2.2 Mt/año (`configs/resources.yaml`, de la 5.1) y el plan procesa 5: con
     un panel de 5 Mt el error bajaría y algún bloque podría pasar a Indicado. Video y publicación de la Fase 11, para después
     de publicar.
+- 2026-12-25: **tarea 11.2** (rama `feat/11.2-revision-web`, ADR-043). Revisión final de la web.
+  - Memoria tras recorrer las 15 páginas: de unos 735 a 285 MB. Primera visita: Resumen de 9.4 a 1.5 s, Visor de 10.1 a 2.6 s.
+  - Las librerías de cálculo se importan donde se usan; el visor baja celdas ya agrupadas en vez de los bloques; la imagen de la web
+    limita la memoria que retiene el asignador y arranca con `web/serve.py`.
+  - Los 20 módulos de cálculo tocados son iguales salvo dónde importan (comparados por su árbol sintáctico), y DVC no vio
+    cambios en los datos: las etapas se registraron con `dvc commit`, sin recalcular.
+  - Aspecto: el menú del visor escondía cinco páginas tras un "View 5 more"; miles con espacio en todos los ejes; "—" en vez de "None"
+    en las tablas; en el celular las barras de herramientas ya no tapan leyendas ni textos.
+  - **Requiere `make load-postgis`** en una base cargada antes.
+  - **Pendientes:** en el celular, las plantas y secciones quedan chicas dentro de una figura alta. Q13 (Este y Norte quizá
+    intercambiados) sigue abierto, y se nota en los rótulos de los ejes.
