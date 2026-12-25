@@ -29,12 +29,13 @@ from minetwin.viz.theme import (
     CORE_TRAY,
     LOGSHEET,
     PENCIL,
-    SEQUENTIAL_COLORSCALE,
     plotly_template,
 )
 
 MODEL_COLOR: Final = SGS_COLOR
 LEAK_COLOR: Final = OK_COLOR
+PSI_COLORSCALE: Final = ((0.0, BENCH), (1.0, "#2A6DB5"))
+"""Termina en un azul en que el número claro de la celda se sigue leyendo."""
 MAX_PSI: Final = 3.0
 """Tope de la escala de color del PSI; el número de la celda es el real."""
 
@@ -170,21 +171,28 @@ def models_figure(metrics: pd.DataFrame, delay_h: int, height: int = 400) -> go.
                 orientation="h",
                 name=name,
                 marker={"color": color, "cornerradius": 4},
-                text=[number(v, 2) for v in values],
-                textposition="outside",
-                textfont={"color": LOGSHEET},
-                cliponaxis=False,
-                hovertemplate="%{y}: R² %{text}<extra></extra>",
+                hovertemplate="%{y}: R² %{x:.2f}<extra></extra>",
             )
         )
+        # A la derecha del cero también si es negativo: a la izquierda taparía el nombre.
+        for label, value in zip(labels.values(), values, strict=True):
+            fig.add_annotation(
+                x=max(value, 0.0),
+                y=label,
+                text=number(value, 2),
+                showarrow=False,
+                xanchor="left",
+                xshift=4,
+                font={"color": LOGSHEET, "size": 12},
+            )
     _layout(fig, height)
     fig.update_layout(barmode="overlay", bargap=0.35)
     order = [*MODELS.values(), *LEAKS.values()]
     fig.update_yaxes(categoryorder="array", categoryarray=order[::-1], automargin=True)
     low, high = min(0.0, float(r2.min())), float(r2.max())
-    pad = 0.14 * (high - low)
-    fig.update_xaxes(title_text="R² (1 es perfecto; 0, igual que el promedio)")
-    fig.update_xaxes(range=[low - pad, high + pad], zeroline=True, zerolinecolor=PENCIL)
+    span = high - low
+    fig.update_xaxes(title_text="R²", zeroline=True, zerolinecolor=PENCIL)
+    fig.update_xaxes(range=[low - 0.03 * span, high + 0.25 * span])
     return fig
 
 
@@ -239,13 +247,14 @@ def drift_figure(drift: pd.DataFrame, height: int = 560) -> go.Figure:
             y=[SENSOR_LABELS[str(s)] for s in table.index],
             zmin=0,
             zmax=MAX_PSI,
-            colorscale=SEQUENTIAL_COLORSCALE,
+            colorscale=PSI_COLORSCALE,
+            showscale=False,
             xgap=2,
             ygap=2,
             text=[[number(v, 2) for v in row] for row in values],
             texttemplate="%{text}",
             hovertemplate="%{y}, %{x}: PSI %{text}<extra></extra>",
-            colorbar={"title": {"text": "PSI"}, "thickness": 12, "outlinewidth": 0},
+            textfont={"color": LOGSHEET},
         )
     )
     _layout(fig, height)
