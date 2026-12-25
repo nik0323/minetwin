@@ -1660,6 +1660,7 @@ dev = [
     { name = "types-pyyaml" },
 ]
 docs = [
+    { name = "matplotlib" },
     { name = "mkdocs" },
     { name = "mkdocs-material" },
     { name = "mkdocstrings-python" },
@@ -1734,6 +1735,7 @@ dev = [
     { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
 ]
 docs = [
+    { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "mkdocs", specifier = ">=1.6.1" },
     { name = "mkdocs-material", specifier = ">=9.8.2" },
     { name = "mkdocstrings-python", specifier = ">=2.0.11" },

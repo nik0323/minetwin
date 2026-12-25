@@ -23,6 +23,7 @@ SUBPACKAGES = [
     "geotech",
     "exploration",
     "viz",
+    "reporting",
     "utils",
 ]
 

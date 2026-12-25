@@ -1,0 +1,1590 @@
+{
+ "datos.sondajes": {
+  "text": "264",
+  "what": "sondajes en silver"
+ },
+ "datos.metros": {
+  "text": "68 321",
+  "what": "metros perforados"
+ },
+ "datos.profundidad_max": {
+  "text": "656",
+  "what": "sondaje más profundo (m)"
+ },
+ "datos.ensayos": {
+  "text": "34 204",
+  "what": "ensayos en silver"
+ },
+ "datos.litologia": {
+  "text": "9 597",
+  "what": "tramos de litología en silver"
+ },
+ "datos.survey": {
+  "text": "1 237",
+  "what": "mediciones de desviación en silver"
+ },
+ "datos.cuarentena": {
+  "text": "262",
+  "what": "filas en cuarentena"
+ },
+ "datos.cuarentena_q6": {
+  "text": "257",
+  "what": "filas traslapadas"
+ },
+ "datos.censurado": {
+  "text": "35.2",
+  "what": "Au bajo detección (%)"
+ },
+ "datos.sospechosos": {
+  "text": "17",
+  "what": "sondajes con coordenadas sospechosas"
+ },
+ "contraste.ley": {
+  "text": "1.78",
+  "what": "ley sobre 0.5 g/t (g/t)"
+ },
+ "contraste.skarn.percentil": {
+  "text": "10",
+  "what": "percentil en el modelo USGS"
+ },
+ "contraste.skarn.mediana": {
+  "text": "8.61",
+  "what": "mediana USGS (g/t)"
+ },
+ "contraste.skarn.n": {
+  "text": "40",
+  "what": "depósitos del modelo USGS"
+ },
+ "contraste.carlin.percentil": {
+  "text": "45",
+  "what": "percentil en el modelo USGS"
+ },
+ "contraste.carlin.mediana": {
+  "text": "2.02",
+  "what": "mediana USGS (g/t)"
+ },
+ "contraste.carlin.n": {
+  "text": "88",
+  "what": "depósitos del modelo USGS"
+ },
+ "solidos.acierto": {
+  "text": "63.6",
+  "what": "metros con dominio acertado sin su plataforma (%)"
+ },
+ "solidos.vecino": {
+  "text": "58.8",
+  "what": "lo mismo con el vecino más cercano (%)"
+ },
+ "solidos.volumen": {
+  "text": "322",
+  "what": "volumen modelado (Mm³)"
+ },
+ "compositos.n": {
+  "text": "31 801",
+  "what": "compósitos de 2 m"
+ },
+ "compositos.estimables": {
+  "text": "30 928",
+  "what": "compósitos estimables"
+ },
+ "bloques.n": {
+  "text": "644 416",
+  "what": "bloques"
+ },
+ "dominio.BX.metros": {
+  "text": "10 367",
+  "what": "metros con ensayo"
+ },
+ "dominio.BX.ley": {
+  "text": "1.59",
+  "what": "Au medio (g/t)"
+ },
+ "dominio.BX.cv": {
+  "text": "1.8",
+  "what": "coeficiente de variación del Au"
+ },
+ "solidos.BX.volumen": {
+  "text": "36.8",
+  "what": "Mm³"
+ },
+ "variograma.BX.n": {
+  "text": "5 208",
+  "what": "compósitos del variograma"
+ },
+ "variograma.BX.azimut": {
+  "text": "75",
+  "what": "azimut mayor (°)"
+ },
+ "variograma.BX.pepita": {
+  "text": "16",
+  "what": "pepita / meseta (%)"
+ },
+ "variograma.BX.mayor": {
+  "text": "242",
+  "what": "alcance mayor (m)"
+ },
+ "variograma.BX.menor": {
+  "text": "184",
+  "what": "alcance menor (m)"
+ },
+ "variograma.BX.vertical": {
+  "text": "46",
+  "what": "alcance vertical (m)"
+ },
+ "kriging.BX.bloques": {
+  "text": "73 251",
+  "what": "bloques estimados"
+ },
+ "kriging.BX.ok": {
+  "text": "1.176",
+  "what": "media OK (g/t)"
+ },
+ "kriging.BX.nn": {
+  "text": "1.102",
+  "what": "media vecino cercano (g/t)"
+ },
+ "kriging.BX.diferencia": {
+  "text": "7",
+  "what": "OK / vecino − 1 (%)"
+ },
+ "kriging.BX.diferencia_p5": {
+  "text": "−3",
+  "what": "p5 (%)"
+ },
+ "kriging.BX.diferencia_p95": {
+  "text": "21",
+  "what": "p95 (%)"
+ },
+ "kriging.BX.ganancia_sondaje": {
+  "text": "11",
+  "what": "error cuadrático evitado frente a la media, sin su sondaje (%)"
+ },
+ "kriging.BX.pendiente_sondaje": {
+  "text": "0.63",
+  "what": "sin su sondaje"
+ },
+ "kriging.BX.ganancia_plataforma": {
+  "text": "−3",
+  "what": "error cuadrático evitado frente a la media, sin su plataforma (%)"
+ },
+ "kriging.BX.pendiente_plataforma": {
+  "text": "0.44",
+  "what": "sin su plataforma"
+ },
+ "dominio.MB.metros": {
+  "text": "39 790",
+  "what": "metros con ensayo"
+ },
+ "dominio.MB.ley": {
+  "text": "0.23",
+  "what": "Au medio (g/t)"
+ },
+ "dominio.MB.cv": {
+  "text": "3.1",
+  "what": "coeficiente de variación del Au"
+ },
+ "solidos.MB.volumen": {
+  "text": "212.8",
+  "what": "Mm³"
+ },
+ "variograma.MB.n": {
+  "text": "19 921",
+  "what": "compósitos del variograma"
+ },
+ "variograma.MB.azimut": {
+  "text": "105",
+  "what": "azimut mayor (°)"
+ },
+ "variograma.MB.pepita": {
+  "text": "27",
+  "what": "pepita / meseta (%)"
+ },
+ "variograma.MB.mayor": {
+  "text": "300",
+  "what": "alcance mayor (m)"
+ },
+ "variograma.MB.menor": {
+  "text": "300",
+  "what": "alcance menor (m)"
+ },
+ "variograma.MB.vertical": {
+  "text": "138",
+  "what": "alcance vertical (m)"
+ },
+ "kriging.MB.bloques": {
+  "text": "425 536",
+  "what": "bloques estimados"
+ },
+ "kriging.MB.ok": {
+  "text": "0.174",
+  "what": "media OK (g/t)"
+ },
+ "kriging.MB.nn": {
+  "text": "0.161",
+  "what": "media vecino cercano (g/t)"
+ },
+ "kriging.MB.diferencia": {
+  "text": "8",
+  "what": "OK / vecino − 1 (%)"
+ },
+ "kriging.MB.diferencia_p5": {
+  "text": "1",
+  "what": "p5 (%)"
+ },
+ "kriging.MB.diferencia_p95": {
+  "text": "16",
+  "what": "p95 (%)"
+ },
+ "kriging.MB.ganancia_sondaje": {
+  "text": "2",
+  "what": "error cuadrático evitado frente a la media, sin su sondaje (%)"
+ },
+ "kriging.MB.pendiente_sondaje": {
+  "text": "0.53",
+  "what": "sin su sondaje"
+ },
+ "kriging.MB.ganancia_plataforma": {
+  "text": "−11",
+  "what": "error cuadrático evitado frente a la media, sin su plataforma (%)"
+ },
+ "kriging.MB.pendiente_plataforma": {
+  "text": "0.33",
+  "what": "sin su plataforma"
+ },
+ "dominio.SK.metros": {
+  "text": "5 015",
+  "what": "metros con ensayo"
+ },
+ "dominio.SK.ley": {
+  "text": "0.47",
+  "what": "Au medio (g/t)"
+ },
+ "dominio.SK.cv": {
+  "text": "4.2",
+  "what": "coeficiente de variación del Au"
+ },
+ "solidos.SK.volumen": {
+  "text": "21.5",
+  "what": "Mm³"
+ },
+ "variograma.SK.n": {
+  "text": "2 510",
+  "what": "compósitos del variograma"
+ },
+ "variograma.SK.azimut": {
+  "text": "165",
+  "what": "azimut mayor (°)"
+ },
+ "variograma.SK.pepita": {
+  "text": "28",
+  "what": "pepita / meseta (%)"
+ },
+ "variograma.SK.mayor": {
+  "text": "300",
+  "what": "alcance mayor (m)"
+ },
+ "variograma.SK.menor": {
+  "text": "63",
+  "what": "alcance menor (m)"
+ },
+ "variograma.SK.vertical": {
+  "text": "190",
+  "what": "alcance vertical (m)"
+ },
+ "kriging.SK.bloques": {
+  "text": "42 812",
+  "what": "bloques estimados"
+ },
+ "kriging.SK.ok": {
+  "text": "0.315",
+  "what": "media OK (g/t)"
+ },
+ "kriging.SK.nn": {
+  "text": "0.356",
+  "what": "media vecino cercano (g/t)"
+ },
+ "kriging.SK.diferencia": {
+  "text": "−12",
+  "what": "OK / vecino − 1 (%)"
+ },
+ "kriging.SK.diferencia_p5": {
+  "text": "−28",
+  "what": "p5 (%)"
+ },
+ "kriging.SK.diferencia_p95": {
+  "text": "14",
+  "what": "p95 (%)"
+ },
+ "kriging.SK.ganancia_sondaje": {
+  "text": "−19",
+  "what": "error cuadrático evitado frente a la media, sin su sondaje (%)"
+ },
+ "kriging.SK.pendiente_sondaje": {
+  "text": "0.12",
+  "what": "sin su sondaje"
+ },
+ "kriging.SK.ganancia_plataforma": {
+  "text": "−10",
+  "what": "error cuadrático evitado frente a la media, sin su plataforma (%)"
+ },
+ "kriging.SK.pendiente_plataforma": {
+  "text": "0.21",
+  "what": "sin su plataforma"
+ },
+ "dominio.QDP.metros": {
+  "text": "6 314",
+  "what": "metros con ensayo"
+ },
+ "dominio.QDP.ley": {
+  "text": "0.06",
+  "what": "Au medio (g/t)"
+ },
+ "dominio.QDP.cv": {
+  "text": "7.1",
+  "what": "coeficiente de variación del Au"
+ },
+ "solidos.QDP.volumen": {
+  "text": "49.0",
+  "what": "Mm³"
+ },
+ "variograma.QDP.n": {
+  "text": "3 162",
+  "what": "compósitos del variograma"
+ },
+ "variograma.QDP.azimut": {
+  "text": "150",
+  "what": "azimut mayor (°)"
+ },
+ "variograma.QDP.pepita": {
+  "text": "34",
+  "what": "pepita / meseta (%)"
+ },
+ "variograma.QDP.mayor": {
+  "text": "273",
+  "what": "alcance mayor (m)"
+ },
+ "variograma.QDP.menor": {
+  "text": "83",
+  "what": "alcance menor (m)"
+ },
+ "variograma.QDP.vertical": {
+  "text": "113",
+  "what": "alcance vertical (m)"
+ },
+ "kriging.QDP.bloques": {
+  "text": "97 920",
+  "what": "bloques estimados"
+ },
+ "kriging.QDP.ok": {
+  "text": "0.028",
+  "what": "media OK (g/t)"
+ },
+ "kriging.QDP.nn": {
+  "text": "0.036",
+  "what": "media vecino cercano (g/t)"
+ },
+ "kriging.QDP.diferencia": {
+  "text": "−22",
+  "what": "OK / vecino − 1 (%)"
+ },
+ "kriging.QDP.diferencia_p5": {
+  "text": "−38",
+  "what": "p5 (%)"
+ },
+ "kriging.QDP.diferencia_p95": {
+  "text": "−6",
+  "what": "p95 (%)"
+ },
+ "kriging.QDP.ganancia_sondaje": {
+  "text": "−12",
+  "what": "error cuadrático evitado frente a la media, sin su sondaje (%)"
+ },
+ "kriging.QDP.pendiente_sondaje": {
+  "text": "0.36",
+  "what": "sin su sondaje"
+ },
+ "kriging.QDP.ganancia_plataforma": {
+  "text": "−15",
+  "what": "error cuadrático evitado frente a la media, sin su plataforma (%)"
+ },
+ "kriging.QDP.pendiente_plataforma": {
+  "text": "0.33",
+  "what": "sin su plataforma"
+ },
+ "sgs.BX.media": {
+  "text": "1.271",
+  "what": "media de la ley (g/t)"
+ },
+ "sgs.BX.p10": {
+  "text": "1.190",
+  "what": "p10 de la ley (g/t)"
+ },
+ "sgs.BX.p90": {
+  "text": "1.356",
+  "what": "p90 de la ley (g/t)"
+ },
+ "sgs.BX.media_ns": {
+  "text": "0.06",
+  "what": "media de normal scores"
+ },
+ "sgs.BX.varianza_ns": {
+  "text": "0.99",
+  "what": "varianza ídem"
+ },
+ "sgs.BX.error": {
+  "text": "5.8",
+  "what": "error del variograma (%)"
+ },
+ "sgs.MB.media": {
+  "text": "0.170",
+  "what": "media de la ley (g/t)"
+ },
+ "sgs.MB.p10": {
+  "text": "0.165",
+  "what": "p10 de la ley (g/t)"
+ },
+ "sgs.MB.p90": {
+  "text": "0.174",
+  "what": "p90 de la ley (g/t)"
+ },
+ "sgs.MB.media_ns": {
+  "text": "0.02",
+  "what": "media de normal scores"
+ },
+ "sgs.MB.varianza_ns": {
+  "text": "0.95",
+  "what": "varianza ídem"
+ },
+ "sgs.MB.error": {
+  "text": "5.6",
+  "what": "error del variograma (%)"
+ },
+ "sgs.SK.media": {
+  "text": "0.240",
+  "what": "media de la ley (g/t)"
+ },
+ "sgs.SK.p10": {
+  "text": "0.225",
+  "what": "p10 de la ley (g/t)"
+ },
+ "sgs.SK.p90": {
+  "text": "0.255",
+  "what": "p90 de la ley (g/t)"
+ },
+ "sgs.SK.media_ns": {
+  "text": "0.09",
+  "what": "media de normal scores"
+ },
+ "sgs.SK.varianza_ns": {
+  "text": "0.98",
+  "what": "varianza ídem"
+ },
+ "sgs.SK.error": {
+  "text": "5.2",
+  "what": "error del variograma (%)"
+ },
+ "sgs.QDP.media": {
+  "text": "0.046",
+  "what": "media de la ley (g/t)"
+ },
+ "sgs.QDP.p10": {
+  "text": "0.042",
+  "what": "p10 de la ley (g/t)"
+ },
+ "sgs.QDP.p90": {
+  "text": "0.049",
+  "what": "p90 de la ley (g/t)"
+ },
+ "sgs.QDP.media_ns": {
+  "text": "−0.10",
+  "what": "media de normal scores"
+ },
+ "sgs.QDP.varianza_ns": {
+  "text": "0.93",
+  "what": "varianza ídem"
+ },
+ "sgs.QDP.error": {
+  "text": "7.0",
+  "what": "error del variograma (%)"
+ },
+ "recursos.TOTAL.mt_p10": {
+  "text": "90.6",
+  "what": "mt p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.mt_p50": {
+  "text": "92.4",
+  "what": "mt p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.mt_p90": {
+  "text": "94.7",
+  "what": "mt p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.mt_ok": {
+  "text": "104.0",
+  "what": "mt ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.ley_p10": {
+  "text": "1.50",
+  "what": "ley p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.ley_p50": {
+  "text": "1.57",
+  "what": "ley p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.ley_p90": {
+  "text": "1.62",
+  "what": "ley p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.ley_ok": {
+  "text": "1.29",
+  "what": "ley ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.koz_p10": {
+  "text": "4 422",
+  "what": "koz p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.koz_p50": {
+  "text": "4 646",
+  "what": "koz p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.koz_p90": {
+  "text": "4 871",
+  "what": "koz p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.koz_ok": {
+  "text": "4 310",
+  "what": "koz ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.mt_p10": {
+  "text": "40.3",
+  "what": "mt p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.mt_p50": {
+  "text": "41.9",
+  "what": "mt p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.mt_p90": {
+  "text": "43.4",
+  "what": "mt p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.mt_ok": {
+  "text": "51.2",
+  "what": "mt ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.ley_p10": {
+  "text": "2.20",
+  "what": "ley p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.ley_p50": {
+  "text": "2.33",
+  "what": "ley p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.ley_p90": {
+  "text": "2.45",
+  "what": "ley p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.ley_ok": {
+  "text": "1.76",
+  "what": "ley ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.koz_p10": {
+  "text": "2 908",
+  "what": "koz p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.koz_p50": {
+  "text": "3 136",
+  "what": "koz p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.koz_p90": {
+  "text": "3 344",
+  "what": "koz p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.BX.koz_ok": {
+  "text": "2 899",
+  "what": "koz ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.mt_p10": {
+  "text": "41.2",
+  "what": "mt p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.mt_p50": {
+  "text": "42.6",
+  "what": "mt p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.mt_p90": {
+  "text": "44.0",
+  "what": "mt p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.mt_ok": {
+  "text": "42.7",
+  "what": "mt ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.ley_p10": {
+  "text": "0.88",
+  "what": "ley p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.ley_p50": {
+  "text": "0.89",
+  "what": "ley p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.ley_p90": {
+  "text": "0.89",
+  "what": "ley p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.ley_ok": {
+  "text": "0.76",
+  "what": "ley ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.koz_p10": {
+  "text": "1 174",
+  "what": "koz p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.koz_p50": {
+  "text": "1 212",
+  "what": "koz p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.koz_p90": {
+  "text": "1 256",
+  "what": "koz p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.MB.koz_ok": {
+  "text": "1 047",
+  "what": "koz ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.mt_p10": {
+  "text": "5.6",
+  "what": "mt p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.mt_p50": {
+  "text": "6.0",
+  "what": "mt p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.mt_p90": {
+  "text": "6.4",
+  "what": "mt p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.mt_ok": {
+  "text": "9.8",
+  "what": "mt ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.ley_p10": {
+  "text": "1.35",
+  "what": "ley p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.ley_p50": {
+  "text": "1.39",
+  "what": "ley p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.ley_p90": {
+  "text": "1.43",
+  "what": "ley p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.ley_ok": {
+  "text": "1.14",
+  "what": "ley ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.koz_p10": {
+  "text": "247",
+  "what": "koz p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.koz_p50": {
+  "text": "268",
+  "what": "koz p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.koz_p90": {
+  "text": "292",
+  "what": "koz p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.SK.koz_ok": {
+  "text": "358",
+  "what": "koz ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.mt_p10": {
+  "text": "1.8",
+  "what": "mt p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.mt_p50": {
+  "text": "2.1",
+  "what": "mt p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.mt_p90": {
+  "text": "2.2",
+  "what": "mt p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.mt_ok": {
+  "text": "0.3",
+  "what": "mt ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.ley_p10": {
+  "text": "0.66",
+  "what": "ley p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.ley_p50": {
+  "text": "0.68",
+  "what": "ley p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.ley_p90": {
+  "text": "0.69",
+  "what": "ley p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.ley_ok": {
+  "text": "0.60",
+  "what": "ley ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.koz_p10": {
+  "text": "40",
+  "what": "koz p10 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.koz_p50": {
+  "text": "45",
+  "what": "koz p50 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.koz_p90": {
+  "text": "50",
+  "what": "koz p90 clasificado sobre 0.5 g/t"
+ },
+ "recursos.QDP.koz_ok": {
+  "text": "6",
+  "what": "koz ok clasificado sobre 0.5 g/t"
+ },
+ "recursos.TOTAL.mt_medido_indicado": {
+  "text": "0.0",
+  "what": "Mt Medido + Indicado"
+ },
+ "geomet.TOTAL.as": {
+  "text": "517",
+  "what": "As OK (ppm)"
+ },
+ "geomet.TOTAL.recuperacion": {
+  "text": "84.6",
+  "what": "recuperación OK (%)"
+ },
+ "geomet.TOTAL.koz_ok": {
+  "text": "3 648",
+  "what": "koz recuperables OK"
+ },
+ "geomet.TOTAL.koz_p50": {
+  "text": "3 989",
+  "what": "ídem SGS"
+ },
+ "geomet.BX.as": {
+  "text": "750",
+  "what": "As OK (ppm)"
+ },
+ "geomet.BX.recuperacion": {
+  "text": "83.1",
+  "what": "recuperación OK (%)"
+ },
+ "geomet.BX.koz_ok": {
+  "text": "2 408",
+  "what": "koz recuperables OK"
+ },
+ "geomet.BX.koz_p50": {
+  "text": "2 634",
+  "what": "ídem SGS"
+ },
+ "geomet.MB.as": {
+  "text": "261",
+  "what": "As OK (ppm)"
+ },
+ "geomet.MB.recuperacion": {
+  "text": "88.2",
+  "what": "recuperación OK (%)"
+ },
+ "geomet.MB.koz_ok": {
+  "text": "924",
+  "what": "koz recuperables OK"
+ },
+ "geomet.MB.koz_p50": {
+  "text": "1 092",
+  "what": "ídem SGS"
+ },
+ "geomet.SK.as": {
+  "text": "418",
+  "what": "As OK (ppm)"
+ },
+ "geomet.SK.recuperacion": {
+  "text": "86.7",
+  "what": "recuperación OK (%)"
+ },
+ "geomet.SK.koz_ok": {
+  "text": "311",
+  "what": "koz recuperables OK"
+ },
+ "geomet.SK.koz_p50": {
+  "text": "235",
+  "what": "ídem SGS"
+ },
+ "geomet.QDP.as": {
+  "text": "266",
+  "what": "As OK (ppm)"
+ },
+ "geomet.QDP.recuperacion": {
+  "text": "88.0",
+  "what": "recuperación OK (%)"
+ },
+ "geomet.QDP.koz_ok": {
+  "text": "5",
+  "what": "koz recuperables OK"
+ },
+ "geomet.QDP.koz_p50": {
+  "text": "41",
+  "what": "ídem SGS"
+ },
+ "rajo.ok.total": {
+  "text": "603",
+  "what": "total_t del rajo ok"
+ },
+ "rajo.ok.mineral": {
+  "text": "95.2",
+  "what": "ore_t del rajo ok"
+ },
+ "rajo.ok.em": {
+  "text": "5.3",
+  "what": "strip_ratio del rajo ok"
+ },
+ "rajo.ok.ley": {
+  "text": "1.11",
+  "what": "au_gpt del rajo ok"
+ },
+ "rajo.ok.koz": {
+  "text": "2 891",
+  "what": "recovered_ounces del rajo ok"
+ },
+ "rajo.ok.valor": {
+  "text": "3 338",
+  "what": "value_usd del rajo ok"
+ },
+ "rajo.ok.profundidad": {
+  "text": "389",
+  "what": "max_depth_m del rajo ok"
+ },
+ "rajo.ok.as_alto": {
+  "text": "24",
+  "what": "high_arsenic_share del rajo ok"
+ },
+ "rajo.sgs.total": {
+  "text": "539",
+  "what": "total_t del rajo sgs"
+ },
+ "rajo.sgs.mineral": {
+  "text": "73.2",
+  "what": "ore_t del rajo sgs"
+ },
+ "rajo.sgs.em": {
+  "text": "6.4",
+  "what": "strip_ratio del rajo sgs"
+ },
+ "rajo.sgs.ley": {
+  "text": "1.16",
+  "what": "au_gpt del rajo sgs"
+ },
+ "rajo.sgs.koz": {
+  "text": "2 315",
+  "what": "recovered_ounces del rajo sgs"
+ },
+ "rajo.sgs.valor": {
+  "text": "2 567",
+  "what": "value_usd del rajo sgs"
+ },
+ "rajo.sgs.profundidad": {
+  "text": "372",
+  "what": "max_depth_m del rajo sgs"
+ },
+ "rajo.sgs.as_alto": {
+  "text": "28",
+  "what": "high_arsenic_share del rajo sgs"
+ },
+ "rajo.ok_as.total": {
+  "text": "372",
+  "what": "total_t del rajo ok_as"
+ },
+ "rajo.ok_as.mineral": {
+  "text": "58.4",
+  "what": "ore_t del rajo ok_as"
+ },
+ "rajo.ok_as.em": {
+  "text": "5.4",
+  "what": "strip_ratio del rajo ok_as"
+ },
+ "rajo.ok_as.ley": {
+  "text": "0.73",
+  "what": "au_gpt del rajo ok_as"
+ },
+ "rajo.ok_as.koz": {
+  "text": "1 215",
+  "what": "recovered_ounces del rajo ok_as"
+ },
+ "rajo.ok_as.valor": {
+  "text": "721",
+  "what": "value_usd del rajo ok_as"
+ },
+ "rajo.ok_as.profundidad": {
+  "text": "324",
+  "what": "max_depth_m del rajo ok_as"
+ },
+ "rajo.ok_as.as_alto": {
+  "text": "0",
+  "what": "high_arsenic_share del rajo ok_as"
+ },
+ "rajo.sgs_as.total": {
+  "text": "327",
+  "what": "total_t del rajo sgs_as"
+ },
+ "rajo.sgs_as.mineral": {
+  "text": "42.4",
+  "what": "ore_t del rajo sgs_as"
+ },
+ "rajo.sgs_as.em": {
+  "text": "6.7",
+  "what": "strip_ratio del rajo sgs_as"
+ },
+ "rajo.sgs_as.ley": {
+  "text": "0.75",
+  "what": "au_gpt del rajo sgs_as"
+ },
+ "rajo.sgs_as.koz": {
+  "text": "899",
+  "what": "recovered_ounces del rajo sgs_as"
+ },
+ "rajo.sgs_as.valor": {
+  "text": "399",
+  "what": "value_usd del rajo sgs_as"
+ },
+ "rajo.sgs_as.profundidad": {
+  "text": "317",
+  "what": "max_depth_m del rajo sgs_as"
+ },
+ "rajo.sgs_as.as_alto": {
+  "text": "0",
+  "what": "high_arsenic_share del rajo sgs_as"
+ },
+ "rajo.error_terreno": {
+  "text": "34",
+  "what": "error medio del terreno (m)"
+ },
+ "plan.ok.factor": {
+  "text": "0.70",
+  "what": "revenue_factor del plan ok"
+ },
+ "plan.ok.fases": {
+  "text": "4",
+  "what": "phases del plan ok"
+ },
+ "plan.ok.corte": {
+  "text": "0.34",
+  "what": "cutoff_gpt del plan ok"
+ },
+ "plan.ok.mineral": {
+  "text": "68.2",
+  "what": "ore_t del plan ok"
+ },
+ "plan.ok.em": {
+  "text": "6.2",
+  "what": "strip_ratio del plan ok"
+ },
+ "plan.ok.koz": {
+  "text": "2 460",
+  "what": "recovered_ounces del plan ok"
+ },
+ "plan.ok.anos": {
+  "text": "14.8",
+  "what": "operating_years del plan ok"
+ },
+ "plan.ok.recuperacion_anos": {
+  "text": "5.9",
+  "what": "payback_years del plan ok"
+ },
+ "plan.ok.inversion": {
+  "text": "718",
+  "what": "capex_usd del plan ok"
+ },
+ "plan.ok.van": {
+  "text": "594",
+  "what": "npv_usd del plan ok"
+ },
+ "plan.ok.van_antes": {
+  "text": "853",
+  "what": "npv_pretax_usd del plan ok"
+ },
+ "plan.ok.tir": {
+  "text": "12.1",
+  "what": "irr del plan ok"
+ },
+ "plan.ok.p10": {
+  "text": "−1 217",
+  "what": "npv_total_p10_usd del plan ok"
+ },
+ "plan.ok.p50": {
+  "text": "−136",
+  "what": "npv_total_p50_usd del plan ok"
+ },
+ "plan.ok.p90": {
+  "text": "1 426",
+  "what": "npv_total_p90_usd del plan ok"
+ },
+ "plan.ok.p10_ley": {
+  "text": "9",
+  "what": "npv_grade_p10_usd del plan ok"
+ },
+ "plan.ok.p90_ley": {
+  "text": "270",
+  "what": "npv_grade_p90_usd del plan ok"
+ },
+ "plan.ok.negativo": {
+  "text": "55",
+  "what": "negative_share del plan ok"
+ },
+ "plan.ok.por_precio": {
+  "text": "99",
+  "what": "price_share del plan ok"
+ },
+ "plan.sgs.factor": {
+  "text": "0.75",
+  "what": "revenue_factor del plan sgs"
+ },
+ "plan.sgs.fases": {
+  "text": "3",
+  "what": "phases del plan sgs"
+ },
+ "plan.sgs.corte": {
+  "text": "0.48",
+  "what": "cutoff_gpt del plan sgs"
+ },
+ "plan.sgs.mineral": {
+  "text": "38.3",
+  "what": "ore_t del plan sgs"
+ },
+ "plan.sgs.em": {
+  "text": "11.0",
+  "what": "strip_ratio del plan sgs"
+ },
+ "plan.sgs.koz": {
+  "text": "1 843",
+  "what": "recovered_ounces del plan sgs"
+ },
+ "plan.sgs.anos": {
+  "text": "10.0",
+  "what": "operating_years del plan sgs"
+ },
+ "plan.sgs.recuperacion_anos": {
+  "text": "6.0",
+  "what": "payback_years del plan sgs"
+ },
+ "plan.sgs.inversion": {
+  "text": "718",
+  "what": "capex_usd del plan sgs"
+ },
+ "plan.sgs.van": {
+  "text": "287",
+  "what": "npv_usd del plan sgs"
+ },
+ "plan.sgs.van_antes": {
+  "text": "473",
+  "what": "npv_pretax_usd del plan sgs"
+ },
+ "plan.sgs.tir": {
+  "text": "9.0",
+  "what": "irr del plan sgs"
+ },
+ "plan.sgs.p10": {
+  "text": "−947",
+  "what": "npv_total_p10_usd del plan sgs"
+ },
+ "plan.sgs.p50": {
+  "text": "46",
+  "what": "npv_total_p50_usd del plan sgs"
+ },
+ "plan.sgs.p90": {
+  "text": "1 438",
+  "what": "npv_total_p90_usd del plan sgs"
+ },
+ "plan.sgs.p10_ley": {
+  "text": "134",
+  "what": "npv_grade_p10_usd del plan sgs"
+ },
+ "plan.sgs.p90_ley": {
+  "text": "411",
+  "what": "npv_grade_p90_usd del plan sgs"
+ },
+ "plan.sgs.negativo": {
+  "text": "48",
+  "what": "negative_share del plan sgs"
+ },
+ "plan.sgs.por_precio": {
+  "text": "99",
+  "what": "price_share del plan sgs"
+ },
+ "plan.ok_as.factor": {
+  "text": "0.80",
+  "what": "revenue_factor del plan ok_as"
+ },
+ "plan.ok_as.fases": {
+  "text": "3",
+  "what": "phases del plan ok_as"
+ },
+ "plan.ok_as.corte": {
+  "text": "0.30",
+  "what": "cutoff_gpt del plan ok_as"
+ },
+ "plan.ok_as.mineral": {
+  "text": "38.6",
+  "what": "ore_t del plan ok_as"
+ },
+ "plan.ok_as.em": {
+  "text": "5.6",
+  "what": "strip_ratio del plan ok_as"
+ },
+ "plan.ok_as.koz": {
+  "text": "869",
+  "what": "recovered_ounces del plan ok_as"
+ },
+ "plan.ok_as.anos": {
+  "text": "8.6",
+  "what": "operating_years del plan ok_as"
+ },
+ "plan.ok_as.recuperacion_anos": {
+  "text": "—",
+  "what": "payback_years del plan ok_as"
+ },
+ "plan.ok_as.inversion": {
+  "text": "718",
+  "what": "capex_usd del plan ok_as"
+ },
+ "plan.ok_as.van": {
+  "text": "−406",
+  "what": "npv_usd del plan ok_as"
+ },
+ "plan.ok_as.van_antes": {
+  "text": "−405",
+  "what": "npv_pretax_usd del plan ok_as"
+ },
+ "plan.ok_as.tir": {
+  "text": "−4.6",
+  "what": "irr del plan ok_as"
+ },
+ "plan.ok_as.p10": {
+  "text": "−1 248",
+  "what": "npv_total_p10_usd del plan ok_as"
+ },
+ "plan.ok_as.p50": {
+  "text": "−836",
+  "what": "npv_total_p50_usd del plan ok_as"
+ },
+ "plan.ok_as.p90": {
+  "text": "−121",
+  "what": "npv_total_p90_usd del plan ok_as"
+ },
+ "plan.ok_as.p10_ley": {
+  "text": "−785",
+  "what": "npv_grade_p10_usd del plan ok_as"
+ },
+ "plan.ok_as.p90_ley": {
+  "text": "−657",
+  "what": "npv_grade_p90_usd del plan ok_as"
+ },
+ "plan.ok_as.negativo": {
+  "text": "93",
+  "what": "negative_share del plan ok_as"
+ },
+ "plan.ok_as.por_precio": {
+  "text": "99",
+  "what": "price_share del plan ok_as"
+ },
+ "plan.sgs_as.factor": {
+  "text": "0.90",
+  "what": "revenue_factor del plan sgs_as"
+ },
+ "plan.sgs_as.fases": {
+  "text": "2",
+  "what": "phases del plan sgs_as"
+ },
+ "plan.sgs_as.corte": {
+  "text": "0.27",
+  "what": "cutoff_gpt del plan sgs_as"
+ },
+ "plan.sgs_as.mineral": {
+  "text": "20.1",
+  "what": "ore_t del plan sgs_as"
+ },
+ "plan.sgs_as.em": {
+  "text": "4.9",
+  "what": "strip_ratio del plan sgs_as"
+ },
+ "plan.sgs_as.koz": {
+  "text": "428",
+  "what": "recovered_ounces del plan sgs_as"
+ },
+ "plan.sgs_as.anos": {
+  "text": "4.1",
+  "what": "operating_years del plan sgs_as"
+ },
+ "plan.sgs_as.recuperacion_anos": {
+  "text": "—",
+  "what": "payback_years del plan sgs_as"
+ },
+ "plan.sgs_as.inversion": {
+  "text": "718",
+  "what": "capex_usd del plan sgs_as"
+ },
+ "plan.sgs_as.van": {
+  "text": "−491",
+  "what": "npv_usd del plan sgs_as"
+ },
+ "plan.sgs_as.van_antes": {
+  "text": "−490",
+  "what": "npv_pretax_usd del plan sgs_as"
+ },
+ "plan.sgs_as.tir": {
+  "text": "−18.9",
+  "what": "irr del plan sgs_as"
+ },
+ "plan.sgs_as.p10": {
+  "text": "−835",
+  "what": "npv_total_p10_usd del plan sgs_as"
+ },
+ "plan.sgs_as.p50": {
+  "text": "−553",
+  "what": "npv_total_p50_usd del plan sgs_as"
+ },
+ "plan.sgs_as.p90": {
+  "text": "−90",
+  "what": "npv_total_p90_usd del plan sgs_as"
+ },
+ "plan.sgs_as.p10_ley": {
+  "text": "−560",
+  "what": "npv_grade_p10_usd del plan sgs_as"
+ },
+ "plan.sgs_as.p90_ley": {
+  "text": "−395",
+  "what": "npv_grade_p90_usd del plan sgs_as"
+ },
+ "plan.sgs_as.negativo": {
+  "text": "94",
+  "what": "negative_share del plan sgs_as"
+ },
+ "plan.sgs_as.por_precio": {
+  "text": "96",
+  "what": "price_share del plan sgs_as"
+ },
+ "sensibilidad.price_usd_oz.2100": {
+  "text": "−167",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.price_usd_oz.2750": {
+  "text": "287",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.price_usd_oz.4400": {
+  "text": "1 512",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.cost_factor.0_8": {
+  "text": "520",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.cost_factor.1": {
+  "text": "287",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.cost_factor.1_2": {
+  "text": "100",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.capex_factor.0_75": {
+  "text": "415",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.capex_factor.1": {
+  "text": "287",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.capex_factor.1_25": {
+  "text": "166",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.discount_rate.0_03": {
+  "text": "541",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.discount_rate.0_05": {
+  "text": "287",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.discount_rate.0_08": {
+  "text": "67",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.plant_mt_y.3_5": {
+  "text": "336",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.plant_mt_y.5": {
+  "text": "287",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.plant_mt_y.7": {
+  "text": "205",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.mining_mt_y.35": {
+  "text": "240",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.mining_mt_y.50": {
+  "text": "287",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.mining_mt_y.65": {
+  "text": "256",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.max_benches_y.6": {
+  "text": "77",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.max_benches_y.10": {
+  "text": "287",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "sensibilidad.max_benches_y.20": {
+  "text": "415",
+  "what": "VAN del caso, SGS (MUSD)"
+ },
+ "plan.sgs.empate_min": {
+  "text": "263",
+  "what": "menor VAN, factores 0.55 a 1.05 (MUSD)"
+ },
+ "plan.sgs.empate_max": {
+  "text": "287",
+  "what": "mayor VAN, factores 0.55 a 1.05 (MUSD)"
+ },
+ "precio.ultimo": {
+  "text": "3 821",
+  "what": "último precio mensual del oro (USD/oz)"
+ },
+ "precio.promedio_5": {
+  "text": "2 759",
+  "what": "promedio de 5 años (USD/oz)"
+ },
+ "ml.media.bloque": {
+  "text": "0.18",
+  "what": "R² de la ley de Au"
+ },
+ "ml.media.sondaje": {
+  "text": "0.19",
+  "what": "R² de la ley de Au"
+ },
+ "ml.media.plataforma": {
+  "text": "0.18",
+  "what": "R² de la ley de Au"
+ },
+ "ml.media.azar": {
+  "text": "0.19",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml.bloque": {
+  "text": "0.59",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml.sondaje": {
+  "text": "0.62",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml.plataforma": {
+  "text": "0.60",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml.azar": {
+  "text": "0.66",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml_posicion.bloque": {
+  "text": "0.58",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml_posicion.sondaje": {
+  "text": "0.65",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml_posicion.plataforma": {
+  "text": "0.59",
+  "what": "R² de la ley de Au"
+ },
+ "ml.ml_posicion.azar": {
+  "text": "0.73",
+  "what": "R² de la ley de Au"
+ },
+ "ml.kriging.bloque": {
+  "text": "0.01",
+  "what": "R² de la ley de Au"
+ },
+ "ml.kriging.sondaje": {
+  "text": "0.24",
+  "what": "R² de la ley de Au"
+ },
+ "ml.kriging.plataforma": {
+  "text": "0.07",
+  "what": "R² de la ley de Au"
+ },
+ "ml.kriging.azar": {
+  "text": "0.70",
+  "what": "R² de la ley de Au"
+ },
+ "ml.auc": {
+  "text": "0.94",
+  "what": "AUC sobre 0.5 g/t, bloques"
+ },
+ "ml.lejos.r2": {
+  "text": "0.43",
+  "what": "R² con 200 m sin datos"
+ },
+ "ml.lejos.sesgo": {
+  "text": "−32",
+  "what": "sesgo con 200 m sin datos (%)"
+ },
+ "ml.lejos.cobertura": {
+  "text": "74",
+  "what": "dentro de P10–P90 ídem (%)"
+ },
+ "ml.lejos.control": {
+  "text": "0.51",
+  "what": "R² del control"
+ },
+ "ml.sesgo": {
+  "text": "−2",
+  "what": "bias (%)"
+ },
+ "ml.sesgo_p5": {
+  "text": "−18",
+  "what": "bias_low (%)"
+ },
+ "ml.sesgo_p95": {
+  "text": "12",
+  "what": "bias_high (%)"
+ },
+ "ml.sesgo_sin_tope": {
+  "text": "−9",
+  "what": "bias_uncapped (%)"
+ },
+ "ml.dominio.azar": {
+  "text": "73",
+  "what": "aciertos al azar (%)"
+ },
+ "ml.dominio.bloque": {
+  "text": "67",
+  "what": "ídem, bloques (%)"
+ },
+ "ml.dominio.tramos": {
+  "text": "21",
+  "what": "tramos por revisar"
+ },
+ "planta.media": {
+  "text": "−0.05",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.sensores": {
+  "text": "−0.06",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.ultimo": {
+  "text": "0.29",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.principal": {
+  "text": "0.43",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.con_sensores": {
+  "text": "0.38",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.hierro": {
+  "text": "0.69",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.hierro_azar": {
+  "text": "0.75",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.sensores_azar": {
+  "text": "0.29",
+  "what": "R² de la sílice, atraso 1 h"
+ },
+ "planta.principal_4h": {
+  "text": "0.11",
+  "what": "R² con atraso de 4 h"
+ },
+ "planta.horas": {
+  "text": "2 030",
+  "what": "horas de prueba"
+ },
+ "planta.ganancia": {
+  "text": "−19",
+  "what": "cambio del error cuadrático (%)"
+ },
+ "planta.ganancia_p5": {
+  "text": "−22",
+  "what": "cambio del error cuadrático (%)"
+ },
+ "planta.ganancia_p95": {
+  "text": "−16",
+  "what": "cambio del error cuadrático (%)"
+ },
+ "planta.sensores_lineal": {
+  "text": "9",
+  "what": "cambio del error cuadrático (%)"
+ },
+ "planta.sensores_lineal_p5": {
+  "text": "5",
+  "what": "cambio del error cuadrático (%)"
+ },
+ "planta.sensores_lineal_p95": {
+  "text": "13",
+  "what": "cambio del error cuadrático (%)"
+ },
+ "planta.cobertura": {
+  "text": "79",
+  "what": "ensayos dentro de P10–P90 (%)"
+ },
+ "planta.cobertura_baja": {
+  "text": "85",
+  "what": "ídem, quinto más bajo (%)"
+ },
+ "planta.cobertura_alta": {
+  "text": "70",
+  "what": "ídem, quinto más alto (%)"
+ },
+ "supuesto.precio": {
+  "text": "2 750",
+  "what": "precio del oro (USD/oz)"
+ },
+ "supuesto.talud": {
+  "text": "45",
+  "what": "talud global (°)"
+ },
+ "supuesto.costo_mina": {
+  "text": "2.75",
+  "what": "costo de mina (USD/t)"
+ },
+ "supuesto.costo_planta": {
+  "text": "10",
+  "what": "costo de planta (USD/t)"
+ },
+ "supuesto.costo_general": {
+  "text": "2",
+  "what": "gastos generales (USD/t)"
+ },
+ "supuesto.planta": {
+  "text": "5",
+  "what": "capacidad de planta (Mt/año)"
+ },
+ "supuesto.mina": {
+  "text": "50",
+  "what": "capacidad de mina (Mt/año)"
+ },
+ "supuesto.descuento": {
+  "text": "5",
+  "what": "tasa de descuento (%)"
+ }
+}
