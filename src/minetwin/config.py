@@ -5,6 +5,7 @@ Todo parámetro que no se deriva de datos reales vive en `configs/*.yaml` y se m
 """
 
 import re
+from datetime import datetime
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal, Self
@@ -1548,6 +1549,80 @@ class BoostingConfig(_FrozenModel):
     workers: int = Field(ge=1)
 
 
+class PlantValidationConfig(_FrozenModel):
+    """Validación temporal del sensor virtual (tarea 10.1).
+
+    Attributes:
+        first_train: parte inicial de las horas que solo entrena (fracción).
+        splits: tramos sucesivos que se predicen.
+        gap_h: horas libres entre entrenamiento y prueba.
+        draws: sorteos de semanas para el intervalo de la ganancia.
+    """
+
+    first_train: float = Field(gt=0, lt=1)
+    splits: int = Field(ge=1)
+    gap_h: int = Field(ge=0)
+    draws: int = Field(ge=2)
+
+
+class DriftConfig(_FrozenModel):
+    """Índice de estabilidad (PSI) de los sensores (tarea 10.1).
+
+    Attributes:
+        bins: clases de igual frecuencia en el período de referencia.
+        mild: PSI desde el que el cambio es leve.
+        strong: PSI desde el que el cambio es fuerte.
+    """
+
+    bins: int = Field(ge=2)
+    mild: float = Field(gt=0)
+    strong: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.strong <= self.mild:
+            raise ValueError("strong debe superar a mild")
+        return self
+
+
+class PlantConfig(_FrozenModel):
+    """Módulo de planta (`configs/plant.yaml`, tarea 10.1).
+
+    Attributes:
+        source: dataset público de flotación.
+        start: primera hora que se usa.
+        frozen_hours: horas seguidas con el mismo ensayo desde las que el laboratorio está parado.
+        lab_delay_h: atraso del laboratorio en el modelo principal (h).
+        lab_delays_h: atrasos que se comparan (h).
+        lab_lags: ensayos anteriores que usa el modelo.
+        lab_window_h: ventana del promedio de ensayos anteriores (h).
+        sensor_windows_h: ventanas de los promedios móviles de los sensores (h).
+        validation: validación temporal.
+        model: parámetros de LightGBM.
+        drift: índice de estabilidad de los sensores.
+    """
+
+    source: ExternalSource
+    start: datetime
+    frozen_hours: int = Field(ge=2)
+    lab_delay_h: int = Field(ge=1)
+    lab_delays_h: tuple[int, ...] = Field(min_length=1)
+    lab_lags: int = Field(ge=1)
+    lab_window_h: int = Field(ge=2)
+    sensor_windows_h: tuple[int, ...]
+    validation: PlantValidationConfig
+    model: BoostingConfig
+    drift: DriftConfig
+
+    @model_validator(mode="after")
+    def _delays(self) -> Self:
+        if min(self.lab_delays_h) < 1:
+            raise ValueError("lab_delays_h: un ensayo no puede llegar antes de que termine su hora")
+        if self.lab_delay_h not in self.lab_delays_h:
+            raise ValueError("lab_delay_h debe estar en lab_delays_h")
+        return self
+
+
 class GradeModelConfig(_FrozenModel):
     """Caso 1: ley de Au desde la geoquímica (tarea 7.1).
 
@@ -1891,6 +1966,18 @@ def load_prices_config(path: Path) -> PricesConfig:
         Fuentes, avisos y programación de los precios, validados e inmutables.
     """
     return PricesConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_plant_config(path: Path) -> PlantConfig:
+    """Lee `configs/plant.yaml`.
+
+    Args:
+        path: ruta del archivo YAML.
+
+    Returns:
+        Configuración validada.
+    """
+    return PlantConfig.model_validate(_read_yaml_mapping(path))
 
 
 def load_ml_config(path: Path) -> MlConfig:
