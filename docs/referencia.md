@@ -164,3 +164,13 @@ está en `dbt/models/gold/schema.yml`.
 ## Pipeline de DVC
 
 ::: minetwin.io.dvc_pipeline
+
+## Documentación e informe
+
+::: minetwin.reporting.key_figures
+
+::: minetwin.reporting.embed
+
+::: minetwin.reporting.figures
+
+::: minetwin.reporting.mkdocs_hook

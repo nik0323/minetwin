@@ -1,0 +1,402 @@
+% Informe técnico de minetwin (tarea 11.1). Compilar con `make informe`.
+% Las cifras se citan con \cifra{nombre} y salen de cifras.tex, que genera `make cifras`.
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{lmodern,textcomp,microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,caption,enumitem,xcolor}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={minetwin: memoria de cálculo},pdfauthor={Nicolás Santana},pdflang={es}}
+
+\newcommand{\defcifra}[2]{\expandafter\def\csname cifra@#1\endcsname{#2}}
+\newcommand{\cifra}[1]{\ifcsname cifra@#1\endcsname\csname cifra@#1\endcsname
+  \else\errmessage{La cifra #1 no existe: corre make cifras}\fi}
+\input{cifras}
+
+\newcommand{\figura}[2]{\begin{figure}[htbp]\centering
+  \includegraphics[width=\linewidth]{figuras/#1.pdf}\caption{#2}\label{fig:#1}\end{figure}}
+\newcommand{\supuesto}{\textsuperscript{\tiny[S]}}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\definecolor{aviso}{HTML}{F3EFE4}
+\widowpenalty=10000 \clubpenalty=10000
+
+\title{\textbf{minetwin}\\[2pt]\large Memoria de cálculo de un proyecto aurífero:\\
+de los sondajes al valor económico}
+\author{Nicolás Santana}
+\date{Diciembre de 2026}
+
+\makeatletter\setlength{\@fptop}{0pt}\setlength{\@fpsep}{24pt}\setlength{\@fpbot}{0pt plus 1fil}\makeatother
+
+\begin{document}
+\maketitle
+
+\begin{center}\colorbox{aviso}{\parbox{0.94\linewidth}{\small\textbf{Ejercicio académico, no es un reporte
+conforme a JORC / NI 43-101 / CH 20.235.} Los sondajes son sintéticos. No hay topografía, densidades, ensayos
+metalúrgicos, geotecnia ni costos del proyecto: todo eso está supuesto. Los supuestos se marcan con \supuesto.}}\end{center}
+
+\section{Resumen}
+
+El proyecto toma una base de \cifra{datos.sondajes} sondajes (\cifra{datos.metros}~m) de un depósito de oro con
+arsénico y calcula, con código propio y reproducible, sus recursos, un rajo, un plan minero y la distribución de su valor.
+
+\begin{itemize}
+\item \textbf{Recurso.} Sobre 0.5~g/t hay \cifra{recursos.TOTAL.mt_p50}~Mt a \cifra{recursos.TOTAL.ley_p50}~g/t:
+  \cifra{recursos.TOTAL.koz_p50}~koz (P10--P90: \cifra{recursos.TOTAL.koz_p10} a \cifra{recursos.TOTAL.koz_p90}).
+  Todo es Inferido: ningún bloque cumple el criterio de Medido ni de Indicado.
+\item \textbf{Valor.} Con el oro a \cifra{supuesto.precio}~USD/oz\supuesto{} el plan vale \cifra{plan.sgs.van}~MUSD
+  después de impuestos, con una TIR de \cifra{plan.sgs.tir}~\%. Con precio y ley inciertos, el valor mediano es
+  \cifra{plan.sgs.p50}~MUSD y la probabilidad de perder dinero, \cifra{plan.sgs.negativo}~\%.
+\item \textbf{Qué manda.} El precio explica el \cifra{plan.sgs.por_precio}~\% de esa variación. El arsénico puede
+  cerrar el proyecto: si el material de As alto no se puede vender, el VAN baja a \cifra{plan.sgs_as.van}~MUSD.
+\item \textbf{Cuánto confiar.} Lejos de los sondajes la estimación es débil. Sin los datos de la plataforma más
+  cercana, el kriging no predice un punto mejor que la media del dominio en ningún dominio.
+\end{itemize}
+
+La conclusión no es que el proyecto convenga, sino que con estos datos no se puede afirmar: el resultado cambia de signo
+dentro del rango razonable de precios.
+
+\section{Datos}
+
+La base tiene cuatro tablas: collares, desviaciones, ensayos (Au, Ag, As, Cu y Zn) y litología. Tras las reglas de
+calidad quedan \cifra{datos.sondajes} sondajes, \cifra{datos.ensayos} ensayos, \cifra{datos.litologia} tramos de litología
+y \cifra{datos.survey} mediciones de desviación. En cuarentena, con su motivo, hay \cifra{datos.cuarentena} filas;
+\cifra{datos.cuarentena_q6} son intervalos que se traslapan con otro.
+
+\figura{sondajes}{Planta de sondajes en la grilla local. El eje~$y$ va horizontal. Las leyes altas se
+concentran en el extremo izquierdo; la hilera de sondajes de la derecha tiene coordenadas con espaciamiento constante,
+no es confiable y queda fuera de la estimación.}
+
+Decisiones que afectan el resultado:
+
+\begin{itemize}
+\item \textbf{Oro bajo detección.} El \cifra{datos.censurado}~\% de los ensayos está en el límite de detección (5~ppb) o
+  bajo él. En las estadísticas y los compósitos toma la mitad del límite\supuesto.
+\item \textbf{Sondajes sospechosos.} \cifra{datos.sospechosos} sondajes tienen coordenadas con espaciamiento
+  constante, poco creíble en terreno. Se ven en el visor, pero no entran a la estimación.
+\item \textbf{Muestras duplicadas.} De cada grupo con el mismo intervalo se conserva una al azar, con semilla fija.
+\item \textbf{Leyes extremas.} Se topan en el percentil 99 de cada litología, o en el 99.5 en dos de ellas\supuesto.
+\end{itemize}
+
+La trayectoria de cada sondaje se calcula por curvatura mínima. Entre dos mediciones con ángulo $\beta$ entre sus
+direcciones unitarias $\mathbf{t}_1$ y $\mathbf{t}_2$, separadas una longitud $\Delta L$:
+\begin{equation}
+\Delta\mathbf{x}=\frac{\Delta L}{2}\,(\mathbf{t}_1+\mathbf{t}_2)\,\frac{2}{\beta}\tan\frac{\beta}{2}.
+\end{equation}
+
+\paragraph{Contraste con depósitos reales.} La ley media de las muestras sobre 0.5~g/t, \cifra{contraste.ley}~g/t, está
+en el percentil \cifra{contraste.carlin.percentil} de los \cifra{contraste.carlin.n} depósitos tipo Carlin del USGS
+(mediana \cifra{contraste.carlin.mediana}~g/t)~\cite{berger2014} y en el \cifra{contraste.skarn.percentil} de los
+\cifra{contraste.skarn.n} skarns auríferos (mediana \cifra{contraste.skarn.mediana}~g/t)~\cite{theodore1991}. La media de unas
+muestras no es la ley de un depósito, así que esto solo dice que el orden de magnitud es razonable.
+
+\section{Dominios geológicos}
+
+Las litologías se agrupan en dominios de estimación: brecha (BX), mármol y carbonatos (MB), skarn (SK) y pórfido
+cuarzo-diorítico (QDP). Dos más, clásticos (CL) y no registrado (NR), tienen muy pocos compósitos: quedan sin ley y el rajo
+los trata como estéril.
+
+\begin{table}[htbp]\centering\small
+\caption{Dominios de estimación. Ley ponderada por largo, sin tope ni desagrupar.}\label{tab:dominios}
+\begin{tabular}{lrrrr}\toprule
+Dominio & Metros con ensayo & Au medio (g/t) & Coef. de variación & Volumen (Mm³)\\\midrule
+BX & \cifra{dominio.BX.metros} & \cifra{dominio.BX.ley} & \cifra{dominio.BX.cv} & \cifra{solidos.BX.volumen}\\
+MB & \cifra{dominio.MB.metros} & \cifra{dominio.MB.ley} & \cifra{dominio.MB.cv} & \cifra{solidos.MB.volumen}\\
+SK & \cifra{dominio.SK.metros} & \cifra{dominio.SK.ley} & \cifra{dominio.SK.cv} & \cifra{solidos.SK.volumen}\\
+QDP & \cifra{dominio.QDP.metros} & \cifra{dominio.QDP.ley} & \cifra{dominio.QDP.cv} & \cifra{solidos.QDP.volumen}\\
+\bottomrule\end{tabular}\end{table}
+
+Los sólidos salen de un modelo implícito: para cada dominio se interpola la distancia con signo a su contacto y cada celda
+de 20~m toma el dominio de menor distancia. Prediciendo plataformas de sondajes que el modelo no vio, acierta el
+\cifra{solidos.acierto}~\% de los metros; copiar la roca de la muestra más cercana acierta el \cifra{solidos.vecino}~\%. La
+forma de los cuerpos es, entonces, una fuente importante de error que las bandas de este informe no incluyen.
+
+\section{Estimación de la ley}
+
+\subsection{Compósitos y variograma}
+
+Las muestras se llevan a compósitos de 2~m dentro de cada dominio (\cifra{compositos.n}, de los que
+\cifra{compositos.estimables} tienen ensayo suficiente), conservando el metal. El variograma experimental mide cuánto difieren
+dos leyes separadas una distancia $\mathbf{h}$:
+\begin{equation}
+\hat\gamma(\mathbf{h})=\frac{1}{2N(\mathbf{h})}\sum_{i=1}^{N(\mathbf{h})}\bigl[z(\mathbf{x}_i)-z(\mathbf{x}_i+\mathbf{h})\bigr]^2 .
+\end{equation}
+
+Unas pocas leyes muy altas lo vuelven inestable. Por eso el modelo (pepita más dos esféricas anisótropas) se
+ajusta sobre los \emph{normal scores} $Y$ y el de la ley $Z$ se deduce de él con polinomios de Hermite~\cite{chiles2012}:
+\begin{equation}
+\gamma_Z(\mathbf{h})=\operatorname{Var}(Z)-\sum_{k\ge1}\varphi_k^2\,\rho_Y(\mathbf{h})^k ,
+\end{equation}
+donde $\varphi_k$ son los coeficientes de la transformación entre $Y$ y $Z$, y $\rho_Y$ es la correlación, corregida por el ruido
+de desempatar las leyes repetidas.
+
+\figura{variogramas}{Variograma de los normal scores en los dos dominios con más metal. Puntos: datos. Líneas: modelo.
+Línea punteada: varianza de los datos.}
+
+\begin{table}[htbp]\centering\small
+\caption{Modelos de variograma en normal scores. El ajuste no permite alcances sobre 300~m: los que llegan ahí van más allá de
+los datos, que se miden hasta 200~m.}\label{tab:variogramas}
+\begin{tabular}{lrrrrrr}\toprule
+ & & & Pepita & \multicolumn{3}{c}{Alcance (m)}\\\cmidrule(l){5-7}
+Dominio & Compósitos & Azimut (°) & (\unspacedpercent{} de la meseta) & Mayor & Menor & Vertical\\\midrule
+BX & \cifra{variograma.BX.n} & \cifra{variograma.BX.azimut} & \cifra{variograma.BX.pepita} & \cifra{variograma.BX.mayor} & \cifra{variograma.BX.menor} & \cifra{variograma.BX.vertical}\\
+MB & \cifra{variograma.MB.n} & \cifra{variograma.MB.azimut} & \cifra{variograma.MB.pepita} & \cifra{variograma.MB.mayor} & \cifra{variograma.MB.menor} & \cifra{variograma.MB.vertical}\\
+SK & \cifra{variograma.SK.n} & \cifra{variograma.SK.azimut} & \cifra{variograma.SK.pepita} & \cifra{variograma.SK.mayor} & \cifra{variograma.SK.menor} & \cifra{variograma.SK.vertical}\\
+QDP & \cifra{variograma.QDP.n} & \cifra{variograma.QDP.azimut} & \cifra{variograma.QDP.pepita} & \cifra{variograma.QDP.mayor} & \cifra{variograma.QDP.menor} & \cifra{variograma.QDP.vertical}\\
+\bottomrule\end{tabular}\end{table}
+
+\subsection{Kriging ordinario}
+
+Cada bloque $V$ de $10\times10\times5$~m se estima como una suma ponderada de los compósitos vecinos de su dominio,
+$z^*(V)=\sum_i\lambda_i z(\mathbf{x}_i)$. Los pesos minimizan la varianza del error sin introducir sesgo:
+\begin{equation}
+\sum_j\lambda_j\,C(\mathbf{x}_i,\mathbf{x}_j)+\mu=\bar C(\mathbf{x}_i,V)\quad\forall i,\qquad \sum_j\lambda_j=1 ,
+\end{equation}
+con $\bar C$ promediada en $3\times3\times2$ puntos del bloque. Se usan entre 4 y 24 compósitos, a lo más 4 por octante y 6
+por sondaje, hasta a 200~m\supuesto. El código propio coincide con pykrige y gstools en los tests.
+
+\subsection{Validación}
+
+\begin{table}[htbp]\centering\small
+\caption{Validación del kriging. La diferencia es contra el vecino más cercano, con su rango por muestreo. La ganancia es la parte
+del error cuadrático que se evita frente a usar la media; si es negativa, la media predice mejor.}\label{tab:validacion}
+\begin{tabular}{lrrrrrr}\toprule
+ & \multicolumn{2}{c}{Au medio (g/t)} & Diferencia & Rango & \multicolumn{2}{c}{Ganancia (\unspacedpercent) sin}\\
+\cmidrule(lr){2-3}\cmidrule(l){6-7}
+Dominio & Kriging & Vecino & (\unspacedpercent) & P5 a P95 & el sondaje & la plataforma\\\midrule
+BX & \cifra{kriging.BX.ok} & \cifra{kriging.BX.nn} & \cifra{kriging.BX.diferencia} & \cifra{kriging.BX.diferencia_p5} a \cifra{kriging.BX.diferencia_p95} & \cifra{kriging.BX.ganancia_sondaje} & \cifra{kriging.BX.ganancia_plataforma}\\
+MB & \cifra{kriging.MB.ok} & \cifra{kriging.MB.nn} & \cifra{kriging.MB.diferencia} & \cifra{kriging.MB.diferencia_p5} a \cifra{kriging.MB.diferencia_p95} & \cifra{kriging.MB.ganancia_sondaje} & \cifra{kriging.MB.ganancia_plataforma}\\
+SK & \cifra{kriging.SK.ok} & \cifra{kriging.SK.nn} & \cifra{kriging.SK.diferencia} & \cifra{kriging.SK.diferencia_p5} a \cifra{kriging.SK.diferencia_p95} & \cifra{kriging.SK.ganancia_sondaje} & \cifra{kriging.SK.ganancia_plataforma}\\
+QDP & \cifra{kriging.QDP.ok} & \cifra{kriging.QDP.nn} & \cifra{kriging.QDP.diferencia} & \cifra{kriging.QDP.diferencia_p5} a \cifra{kriging.QDP.diferencia_p95} & \cifra{kriging.QDP.ganancia_sondaje} & \cifra{kriging.QDP.ganancia_plataforma}\\
+\bottomrule\end{tabular}\end{table}
+
+La media global es defendible en BX y SK, donde la diferencia cabe en el azar del muestreo. En QDP y MB el muestreo solo no la
+explica. La predicción local es débil: al quitar el sondaje, el kriging le gana a la media solo en BX y MB, y al quitar la
+plataforma entera, en ninguno. Los bloques lejos de los datos no deben leerse uno a uno.
+
+\figura{franjas}{Ley media por franja de 10~m de cota. El kriging sigue la forma del vecino más cercano, pero
+queda sobre él en varias franjas ricas de los dos dominios.}
+
+\section{Incertidumbre de la ley}
+
+El kriging entrega un mapa suave: sirve para la media, pero esconde la variabilidad que decide qué bloque supera la ley de
+corte. La simulación gaussiana secuencial~\cite{deutsch1998} genera 100 modelos igual de probables que respetan los datos y el
+variograma. En cada nodo se sortea un valor de la distribución
+\begin{equation}
+Y(\mathbf{u})\mid\text{datos}\;\sim\;\mathcal{N}\bigl(y^*_{SK}(\mathbf{u}),\,\sigma^2_{SK}(\mathbf{u})\bigr),
+\end{equation}
+se agrega a los datos y se sigue con el siguiente nodo. Al final los valores vuelven a leyes y se promedian los cuatro nodos de cada
+bloque.
+
+\begin{table}[htbp]\centering\small
+\caption{Simulación: ley media de cada dominio y control de las realizaciones. En normal scores se espera media 0 y varianza
+1. El error es la diferencia media entre el variograma simulado y el modelo, relativa a la meseta.}\label{tab:sgs}
+\begin{tabular}{lrrrrr}\toprule
+ & \multicolumn{2}{c}{Au (g/t)} & \multicolumn{2}{c}{Normal scores} & Error del\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Dominio & Media & P10 a P90 & Media & Varianza & variograma (\unspacedpercent)\\\midrule
+BX & \cifra{sgs.BX.media} & \cifra{sgs.BX.p10} a \cifra{sgs.BX.p90} & \cifra{sgs.BX.media_ns} & \cifra{sgs.BX.varianza_ns} & \cifra{sgs.BX.error}\\
+MB & \cifra{sgs.MB.media} & \cifra{sgs.MB.p10} a \cifra{sgs.MB.p90} & \cifra{sgs.MB.media_ns} & \cifra{sgs.MB.varianza_ns} & \cifra{sgs.MB.error}\\
+SK & \cifra{sgs.SK.media} & \cifra{sgs.SK.p10} a \cifra{sgs.SK.p90} & \cifra{sgs.SK.media_ns} & \cifra{sgs.SK.varianza_ns} & \cifra{sgs.SK.error}\\
+QDP & \cifra{sgs.QDP.media} & \cifra{sgs.QDP.p10} a \cifra{sgs.QDP.p90} & \cifra{sgs.QDP.media_ns} & \cifra{sgs.QDP.varianza_ns} & \cifra{sgs.QDP.error}\\
+\bottomrule\end{tabular}\end{table}
+
+\section{Recursos}
+
+Las toneladas son volumen por densidad\supuesto{} (2.65~t/m³ en BX, 2.70 en MB, 3.00 en SK y 2.79 en QDP). Un bloque es Medido o
+Indicado si está cerca de tres sondajes, participan al menos tres en su estimación y la ley de un panel de tres meses o de un año,
+respectivamente, se conoce con ±15~\% al 90~\% de confianza\supuesto. Es Inferido si tiene un sondaje a 50~m o menos.
+
+\begin{table}[htbp]\centering\small
+\caption{Recurso Inferido sobre 0.5~g/t. Simulación: P50, con P10 a P90 en las onzas. No considera rajo ni economía.}\label{tab:recursos}
+\begin{tabular}{lrrrrrrr}\toprule
+ & \multicolumn{4}{c}{Simulación} & \multicolumn{3}{c}{Kriging}\\\cmidrule(lr){2-5}\cmidrule(l){6-8}
+Dominio & Mt & Au (g/t) & koz & P10 a P90 & Mt & Au (g/t) & koz\\\midrule
+BX & \cifra{recursos.BX.mt_p50} & \cifra{recursos.BX.ley_p50} & \cifra{recursos.BX.koz_p50} & \cifra{recursos.BX.koz_p10} a \cifra{recursos.BX.koz_p90} & \cifra{recursos.BX.mt_ok} & \cifra{recursos.BX.ley_ok} & \cifra{recursos.BX.koz_ok}\\
+MB & \cifra{recursos.MB.mt_p50} & \cifra{recursos.MB.ley_p50} & \cifra{recursos.MB.koz_p50} & \cifra{recursos.MB.koz_p10} a \cifra{recursos.MB.koz_p90} & \cifra{recursos.MB.mt_ok} & \cifra{recursos.MB.ley_ok} & \cifra{recursos.MB.koz_ok}\\
+SK & \cifra{recursos.SK.mt_p50} & \cifra{recursos.SK.ley_p50} & \cifra{recursos.SK.koz_p50} & \cifra{recursos.SK.koz_p10} a \cifra{recursos.SK.koz_p90} & \cifra{recursos.SK.mt_ok} & \cifra{recursos.SK.ley_ok} & \cifra{recursos.SK.koz_ok}\\
+QDP & \cifra{recursos.QDP.mt_p50} & \cifra{recursos.QDP.ley_p50} & \cifra{recursos.QDP.koz_p50} & \cifra{recursos.QDP.koz_p10} a \cifra{recursos.QDP.koz_p90} & \cifra{recursos.QDP.mt_ok} & \cifra{recursos.QDP.ley_ok} & \cifra{recursos.QDP.koz_ok}\\\midrule
+Total & \cifra{recursos.TOTAL.mt_p50} & \cifra{recursos.TOTAL.ley_p50} & \cifra{recursos.TOTAL.koz_p50} & \cifra{recursos.TOTAL.koz_p10} a \cifra{recursos.TOTAL.koz_p90} & \cifra{recursos.TOTAL.mt_ok} & \cifra{recursos.TOTAL.ley_ok} & \cifra{recursos.TOTAL.koz_ok}\\
+\bottomrule\end{tabular}\end{table}
+
+La banda de las onzas es angosta porque solo mide la variabilidad de la ley con todo lo demás fijo, y se promedia sobre cientos de miles
+de bloques. No incluye la densidad (±10~\% mueve las onzas ±10~\%), la forma de los sólidos ni el variograma. Lo que
+impide llegar a Indicado es el error de los paneles: ninguno baja del 15~\%.
+
+\figura{tonelaje-ley}{Curvas tonelaje-ley del material clasificado. La línea punteada marca 0.5~g/t. Sobre cortes altos el kriging da menos
+oro, porque suaviza las leyes.}
+
+\section{Geometalurgia}
+
+El oro va asociado a arsénico, que baja la recuperación y castiga el precio del concentrado. Sin ensayos metalúrgicos,
+la recuperación es una función supuesta\supuesto{} del arsénico estimado en cada bloque:
+\begin{equation}
+R=0.92-0.10\,\log_{10}\!\left(\frac{\mathrm{As}}{100\ \mathrm{ppm}}\right),\qquad 0.60\le R\le0.92 .
+\end{equation}
+
+Sobre 0.5~g/t el arsénico medio es \cifra{geomet.TOTAL.as}~ppm (\cifra{geomet.BX.as} en BX) y la recuperación,
+\cifra{geomet.TOTAL.recuperacion}~\%. De las \cifra{recursos.TOTAL.koz_p50}~koz se recuperarían \cifra{geomet.TOTAL.koz_p50}. La
+penalidad es de 2.50~USD por tonelada de concentrado por cada 0.1~\% de As sobre 0.2~\%\supuesto. Sobre 1~\% de As el concentrado puede
+no tener comprador, y por eso todo lo que sigue se calcula también sin vender ese material.
+
+\section{Rajo óptimo}
+
+Cada bloque vale lo que deja en la planta, si es positivo, menos lo que cuesta extraerlo. Por tonelada de mineral:
+\begin{equation}
+v=\bigl[g\,R\,p_{\text{pag}}\,(P-r)-c_{\text{conc}}-c_{\text{As}}\bigr](1-\delta)-c_{\text{planta}}-c_{\text{gen}},
+\end{equation}
+con $g$ la ley (oz/t), $p_{\text{pag}}=0.90$ la fracción pagable, $P$ el precio, $r=10$~USD/oz la refinación, $c_{\text{conc}}$ el
+tratamiento y flete del concentrado, $c_{\text{As}}$ la penalidad, $\delta=1.5$~\% la regalía privada, $c_{\text{planta}}=\cifra{supuesto.costo_planta}$ y
+$c_{\text{gen}}=\cifra{supuesto.costo_general}$~USD/t\supuesto. Extraer cuesta \cifra{supuesto.costo_mina}~USD/t más un recargo por
+profundidad.
+
+El rajo óptimo es el conjunto de bloques $\mathcal{P}$ de mayor valor que respeta el talud de \cifra{supuesto.talud}°\supuesto: si se extrae
+un bloque, se extraen los que tiene encima.
+\begin{equation}
+\max_{\mathcal{P}}\sum_{i\in\mathcal{P}}v_i\quad\text{sujeto a}\quad i\in\mathcal{P}\Rightarrow\operatorname{prec}(i)\subset\mathcal{P}.
+\end{equation}
+Es el problema de Lerchs y Grossmann~\cite{lerchs1965}. Se resuelve de forma exacta con el algoritmo de pseudoflujo~\cite{hochbaum2008}, verificado
+contra fuerza bruta y contra el flujo máximo de SciPy.
+
+\begin{table}[htbp]\centering\small
+\caption{Rajo óptimo de cada escenario. El valor no descuenta el tiempo ni resta la inversión: no es el valor del
+proyecto.}\label{tab:rajo}
+\begin{tabular}{lrrrrrr}\toprule
+ & Mineral & Estéril/ & Au & koz & Valor & Profundidad\\
+Leyes de diseño & (Mt) & mineral & (g/t) & recup. & (MUSD) & (m)\\\midrule
+Kriging & \cifra{rajo.ok.mineral} & \cifra{rajo.ok.em} & \cifra{rajo.ok.ley} & \cifra{rajo.ok.koz} & \cifra{rajo.ok.valor} & \cifra{rajo.ok.profundidad}\\
+Simulación & \cifra{rajo.sgs.mineral} & \cifra{rajo.sgs.em} & \cifra{rajo.sgs.ley} & \cifra{rajo.sgs.koz} & \cifra{rajo.sgs.valor} & \cifra{rajo.sgs.profundidad}\\
+Kriging, sin vender As alto & \cifra{rajo.ok_as.mineral} & \cifra{rajo.ok_as.em} & \cifra{rajo.ok_as.ley} & \cifra{rajo.ok_as.koz} & \cifra{rajo.ok_as.valor} & \cifra{rajo.ok_as.profundidad}\\
+Simulación, sin vender As alto & \cifra{rajo.sgs_as.mineral} & \cifra{rajo.sgs_as.em} & \cifra{rajo.sgs_as.ley} & \cifra{rajo.sgs_as.koz} & \cifra{rajo.sgs_as.valor} & \cifra{rajo.sgs_as.profundidad}\\
+\bottomrule\end{tabular}\end{table}
+
+\figura{seccion}{Sección con más material extraído. Los bloques sobre el terreno supuesto se ven apagados: el cálculo los trata
+como aire. El terreno se interpola desde los collares y se equivoca en \cifra{rajo.error_terreno}~m, en promedio, al predecir una plataforma que no usó.}
+
+\section{Plan minero y valor}
+
+Se generan rajos anidados multiplicando el precio por factores de 0.30 a 1.30. Con ellos se arman planes de 1 a 4
+fases para una planta de \cifra{supuesto.planta}~Mt/año y una mina de \cifra{supuesto.mina}~Mt/año\supuesto, y se elige el de mayor valor
+actual neto después de impuestos:
+\begin{equation}
+\mathrm{VAN}=\sum_{t}\frac{S_t-C_t-I_t-T_t}{(1+d)^t},\qquad d=\cifra{supuesto.descuento}\% ,
+\end{equation}
+con ventas netas $S$, costos $C$, inversión $I$ (\cifra{plan.sgs.inversion}~MUSD iniciales\supuesto) e impuestos $T$: el royalty minero de
+la ley 21.591 para quienes no venden cobre y el impuesto de primera categoría de 23~\%, con depreciación acelerada y pérdidas que se arrastran.
+Es una búsqueda entre planes, no un óptimo demostrado.
+
+\begin{table}[htbp]\centering\small
+\caption{Plan de cada escenario, con el precio base.}\label{tab:plan}
+\begin{tabular}{lrrrrrr}\toprule
+ & Mineral & koz & Años de & \multicolumn{2}{c}{VAN (MUSD)} & TIR\\\cmidrule(lr){5-6}
+Leyes de diseño & (Mt) & recup. & operación & antes de imp. & después & (\unspacedpercent)\\\midrule
+Kriging & \cifra{plan.ok.mineral} & \cifra{plan.ok.koz} & \cifra{plan.ok.anos} & \cifra{plan.ok.van_antes} & \cifra{plan.ok.van} & \cifra{plan.ok.tir}\\
+Simulación & \cifra{plan.sgs.mineral} & \cifra{plan.sgs.koz} & \cifra{plan.sgs.anos} & \cifra{plan.sgs.van_antes} & \cifra{plan.sgs.van} & \cifra{plan.sgs.tir}\\
+Kriging, sin vender As alto & \cifra{plan.ok_as.mineral} & \cifra{plan.ok_as.koz} & \cifra{plan.ok_as.anos} & \cifra{plan.ok_as.van_antes} & \cifra{plan.ok_as.van} & \cifra{plan.ok_as.tir}\\
+Simulación, sin vender As alto & \cifra{plan.sgs_as.mineral} & \cifra{plan.sgs_as.koz} & \cifra{plan.sgs_as.anos} & \cifra{plan.sgs_as.van_antes} & \cifra{plan.sgs_as.van} & \cifra{plan.sgs_as.tir}\\
+\bottomrule\end{tabular}\end{table}
+
+El tamaño del rajo casi no cambia el resultado: entre los factores 0.55 y 1.05 el mejor plan vale entre \cifra{plan.sgs.empate_min} y
+\cifra{plan.sgs.empate_max}~MUSD (figura~\ref{fig:rajos-anidados}). Uno chico mueve menos roca por un valor parecido.
+
+\figura{rajos-anidados}{Rajos anidados con las leyes de la simulación. El valor sin descontar es casi plano desde el factor 0.6; el VAN también, y
+baja sobre 1.05.}
+
+\subsection{Riesgo}
+
+El plan se evalúa, sin cambiarlo, con cada realización de ley y con 20\,000 trayectorias de precio. El precio es un paseo aleatorio con media
+de \cifra{supuesto.precio}~USD/oz y la volatilidad de los últimos 20 años.
+
+\figura{riesgo-van}{Distribución del VAN con las leyes de la simulación. En naranjo, los casos que pierden dinero. Las barras de los extremos juntan lo
+que cae más allá. Las escalas verticales son distintas.}
+
+Con las leyes de la simulación el VAN va de \cifra{plan.sgs.p10} a \cifra{plan.sgs.p90}~MUSD (P10 a P90), con mediana
+\cifra{plan.sgs.p50}. Es menor que el caso base porque la distribución es asimétrica y los impuestos se llevan parte de los
+casos buenos sin compensar los malos. Con las leyes del kriging el caso base es mayor (\cifra{plan.ok.van}~MUSD), pero la mediana es
+\cifra{plan.ok.p50} y la probabilidad de perder, \cifra{plan.ok.negativo}~\%: al enfrentarlo a las realizaciones, sus leyes
+resultan optimistas. El plan no reacciona al precio; una mina real recortaría o crecería, así que las pérdidas están exageradas y las ganancias,
+cortas.
+
+\figura{sensibilidad}{VAN al cambiar un supuesto a la vez, eligiendo de nuevo el plan. Con una mina de 65~Mt/año baja a
+\cifra{sensibilidad.mining_mt_y.65}~MUSD.}
+
+El precio base está cerca del promedio de cinco años (\cifra{precio.promedio_5}~USD/oz). El último mes de la serie marca
+\cifra{precio.ultimo}~USD/oz; con 4\,400 el VAN sería \cifra{sensibilidad.price_usd_oz.4400}~MUSD y con 2\,100,
+\cifra{sensibilidad.price_usd_oz.2100}.
+
+\section{Aprendizaje automático}
+
+\subsection{Ley de oro desde la geoquímica}
+
+Un modelo de árboles (LightGBM~\cite{ke2017}) predice el Au de un compósito desde su Ag, As, Cu, Zn y roca. La pregunta importante es cómo se
+valida: dos muestras vecinas son casi iguales, y si una entrena y la otra prueba, el modelo parece mejor de lo que es~\cite{roberts2017}.
+
+\figura{ml-validacion}{Varianza explicada según qué se deja fuera. Al azar, el kriging parece excelente; en bloques de 200~m que no
+vio, no explica nada.}
+
+La cifra que se informa es la de bloques: $R^2=\cifra{ml.ml.bloque}$. Con una franja de 200~m sin datos alrededor baja a
+\cifra{ml.lejos.r2} y subestima el oro (sesgo de \cifra{ml.lejos.sesgo}~\%). El modelo no reemplaza al kriging: necesita el ensayo de los otros elementos
+en el mismo punto. Sirve para completar un Au faltante o revisar un ensayo, no para llenar bloques sin muestras.
+
+El mismo enfoque aplicado al dominio acierta \cifra{ml.dominio.bloque}~\% de los compósitos y señala
+\cifra{ml.dominio.tramos} tramos cuyo registro geológico conviene revisar.
+
+\subsection{Sensor virtual de sílice}
+
+Este módulo usa datos públicos de una planta de flotación de \emph{hierro}~\cite{magalhaes2017}, sin relación con el depósito. Predice la sílice del
+concentrado antes de que llegue el ensayo, entrenando siempre con el pasado, en \cifra{planta.horas} horas de prueba.
+
+\figura{planta-modelos}{Sílice: varianza explicada según la información disponible. En naranjo, dos trampas: usar un dato que llega junto con
+la respuesta y, además, mezclar horas vecinas.}
+
+Usar los ensayos anteriores da $R^2=\cifra{planta.principal}$ y cambia el error cuadrático en \cifra{planta.ganancia}~\% frente a repetir
+el último (P5 a P95: \cifra{planta.ganancia_p5} a \cifra{planta.ganancia_p95}~\%). Sumar los 19 sensores
+no ayuda: el error sube \cifra{planta.sensores_lineal}~\%. El resultado depende de que
+el laboratorio demore una hora\supuesto; con cuatro baja a \cifra{planta.principal_4h}. El rango P10--P90 contiene el
+\cifra{planta.cobertura}~\% de los ensayos, pero solo el \cifra{planta.cobertura_alta}~\% cuando la sílice predicha es alta.
+
+\section{Reproducibilidad}
+
+Todo se rehace desde los archivos entregados con \texttt{make repro}: 26 etapas en DVC, unos 20 minutos. Los datos crudos se verifican por
+SHA-256 y las semillas son fijas. Los tests comparan los algoritmos propios con librerías independientes y corren en cada
+cambio. Las cifras de este documento salen de esas tablas y no se escriben a mano. El código, las decisiones y sus alternativas están
+en \url{https://github.com/nik0323/minetwin}.
+
+\section{Límites}
+
+\begin{enumerate}
+\item \textbf{Todo el recurso es Inferido.} En un estudio real no podría sustentar reservas ni una decisión de inversión.
+\item \textbf{Densidad, recuperación, talud, costos e inversión son supuestos.} Los de BX y SK, donde está gran parte del metal, no tienen
+  fuente para su densidad.
+\item \textbf{El terreno es una superficie interpolada} desde los collares, no una topografía.
+\item \textbf{El arsénico no varía entre realizaciones}, aunque sube con el oro. El valor con las leyes de la simulación sale algo optimista.
+\item \textbf{El riesgo solo incluye ley y precio.} Faltan densidad, sólidos, recuperación, costos e inversión.
+\item \textbf{El diseño es conceptual:} sin rampas, dilución, pérdidas de minado, acopios, financiamiento ni capital de trabajo.
+\end{enumerate}
+
+Lo primero que convendría medir es si el concentrado de arsénico alto tiene comprador y cuánto oro se recupera de él: de eso depende que haya
+proyecto. Después, densidades, una topografía y sondajes entre las plataformas de BX, donde está la mayor parte del oro.
+
+\begin{thebibliography}{99}\small
+\bibitem{berger2014} Berger, V.\,I., Mosier, D.\,L., Bliss, J.\,D. y Moring, B.\,C. (2014). \emph{Sediment-hosted gold deposits of the
+  world: database and grade and tonnage models}. USGS Open-File Report 2014-1074.
+\bibitem{chiles2012} Chilès, J.-P. y Delfiner, P. (2012). \emph{Geostatistics: Modeling Spatial Uncertainty}, 2.ª ed. Wiley.
+\bibitem{deutsch1998} Deutsch, C.\,V. y Journel, A.\,G. (1998). \emph{GSLIB: Geostatistical Software Library and User's Guide}, 2.ª ed.
+  Oxford University Press.
+\bibitem{hochbaum2008} Hochbaum, D.\,S. (2008). The pseudoflow algorithm: a new algorithm for the maximum-flow problem.
+  \emph{Operations Research}, 56(4), 992--1009.
+\bibitem{ke2017} Ke, G. y otros (2017). LightGBM: a highly efficient gradient boosting decision tree. \emph{Advances in Neural Information
+  Processing Systems}, 30.
+\bibitem{lerchs1965} Lerchs, H. y Grossmann, I.\,F. (1965). Optimum design of open-pit mines. \emph{CIM Bulletin}, 58, 47--54.
+\bibitem{magalhaes2017} Magalhães, E. \emph{Quality Prediction in a Mining Process}. Kaggle, CC0.
+\bibitem{roberts2017} Roberts, D.\,R. y otros (2017). Cross-validation strategies for data with temporal, spatial, hierarchical, or
+  phylogenetic structure. \emph{Ecography}, 40(8), 913--929.
+\bibitem{theodore1991} Theodore, T.\,G., Orris, G.\,J., Hammarstrom, J.\,M. y Bliss, J.\,D. (1991). \emph{Gold-bearing skarns}. USGS
+  Bulletin 1930.
+\end{thebibliography}
+
+\end{document}
