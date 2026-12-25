@@ -251,7 +251,7 @@ def drift_note(drift: pd.DataFrame, strong: float) -> str:
         strong: PSI desde el que el cambio es fuerte.
 
     Returns:
-        Una conclusión que solo habla de un cambio si supera al control.
+        El balance del conjunto y los sensores estables en el control que después cambiaron.
     """
     test, control = drift[~drift["control"]], drift[drift["control"]]
 
@@ -269,10 +269,22 @@ def drift_note(drift: pd.DataFrame, strong: float) -> str:
         return f"{text} No hay meses completos de entrenamiento para saber si eso es normal."
     middle, usual = float(test["psi"].median()), float(control["psi"].median())
     verdict = (
-        "El cambio es mayor que esa variación."
+        "En conjunto, el cambio es mayor que esa variación."
         if middle > float(control.groupby("month")["psi"].median().max())
-        else "Es la variación normal de esta planta, no la señal de un cambio nuevo."
+        else "En conjunto, es la variación normal de esta planta."
     )
+    before, after = (
+        {str(name): float(v) for name, v in part.groupby("sensor")["psi"].max().items()}
+        for part in (control, test)
+    )
+    ordered = sorted(after.items(), key=lambda item: -item[1])
+    new = [(name, before[name], value) for name, value in ordered if before[name] < strong <= value]
+    if new:
+        names = "; ".join(
+            f"{SENSOR_LABELS[name].lower()}, de {number(low, 2)} a {number(high, 2)}"
+            for name, low, high in new
+        )
+        verdict += f" Lo nuevo está en los que eran estables y dejaron de serlo: {names}."
     return (
         f"{text} Pero dentro del propio entrenamiento, un mes contra los otros, ya difieren "
         f"{counts(control)} (PSI mediano {number(usual, 2)}, contra {number(middle, 2)} en la "

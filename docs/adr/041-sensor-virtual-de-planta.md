@@ -30,6 +30,6 @@ es fácil obtener resultados muy buenos con dos trampas: usar el hierro del mism
   atraso baja a 0.11.
 - El rango P10–P90 cubre 79 % en total, pero menos cuando la sílice predicha es alta.
 - El atraso real del laboratorio no se conoce: es un `[SUPUESTO]` y se publican cuatro valores.
-- Casi todos los sensores difieren entre meses, también dentro del entrenamiento: con estos datos el PSI no distingue un
-  cambio nuevo de la variación normal. El modelo principal no usa sensores.
+- Casi todos los sensores difieren entre meses, también dentro del entrenamiento: sin el control, el PSI daría una alarma
+  permanente. Con él, lo nuevo es el caudal de pulpa desde agosto, que antes era estable (y la amina, apenas). El modelo principal no usa sensores.
 - `data/external/` suma un archivo de 53 MB.

@@ -98,7 +98,7 @@ def _drift(control: float, test: float) -> pd.DataFrame:
     rows = [
         (month, k == 0, sensor, 1, value)
         for k, month in enumerate(months)
-        for sensor, value in (("a", control if k == 0 else test), ("b", 0.0 if k == 1 else 0.3))
+        for sensor, value in (("amine", control if k == 0 else test), ("starch", 0.3 * (k != 1)))
     ]
     return pd.DataFrame(rows, columns=list(DRIFT_COLUMNS))
 
@@ -107,7 +107,10 @@ def test_the_drift_note_only_claims_a_change_beyond_the_control() -> None:
     usual = drift_note(_drift(2.0, 2.0), 0.25)
     assert "entre 1 y 2 de los 2 sensores" in usual
     assert "variación normal" in usual
-    assert "mayor que esa variación" in drift_note(_drift(0.1, 5.0), 0.25)
+    assert "eran estables" not in usual
+    changed = drift_note(_drift(0.1, 5.0), 0.25)
+    assert "mayor que esa variación" in changed
+    assert changed.endswith("dejaron de serlo: amina, de 0.10 a 5.00.")
     alone = _drift(2.0, 2.0)
     assert "No hay meses completos" in drift_note(alone[~alone["control"]], 0.25)
 
