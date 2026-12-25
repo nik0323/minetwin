@@ -18,6 +18,7 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api.data import PARQUET, data_router
+from api.plant import plant_router
 from api.schemas import (
     DomainSummary,
     ElementSummary,
@@ -155,6 +156,7 @@ def create_app(champion: ChampionModel, engine: Engine, config: ApiConfig) -> Fa
     plain = (*DEFAULT_EXCLUDED_CONTENT_TYPES, PARQUET)
     app.add_middleware(GZipMiddleware, minimum_size=2000, exclude_content_types=plain)
     app.include_router(data_router(engine, runner, config))
+    app.include_router(plant_router(engine, config))
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:

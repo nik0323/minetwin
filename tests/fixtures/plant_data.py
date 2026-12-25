@@ -2,11 +2,14 @@
 
 import io
 import zipfile
+from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from minetwin.config import load_plant_config
+from minetwin.io.external import download_sources
 from minetwin.plant.flotation import RAW_COLUMNS
 
 START = pd.Timestamp("2017-04-01 00:00")
@@ -37,6 +40,18 @@ def raw_plant(truth: pd.DataFrame, per_hour: int = 3, seed: int = 1) -> pd.DataF
     out["amine"] = rows["amine"].to_numpy() + rng.normal(0, 1, len(rows))
     out["iron_concentrate"] = 67 - 0.9 * rows["silica"].to_numpy()
     return out
+
+
+def register_fake_plant(root: Path) -> None:
+    """Registra en `data/external/` una planta sintética corta (sin red)."""
+    source = load_plant_config(root / "configs" / "plant.yaml").source
+    external = root / "data" / "external"
+    external.mkdir(parents=True, exist_ok=True)
+    made = root / "planta.zip"
+    write_zip(raw_plant(hourly_truth(600), per_hour=1), made)
+    content = made.read_bytes()
+    made.unlink()
+    download_sources([source], external, lambda url: content, date(2026, 12, 17))
 
 
 def write_zip(raw: pd.DataFrame, path: Path) -> None:

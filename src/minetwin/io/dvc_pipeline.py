@@ -45,6 +45,7 @@ from minetwin.geostats import (
 )
 from minetwin.io.dbt_runner import DBT_PROJECT_DIR_NAME, GOLD_DUCKDB_NAME
 from minetwin.ml import ml_io
+from minetwin.plant import plant_io
 from minetwin.silver import build, duckdb_load, report
 from minetwin.viz import viewer_data
 
@@ -444,6 +445,15 @@ def stages(root: Path) -> tuple[Stage, ...]:
                 "contrast": ("cutoff_gpt",),
                 "kriging": ("search",),
             },
+        ),
+        Stage(
+            "plant",
+            "minetwin.plant.plant_io",
+            "Sensor virtual de sílice con datos públicos de flotación, ya descargados.",
+            (external,),
+            (*gold(*plant_io.TABLES), report_file(plant_io.REPORT_NAME)),
+            {"project": ("seed",), "plant": _ALL},
+            args="build",
         ),
     )
 

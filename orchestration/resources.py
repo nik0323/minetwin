@@ -12,6 +12,7 @@ from minetwin.config import (
     EconomicsConfig,
     EdaConfig,
     IngestConfig,
+    PlantConfig,
     PricesConfig,
     ProjectConfig,
     SilverConfig,
@@ -20,6 +21,7 @@ from minetwin.config import (
     load_economics_config,
     load_eda_config,
     load_ingest_config,
+    load_plant_config,
     load_prices_config,
     load_project_config,
     load_silver_config,
@@ -65,6 +67,10 @@ class ProjectPaths(dg.ConfigurableResource):
     def prices(self) -> PricesConfig:
         """`configs/prices.yaml`."""
         return load_prices_config(self.root_path() / "configs" / "prices.yaml")
+
+    def plant(self) -> PlantConfig:
+        """`configs/plant.yaml`."""
+        return load_plant_config(self.root_path() / "configs" / "plant.yaml")
 
     def economics(self) -> EconomicsConfig:
         """`configs/economics.yaml`."""

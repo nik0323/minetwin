@@ -190,6 +190,18 @@ ML_KEYS = {
         "ml_grade_model",
     )
 }
+PLANT_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "plant_files",
+        "plant_hours",
+        "plant_metrics",
+        "plant_gain",
+        "plant_monthly",
+        "plant_drift",
+        "plant_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -224,6 +236,7 @@ ALL_KEYS = (
     | PIT_KEYS
     | PLAN_KEYS
     | ML_KEYS
+    | PLANT_KEYS
 )
 
 

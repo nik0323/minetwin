@@ -855,3 +855,54 @@ stages:
     - data/03_gold/ml_grade_predictions.parquet
     - data/03_gold/ml_grade_shap.parquet
     - reports/ml.md
+  plant:
+    desc: Sensor virtual de sílice con datos públicos de flotación, ya descargados.
+    cmd: uv run python -m minetwin.plant.plant_io build
+    deps:
+    - data/external
+    - src/minetwin/block_model/grid.py
+    - src/minetwin/block_model/resources.py
+    - src/minetwin/block_model/resources_io.py
+    - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/economics/block_value.py
+    - src/minetwin/economics/pit_io.py
+    - src/minetwin/economics/pit_optimization.py
+    - src/minetwin/economics/terrain.py
+    - src/minetwin/geology/implicit.py
+    - src/minetwin/geomet/geomet_io.py
+    - src/minetwin/geomet/recovery.py
+    - src/minetwin/geostats/declustering.py
+    - src/minetwin/geostats/kriging.py
+    - src/minetwin/geostats/kriging_io.py
+    - src/minetwin/geostats/sgs.py
+    - src/minetwin/geostats/sgs_io.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/io/external.py
+    - src/minetwin/io/manifest.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/io/vtk.py
+    - src/minetwin/ml/boosting.py
+    - src/minetwin/ml/evaluate.py
+    - src/minetwin/ml/spatial_cv.py
+    - src/minetwin/plant/drift.py
+    - src/minetwin/plant/flotation.py
+    - src/minetwin/plant/plant_io.py
+    - src/minetwin/plant/soft_sensor.py
+    - src/minetwin/schemas/gold.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/plant.yaml: null
+    - configs/project.yaml:
+      - seed
+    outs:
+    - data/03_gold/plant_drift.parquet
+    - data/03_gold/plant_gain.parquet
+    - data/03_gold/plant_hours.parquet
+    - data/03_gold/plant_metrics.parquet
+    - data/03_gold/plant_monthly.parquet
+    - reports/planta.md

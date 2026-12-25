@@ -683,6 +683,26 @@ class CaseLimitsConfig(_FrozenModel):
         return self
 
 
+class StreamLimitsConfig(_FrozenModel):
+    """Límites del replay de la planta (tarea 10.1).
+
+    Attributes:
+        max_open: transmisiones abiertas a la vez.
+        max_hours: horas por transmisión.
+        hours_per_s: velocidad mínima y máxima (horas de planta por segundo).
+    """
+
+    max_open: PositiveInt
+    max_hours: PositiveInt
+    hours_per_s: tuple[PositiveFloat, PositiveFloat]
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.hours_per_s[0] > self.hours_per_s[1]:
+            raise ValueError("hours_per_s va de menor a mayor")
+        return self
+
+
 class ApiConfig(_FrozenModel):
     """Límites de la API de datos (tarea 8.1).
 
@@ -691,12 +711,14 @@ class ApiConfig(_FrozenModel):
         max_page_size: máximo de filas por página.
         statement_timeout_s: tiempo máximo de una consulta (s).
         economics: casos económicos.
+        stream: replay de la planta.
     """
 
     page_size: PositiveInt
     max_page_size: PositiveInt
     statement_timeout_s: PositiveInt
     economics: CaseLimitsConfig
+    stream: StreamLimitsConfig
 
 
 def _read_yaml_mapping(path: Path) -> dict[str, object]:

@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track load-postgis api web pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke
+	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track plant load-postgis api web pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -81,9 +81,10 @@ dbt:  ## dbt build: modelos gold tabulares + tests → data/03_gold/gold.duckdb 
 eda:  ## EDA por dominio, desagrupamiento y topes → data/03_gold/{eda_stats,grade_caps}.parquet + reports/eda.md
 	uv run python -m minetwin.geostats.eda_io
 
-external:  ## Descarga las fuentes públicas a data/external (USGS, Banco Mundial, Cochilco) y registra su SHA-256
+external:  ## Descarga las fuentes públicas a data/external (USGS, Banco Mundial, Cochilco, Kaggle) y registra su SHA-256
 	uv run python -m minetwin.io.external download
 	uv run python -m minetwin.economics.prices_io download
+	uv run python -m minetwin.plant.plant_io download
 
 prices:  ## Actualiza los precios de metales → data/03_gold/{gold_price_monthly,price_*}.parquet + reports/precios.md (usa la red)
 	uv run python -m minetwin.economics.prices_io download
@@ -144,6 +145,10 @@ MINETWIN_API_URL ?= http://127.0.0.1:$(or $(API_PORT),8080)
 
 ml-track:  ## Como make ml, y registra la corrida y el modelo de ley en MLflow (requiere make up)
 	uv run python -m minetwin.ml.tracking --tracking-uri $(MLFLOW_TRACKING_URI)
+
+plant:  ## Planta de flotación (datos públicos de Kaggle) → data/03_gold/plant_*.parquet + reports/planta.md (la primera vez usa la red)
+	uv run python -m minetwin.plant.plant_io download
+	uv run python -m minetwin.plant.plant_io build
 
 load-postgis: env  ## Carga gold en PostgreSQL + PostGIS, de donde lee la API (requiere make up y las tablas gold)
 	POSTGRES_HOST=$(or $(POSTGRES_HOST),127.0.0.1) uv run --env-file .env python -m minetwin.serving.load
