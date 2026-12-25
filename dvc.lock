@@ -3623,8 +3623,8 @@ stages:
       size: 3824
     - path: src/minetwin/plant/plant_io.py
       hash: md5
-      md5: 98df35b21c956ad7a4d16386917248ae
-      size: 18629
+      md5: fbfa90846e1071c57f225a652b80f8d4
+      size: 19225
     - path: src/minetwin/plant/soft_sensor.py
       hash: md5
       md5: ed8377c3ab3cd301b08024e2a48d591e
@@ -3701,5 +3701,5 @@ stages:
       size: 4117
     - path: reports/planta.md
       hash: md5
-      md5: e8b668d4b11bae16618dfe979e803ee5
-      size: 5291
+      md5: 7e4088d05dee2f3aa2d5bf28b9662c8f
+      size: 5387
