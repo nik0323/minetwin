@@ -27,7 +27,8 @@ navigation = st.navigation(
         st.Page("views/ml.py", title="ML Lab", icon=":material/model_training:"),
         st.Page("views/planta.py", title="Planta", icon=":material/factory:"),
         st.Page("views/proyecto.py", title="Sobre el proyecto", icon=":material/info:"),
-    ]
+    ],
+    expanded=True,  # sin esto, el visor esconde las últimas páginas tras un "View more"
 )
 try:
     navigation.run()

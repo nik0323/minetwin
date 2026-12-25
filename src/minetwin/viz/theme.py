@@ -140,6 +140,7 @@ def plotly_template() -> go.layout.Template:
             "paper_bgcolor": BASALT,
             "plot_bgcolor": BASALT,
             "font": {"family": FONT_FAMILY, "color": LOGSHEET, "size": 13},
+            "separators": ". ",  # punto decimal y espacio de miles, como en los textos
             "xaxis": axis,
             "yaxis": axis,
             "hoverlabel": {

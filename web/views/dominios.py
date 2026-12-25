@@ -57,6 +57,7 @@ classes = classes[classes["level"] == level].reset_index(drop=True)
 st.dataframe(
     classes[["pair", "n_contacts", "contrast_far", "contrast_near", "retention", "kind"]],
     hide_index=True,
+    placeholder="—",
     width="stretch",
     column_config={
         "pair": st.column_config.TextColumn("Par"),
