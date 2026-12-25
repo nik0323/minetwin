@@ -806,6 +806,7 @@ def test_mine_plan_yaml_is_valid_and_rejects_inconsistencies(
         ("folds: 10", "folds: 1", "folds"),
         ("elements: [ag_ppm_cap,", "elements: [au_ppb_cap,", "target"),
         ("buffers_m: [50.0, 100.0,", "buffers_m: [100.0, 50.0,", "buffers_m"),
+        ("rich_blocks: 3", "rich_blocks: 0", "rich_blocks"),
         ("max_logged_probability: 0.1", "max_logged_probability: 0.8", "superar"),
         ("injected_share: 0.01", "injected_share: 0.6", "injected_share"),
         ("[au_ppb, ag_ppm, as_ppm, cu_ppm, zn_ppm]", "[au_ppb, ag_ppm]", "au_ppb, as_ppm y cu_ppm"),

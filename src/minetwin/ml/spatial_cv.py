@@ -121,26 +121,30 @@ def buffered_training(
 
 
 def thinned_training(
-    holes: NDArray[np.str_], folds: IntArray, training: Training, rng: np.random.Generator
+    groups: NDArray[np.str_], folds: IntArray, training: Training, rng: np.random.Generator
 ) -> dict[int, BoolArray]:
-    """Control de `buffered_training`: quita la misma cantidad de datos, por sondajes al azar.
+    """Control de `buffered_training`: quita la misma cantidad de datos, por grupos al azar.
 
     Args:
-        holes: sondaje de cada fila.
+        groups: grupo que sale o se queda entero (el bloque espacial) de cada fila.
         folds: grupo de validación de cada fila.
         training: filas que deja la franja.
         rng: generador aleatorio.
 
     Returns:
-        Grupo → filas, con sondajes enteros; quedan a lo más las filas que dejó la franja.
+        Grupo de validación → filas. Se agregan grupos al azar mientras quepan en la cantidad que
+        dejó la franja; si no cabe ninguno, queda el más chico.
     """
     out = {}
     for fold, kept in training.items():
         rest = folds != fold
-        names, sizes = np.unique(holes[rest], return_counts=True)
-        order = rng.permutation(len(names))
-        chosen = names[order][np.cumsum(sizes[order]) <= kept.sum()]
-        out[fold] = rest & np.isin(holes, chosen)
+        names, sizes = np.unique(groups[rest], return_counts=True)
+        room, chosen = int(kept.sum()), []
+        for k in rng.permutation(len(names)):
+            if sizes[k] <= room:
+                chosen.append(names[k])
+                room -= int(sizes[k])
+        out[fold] = rest & np.isin(groups, chosen or [names[np.argmin(sizes)]])
     return out
 
 

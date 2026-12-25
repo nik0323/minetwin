@@ -224,11 +224,20 @@ else:
         st.plotly_chart(
             buffer_figure(tables[BUFFER_TABLE]), width="stretch", config=CHART, key="buffer"
         )
-        _note(buffer_note(tables[BUFFER_TABLE]))
+        _note(buffer_note(tables[BUFFER_TABLE], config.grade.rich_blocks))
     with right:
         st.subheader("Sesgo por dominio")
-        st.plotly_chart(bias_figure(tables[BIAS_TABLE]), width="stretch", config=CHART, key="bias")
-        _note(bias_note(tables[BIAS_TABLE]))
+        bias = tables[BIAS_TABLE]
+        unknown = [str(d) for d in bias.loc[bias["bias_low"].isna(), "domain"] if d != ALL_DOMAINS]
+        if bias["bias_low"].notna().any():
+            st.plotly_chart(bias_figure(bias), width="stretch", config=CHART, key="bias")
+        few = (
+            f" Sin intervalo, por tener menos de {config.grade.min_bias_blocks} bloques: "
+            f"{', '.join(unknown)}."
+            if unknown
+            else ""
+        )
+        _note(bias_note(bias) + few)
 
     left, right = st.columns([2, 3])
     names = sorted(predictions["domain"].unique())

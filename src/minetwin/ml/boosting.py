@@ -47,11 +47,31 @@ def fit_mean(
     return lgb.LGBMRegressor(objective="gamma", **_parameters(config, seed)).fit(x, y)
 
 
+def balance_factor(model: lgb.LGBMRegressor, x: pd.DataFrame, y: NDArray[np.generic]) -> float:
+    """Factor que iguala la suma predicha a la real en el entrenamiento (ADR-040).
+
+    El objetivo gamma con enlace logarítmico no conserva la media: subestima incluso los datos con
+    que se ajustó.
+
+    Args:
+        model: modelo de `fit_mean`.
+        x: variables con que se ajustó.
+        y: respuesta con que se ajustó (> 0).
+
+    Returns:
+        Factor adimensional por el que multiplicar las predicciones.
+    """
+    fitted = np.asarray(model.predict(x), dtype=np.float64)
+    return float(np.asarray(y, dtype=np.float64).sum() / fitted.sum())
+
+
 def mean_predictor(config: BoostingConfig, seed: int) -> Predict:
-    """Ajusta y predice la media (`fit_mean`), para `out_of_fold`."""
+    """Ajusta y predice la media (`fit_mean` por `balance_factor`), para `out_of_fold`."""
 
     def predict(x: pd.DataFrame, y: NDArray[np.generic], new: pd.DataFrame) -> FloatArray:
-        return np.asarray(fit_mean(x, y, config, seed).predict(new), dtype=np.float64)
+        model = fit_mean(x, y, config, seed)
+        fitted = np.asarray(model.predict(new), dtype=np.float64)
+        return balance_factor(model, x, y) * fitted
 
     return predict
 

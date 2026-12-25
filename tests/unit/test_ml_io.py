@@ -20,6 +20,7 @@ from minetwin.geostats.variography import Structure, VariogramModel
 from minetwin.ml.domains import run_domain_case
 from minetwin.ml.evaluate import regression_metrics
 from minetwin.ml.grade import GradeCase, _intervals, run_grade_case
+from minetwin.ml.grade_checks import bias_table, buffer_table
 from minetwin.ml.ml_io import (
     TABLES,
     MlResult,
@@ -184,7 +185,91 @@ def test_the_buffer_takes_the_near_data_away_and_the_control_does_not() -> None:
     assert (control["distance_m"] < wide["distance_m"]).all()
     assert (wide["n"] == near["n"]).all()  # se mide en los mismos compósitos
     assert wide["coverage"].notna().tolist() == [True, False]  # rangos: solo el primer reparto
-    assert set(result().grade_buffer["domain"]) == {"TODOS", "BX", "MB", "SK"}
+    places = {"TODOS", "BX", "MB", "SK", "RICOS", "RESTO"}
+    assert set(result().grade_buffer["domain"]) == places
+    simple = _buffer("domain_mean", 400.0)
+    assert (simple["r2"] != _buffer("domain_mean", 0.0)["r2"]).all()  # también pierde los cercanos
+
+
+def test_the_blocks_with_most_metal_are_measured_apart() -> None:
+    data = swapped()
+    blocks = spatial_groups(data, config().cv)["block"]
+    metal = data.groupby(blocks)["au_ppb_cap"].sum().sort_values(ascending=False)
+    rich = np.isin(blocks, metal.index[: config().grade.rich_blocks])
+    rows = _buffer("geochem", 0.0, "RICOS"), _buffer("geochem", 0.0, "RESTO")
+    assert [int(r["n"][0]) for r in rows] == [rich.sum(), (~rich).sum()]
+    p = result().grade_predictions
+    true, estimate = (p[c].to_numpy()[rich] for c in ("true", "estimate"))
+    assert rows[0]["r2"][0] == pytest.approx(regression_metrics(true, estimate, 500.0)["r2"])
+
+
+@functools.cache
+def _case() -> tuple[list[dict[str, np.ndarray]], GradeCase]:
+    repeats = [_folds(1), _folds(2)]
+    data = swapped()
+    return repeats, run_grade_case(
+        data, ml_intervals(data), repeats, {}, config(), SEARCH, 500.0, 1
+    )
+
+
+def _buffers(*widths: float) -> tuple[MlConfig, pd.DataFrame]:
+    grade = config().grade.model_copy(update={"buffers_m": widths})
+    c = config().model_copy(update={"grade": grade})
+    repeats, case = _case()
+    data = swapped()
+    return c, buffer_table(data, ml_intervals(data), repeats, case, c, 500.0, 1)
+
+
+def test_a_buffer_that_leaves_a_group_without_data_is_not_measured() -> None:
+    c, some = _buffers(400.0, 5000.0)
+    assert set(some["buffer_m"]) == {0.0, 400.0}  # todas las franjas, con los mismos compósitos
+    assert (some.groupby(["repeat", "domain"])["n"].nunique() == 1).all()
+    text = build_ml_report(dataclasses.replace(result(), grade_buffer=some), c, 500.0)
+    assert "Sin medir: 5 000 m" in text
+    c, none = _buffers(5000.0)
+    text = build_ml_report(dataclasses.replace(result(), grade_buffer=none), c, 500.0)
+    assert "nan" not in text
+    assert "Con una franja" not in text
+
+
+def test_the_report_shows_the_control_and_not_the_model_twice() -> None:
+    buffer = result().grade_buffer.copy()
+    wide = buffer["buffer_m"] == 400
+    buffer.loc[wide & (buffer["model"] == "geochem"), "r2"] = 0.123
+    buffer.loc[wide & (buffer["model"] == "geochem_thinned"), "r2"] = 0.456
+    text = build_ml_report(dataclasses.replace(result(), grade_buffer=buffer), config(), 500.0)
+    assert "bloques al azar, el R² es 0.46" in text
+    assert "| 0.12 | 0.46 |" in text
+
+
+def test_the_bias_row_is_the_one_calculated_by_hand() -> None:
+    data = swapped()
+    repeats, case = _case()
+    row = bias_table(data, repeats, case, config(), 1).set_index("domain").to_dict("index")["MB"]
+    y, u = (data[c].to_numpy() for c in ("au_ppb_cap", "au_ppb"))
+    here = (data["domain"] == "MB").to_numpy()
+    before, after, fixed = [], [], []
+    for estimate, folds in zip(case.official, repeats, strict=True):
+        corrected = estimate.copy()
+        for fold in np.unique(folds["block"]):
+            held = here & (folds["block"] == fold)
+            known = here & (folds["block"] != fold)
+            corrected[held] *= y[known].sum() / estimate[known].sum()
+        before.append(((estimate - y)[here] ** 2).mean())
+        after.append(((corrected - y)[here] ** 2).mean())
+        fixed.append(corrected[here].sum())
+    mean = case.official.mean(axis=0)[here].sum()
+    assert row["bias"] == pytest.approx(mean / y[here].sum() - 1)
+    assert row["bias_uncapped"] == pytest.approx(mean / u[here].sum() - 1)
+    assert row["uncapped_low"] < row["bias_uncapped"] < row["uncapped_high"]
+    assert row["corrected_bias"] == pytest.approx(np.mean(fixed) / y[here].sum() - 1)
+    assert row["rmse"] == pytest.approx(np.sqrt(np.mean(before)))
+    assert row["corrected_rmse"] == pytest.approx(np.sqrt(np.mean(after)))
+    assert row["mse_ratio"] == pytest.approx(np.mean(after) / np.mean(before))
+    blocks = spatial_groups(data, config().cv)["block"][here]
+    totals = pd.DataFrame({"e": case.official.mean(axis=0)[here], "y": y[here]}).groupby(blocks)
+    ratio = totals.sum().pipe(lambda t: t["e"] / t["y"])
+    assert ratio.min() - 1 <= row["bias_low"] <= row["bias_high"] <= ratio.max() - 1 + 0.05
 
 
 def test_the_bias_is_the_published_one_and_its_interval_contains_it() -> None:
@@ -210,21 +295,33 @@ def test_a_bias_that_rounds_to_zero_has_no_sign() -> None:
     assert "-0 %" not in _with_bias(corrected_bias=-0.001)
 
 
-def test_the_report_only_advises_a_correction_that_lowers_the_error() -> None:
+def test_the_report_separates_a_measured_bias_from_an_uncertain_one() -> None:
     noise = {"bias": -0.07, "bias_low": -0.2, "bias_high": 0.1}
     worse = _with_bias(**noise, mse_ratio=1.05, ratio_low=1.02, ratio_high=1.1)
-    assert "cabe en el azar" in worse
+    assert "El intervalo (-20 % a +10 %) incluye el 0" in worse
+    assert "con 12 bloques" in worse
+    assert "azar" not in worse.split("### Sesgo por dominio")[1].split("|")[0]
     assert "sube el error cuadrático 5 %" in worse
-    assert "no se corrige" in worse
+    assert "no se aplica" in worse
     unclear = _with_bias(**noise, mse_ratio=1.0, ratio_low=0.9, ratio_high=1.1)
     assert "no cambia el error de forma clara" in unclear
     better = _with_bias(
         bias=-0.3, bias_low=-0.4, bias_high=-0.2, mse_ratio=0.9, ratio_low=0.8, ratio_high=0.95
     )
-    assert "no se explica por el azar" in better
+    assert "El intervalo (-40 % a -20 %) no incluye el 0" in better
     assert "baja el error cuadrático 10 %" in better
-    assert "conviene" in better
-    assert "nan" not in _with_bias(bias_low=np.nan, bias_high=np.nan)
+    assert "conviene" not in better  # un solo criterio no basta para cambiar el modelo
+    few = _with_bias(
+        bias_low=np.nan,
+        bias_high=np.nan,
+        uncapped_low=np.nan,
+        uncapped_high=np.nan,
+        mse_ratio=0.5,
+        ratio_low=np.nan,
+        ratio_high=np.nan,
+    )
+    assert "nan" not in few
+    assert "no cambia el error de forma clara" in few
 
 
 def test_models_that_reach_everything_are_also_measured_everywhere() -> None:
@@ -378,8 +475,9 @@ def test_report_puts_the_spatial_figure_next_to_the_random_one() -> None:
         assert part in text
     assert "nan" not in text
     assert "franja de 400 m" in text
-    assert "de datos al azar" in text
-    assert "subestima" in text or "sobrestima" in text
+    assert "bloques al azar" in text
+    assert "Sin los 3 bloques con más metal" in text
+    assert "El sesgo del ML con geoquímica es" in text
 
 
 def test_report_names_the_domains_without_kriging() -> None:

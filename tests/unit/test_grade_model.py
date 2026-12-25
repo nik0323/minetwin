@@ -96,6 +96,16 @@ def test_each_domain_reports_its_quality_and_what_it_was_trained_with() -> None:
     assert info.rocks == ("MRWH",)
 
 
+def test_a_model_saved_before_the_factor_still_loads(tmp_path: Path) -> None:
+    model().save(tmp_path / "m")
+    path = tmp_path / "m" / "model.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    factor = meta.pop("factor")
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    old = GradeModel.load(tmp_path / "m").predict(samples())
+    np.testing.assert_allclose(factor * old["au_ppb"], model().predict(samples())["au_ppb"])
+
+
 def test_saved_and_loaded_the_model_answers_the_same(tmp_path: Path) -> None:
     model().save(tmp_path / "m")
     again = _load_pyfunc(str(tmp_path / "m"))

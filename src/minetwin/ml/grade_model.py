@@ -16,7 +16,7 @@ import pandas as pd
 from numpy.typing import NDArray
 
 from minetwin.config import MlConfig
-from minetwin.ml.boosting import fit_mean, fit_quantile
+from minetwin.ml.boosting import balance_factor, fit_mean, fit_quantile
 from minetwin.ml.features import grade_features, log_elements
 from minetwin.ml.grade import QUANTILES
 from minetwin.utils.seeds import derive_seed
@@ -75,6 +75,7 @@ class GradeModel:
         rocks: códigos de roca, en el orden de las categorías del modelo.
         domains: dominios conocidos, en el orden de las categorías del modelo.
         floor: piso antes del logaritmo (ppm).
+        factor: multiplica la media para conservar la del entrenamiento (`balance_factor`).
     """
 
     boosters: Mapping[str, lgb.Booster]
@@ -82,6 +83,7 @@ class GradeModel:
     rocks: tuple[str, ...]
     domains: Mapping[str, DomainInfo]
     floor: float
+    factor: float = 1.0
 
     def _check(self, samples: pd.DataFrame) -> None:
         """Rechaza lo que no se validó: datos que faltan, dominios o rocas que no se vieron."""
@@ -151,7 +153,7 @@ class GradeModel:
         ordered = 10 ** np.sort(np.column_stack([low - extra, middle, high + extra]), axis=1)
         return pd.DataFrame(
             {
-                "au_ppb": mean,
+                "au_ppb": self.factor * mean,
                 "p10_ppb": ordered[:, 0],
                 "p50_ppb": ordered[:, 1],
                 "p90_ppb": ordered[:, 2],
@@ -178,6 +180,7 @@ class GradeModel:
             "rocks": self.rocks,
             "domains": {name: asdict(info) for name, info in self.domains.items()},
             "floor": self.floor,
+            "factor": self.factor,
         }
         (folder / _META).write_text(
             json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n"
@@ -200,6 +203,8 @@ class GradeModel:
             rocks=tuple(meta["rocks"]),
             domains=domains,
             floor=float(meta["floor"]),
+            # Las versiones anteriores a la 7.4 se guardaron sin factor.
+            factor=float(meta.get("factor", 1.0)),
         )
 
 
@@ -267,4 +272,5 @@ def train_grade_model(
         rocks=tuple(str(r) for r in x["rock_type"].cat.categories),
         domains={str(d): describe(str(d)) for d in x["domain"].cat.categories},
         floor=config.log_floor,
+        factor=balance_factor(fitted[0], x, y),
     )
