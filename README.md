@@ -1,17 +1,46 @@
 # minetwin
 
-Plataforma de data science minera para un proyecto aurífero Au‑Ag‑As: desde sondajes hasta
-geoestadística, simulación, optimización de pit y ML, con prácticas de ingeniería de software.
+Plataforma de ciencia de datos para un proyecto minero de oro: toma los sondajes crudos y llega hasta la distribución del valor
+económico, con geoestadística propia, optimización de rajo, machine learning, una API y una web con visor 3D.
 
-> **Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.**
+> **Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.** Los sondajes son sintéticos, y los costos,
+> densidades y recuperaciones son supuestos.
 
-![Resumen del proyecto: valor, recursos, producción y precio del oro](docs/img/resumen.png)
+![Resumen del proyecto en la web: valor, recurso, producción y precio del oro](docs/img/resumen.png)
 
-![Visor 3D de sondajes: trazas coloreadas por ley de Au](docs/img/visor-3d.png)
+## Qué se obtuvo
 
-![Sólidos de dominio BX, MB y QDP modelados entre sondajes (tarea 3.2)](docs/img/visor-solidos.png)
+| Pregunta | Respuesta | Cuánto confiar |
+|---|---|---|
+| ¿Cuánto oro hay? | **<!-- cifra:recursos.TOTAL.koz_p50 -->4 646<!-- /cifra --> koz** en <!-- cifra:recursos.TOTAL.mt_p50 -->92.4<!-- /cifra --> Mt a <!-- cifra:recursos.TOTAL.ley_p50 -->1.57<!-- /cifra --> g/t, sobre 0.5 g/t | Todo es Inferido: ningún bloque llega a Indicado |
+| ¿Cuánto vale sacarlo? | VAN de **<!-- cifra:plan.sgs.van -->287<!-- /cifra --> MUSD** después de impuestos, con el oro a <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz | Con precio y ley inciertos, la mediana es <!-- cifra:plan.sgs.p50 -->46<!-- /cifra --> MUSD y hay <!-- cifra:plan.sgs.negativo -->48<!-- /cifra --> % de probabilidad de perder |
+| ¿De qué depende? | Del precio, y de poder vender el concentrado con arsénico | Si el de As alto no se vende, el VAN baja a <!-- cifra:plan.sgs_as.van -->−491<!-- /cifra --> MUSD |
+| ¿Se puede predecir el oro desde otros elementos? | R² de **<!-- cifra:ml.ml.bloque -->0.59<!-- /cifra -->** en zonas que el modelo no vio | Al azar daría <!-- cifra:ml.ml.azar -->0.66<!-- /cifra -->; con 200 m sin datos alrededor baja a <!-- cifra:ml.lejos.r2 -->0.43<!-- /cifra --> |
+| ¿Se puede anticipar la sílice de una planta? | R² de **<!-- cifra:planta.principal -->0.43<!-- /cifra -->** solo con ensayos anteriores | Los sensores no ayudan, y un valor más alto exige datos que llegan junto con la respuesta |
 
-![Distribución del VAN del plan minero, después de impuestos](docs/img/plan-van.png)
+El detalle está en el **[informe técnico (PDF)](docs/informe.pdf)** y en las [páginas de metodología](docs/methodology/), que se leen con
+`make docs`.
+
+![Sección vertical con la ley estimada, el terreno supuesto y el rajo óptimo](docs/img/informe/seccion.png)
+
+![Visor 3D: sondajes por ley de oro y sólido de brecha](docs/img/visor-3d.png)
+
+## Cómo está hecho
+
+```
+CSV crudos → bronze → silver → gold ──→ PostGIS → API (FastAPI) → web (Streamlit)
+             reglas de calidad   │
+             y cuarentena        ├─ geoestadística: variografía, kriging, simulación
+                                 ├─ economía: rajo por pseudoflujo, plan, impuestos, riesgo
+                                 └─ machine learning: LightGBM con validación espacial, MLflow
+Dagster orquesta · DVC versiona los datos · dbt, pandera y pytest comprueban
+```
+
+- **Algoritmos propios, comprobados con librerías.** Variogramas, kriging, simulación y pseudoflujo están escritos con numba y los tests
+  los comparan con gstools, pykrige, scikit-gstat y SciPy.
+- **Validación sin trampas.** Nunca se separa al azar lo que es vecino en el espacio o en el tiempo, salvo para medir cuánto engaña.
+- **Supuestos a la vista.** Todo lo que no sale de los datos está en `configs/`, marcado `[SUPUESTO]` con su justificación.
+- **Decisiones escritas.** Cada decisión de arquitectura tiene su [ADR](docs/adr/).
 
 ## Quickstart
 
@@ -26,7 +55,7 @@ make down      # baja el stack (los volúmenes se conservan)
 make docs      # sirve la documentación en http://127.0.0.1:8000
 ```
 
-### Pipeline de datos (Fase 1)
+### Pipeline de datos
 
 Los datos no se versionan. Con el `.zip` entregado en `data/`:
 
@@ -43,7 +72,7 @@ abre archivos de `data/`. Para desarrollarla sin reconstruir su imagen, `docker 
 
 El reporte queda en `reports/data_quality.md`, silver en `data/02_silver/` (Parquet y
 `silver.duckdb`) y las trazas desurveyadas en `data/03_gold/drillhole_traces.parquet`. Cada paso
-de la Fase 1 existe también por separado: `make bronze`, `make silver`, `make quality`. Con el
+existe también por separado: `make bronze`, `make silver`, `make quality`. Con el
 stack levantado, los jobs `fase1_ingesta` y `pipeline` se lanzan desde Dagster. El job `precios`
 actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make prices`.
 
@@ -77,7 +106,9 @@ make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 
 ## Documentación
 
-- Sitio de documentación (MkDocs): `make docs`
-- Plan completo: [`docs/PLAN_MAESTRO.md`](docs/PLAN_MAESTRO.md)
-- Estado actual: [`docs/estado.md`](docs/estado.md)
-- Decisiones de arquitectura: [`docs/adr/`](docs/adr/)
+- [Informe técnico (PDF)](docs/informe.pdf): memoria de cálculo.
+- [Metodología](docs/methodology/): un tema por página, con sus límites. `make docs` sirve el sitio con las cifras y fórmulas.
+- [Decisiones de arquitectura](docs/adr/), [plan completo](docs/PLAN_MAESTRO.md) y [estado actual](docs/estado.md).
+
+Las cifras de este archivo, de la metodología y del informe salen de los resultados: tras un recálculo, `make cifras` las actualiza y
+`make informe` recompila el PDF.

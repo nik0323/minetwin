@@ -3,6 +3,8 @@
 import streamlit as st
 import ui
 
+REPO = "https://github.com/nik0323/minetwin"
+
 ui.apply_style()
 
 st.title("Sobre el proyecto")
@@ -30,14 +32,18 @@ with left:
   comparada con el precio que usa el proyecto.
 - **ML Lab**: oro predicho desde la geoquímica, tramos de logueo dudoso y ensayos raros, con
   validación en zonas que el modelo no vio.
+- **Planta**: sensor virtual de sílice con datos públicos de otra mina, una flotación de hierro.
 """
     )
     st.subheader("Cómo se construyen los datos")
     st.markdown(
-        """
+        f"""
 Los CSV entregados pasan por capas bronze, silver y gold con reglas de calidad explícitas, todo
-orquestado con Dagster y probado con pytest y dbt. Las decisiones de arquitectura están en los ADR
-del repositorio.
+orquestado con Dagster y probado con pytest y dbt.
+
+- [Informe técnico (PDF)]({REPO}/blob/master/docs/informe.pdf): la memoria de cálculo.
+- [Metodología]({REPO}/tree/master/docs/methodology): un tema por página.
+- [Decisiones de arquitectura]({REPO}/tree/master/docs/adr) y código, en el repositorio.
 """
     )
 with right:
