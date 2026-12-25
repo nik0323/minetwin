@@ -9,13 +9,14 @@
 - **La 8.3 (publicar) queda para el final**, por decisión del usuario (2026-12-24): primero se deja listo el
   resto. Al retomarla: **preguntar antes de publicar o crear cuentas**. Opción recomendada, sin aprobar:
   Fly.io (web y API, con apagado automático) y Neon (base).
-- **Tarea 4.5 (revisión de la estimación de QDP, SK y CL):** terminada en `feat/4.5-estimacion-qdp-sk-cl`, sin
-  integrar (ADR-039). Las cifras vigentes de recursos, rajo y plan son las suyas.
+- **Tarea 7.4 (validación del ML con franja sin datos y sesgo):** terminada en `feat/7.4-validacion-ml`, sin integrar
+  (ADR-040). Sus cifras de ML reemplazan a las de la 7.1 y 7.2.
+- **Tarea 4.5 (revisión de la estimación de QDP, SK y CL):** en `master` por fast-forward (2026-12-24, PR #38;
+  ADR-039). Las cifras vigentes de recursos, rajo y plan son las suyas.
 - **Tarea 6.5 (impuestos de Chile y costos fijos):** en `master` por fast-forward (2026-12-24, PR #37; ADR-038),
   CI verde.
-- **Orden acordado para lo que sigue:** (1) validación de ML con separación entre bloques y corrección de
-  sesgo por dominio; (2) módulo de planta (M10); (3) páginas de metodología, README e informe LaTeX;
-  (4) revisión final de la web y su memoria; (5) publicar.
+- **Orden acordado para lo que sigue:** (1) módulo de planta (M10); (2) páginas de metodología, README e
+  informe LaTeX; (3) revisión final de la web y su memoria; (4) publicar.
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
 - **Cifras vigentes:** las de la 4.5, al final de "Hecho"; lo que ella no toca, las del cierre de Q12. Las de las fases 2 a 6 y la 7.1 en "Hecho" son
@@ -719,7 +720,7 @@
 - **Pendientes de la 7.1:**
   - Modelo de recuperación sobre datos sintéticos (PLAN §6 M7): no se hizo. Sin ensayos metalúrgicos
     solo aprendería la curva supuesta en la 6.1.
-  - Validar con una franja sin datos entre bloques y corregir el sesgo por dominio.
+  - Validar con una franja sin datos entre bloques y corregir el sesgo: hecho en la 7.4.
 
 - 2026-12-23: **Q12 fuera de la estimación** (rama `fix/q12-excluir-sospechosos`, ADR-033), por decisión
   del usuario. `intervals_merged` agrega `for_estimation`; EDA, contactos, sólidos, compósitos, contraste
@@ -847,7 +848,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   Carbonates 168 → 166; 35 141 segmentos en `intervals_merged`.
 
 ## Bloqueos / notas
-- Nuevo ADR → siguiente número libre (hoy 038); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
+- Nuevo ADR → siguiente número libre (hoy 041); agregarlo a `docs/adr/index.md` y al `nav` de `mkdocs.yml`.
 - Material for MkDocs llega a fin de vida el 2027-05-05: migrar a Zensical antes (ver ADR-017).
 - El target `anonymize` del `Makefile` (PLAN §3.4) no hace falta: hay permiso para publicar. Sensor de Dagster sobre `data/00_raw/` (PLAN §9.1) pospuesto
   (ADR-022): el check bloqueante cubre los crudos modificados.
@@ -871,3 +872,17 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     royalty no se probaba dentro del plan; el último año ignoraba el ritmo de bancos; la web mezclaba montos
     con y sin descontar.
   - **Pendientes:** acopios; un plan que se adapte al precio; los rajos se optimizan sin impuestos.
+- 2026-12-24: **tarea 7.4** (rama `feat/7.4-validacion-ml`, ADR-040; diseño en
+  `docs/superpowers/specs/2026-12-24-validacion-ml-design.md`). Hasta dónde sirve el modelo de ley y su sesgo.
+  - La predicción lleva un factor único (≈ 1.05) que iguala la media en el entrenamiento: el sesgo pasa de −7 a −2 % con
+    el mismo error (R² 0.59 en bloques vecinos). Versión 2 del modelo en el MLflow del usuario, servida por la API.
+  - Con una franja sin datos de 100 m el R² baja a 0.55; con 200 m, a 0.43, con sesgo −32 % y el rango P10–P90 en
+    74 %. Quitar la misma cantidad de datos por bloques al azar deja 0.51: cerca de la mitad de la caída no es distancia.
+  - Tres bloques tienen la mitad del oro. El sesgo es −20 % en ellos y +16 % en el resto; sin ellos la franja casi no
+    baja el R² (0.61 a 0.59).
+  - Contra el Au sin tope el sesgo es −9 % (QDP −19 %, SK −13 %). Corregir por dominio sube el error 6 %: no se aplica.
+  - Tablas nuevas `ml_grade_buffer` y `ml_grade_bias`; dos figuras en ML Lab. `make ml` tarda unos 4.5 min.
+  - **La revisión independiente corrigió:** decía que el sesgo "cabe en el azar" cuando parte es del objetivo gamma; el
+    control por sondajes exageraba el efecto de la distancia; no se miraba el Au sin tope; el reporte se caía si una franja
+    dejaba un grupo sin datos; 9 de 17 mutaciones pasaban los tests.
+  - **Pendiente:** completar ensayos sin tope necesitaría un modelo entrenado sin tope o con una corrección propia.
