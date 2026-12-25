@@ -1,0 +1,52 @@
+# Módulo de planta: sensor virtual de sílice en flotación de hierro (tarea 10.1, PLAN §6 M10, ADR-041).
+# Esquema: minetwin.config.PlantConfig (claves desconocidas = error).
+# Diseño: docs/superpowers/specs/2026-12-24-planta-design.md
+
+source:
+  name: kaggle_flotation
+  url: "https://www.kaggle.com/api/v1/datasets/download/edumagalhaes/quality-prediction-in-a-mining-process"
+  filename: flotation_plant.zip
+  citation: "E. Magalhães, Quality Prediction in a Mining Process, Kaggle, CC0 (dominio público)"
+
+# Primera hora que se usa: antes hay un corte de 13 días en el registro.
+start: 2017-03-29T12:00:00
+# Horas seguidas con el mismo ensayo desde las que se considera que el laboratorio estaba parado.
+# [SUPUESTO: 4; dos ensayos seguidos iguales ocurren por redondeo, cuatro no.]
+frozen_hours: 4
+
+# Horas entre el fin de una hora y su ensayo. [SUPUESTO: 1; la fuente no lo dice. Se publica con todos.]
+lab_delay_h: 1
+lab_delays_h: [1, 2, 3, 4]
+# Ensayos anteriores que usa el modelo y ventana de su promedio (h). [SUPUESTO: la autocorrelación cae a 0.5 en
+# 4 h y a 0.2 en un día.]
+lab_lags: 4
+lab_window_h: 24
+# Promedios móviles de los sensores (h). [SUPUESTO: un turno y menos de medio.]
+sensor_windows_h: [3, 8]
+
+validation:
+  # Parte inicial que solo sirve para entrenar (fracción). [SUPUESTO: 40 %, unos dos meses.]
+  first_train: 0.4
+  # Tramos sucesivos que se predicen. [SUPUESTO: 6, de unos 16 días.]
+  splits: 6
+  # Horas libres entre el entrenamiento y la prueba. [SUPUESTO: un día.]
+  gap_h: 24
+  # Sorteos de semanas para el intervalo de la ganancia. [SUPUESTO: 2 000 dejan estables el P5 y el P95.]
+  draws: 2000
+
+# LightGBM. [SUPUESTO: modelo chico para unas 3 000 horas útiles, sin búsqueda de hiperparámetros.]
+model:
+  trees: 250
+  learning_rate: 0.03
+  leaves: 15
+  min_leaf_samples: 40
+  row_fraction: 0.8
+  column_fraction: 0.5
+  threads: 2
+  workers: 3
+
+# Cambio del proceso (PSI). [SUPUESTO: umbrales habituales, 0.1 leve y 0.25 fuerte, con 10 clases.]
+drift:
+  bins: 10
+  mild: 0.1
+  strong: 0.25
