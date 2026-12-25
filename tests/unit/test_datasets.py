@@ -120,3 +120,30 @@ def test_the_block_model_keeps_what_is_drawn() -> None:
     assert (out["sgs_prob_above_cutoff"] >= 0.7).all()
     # Las coordenadas grandes no caben en precisión simple.
     assert out[["x", "y", "z"]].iloc[0].tolist() == [712_345.25, 4_123_456.75, 1_502.5]
+
+
+def test_the_block_model_travels_compact() -> None:
+    n = 1000
+    blocks = pd.DataFrame(
+        {
+            "i": np.arange(n),
+            "j": np.arange(n),
+            "k": np.arange(n),
+            "x": np.arange(n) * 10.0,
+            "domain": pd.Series(["BX", "MB"] * (n // 2), dtype="str"),
+            "category": pd.Series(["Inferido", None] * (n // 2), dtype="str"),
+            "n_samples": np.full(n, 24),
+            "au_ppb_ok": np.ones(n),
+        }
+    )
+    out = from_parquet(to_parquet(web_blocks(blocks)))
+    assert out.memory_usage(deep=True).sum() < 0.5 * blocks.memory_usage(deep=True).sum()
+    # Mismos valores: solo cambia cómo se guardan.
+    for column in blocks:
+        assert out[column].isna().equals(blocks[column].isna())
+        assert (out[column].dropna() == blocks[column].dropna()).all()
+
+
+def test_an_index_too_big_for_the_compact_type_keeps_its_value() -> None:
+    blocks = pd.DataFrame({"i": [40_000], "domain": ["BX"], "au_ppb_ok": [1.0]})
+    assert web_blocks(blocks)["i"].tolist() == [40_000]

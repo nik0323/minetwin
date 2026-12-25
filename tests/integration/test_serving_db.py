@@ -151,7 +151,7 @@ async def test_the_web_tables_travel_whole(client: httpx.AsyncClient, project: P
     assert items["variography"]["tables"] == []
     estimation = items["estimation"]
     assert estimation["missing"] is None
-    assert {t["name"] for t in estimation["tables"]} == {"blocks", "summary", "composites"}
+    assert {t["name"] for t in estimation["tables"]} == {"blocks", "cells", "summary", "composites"}
     for table in estimation["tables"]:
         known = next(t for t in want["estimation"].tables if t.name == table["name"])
         response = await client.get(
