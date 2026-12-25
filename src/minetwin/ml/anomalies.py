@@ -11,7 +11,6 @@ from typing import Final
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from sklearn.ensemble import IsolationForest
 
 from minetwin.config import AnomalyConfig
 from minetwin.ml.evaluate import ranking_auc
@@ -80,6 +79,8 @@ def isolation_scores(deviation: pd.DataFrame, config: AnomalyConfig, seed: int) 
     Returns:
         Entre 0 y 1; mayor es más raro.
     """
+    from sklearn.ensemble import IsolationForest
+
     values = deviation.to_numpy(dtype=np.float64)
     forest = IsolationForest(
         n_estimators=config.trees,

@@ -8,7 +8,6 @@ from typing import Final
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.optimize import least_squares
 
 from minetwin.config import ArsenicPenaltyConfig, RecoveryConfig
 
@@ -90,6 +89,8 @@ def calibrate_recovery(
         ValueError: si no hay al menos dos leyes de As distintas (contando como una todas las que
             están bajo la referencia): la pendiente no se puede determinar.
     """
+    from scipy.optimize import least_squares
+
     if len(np.unique(np.maximum(as_ppm, as_ref_ppm))) < 2:
         raise ValueError("faltan ensayos con As distinto sobre la referencia para ajustar la curva")
 

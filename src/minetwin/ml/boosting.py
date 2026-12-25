@@ -1,14 +1,16 @@
 """Modelos LightGBM de la tarea 7.1, deterministas y con parámetros de `configs/ml.yaml`."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
 from minetwin.config import BoostingConfig
 from minetwin.ml.spatial_cv import Predict
+
+if TYPE_CHECKING:
+    import lightgbm as lgb
 
 FloatArray = NDArray[np.float64]
 
@@ -32,7 +34,7 @@ def _parameters(config: BoostingConfig, seed: int) -> dict[str, Any]:
 
 def fit_mean(
     x: pd.DataFrame, y: NDArray[np.generic], config: BoostingConfig, seed: int
-) -> lgb.LGBMRegressor:
+) -> "lgb.LGBMRegressor":
     """Modelo de la media de una variable positiva y asimétrica (objetivo gamma).
 
     Args:
@@ -44,10 +46,12 @@ def fit_mean(
     Returns:
         Modelo ajustado; internamente trabaja con el logaritmo natural de la media.
     """
+    import lightgbm as lgb
+
     return lgb.LGBMRegressor(objective="gamma", **_parameters(config, seed)).fit(x, y)
 
 
-def balance_factor(model: lgb.LGBMRegressor, x: pd.DataFrame, y: NDArray[np.generic]) -> float:
+def balance_factor(model: "lgb.LGBMRegressor", x: pd.DataFrame, y: NDArray[np.generic]) -> float:
     """Factor que iguala la suma predicha a la real en el entrenamiento (ADR-040).
 
     El objetivo gamma con enlace logarítmico no conserva la media: subestima incluso los datos con
@@ -78,8 +82,10 @@ def mean_predictor(config: BoostingConfig, seed: int) -> Predict:
 
 def fit_quantile(
     x: pd.DataFrame, y: NDArray[np.generic], level: float, config: BoostingConfig, seed: int
-) -> lgb.LGBMRegressor:
+) -> "lgb.LGBMRegressor":
     """Modelo del cuantil `level` (fracción) de `y`."""
+    import lightgbm as lgb
+
     model = lgb.LGBMRegressor(objective="quantile", alpha=level, **_parameters(config, seed))
     return model.fit(x, y)
 
@@ -105,6 +111,7 @@ def class_predictor(classes: NDArray[np.str_], config: BoostingConfig, seed: int
     Returns:
         Función de ajuste y predicción; cada clase pesa lo mismo en el ajuste.
     """
+    import lightgbm as lgb
 
     def predict(x: pd.DataFrame, y: NDArray[np.generic], new: pd.DataFrame) -> FloatArray:
         out = np.full((len(new), len(classes)), np.nan)
@@ -120,7 +127,7 @@ def class_predictor(classes: NDArray[np.str_], config: BoostingConfig, seed: int
     return predict
 
 
-def contributions(model: lgb.LGBMRegressor, x: pd.DataFrame) -> pd.DataFrame:
+def contributions(model: "lgb.LGBMRegressor", x: pd.DataFrame) -> pd.DataFrame:
     """Aporte de cada variable a cada predicción (valores SHAP de LightGBM).
 
     Args:

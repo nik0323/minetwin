@@ -15,10 +15,6 @@ from typing import Any, Final
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.optimize import least_squares, nnls
-from scipy.spatial import KDTree
-from scipy.special import eval_hermitenorm, gammaln
-from scipy.stats import norm, rankdata
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -41,6 +37,8 @@ def normal_scores(values: FloatArray, rng: np.random.Generator | None = None) ->
     Returns:
         `Φ⁻¹((rango − ½) / n)` para cada dato válido (adimensional).
     """
+    from scipy.stats import norm, rankdata
+
     out = np.full(len(values), np.nan)
     valid = ~np.isnan(values)
     n = int(valid.sum())
@@ -145,6 +143,8 @@ def find_pairs(points: FloatArray, max_lag_m: float) -> Pairs:
     Returns:
         Pares con su vector y distancia.
     """
+    from scipy.spatial import KDTree
+
     found = KDTree(points).query_pairs(max_lag_m, output_type="ndarray")
     i = found[:, 0].astype(np.int64)
     j = found[:, 1].astype(np.int64)
@@ -448,6 +448,8 @@ def fit_nugget(downhole: pd.DataFrame, variance: float, min_pairs: int) -> float
     Returns:
         Pepita (unidad de los datos al cuadrado), entre 0 y `variance`.
     """
+    from scipy.optimize import least_squares
+
     used = downhole[(downhole["n_pairs"] >= min_pairs) & downhole["gamma"].notna()]
     if len(used) < 3:
         return 0.0
@@ -517,6 +519,8 @@ def fit_model(
     Returns:
         Modelo ajustado, con las estructuras de menor a mayor alcance mayor.
     """
+    from scipy.optimize import least_squares
+
     vectors, gammas, weights = [], [], []
     for name in ("mayor", "menor", "vertical"):
         frame = experimental[name]
@@ -602,6 +606,9 @@ def hermite_variances(values: FloatArray, degrees: int) -> FloatArray:
     Returns:
         `φ_k²` por grado `(degrees,)` (unidad²); en total, a lo sumo la varianza de los datos.
     """
+    from scipy.special import eval_hermitenorm, gammaln
+    from scipy.stats import norm
+
     z = np.sort(np.asarray(values, dtype=np.float64))
     y = norm.ppf(np.arange(1, len(z)) / len(z))
     jumps = np.diff(z) * norm.pdf(y)
@@ -624,6 +631,8 @@ def untied_correlation(values: FloatArray, correlation: FloatArray) -> FloatArra
     Returns:
         `ρ` (0–1), del mismo tamaño que `correlation`; 1 si supera lo que los empates permiten.
     """
+    from scipy.stats import norm
+
     _, group = np.unique(np.sort(values), return_inverse=True)
     scores = norm.ppf((np.arange(1, len(values) + 1) - 0.5) / len(values))
     means = np.bincount(group, weights=scores) / np.bincount(group)
@@ -653,6 +662,8 @@ def grade_model(
     Returns:
         Modelo de la ley (unidad²), sin las estructuras que quedan en 0.
     """
+    from scipy.optimize import nnls
+
     variance = float(np.var(values))
     if variance <= 0 or not scores.structures:
         return replace(scores, nugget=variance, structures=())

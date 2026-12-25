@@ -22,7 +22,6 @@ from typing import Any, Final
 
 import numpy as np
 import pandas as pd
-from scipy.sparse import csr_array
 
 from minetwin.block_model.resources import GRAMS_PER_OZ
 from minetwin.config import (
@@ -293,6 +292,8 @@ def _yearly(
     geomet: GeometConfig,
 ) -> _Yearly:
     """Reparte la roca, el mineral y las onzas de cada realización entre los años del plan."""
+    from scipy.sparse import csr_array
+
     phases, benches = plan.shares.shape[1:]
     units = phases * benches
     phase = np.searchsorted(plan.bounds, shell)  # igual a `phases` fuera del rajo final

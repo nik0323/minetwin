@@ -20,7 +20,6 @@ from typing import Final
 
 import numpy as np
 import pandas as pd
-from scipy.stats import norm
 
 from minetwin.config import (
     DeclusteringConfig,
@@ -123,6 +122,8 @@ def build_sgs_validation(
     Returns:
         Tablas de la validación (vacías con sus columnas sin dominios con modelo).
     """
+    from scipy.stats import norm
+
     variable = kriging.variable
     ns_variable = variography.normal_score_variable
     ok_column = f"{grade_prefix(variable)}_ok"

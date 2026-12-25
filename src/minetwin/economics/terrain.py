@@ -12,11 +12,6 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.interpolate import RBFInterpolator
-from scipy.sparse import coo_array
-from scipy.sparse.csgraph import connected_components
-from scipy.spatial import KDTree
-from scipy.spatial.distance import cdist
 
 FloatArray = NDArray[np.float64]
 
@@ -58,6 +53,8 @@ class Terrain:
 
 
 def _interpolate(pads: FloatArray, xy: FloatArray) -> FloatArray:
+    from scipy.interpolate import RBFInterpolator
+
     z = pads[:, 2]
     if len(pads) == 1:
         return np.full(len(xy), z[0])
@@ -81,6 +78,10 @@ def terrain_from_collars(collars: FloatArray, pad_m: float) -> Terrain:
     Raises:
         ValueError: si no hay collares.
     """
+    from scipy.sparse import coo_array
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import KDTree
+
     if not len(collars):
         raise ValueError("no hay collares para interpolar el terreno")
     pairs = KDTree(collars[:, :2]).query_pairs(pad_m, output_type="ndarray")
@@ -97,6 +98,8 @@ def terrain_from_collars(collars: FloatArray, pad_m: float) -> Terrain:
 
 def _weights(points: FloatArray) -> FloatArray:
     """Pesos de la interpolación lineal: positivo = el punto tira la superficie hacia arriba."""
+    from scipy.spatial.distance import cdist
+
     n = len(points)
     system = np.ones((n + 1, n + 1))
     system[:n, :n] = -cdist(points[:, :2], points[:, :2])
@@ -157,6 +160,8 @@ def pad_conflicts(terrain: Terrain, distance_m: float) -> FloatArray:
         Desnivel máximo (m) de cada plataforma con contactos a menos de `distance_m` en planta y
         más de `distance_m` sobre ella. Un terreno real tendría ahí un escarpe de más de 45°.
     """
+    from scipy.spatial.distance import cdist
+
     near = cdist(terrain.pads[:, :2], terrain.contacts[:, :2]) < distance_m
     rise = np.where(near, terrain.contacts[:, 2] - terrain.pads[:, 2][:, None], 0.0)
     highest = rise.max(axis=1, initial=0.0)

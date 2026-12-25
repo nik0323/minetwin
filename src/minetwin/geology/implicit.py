@@ -21,11 +21,6 @@ from typing import Final
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.interpolate import RBFInterpolator
-from scipy.sparse import coo_matrix, diags
-from scipy.sparse.csgraph import connected_components
-from scipy.spatial import KDTree
-from skimage.measure import marching_cubes
 
 from minetwin.config import SolidsConfig
 from minetwin.io.vtk import TriangleMesh
@@ -160,6 +155,8 @@ def fit_fields(
     Raises:
         ValueError: con menos de 4 muestras (el polinomio de grado 1 no queda determinado).
     """
+    from scipy.interpolate import RBFInterpolator
+
     if len(points) < _MIN_SAMPLES:
         raise ValueError(f"la RBF necesita al menos {_MIN_SAMPLES} muestras, hay {len(points)}")
     rbf = RBFInterpolator(
@@ -202,6 +199,8 @@ def extract_solid(level: FloatArray, grid: Grid) -> TriangleMesh:
     Returns:
         Malla en coordenadas del proyecto; vacía si no hay celdas adentro.
     """
+    from skimage.measure import marching_cubes
+
     if not (level < 0).any():
         return TriangleMesh(np.empty((0, 3)), np.empty((0, 3), dtype=np.int64))
     outside = max(float(np.abs(level).max()), 1.0)
@@ -230,6 +229,8 @@ def smooth_mesh(
     Returns:
         Malla con los vértices movidos.
     """
+    from scipy.sparse import coo_matrix, diags
+
     if iterations == 0 or mesh.n_faces == 0:
         return mesh
     n = mesh.n_vertices
@@ -261,6 +262,10 @@ def pad_groups(samples: pd.DataFrame, pad_m: float) -> NDArray[np.str_]:
     Returns:
         Identificador de plataforma (`P000`, `P001`, …) de cada muestra, en el orden de las filas.
     """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import KDTree
+
     first = samples.sort_values(["hole_id", "depth_from"]).groupby("hole_id", sort=True).head(1)
     holes = first["hole_id"].astype(str).to_numpy()
     collars = first[list(COORDS)].to_numpy(dtype=np.float64)
@@ -317,6 +322,8 @@ def cross_validate(
     Returns:
         `(rbf, nn)`: columna de dominio predicha por el modelo y por el vecino más cercano.
     """
+    from scipy.spatial import KDTree
+
     fold = group_folds(groups, config.folds, seed)
     observed = distances.argmin(axis=1)
     rbf = np.empty(len(points), dtype=np.int64)
@@ -377,6 +384,8 @@ def build_solids(
     Returns:
         Mallas, resumen por dominio y cifras globales.
     """
+    from scipy.spatial import KDTree
+
     points = samples[list(COORDS)].to_numpy(dtype=np.float64)
     distances = signed_distances(samples, domains, config.cap_m)
     grid = make_grid(points, config.cell_m, config.mask_m)

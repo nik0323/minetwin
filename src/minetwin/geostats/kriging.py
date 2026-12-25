@@ -26,7 +26,6 @@ import numba
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.spatial import KDTree
 
 from minetwin.config import SearchConfig
 from minetwin.geostats.variography import VariogramModel, rotation_axes, variogram_value
@@ -119,6 +118,8 @@ def find_candidates(
         `(índices, distancias)` de forma `(t, k)`, ordenados por distancia anisótropa
         (adimensional, ≤ 1 dentro del elipsoide); sin candidato, índice −1 y distancia ∞.
     """
+    from scipy.spatial import KDTree
+
     rotation = rotation_axes(model.azimuth_deg, model.dip_deg, model.rake_deg)
     scale = rotation.T / radii
     k = min(k, len(data))

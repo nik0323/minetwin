@@ -4,8 +4,6 @@ from typing import Final
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.stats import rankdata
-from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
 
 from minetwin.utils.seeds import make_rng
 
@@ -24,6 +22,8 @@ def ranking_auc(positive: NDArray[np.bool_], score: FloatArray) -> float:
     Returns:
         Entre 0 y 1; 0.5 es azar. NaN si falta alguna de las dos clases.
     """
+    from scipy.stats import rankdata
+
     n = int(positive.sum())
     others = len(positive) - n
     if not n or not others:
@@ -45,6 +45,8 @@ def regression_metrics(true: FloatArray, estimate: FloatArray, cutoff: float) ->
         `spearman`, correlación de rangos; `auc`, qué tan bien ordena lo que supera el corte.
         NaN donde no se puede calcular.
     """
+    from scipy.stats import rankdata
+
     nan = float("nan")
     out = dict.fromkeys(REGRESSION_METRICS, nan) | {"n": float(len(true))}
     if len(true) < 2:
@@ -73,6 +75,8 @@ def classification_metrics(true: NDArray[np.str_], predicted: NDArray[np.str_]) 
         `accuracy`, aciertos; `balanced_accuracy`, promedio de aciertos por clase; `macro_f1`,
         promedio del F1 por clase.
     """
+    from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
+
     return {
         "accuracy": float(accuracy_score(true, predicted)),
         "balanced_accuracy": float(balanced_accuracy_score(true, predicted)),

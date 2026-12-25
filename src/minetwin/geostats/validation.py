@@ -11,7 +11,6 @@ from typing import Final
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from scipy.spatial import KDTree
 
 from minetwin.config import SearchConfig
 from minetwin.geostats.kriging import krige
@@ -67,6 +66,8 @@ def nearest_values(data: FloatArray, values: FloatArray, targets: FloatArray) ->
     Returns:
         Valores `(t,)` (unidad de los datos).
     """
+    from scipy.spatial import KDTree
+
     _, idx = KDTree(data).query(targets)
     return np.asarray(values, dtype=np.float64)[np.asarray(idx, dtype=np.int64)]
 
