@@ -4,7 +4,7 @@
 > Última actualización: 2026-12-24
 
 ## Posición actual
-- **Tarea activa:** 10.1 — módulo de planta (M10, Fase 10) en `feat/10.1-planta` (ADR-041), en revisión.
+- **Tarea 10.1 (módulo de planta, M10, Fase 10):** terminada en `feat/10.1-planta` (ADR-041), sin integrar.
 - **Fase 8** — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
   fast-forward (2026-12-24, PR #35 y #36; ADR-036 y 037), CI verde.
 - **La 8.3 (publicar) queda para el final**, por decisión del usuario (2026-12-24): primero se deja listo el
@@ -16,7 +16,7 @@
   ADR-039). Las cifras vigentes de recursos, rajo y plan son las suyas.
 - **Tarea 6.5 (impuestos de Chile y costos fijos):** en `master` por fast-forward (2026-12-24, PR #37; ADR-038),
   CI verde.
-- **Orden acordado para lo que sigue:** (1) módulo de planta (M10, activo); (2) páginas de metodología, README e
+- **Orden acordado para lo que sigue:** (1) módulo de planta (M10, hecho); (2) páginas de metodología, README e
   informe LaTeX; (3) revisión final de la web y su memoria; (4) publicar.
 - **Fase 7 cerrada** (2026-12-23): 7.1, salida de los 17 sondajes de Q12, 7.2 y 7.3 en `master`
   (PR #31 a #34; ADR-033, 034 y 035).
@@ -887,3 +887,17 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     control por sondajes exageraba el efecto de la distancia; no se miraba el Au sin tope; el reporte se caía si una franja
     dejaba un grupo sin datos; 9 de 17 mutaciones pasaban los tests.
   - **Pendiente:** completar ensayos sin tope necesitaría un modelo entrenado sin tope o con una corrección propia.
+- 2026-12-24: **tarea 10.1** (rama `feat/10.1-planta`, ADR-041; diseño en
+  `docs/superpowers/specs/2026-12-24-planta-design.md`). Sensor virtual de sílice con datos públicos (CC0) de una flotación de
+  hierro, sin relación con el proyecto aurífero.
+  - Modelo principal: lineal, solo con ensayos anteriores. R² 0.43 en 2 030 horas, entrenando siempre con el pasado; repetir el
+    último ensayo da 0.29 (−19 % de error cuadrático). Con 4 h de atraso del laboratorio baja a 0.11.
+  - Sumar los 19 sensores no mejora: +9 % de error cuadrático en el lineal y +1 % en los árboles (rango −2 a +5 %).
+  - Dos trampas medidas: usar el hierro del mismo ensayo (0.69) y además mezclar las horas (0.75).
+  - `make plant`, tablas `plant_*`, `reports/planta.md`, página "Planta" con replay y `GET /plant/stream` (SSE). DVC: 26 etapas.
+  - PSI propio en vez de Evidently.
+  - **La revisión independiente corrigió:** el reporte anunciaba un cambio del proceso que ya existía dentro del entrenamiento
+    (se agregó un control); atribuía a mezclar las horas lo que viene del hierro; no decía que el rango P10–P90 cubre 85 % con
+    sílice baja y 70 % con alta; una transmisión lenta ocupaba su lugar por horas; 4 mutaciones pasaban los tests.
+  - **Pendientes:** el atraso real del laboratorio no se conoce `[SUPUESTO: 1 h]`; calibrar el rango por nivel; un cliente que
+    deja de leer el replay y se corta deja un `error_inesperado` en el registro, sin otro efecto.
