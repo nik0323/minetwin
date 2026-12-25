@@ -1,18 +1,16 @@
 # Planta: sensor virtual de sílice
 
-!!! info "Otra mina"
-    Este módulo usa datos públicos de una flotación de **hierro** ([Kaggle](https://www.kaggle.com/datasets/edumagalhaes/quality-prediction-in-a-mining-process),
-    CC0). No tiene relación con el depósito de oro.
+> **Otra mina.** Este módulo usa datos públicos de una flotación de **hierro** ([Kaggle](https://www.kaggle.com/datasets/edumagalhaes/quality-prediction-in-a-mining-process), CC0). No tiene relación con el depósito de oro.
 
 El laboratorio informa la sílice del concentrado con atraso. La pregunta es si se puede anticipar, y con qué información.
 
 ![Varianza explicada según la información disponible](../img/informe/planta-modelos.png)
 
-- **Los ensayos anteriores ayudan.** El modelo elegido, lineal, llega a R² {{ planta.principal }} en {{ planta.horas }} horas de prueba. Repetir el
-  último ensayo da {{ planta.ultimo }}.
-- **Los 19 sensores no.** Al sumarlos al modelo lineal, el error cuadrático sube {{ planta.sensores_lineal }} %.
-- **Los valores altos son trampas.** El hierro sale del mismo ensayo que la sílice: usarlo da {{ planta.hierro }}, pero llega cuando la
-  respuesta ya se conoce. Mezclar además horas vecinas da {{ planta.hierro_azar }}.
+- **Los ensayos anteriores ayudan.** El modelo elegido, lineal, llega a R² <!-- cifra:planta.principal -->0.43<!-- /cifra --> en <!-- cifra:planta.horas -->2 030<!-- /cifra --> horas de prueba. Repetir el
+  último ensayo da <!-- cifra:planta.ultimo -->0.29<!-- /cifra -->.
+- **Los 19 sensores no.** Al sumarlos al modelo lineal, el error cuadrático sube <!-- cifra:planta.sensores_lineal -->9<!-- /cifra --> %.
+- **Los valores altos son trampas.** El hierro sale del mismo ensayo que la sílice: usarlo da <!-- cifra:planta.hierro -->0.69<!-- /cifra -->, pero llega cuando la
+  respuesta ya se conoce. Mezclar además horas vecinas da <!-- cifra:planta.hierro_azar -->0.75<!-- /cifra -->.
 
 ## Cómo se valida
 
@@ -22,6 +20,6 @@ libre entre medio. Las horas con el laboratorio detenido, o con valores interpol
 
 ## Límites
 
-- **El atraso real no se conoce.** Se supone una hora `[SUPUESTO]`; con cuatro, el R² baja a {{ planta.principal_4h }}.
-- **El rango es desparejo.** Contiene el {{ planta.cobertura }} % de los ensayos en total, y solo el {{ planta.cobertura_alta }} % cuando la sílice
+- **El atraso real no se conoce.** Se supone una hora `[SUPUESTO]`; con cuatro, el R² baja a <!-- cifra:planta.principal_4h -->0.11<!-- /cifra -->.
+- **El rango es desparejo.** Contiene el <!-- cifra:planta.cobertura -->79<!-- /cifra --> % de los ensayos en total, y solo el <!-- cifra:planta.cobertura_alta -->70<!-- /cifra --> % cuando la sílice
   predicha es alta, que es cuando más importa.

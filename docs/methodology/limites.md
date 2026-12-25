@@ -1,29 +1,31 @@
 # Supuestos y límites
 
-!!! warning "Aviso"
-    Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.
+> **Aviso.** Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.
 
 ## Qué está supuesto
 
 | Supuesto | Valor | De dónde sale |
 |---|---|---|
-| Precio del oro | {{ supuesto.precio }} USD/oz | Cerca del promedio de 5 años del Banco Mundial ({{ precio.promedio_5 }}) |
+| Precio del oro | <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz | Cerca del promedio de 5 años del Banco Mundial (<!-- cifra:precio.promedio_5 -->2 759<!-- /cifra -->) |
 | Densidades | 2.65 a 3.00 t/m³ | Tablas de rocas; BX y SK no tienen fuente |
 | Recuperación | 92 %, menos 10 puntos por década de As | El máximo, de la literatura; la pendiente no tiene fuente |
-| Talud | {{ supuesto.talud }}° | Sin geotecnia |
-| Costos de mina, planta y generales | {{ supuesto.costo_mina }}, {{ supuesto.costo_planta }} y {{ supuesto.costo_general }} USD/t | Estudios públicos de otros proyectos |
-| Inversión inicial | {{ plan.sgs.inversion }} MUSD | Escalada desde un estudio público |
-| Capacidad | Planta {{ supuesto.planta }} y mina {{ supuesto.mina }} Mt/año | Planta: regla de Taylor. Mina: sin fuente |
-| Tasa de descuento | {{ supuesto.descuento }} % | La de dos estudios públicos de oro |
-| Terreno | Interpolado desde los collares | Error medio de {{ rajo.error_terreno }} m al predecir una plataforma |
+| Talud | <!-- cifra:supuesto.talud -->45<!-- /cifra -->° | Sin geotecnia |
+| Costos de mina, planta y generales | <!-- cifra:supuesto.costo_mina -->2.75<!-- /cifra -->, <!-- cifra:supuesto.costo_planta -->10<!-- /cifra --> y <!-- cifra:supuesto.costo_general -->2<!-- /cifra --> USD/t | Estudios públicos de otros proyectos |
+| Venta del concentrado | Se paga 90 % del oro, menos 150 USD/t de tratamiento y flete | Sin fuente |
+| Costo fijo de la planta | 30 % de su costo | Sin fuente |
+| Inversión inicial | <!-- cifra:plan.sgs.inversion -->718<!-- /cifra --> MUSD | Escalada desde un estudio público |
+| Capacidad | Planta <!-- cifra:supuesto.planta -->5<!-- /cifra --> y mina <!-- cifra:supuesto.mina -->50<!-- /cifra --> Mt/año | Planta: regla de Taylor. Mina: sin fuente |
+| Tasa de descuento | <!-- cifra:supuesto.descuento -->5<!-- /cifra --> % | La de dos estudios públicos de oro |
+| Terreno | Interpolado desde los collares | Error medio de <!-- cifra:rajo.error_terreno -->34<!-- /cifra --> m al predecir una plataforma |
 
 Cada uno está en `configs/`, marcado `[SUPUESTO]`. En la página "Plan" de la web se pueden cambiar los económicos y ver el VAN nuevo.
 
 ## Qué no se puede concluir
 
 - **Que haya reservas.** Todo el recurso es Inferido.
-- **Que el proyecto convenga.** La probabilidad de perder dinero es {{ plan.sgs.negativo }} %, y sin comprador para el arsénico alto,
-  {{ plan.sgs_as.negativo }} %.
+- **La categoría definitiva del recurso.** El panel que la decide supone 2.2 Mt/año y el plan procesa <!-- cifra:supuesto.planta -->5<!-- /cifra -->.
+- **Que el proyecto convenga.** La probabilidad de un VAN negativo es <!-- cifra:plan.sgs.negativo -->48<!-- /cifra --> %, y sin comprador para el arsénico
+  alto, <!-- cifra:plan.sgs_as.negativo -->94<!-- /cifra --> %.
 - **La ley de un bloque aislado** lejos de los sondajes.
 - **Un diseño de mina.** No hay rampas, dilución, pérdidas, acopios, financiamiento ni capital de trabajo.
 

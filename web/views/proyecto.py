@@ -42,8 +42,8 @@ Los CSV entregados pasan por capas bronze, silver y gold con reglas de calidad e
 orquestado con Dagster y probado con pytest y dbt.
 
 - [Informe técnico (PDF)]({REPO}/blob/master/docs/informe.pdf): la memoria de cálculo.
-- [Metodología]({REPO}/tree/master/docs/methodology): un tema por página.
-- [Decisiones de arquitectura]({REPO}/tree/master/docs/adr) y código, en el repositorio.
+- [Metodología]({REPO}/blob/master/docs/methodology/index.md): un tema por página.
+- [Decisiones de arquitectura]({REPO}/blob/master/docs/adr/index.md) y código, en el repositorio.
 """
     )
 with right:

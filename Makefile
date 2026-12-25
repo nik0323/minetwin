@@ -56,6 +56,7 @@ informe:  ## Compila docs/latex/informe.tex en un contenedor → docs/informe.pd
 	docker build -t minetwin/latex:dev docker/latex
 	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR)/docs/latex:/informe" minetwin/latex:dev -outdir=salida informe.tex
 	cp docs/latex/salida/informe.pdf docs/informe.pdf
+	uv run python -c "from pathlib import Path; from minetwin.reporting.embed import report_hash; Path('docs/latex/informe.sha256').write_text(report_hash(Path()) + chr(10), newline=chr(10))"
 
 ARCHIVE ?= data/GRUPO_4_ASSAYS_V002.zip
 

@@ -61,5 +61,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: make informe (compila el PDF en el contenedor de LaTeX)
-        run: make informe
+      - name: Compila el PDF en el contenedor de LaTeX
+        run: |
+          docker build -t minetwin/latex:dev docker/latex
+          docker run --rm -v "$PWD/docs/latex:/informe" minetwin/latex:dev -outdir=salida informe.tex
+          test -s docs/latex/salida/informe.pdf
