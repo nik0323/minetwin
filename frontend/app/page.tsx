@@ -32,7 +32,10 @@ export default async function Home() {
         <h2 id="explore-title">Para mirar por dentro</h2>
         <div>
           <Link href="/economia"><h3>Mueve los supuestos</h3><p>Cambia el precio del oro o los costos: el plan de la mina se recalcula entero en décimas de segundo.</p></Link>
+          <Link href="/estimacion"><h3>Corta el yacimiento</h3><p>Muévete por dentro del modelo y compara cada bloque con los sondajes que lo rodean.</p></Link>
           <Link href="/variografia"><h3>Gira el elipsoide</h3><p>Hasta dónde se parecen dos muestras, en 3D y en tres cortes, para cada tipo de roca.</p></Link>
+          <Link href="/recursos"><h3>Mueve la ley de corte</h3><p>Cuánto oro hay depende de lo que se le exija a la roca para contarla.</p></Link>
+          <Link href="/machine-learning"><h3>Desafía al modelo</h3><p>Inventa una muestra y mira cuánto oro espera encontrar el modelo de machine learning.</p></Link>
           <Link href="/como-esta-hecho"><h3>Sigue una cifra hasta su origen</h3><p>Qué pasa desde el archivo crudo hasta la pantalla, qué herramienta actúa en cada paso y cómo se comprobó.</p></Link>
         </div>
       </section>

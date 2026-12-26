@@ -6,6 +6,7 @@ import { amount, month, num, range, signed, withUnit } from "../lib/format.ts";
 import { coordinates, frameBox, gradeColor, groupBins } from "../lib/scene.ts";
 import { contour, gamma, lost, penalty, ranges, reach, totalSill, towards, type Vario } from "../lib/variogram.ts";
 import { fromSlider, runs, short, toSlider, type HoleRow } from "../lib/lab.ts";
+import { lastYears, onPlane, planes } from "../lib/pages.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
@@ -198,4 +199,17 @@ test("un sondaje se corta donde faltan muestras", () => {
 test("una ley baja no se lee como cero", () => {
   assert.equal(short(0.0234), "0.023");
   assert.equal(short(1234), "1\u00a0230");
+});
+
+test("los planos del modelo se encuentran una vez y en orden", () => {
+  const row = (x: number, z: number) => [x, 0, z, 0, 1, 0, 0, 0, 0, 1], model = new Float32Array([...row(20, 5), ...row(-20, 5), ...row(20, 25)]);
+  assert.deepEqual(planes(model, "x"), [-20, 20]);
+  assert.deepEqual(onPlane(model, "x", 20), [0, 20]);
+  assert.deepEqual(onPlane(model, "z", 5), [0, 10]);
+});
+
+test("el período corta los últimos años", () => {
+  const months = Array.from({ length: 36 }, (_, i): [string, number] => [`m${i}`, i]);
+  assert.equal(lastYears(months, 1)[0]![0], "m24");
+  assert.equal(lastYears(months, 0).length, 36);
 });

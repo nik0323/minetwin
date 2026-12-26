@@ -8,9 +8,9 @@ type Item = readonly [string, string];
 /** Una página, o un grupo con su nombre. */
 const MENU: readonly (Item | { name: string; pages: readonly Item[] })[] = [
   ["/recorrido", "Recorrido"],
-  ["/variografia", "Variografía"],
-  ["/economia", "Economía"],
-  { name: "Datos y modelos", pages: [["/machine-learning", "Machine learning"], ["/planta", "Planta"]] },
+  { name: "Yacimiento", pages: [["/rocas", "Rocas"], ["/variografia", "Variografía"], ["/estimacion", "Estimación"], ["/recursos", "Recursos"]] },
+  { name: "Mina y negocio", pages: [["/rajo", "Rajo y plan"], ["/economia", "Economía"], ["/precio-del-oro", "Precio del oro"]] },
+  { name: "Machine learning", pages: [["/machine-learning", "Sondajes"], ["/planta", "Planta"]] },
   ["/como-esta-hecho", "Cómo está hecho"],
 ];
 
