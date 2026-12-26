@@ -11,6 +11,7 @@ from typing import Final, Literal
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from numpy.typing import NDArray
 
 from minetwin.viz.theme import (
     AU_RANGE_GPT,
@@ -95,6 +96,48 @@ def parent_cells(blocks: pd.DataFrame, factor: Sequence[int]) -> pd.DataFrame:
                 grouped[grade if layer == "ok" else SOURCES.get(layer, layer)].mean() / scale
             )
     return cells.reset_index(drop=True)
+
+
+def simulate_cells(
+    cells: pd.DataFrame,
+    blocks: pd.DataFrame,
+    realizations: NDArray[np.float32],
+    factor: Sequence[int],
+    cutoff_gpt: float,
+) -> pd.DataFrame:
+    """Rango y probabilidad de cada celda, con la ley de la celda en cada realización.
+
+    Promediar los P10 de los bloques exagera el rango: los bloques altos y bajos de una misma
+    realización se compensan. Aquí se promedia primero la celda y después se toman los percentiles.
+
+    Args:
+        cells: salida de `parent_cells` con los mismos `blocks` y `factor`.
+        blocks: los de `parent_cells`.
+        realizations: ley simulada `(bloques, realizaciones)` en ppb, alineada con `blocks`.
+        factor: bloques por celda en i, j, k.
+        cutoff_gpt: ley de corte (g/t).
+
+    Returns:
+        `cells` con `sgs_p10`, `sgs_p50`, `sgs_p90` (g/t) y `sgs_prob` (0-1) de la celda; NaN donde
+        algún bloque estimado no se simuló.
+
+    Raises:
+        ValueError: si las celdas no son las de esos bloques.
+    """
+    grade = next(c for c in blocks.columns if c.endswith("_ok"))
+    done = blocks[grade].notna().to_numpy()
+    index = blocks.loc[done, ["i", "j", "k"]].to_numpy(np.int64) // np.array(factor)
+    # Orden por i, j, k: el mismo de `parent_cells`.
+    _, inverse, count = np.unique(index, axis=0, return_inverse=True, return_counts=True)
+    if len(count) != len(cells) or not np.array_equal(count, cells["blocks"].to_numpy()):
+        raise ValueError("las celdas no corresponden a esos bloques")
+    order = np.argsort(inverse, kind="stable")
+    starts = np.concatenate([[0], np.cumsum(count)[:-1]])
+    values = realizations[done][order].astype(np.float64)
+    means = np.add.reduceat(values, starts, axis=0) / count[:, None] / 1000.0
+    p10, p50, p90 = np.percentile(means, [10, 50, 90], axis=1)
+    above = np.where(np.isnan(p50), np.nan, (means >= cutoff_gpt).mean(axis=1))
+    return cells.assign(sgs_p10=p10, sgs_p50=p50, sgs_p90=p90, sgs_prob=above)
 
 
 def block_traces(cells: pd.DataFrame, layer: BlockLayer, threshold: float) -> list[go.Scatter3d]:

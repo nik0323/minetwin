@@ -733,7 +733,7 @@ stages:
       size: 13467
     - path: src/minetwin/geology/contrast_io.py
       hash: md5
-      md5: 467cc3d48939ecbb95f4d3e9c3b87b09
+      md5: d765b3f81fd9c3a163193fb638352da1
       size: 16772
     - path: src/minetwin/geostats/capping.py
       hash: md5
@@ -818,7 +818,7 @@ stages:
       size: 4942
     - path: reports/contraste_publico.md
       hash: md5
-      md5: 01e7a0c05f7cd26f70029b283d21a0e1
+      md5: 434d1c3f1f057e4e2203e8f215c95311
       size: 5670
   prices:
     cmd: uv run python -m minetwin.economics.prices_io build

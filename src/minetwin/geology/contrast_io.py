@@ -221,7 +221,7 @@ def _scope_section(contrast: ContrastConfig) -> str:
   dominio.
 - Au y Ag se topan con los topes efectivos de `grade_caps` (EDA) antes de promediar.
 - **No se contrasta:** el tonelaje (no hay modelo de bloques hasta la Fase 6) ni la ubicación (los
-  sondajes son sintéticos y no tienen CRS).
+  sondajes son de un curso y no tienen CRS).
 - Au-skarn: la tabla 2 del Bulletin 1930 (transcrita a mano) reproduce n = 40, la mediana de Au
   (8.6 g/t) y las 29 leyes de Ag; la mediana de tonelaje de la tabla es 0.163 Mt, frente a
   "about 213,000 t" que el boletín lee de su gráfico."""
