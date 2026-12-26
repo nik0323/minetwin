@@ -4,25 +4,26 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFloats } from "@/lib/layers";
 import type { SceneInfo } from "@/lib/scene";
+import { extend, FAR } from "@/lib/terrain";
 
 /** Una sola secuencia (s): aparece el terreno, bajan los sondajes, se enciende el oro y se abre el rajo. */
-const TERRAIN = [0, 2.4], DRILL = [1.2, 5.2], GOLD = [3.4, 6], PIT = [6.4, 10.4];
+const TERRAIN = [0, 3], DRILL = [1.2, 5.2], GOLD = [3.4, 6], PIT = [6.4, 10.4];
 const span = (t: number, [from, to]: number[]): number => { const x = Math.min(1, Math.max(0, (t - from!) / (to! - from!))); return x * x * (3 - 2 * x); };
 const RICH = 1, STRIDE = 7;
 
-/** Curvas de nivel sobre el fondo, sin relleno. `uPit` lleva cada nodo del terreno al fondo del rajo. */
+/** Curvas de nivel sobre el fondo, sin relleno, que se pierden a lo lejos. `uPit` lleva cada nodo del terreno al fondo del rajo. */
 function Terrain({ info, clock }: { info: SceneInfo; clock: React.RefObject<number> }) {
   const data = useFloats(info, "surface"), [nx, ny] = info.grid;
   const material = useMemo(() => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uShow: { value: 0 }, uPit: { value: 0 }, uReach: { value: Math.hypot(...info.bounds.slice(0, 2).map(([a, b]) => (b - a) / 2)) } },
+    uniforms: { uShow: { value: 0 }, uPit: { value: 0 }, uReach: { value: Math.hypot(...info.bounds.slice(0, 2).map(([a, b]) => (b - a) / 2)) }, uFar: { value: FAR } },
     vertexShader: `attribute float pit; uniform float uPit; varying float vZ; varying float vDug; varying float vR;
       void main() { vec3 p = position; vDug = position.z - pit; p.z = mix(position.z, pit, uPit); vZ = p.z; vR = length(p.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform float uShow; uniform float uPit; uniform float uReach; varying float vZ; varying float vDug; varying float vR;
-      float line(float step, float width) { float l = vZ / step; float d = abs(fract(l - 0.5) - 0.5) / max(fwidth(l), 1e-5); return 1.0 - smoothstep(width * 0.5, width, d); }
+    fragmentShader: `uniform float uShow; uniform float uPit; uniform float uReach; uniform float uFar; varying float vZ; varying float vDug; varying float vR;
+      float line(float step, float width) { float l = vZ / step; float w = max(fwidth(l), 1e-5); float d = abs(fract(l - 0.5) - 0.5) / w; return (1.0 - smoothstep(width * 0.5, width, d)) * (1.0 - smoothstep(0.18, 0.5, w)); }
       void main() {
-        float seen = 1.0 - smoothstep(uShow * uReach * 1.15 - 160.0, uShow * uReach * 1.15, vR);
-        float dug = smoothstep(8.0, 30.0, vDug) * uPit, edge = 1.0 - smoothstep(uReach * 0.62, uReach * 0.98, vR);
+        float front = uShow * uFar * 1.1, seen = 1.0 - smoothstep(front * 0.8, front, vR);
+        float dug = smoothstep(8.0, 30.0, vDug) * uPit, edge = exp(-pow(max(0.0, vR - uReach * 0.6) / (uFar * 0.36), 1.5)) * (1.0 - smoothstep(uFar * 0.75, uFar * 0.98, vR));
         float a = max(line(20.0, 1.1) * mix(0.30, 0.55, dug), line(100.0, 1.7) * 0.75);
         vec3 c = mix(vec3(0.604, 0.549, 0.596), vec3(0.949, 0.824, 0.780), dug);
         float alpha = (a + dug * 0.05) * seen * edge;
@@ -32,11 +33,11 @@ function Terrain({ info, clock }: { info: SceneInfo; clock: React.RefObject<numb
   }), [info]);
   const geometry = useMemo(() => {
     if (!data) return null;
-    const n = nx * ny, at = new Float32Array(n * 3), pit = new Float32Array(n), index: number[] = [];
-    for (let i = 0; i < n; i++) { at.set(data.subarray(i * 4, i * 4 + 3), i * 3); pit[i] = data[i * 4 + 3]!; }
-    for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) { const a = i * ny + j, b = a + ny; index.push(a, b, a + 1, b, b + 1, a + 1); }
+    const big = extend(data, nx, ny), index = new Uint32Array((big.nx - 1) * (big.ny - 1) * 6);
+    let k = 0;
+    for (let i = 0; i < big.nx - 1; i++) for (let j = 0; j < big.ny - 1; j++) { const a = i * big.ny + j, b = a + big.ny; index.set([a, b, a + 1, b, b + 1, a + 1], k); k += 6; }
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(at, 3)); g.setAttribute("pit", new THREE.BufferAttribute(pit, 1)); g.setIndex(index);
+    g.setAttribute("position", new THREE.BufferAttribute(big.at, 3)); g.setAttribute("pit", new THREE.BufferAttribute(big.pit, 1)); g.setIndex(new THREE.BufferAttribute(index, 1));
     return g;
   }, [data, nx, ny]);
   const invalidate = useThree((s) => s.invalidate);

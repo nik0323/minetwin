@@ -7,6 +7,7 @@ import { coordinates, frameBox, gradeColor, groupBins } from "../lib/scene.ts";
 import { contour, gamma, lost, penalty, ranges, reach, totalSill, towards, type Vario } from "../lib/variogram.ts";
 import { fromSlider, runs, short, toSlider, type HoleRow } from "../lib/lab.ts";
 import { lastYears, onPlane, planes } from "../lib/pages.ts";
+import { extend, FAR } from "../lib/terrain.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
@@ -212,4 +213,24 @@ test("el período corta los últimos años", () => {
   const months = Array.from({ length: 36 }, (_, i): [string, number] => [`m${i}`, i]);
   assert.equal(lastYears(months, 1)[0]![0], "m24");
   assert.equal(lastYears(months, 0).length, 36);
+});
+
+test("el terreno de la portada sigue más allá de los datos sin escalón ni quiebre", () => {
+  const nx = 80, ny = 60, step = 20, surface = new Float32Array(nx * ny * 4);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = i * step - 800, y = j * step - 600, z = 0.3 * x - 0.2 * y + 60 * Math.sin(x / 200); surface.set([x, y, z, z - 5], (i * ny + j) * 4); }
+  const big = extend(surface, nx, ny), node = (i: number, j: number) => big.at.subarray((i * big.ny + j) * 3, (i * big.ny + j) * 3 + 3);
+  const first = [...Array(big.nx).keys()].find((i) => node(i, 0)[0] === -800)!, low = [...Array(big.ny).keys()].find((j) => node(0, j)[1] === -600)!;
+  // Adentro queda idéntico, con su rajo; afuera no hay rajo.
+  for (const [i, j] of [[0, 0], [40, 30], [79, 59]] as const) {
+    const from = (i * ny + j) * 4, at = (first + i) * big.ny + low + j;
+    assert.deepEqual([...big.at.subarray(at * 3, at * 3 + 3), big.pit[at]], [...surface.subarray(from, from + 4)]);
+  }
+  assert.equal(big.pit[0], big.at[2]);
+  // Llega hasta el horizonte por los cuatro lados.
+  const end = node(big.nx - 1, big.ny - 1);
+  assert.ok(node(0, 0)[0]! <= -FAR && node(0, 0)[1]! <= -FAR && end[0]! >= FAR && end[1]! >= FAR);
+  // En el borde la pendiente casi no cambia, y en ninguna parte hay un salto.
+  const slope = (i: number, j: number) => (node(i + 1, j)[2]! - node(i, j)[2]!) / (node(i + 1, j)[0]! - node(i, j)[0]!);
+  for (const j of [low + 5, low + 50]) for (const i of [first, first + nx - 1]) assert.ok(Math.abs(slope(i, j) - slope(i - 1, j)) < 0.05);
+  for (let i = 0; i < big.nx - 1; i++) for (let j = 0; j < big.ny; j++) assert.ok(Math.abs(slope(i, j)) < 1.6, `${i},${j}`);
 });
