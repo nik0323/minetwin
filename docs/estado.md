@@ -7,9 +7,12 @@
 - **Fase 9 activa: rediseño del frontend** (Next.js en `frontend/`, ADR-044). Diseño y etapas en
   `docs/superpowers/specs/2026-12-25-frontend-economia-design.md`. Prioridad del usuario: fácil de entender y de explicar
   para cualquiera; después, bonito y profesional.
-- **Tarea 9.1 (base del frontend y simulador económico):** en la rama `feat/9.1-simulador-economico` (2026-12-25, PR #43).
-- **Tarea 9.2 (portada con el recorrido en 3D):** en la rama `feat/9.2-portada-3d`, que parte de la 9.1 (2026-12-25, ADR-045).
-- **Lo que sigue:** 9.3, variografía con elipsoides y mapas también verticales. El usuario tiene más ideas: preguntarle.
+- **Tarea 9.1 (base del frontend y simulador económico):** en `master` por fast-forward (2026-12-25, PR #43; ADR-044).
+- **Tarea 9.2 (portada con el recorrido en 3D):** en la rama `feat/9.2-portada-3d`, que parte de la 9.1 (2026-12-25, PR #44; ADR-045).
+- **Tarea 9.3 (variografía):** en la rama `feat/9.3-variografia`, que parte de la 9.2 (2026-12-25, ADR-046).
+- **Para quién es:** el usuario lo va a mostrar a alguien que pueda contratarle. Agregar una página "Cómo está hecho" (qué se construyó, con qué, y
+  enlaces al código y al informe).
+- **Lo que sigue:** "Cómo está hecho" y la 9.4 (datos, bloques y validación). El usuario tiene más ideas: preguntarle.
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -963,3 +966,10 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     clasificar o sobre el terreno y los 6 sondajes sospechosos que caían en la vista; en ventanas angostas se redibujaba sin
     parar, y en el celular atrapaba el desplazamiento. Corregido. El encuadre se calcula según el tamaño de la vista.
   - **Pendientes:** el este y el norte quizá están intercambiados (Q13); la portada lo dice.
+- 2026-12-25: **tarea 9.3** (rama `feat/9.3-variografia`, ADR-046). Página de variografía.
+  - Paso nuevo `variography_views` (`make variography-views`, 25 s): variograma en 12 azimuts y mapas en los dos planos verticales del
+    modelo. Las tablas del ajuste no cambian (idénticas byte a byte).
+  - `GET /variography` y página `/variografia`: elipsoide que se gira sobre su roca, variograma en esa dirección y en vertical, y tres
+    mapas con el contorno del modelo. Avisa si el alcance es extrapolado (sobre 200 m) o si el parecido se pierde en los primeros metros.
+  - **Requiere `make load-postgis`** en una base cargada antes.
+  - **Pendientes:** en skarn y mármol el alcance mayor quedó en el tope del ajuste (300 m).
