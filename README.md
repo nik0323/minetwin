@@ -104,6 +104,7 @@ make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 | MLflow | http://127.0.0.1:5000 |
 | API (contrato interactivo) | http://127.0.0.1:8080/docs |
 | Web | http://127.0.0.1:8501 |
+| Frontend nuevo (Fase 9, en construcción): simulador económico | http://127.0.0.1:3001 |
 | PostgreSQL + PostGIS | `127.0.0.1:5432` (credenciales en `.env`) |
 
 ## Documentación
