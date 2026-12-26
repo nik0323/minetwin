@@ -16,7 +16,7 @@
   enlaces al código y al informe).
 - **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en `master` (2026-12-26, PR #47).
 - **Tareas 9.6 y 9.7 (todas las páginas en la web nueva):** en `master` (2026-12-26, PR #48 y #49).
-- **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** rama `feat/9.8-recursos-bajo-terreno` (2026-12-26).
+- **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** en `master` (2026-12-26, PR #50).
 - **Lo que sigue (9.9):** retirar la web en Streamlit (`web/`, su imagen, su servicio y sus pruebas) y volver a publicar (8.3), cuando el usuario lo pida.
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
