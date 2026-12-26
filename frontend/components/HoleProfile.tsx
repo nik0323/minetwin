@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { num } from "@/lib/format";
-import { useWidth } from "@/lib/hooks";
+import { stepKeys, useWidth } from "@/lib/hooks";
 import { runs, short, type MlData } from "@/lib/lab";
 import { linear, ticks } from "./scale";
 
@@ -23,7 +23,7 @@ export default function HoleProfile({ holes }: { holes: MlData["holes"] }) {
     <div ref={ref} className="profile">
       <label className="choose">Sondaje <select value={hole.hole_id} onChange={(e) => { setId(e.target.value); set(null); }}>{holes.map((h) => <option key={h.hole_id}>{h.hole_id}</option>)}</select></label>
       {width > 0 && (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Ley ensayada y predicha del sondaje ${hole.hole_id}`} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Ley ensayada y predicha del sondaje ${hole.hole_id}. Usa las flechas para leer cada tramo.`} tabIndex={0} onKeyDown={stepKeys(rows.length, hover, set)} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
           {[0.01, 0.1, 1, 10].map((g) => <g key={g}><line x1={L} x2={W - 10} y1={y(g)} y2={y(g)} className="grid" /><text x={L - 7} y={y(g) + 4} textAnchor="end">{g}</text></g>)}
           {ticks(from, to, W > 600 ? 8 : 4).map((d) => <text key={d} x={x(d)} y={B + 18} textAnchor="middle">{num(d)}</text>)}
           <text x={(L + W) / 2} y={H - 4} textAnchor="middle">Profundidad (m)</text>
@@ -36,7 +36,7 @@ export default function HoleProfile({ holes }: { holes: MlData["holes"] }) {
           {rows.map((r, i) => <circle key={r[0]} cx={mid(r)} cy={y(r[2])} r={hover === i ? 5 : 2.6} className="truth" />)}
         </svg>
       )}
-      <p className="read" aria-live="polite">{shown ? <>A {num((shown[0] + shown[1]) / 2)} m el laboratorio midió <b>{short(shown[2])} g/t</b>; el modelo esperaba entre {short(shown[3])} y {short(shown[5])}.</>
+      <p className="read" aria-live="polite">{shown ? <>A {num((shown[0] + shown[1]) / 2)} m la ley de laboratorio, con las extremas recortadas, es <b>{short(shown[2])} g/t</b>; el modelo esperaba entre {short(shown[3])} y {short(shown[5])}.</>
         : <>Puntos: laboratorio. Franja: rango que da el modelo. En este sondaje contiene {num(inside * 100)} de cada 100 ensayos.</>}</p>
     </div>
   );

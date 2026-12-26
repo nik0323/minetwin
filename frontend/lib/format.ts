@@ -49,6 +49,9 @@ const trimmed = (value: number, most: number): string => {
 };
 
 /** Valor de un supuesto con su unidad. */
+/** Enumeración: "a, b y c". */
+export const listed = (names: string[]): string => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} y ${names[names.length - 1]}`;
+
 export function withUnit(value: number, unit: Unit): string {
   switch (unit) {
     case "usd_oz": return `${trimmed(value, 0)}${NBSP}USD/oz`;
