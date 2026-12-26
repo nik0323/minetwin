@@ -6,6 +6,13 @@ import type { CaseResult, Lever, Params } from "./types.ts";
 
 const failure = (error: unknown): string => (error instanceof Error ? error.message : "respuesta inesperada");
 
+/** Lectura con teclado de un gráfico de `n` valores: flechas, inicio y fin; Escape la cierra. */
+export const stepKeys = (n: number, now: number | null, set: (at: number | null) => void) => (e: React.KeyboardEvent) => {
+  const last = n - 1, to: Record<string, number | null> = { ArrowRight: now === null ? 0 : Math.min(last, now + 1), ArrowLeft: now === null ? last : Math.max(0, now - 1), Home: 0, End: last, Escape: null };
+  if (n === 0 || !(e.key in to)) return;
+  e.preventDefault(); set(to[e.key]!);
+};
+
 /** Ancho disponible de un elemento (px), para dibujar los gráficos sin achicar sus letras. */
 export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null), [width, setWidth] = useState(0);

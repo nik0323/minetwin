@@ -20,19 +20,22 @@ export interface EstimateData extends ValidationData { scene: SceneInfo }
 type Case = "p10" | "p50" | "p90" | "ok";
 export type CurvePoint = { domain: string; cutoff_gpt: number } & Record<`tonnes_${Case}` | `ounces_${Case}`, number> & Record<`grade_gpt_${Case}`, number | null>;
 export interface ResourcesData {
+  cutoff_gpt: number;
+  /** Parte del oro contado que queda sobre el terreno interpolado (0-1). */
+  above_terrain: number;
   curve: CurvePoint[]; categories: { category: string; cutoff_gpt: number; tonnes_p50: number; ounces_p50: number }[];
   arsenic: { as_from_ppm: number; as_to_ppm: number | null; ounces: number; recovered_ounces: number }[];
-  recovery: { cutoff_gpt: number; recovered_ounces_p50: number; recovery_p50: number | null }[];
-  slopes: { slope_per_decade: number; current: boolean; recovered_ounces_p50: number }[];
+  recovery: { cutoff_gpt: number; recovered_ounces_ok: number; recovery_ok: number | null }[];
+  slopes: { slope_per_decade: number; current: boolean; recovered_ounces_ok: number }[];
 }
 export interface Nested { revenue_factor: number; price_usd_oz: number; total_t: number; ore_t: number; strip_ratio: number; recovered_ounces: number; value_usd: number; npv_plan_usd: number | null; phase: number }
 export interface MineYear { year: number; stage: string; rock_t: number; ore_t: number; au_gpt: number | null; recovered_ounces: number; recovered_ounces_p10: number; recovered_ounces_p90: number }
 export interface MineData {
   nested: Nested[]; years: MineYear[];
-  scenarios: { scenario: string; total_t: number; ore_t_pit: number; value_usd: number; max_depth_m: number; ore_t_plan: number; recovered_ounces: number; npv_usd: number; irr: number | null; negative_share: number }[];
+  scenarios: { scenario: string; total_t: number; ore_t_pit: number; value_usd: number; max_depth_m: number; ore_t_plan: number; recovered_ounces: number; npv_usd: number; irr: number | null; negative_share: number; npv_grade_p50_usd: number }[];
 }
 export interface PricesData {
-  base_usd_oz: number; months: [string, number][]; means: Record<string, number>; check: { months: number; median: number; worst: number };
+  base_usd_oz: number; months: [string, number][]; means: Record<string, number>; check: { months: number; first: string; last: string; median: number; worst: number; worst_month: string };
   sources: { name: string; role: string; citation: string; url: string }[];
 }
 
@@ -52,5 +55,13 @@ export function onPlane(model: Float32Array, axis: Axis, at: number): number[] {
   for (let i = 0; i < model.length; i += MODEL_WIDTH) if (Math.abs(model[i + COL[axis]]! - at) < 1) out.push(i);
   return out;
 }
+/** Rocas en que la diferencia no cabe en el azar del muestreo, y las que sí. */
+export function biased(rows: ValidationData["bias"]) {
+  const sure = (r: ValidationData["bias"][number]) => r.difference_low > 0 || r.difference_high < 0;
+  return { out: rows.filter(sure), within: rows.filter((r) => !sure(r)) };
+}
+/** Rocas en que el modelo casi no gana, o pierde, frente a decir el promedio al esconder la plataforma. */
+export const unreliable = (rows: ValidationData["skill"]): string[] => rows.filter((r) => r.scheme === "pad" && r.skill < 0.02).map((r) => r.domain);
+
 /** Precios desde los últimos `years` años; 0 = todos. */
 export const lastYears = (months: [string, number][], years: number): [string, number][] => (years === 0 ? months : months.slice(-12 * years));

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { baseParams, changes, crossing, fromQuery, presets, toQuery } from "../lib/cases.ts";
 import { findings } from "../lib/findings.ts";
-import { amount, month, num, range, signed, withUnit } from "../lib/format.ts";
+import { amount, listed, month, num, range, signed, withUnit } from "../lib/format.ts";
 import { coordinates, frameBox, gradeColor, groupBins } from "../lib/scene.ts";
 import { contour, gamma, lost, penalty, ranges, reach, totalSill, towards, type Vario } from "../lib/variogram.ts";
 import { fromSlider, runs, short, toSlider, type HoleRow } from "../lib/lab.ts";
-import { lastYears, onPlane, planes } from "../lib/pages.ts";
+import { biased, lastYears, onPlane, planes, unreliable } from "../lib/pages.ts";
 import { extend, FAR } from "../lib/terrain.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
@@ -233,4 +233,13 @@ test("el terreno de la portada sigue más allá de los datos sin escalón ni qui
   const slope = (i: number, j: number) => (node(i + 1, j)[2]! - node(i, j)[2]!) / (node(i + 1, j)[0]! - node(i, j)[0]!);
   for (const j of [low + 5, low + 50]) for (const i of [first, first + nx - 1]) assert.ok(Math.abs(slope(i, j) - slope(i - 1, j)) < 0.05);
   for (let i = 0; i < big.nx - 1; i++) for (let j = 0; j < big.ny; j++) assert.ok(Math.abs(slope(i, j)) < 1.6, `${i},${j}`);
+});
+
+test("las conclusiones de la validación salen de los datos", () => {
+  const row = (domain: string, difference_low: number, difference_high: number) => ({ domain, ok_mean: 1, nn_mean: 1, difference: (difference_low + difference_high) / 2, difference_low, difference_high });
+  const { out, within } = biased([row("BX", 0.1, 0.4), row("MB", -0.01, 0.1), row("SK", -0.3, -0.1)]);
+  assert.deepEqual([out.map((r) => r.domain), within.map((r) => r.domain)], [["BX", "SK"], ["MB"]]);
+  const skill = (domain: string, scheme: "hole" | "pad", value: number) => ({ domain, scheme, n: 1, skill: value });
+  assert.deepEqual(unreliable([skill("BX", "pad", 0.15), skill("SK", "hole", -0.1), skill("QDP", "pad", -0.01)]), ["QDP"]);
+  assert.equal(listed(["brecha", "skarn", "mármol"]), "brecha, skarn y mármol");
 });

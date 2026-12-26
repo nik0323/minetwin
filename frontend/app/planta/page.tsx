@@ -26,7 +26,7 @@ export default async function Page() {
   await connection();
   const data = await plant();
   if (!data) return <NoData what="los resultados de la planta" />;
-  const { drift } = data, by = (k: string) => data.models.find((m) => m.model === k), main = by("lab"), last = by("last"), slow = data.delays[data.delays.length - 1];
+  const { drift } = data, by = (k: string) => data.models.find((m) => m.model === k), main = by("lab"), last = by("last"), helps = (by("lab_sensors")?.r2 ?? 0) > (main?.r2 ?? 0) + 0.01, slow = data.delays[data.delays.length - 1];
   return (
     <main className="page lab">
       <header className="lead"><h1>¿Se puede adelantar al laboratorio?</h1>
@@ -38,10 +38,10 @@ export default async function Page() {
         <Replay data={data} /></section>
       <div className="grid-2">
         <section className="card"><h2>Qué información sirve</h2>
-          <p>Los ensayos anteriores ayudan: repetir el último explica {num((last?.r2 ?? 0) * 100)} %. Los 19 sensores, en cambio, no mejoran nada.</p>
+          <p>Los ensayos anteriores ayudan: repetir el último explica {num((last?.r2 ?? 0) * 100)} %. Los {drift.sensors} sensores, en cambio, {helps ? "agregan algo" : "no mejoran nada"}.</p>
           <Bars rows={SHOWN.flatMap((k) => by(k) ?? [])} />
-          <h3>Resultados mejores, pero falsos</h3>
-          <p>Usan algo que no se tendría al predecir: el hierro sale del mismo ensayo que la sílice.</p>
+          <h3>Resultados inflados</h3>
+          <p>Usan algo que no se tendría al predecir. Al repartir las horas al azar, el modelo ve la hora siguiente a la que predice. Y el hierro sale del mismo ensayo que la sílice.</p>
           <Bars rows={data.leaks} trap /></section>
         <section className="card"><h2>Cuánto cuesta esperar</h2>
           <p>Mientras más demora el laboratorio, menos dice sobre la hora actual. Con {slow?.delay_h} horas de atraso, el modelo explica solo {num((slow?.model ?? 0) * 100)} %.</p>
@@ -49,7 +49,7 @@ export default async function Page() {
             labels={data.delays.map((d) => `${d.delay_h} h`)} axis="Demora del laboratorio" height={300} label="Acierto según la demora del laboratorio" hint="Bajo cero es peor que decir siempre el promedio." /></section>
       </div>
       <section className="panel-wide"><h2>¿Se mantiene en el tiempo?</h2>
-        <p className="intro">{drift.test && `En los meses de prueba, ${span(drift.test)} de los ${drift.sensors} sensores se alejan mucho de lo que se usó para entrenar.`} {drift.control && `Pero dentro del propio entrenamiento ya pasaba en ${span(drift.control)}: esta planta varía así.`} {drift.new.length > 0 && `Lo nuevo es ${drift.new.map((n) => n.toLowerCase()).join(" y ")}, que antes eran estables.`} El rango del modelo contiene {num(data.coverage * 100)} de cada 100 ensayos, cerca de los 80 que promete.</p>
+        <p className="intro">{drift.test && `En los meses de prueba, ${span(drift.test)} de los ${drift.sensors} sensores se alejan mucho de lo que se usó para entrenar.`} {drift.control && `Pero dentro del propio entrenamiento ya se alejaban ${span(drift.control)}: esta planta varía así.`} {drift.new.length > 0 && `Lo nuevo es ${drift.new.map((n) => n.toLowerCase()).join(" y ")}, que antes eran estables.`} El rango del modelo contiene {num(data.coverage * 100)} de cada 100 ensayos, cerca de los 80 que promete.</p>
         <div className="scroll"><table><thead><tr>{["Mes", "Ensayos", "Sílice media (%)", "Error del modelo", "Error del último ensayo", "Dentro del rango (%)"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>{data.monthly.map((m) => <tr key={m.month}><th scope="row">{m.month}</th><td>{num(m.n)}</td><td>{num(m.silica, 2)}</td><td>{num(m.rmse, 2)}</td><td>{num(m.rmse_last, 2)}</td><td>{num(m.coverage * 100)}</td></tr>)}</tbody></table></div>
         <p className="read">Error cuadrático medio, en puntos de sílice. Fuente: {data.source}</p>

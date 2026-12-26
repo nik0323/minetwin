@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { num } from "@/lib/format";
-import { useWidth } from "@/lib/hooks";
+import { stepKeys, useWidth } from "@/lib/hooks";
 import { linear, ticks } from "./scale";
 
 export interface CurveSeries { name: string; tone: "main" | "other" | "base"; ys: (number | null)[]; low?: (number | null)[]; high?: (number | null)[]; thin?: boolean; color?: string }
@@ -34,7 +34,7 @@ export default function Curve({ xs, series, label, hint, xName, height: H = 280,
     <div ref={ref} className="lines curve">
       {series.length > 1 && <p className="lines-key">{series.map((s) => <span key={s.name} className={`tone-${s.tone}`} style={own(s)}>{s.name}</span>)}</p>}
       {width > 0 && xs.length > 0 && (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}. Usa las flechas para leer cada valor.`} tabIndex={0} onKeyDown={stepKeys(xs.length, hover, set)} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
           {step.map((v) => <g key={v}><line x1={L} x2={W - 14} y1={y(v)} y2={y(v)} className={v === 0 ? "zero" : "grid"} /><text x={L - 7} y={y(v) + 4} textAnchor="end">{num(v, fine)}</text></g>)}
           {marks.map((m) => <text key={m.at} x={x(m.at)} y={B + 18} textAnchor="middle">{m.text}</text>)}
           <text x={(L + W) / 2} y={H - 4} textAnchor="middle">{xName}</text>

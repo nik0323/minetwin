@@ -93,6 +93,7 @@ function Plane({ info, cutoff, model, surface, segments }: { info: SceneInfo; cu
       g.lineCap = "round"; g.beginPath(); g.moveTo(...a); g.lineTo(...b);
       g.strokeStyle = edge ? "#22223B" : au < 0 ? "#3E8688" : css(gradeColor(au)); g.lineWidth = edge ? 7 : 4; g.stroke();
     }
+    if (hover !== null && rows.includes(hover)) { g.strokeStyle = "#FFFFFF"; g.lineWidth = 2; g.strokeRect(X(model[hover + across]!) - size / 2, Y(model[hover + up]!) - size / 2, size, size); }
     g.restore();
     g.fillStyle = "#C3B7C4"; g.font = "13px system-ui, sans-serif"; g.strokeStyle = "#4A4E69"; g.lineWidth = 1;
     g.textAlign = "center"; for (const t of ticks(u0 + info.origin[across]!, u1 + info.origin[across]!, W > 700 ? 7 : 4)) g.fillText(num(t), X(t - info.origin[across]!), H - B + 18);
@@ -112,6 +113,19 @@ function Plane({ info, cutoff, model, surface, segments }: { info: SceneInfo; cu
     const box = e.currentTarget.getBoundingClientRect(), u = u0 + (((e.clientX - box.left) / box.width) * W - L) / scale, v = v0 + (H - B - ((e.clientY - box.top) / box.height) * H) / scale;
     setHover(rows.find((i) => Math.abs(model[i + across]! - u) <= CELL / 2 && Math.abs(model[i + up]! - v) <= CELL / 2) ?? null);
   };
+  const keys = (e: React.KeyboardEvent) => {
+    // Las flechas pasan a la celda más próxima en esa dirección; sin ninguna elegida, parten en la más rica.
+    const move = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (!move || rows.length === 0) return;
+    e.preventDefault();
+    if (hover === null || !rows.includes(hover)) { setHover(rows.reduce((a, b) => (model[b + COL.ok]! > model[a + COL.ok]! ? b : a))); return; }
+    let found = hover, least = Infinity;
+    for (const i of rows) {
+      const du = model[i + across]! - model[hover + across]!, dv = model[i + up]! - model[hover + up]!, ahead = du * move[0]! + dv * move[1]!, aside = Math.abs(du * move[1]!) + Math.abs(dv * move[0]!);
+      if (ahead > 1 && aside <= ahead && ahead + 3 * aside < least) { least = ahead + 3 * aside; found = i; }
+    }
+    setHover(found);
+  };
   const cell = hover !== null && rows.includes(hover) ? hover : null, where = `${VIEWS[axis].where} ${num(plane + info.origin[COL[axis]]!)}`;
   const c = (k: keyof typeof COL) => model[cell! + COL[k]]!;
   return (
@@ -120,12 +134,12 @@ function Plane({ info, cutoff, model, surface, segments }: { info: SceneInfo; cu
         <fieldset className="pick"><legend>Vista</legend>{(Object.keys(VIEWS) as Axis[]).reverse().map((a) => <label key={a}><input type="radio" name="axis" checked={a === axis} onChange={() => { setAxis(a); setHover(null); }} />{VIEWS[a].name}</label>)}</fieldset>
         <fieldset className="pick"><legend>Color</legend>{(Object.keys(FIELDS) as Field[]).map((f) => <label key={f}><input type="radio" name="field" checked={f === field} onChange={() => setField(f)} />{FIELDS[f]}</label>)}</fieldset>
       </div>
-      <div ref={ref} className="slice-view"><canvas ref={canvas} style={{ width: width ? W : undefined, height: width ? H : undefined }} role="img" aria-label={`${VIEWS[axis].name}, ${where} metros, según ${FIELDS[field].toLowerCase()}`} onPointerMove={find} onPointerDown={find} onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }} /></div>
+      <div ref={ref} className="slice-view"><canvas ref={canvas} style={{ width: width ? W : undefined, height: width ? H : undefined }} role="img" aria-label={`${VIEWS[axis].name}, ${where} metros, según ${FIELDS[field].toLowerCase()}. Usa las flechas para leer cada celda.`} tabIndex={0} onKeyDown={keys} onPointerMove={find} onPointerDown={find} onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }} /></div>
       <div className="replay-bar"><button type="button" className="go go-dark" onClick={() => play((p) => !p)}>{playing ? "Pausar" : "Recorrer"}</button>
         <label className="slice-at"><span>{where} m</span><input type="range" min={0} max={list.length - 1} value={at} onChange={(e) => { play(false); setStep((old) => ({ ...old, [axis]: Number(e.target.value) })); }} /></label>
         <label className="check"><input type="checkbox" checked={holes} onChange={(e) => showHoles(e.target.checked)} />Sondajes</label></div>
       <p className="read" aria-live="polite">{cell === null ? "Pasa o toca una celda para leerla. Las apagadas están lejos de los sondajes y no cuentan como recurso."
-        : <><b>{DOMAINS[info.domains[c("domain")]!]?.name ?? info.domains[c("domain")]}.</b> Kriging {short(c("ok"))} g/t. Simulación {short(c("p50"))}, entre {short(c("p10"))} y {short(c("p90"))}. Supera {num(cutoff, 1)} g/t en {num(c("prob") * 100)} de cada 100 simulaciones.</>}</p>
+        : <><b>{DOMAINS[info.domains[c("domain")]!]?.name ?? info.domains[c("domain")]}.</b> Kriging {short(c("ok"))} g/t. Simulación {short(c("p50"))}; en 8 de cada 10 queda entre {short(c("p10"))} y {short(c("p90"))}. Supera {num(cutoff, 1)} g/t en {num(c("prob") * 100)} de cada 100 simulaciones.</>}</p>
       <div className="slice-key">
         {field === "domain" ? <ul>{info.domains.map((d) => <li key={d}><i style={{ background: DOMAINS[d]?.color ?? "#ADA1B5" }} />{DOMAINS[d]?.name ?? d}</li>)}</ul>
           : <div className="ramp"><span>{field === "prob" ? "Probabilidad" : "Oro (gramos por tonelada)"}</span><div style={{ background: GRADE_CSS }} /><ol>{(field === "prob" ? ["0", "50 %", "100 %"] : ["0.1", "1", "10"]).map((t) => <li key={t}>{t}</li>)}</ol></div>}
