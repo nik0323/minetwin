@@ -998,5 +998,13 @@
  "Cochilco, Histórico Precio de los Metales, precio del oro mensual": "Cochilco、金属価格の履歴、月次金価格",
  "sondajes": "本の孔",
  "metros": "メートル",
- "millones": "百万"
+ "millones": "百万",
+ "Medido": "精測",
+ "Indicado": "概測",
+ "Inferido": "予測",
+ "Sobre {0} g/t": "{0} g/t 以上",
+ "Diseñado con {0} USD/oz": "{0} 米ドル/oz で設計",
+ "la API de datos no responde": "データAPIが応答しません",
+ "hay demasiados casos en espera: prueba en unos segundos": "待機中のケースが多すぎます。数秒後にもう一度お試しください",
+ "error interno: revisa el registro de la API": "内部エラー：APIのログを確認してください"
 }

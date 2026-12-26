@@ -998,5 +998,13 @@
  "Cochilco, Histórico Precio de los Metales, precio del oro mensual": "Cochilco, historical metal prices, monthly gold price",
  "sondajes": "drill holes",
  "metros": "metres",
- "millones": "million"
+ "millones": "million",
+ "Medido": "Measured",
+ "Indicado": "Indicated",
+ "Inferido": "Inferred",
+ "Sobre {0} g/t": "Above {0} g/t",
+ "Diseñado con {0} USD/oz": "Designed at {0} USD/oz",
+ "la API de datos no responde": "the data API is not responding",
+ "hay demasiados casos en espera: prueba en unos segundos": "too many cases are waiting: try again in a few seconds",
+ "error interno: revisa el registro de la API": "internal error: check the API log"
 }
