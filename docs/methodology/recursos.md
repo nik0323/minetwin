@@ -2,7 +2,7 @@
 
 ## Por qué simular
 
-El kriging entrega un mapa suave: acierta en la media, pero esconde los extremos, y de ellos depende qué bloque supera la ley
+El kriging entrega un mapa suave: sirve para la media cuando los datos están bien repartidos, pero esconde los extremos, y de ellos depende qué bloque supera la ley
 de corte. La simulación gaussiana secuencial genera 100 modelos igual de probables que respetan los datos y el variograma. Lo que
 cambia entre ellos es lo que no se sabe.
 

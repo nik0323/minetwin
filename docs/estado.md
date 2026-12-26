@@ -655,7 +655,7 @@
     a la plataforma de 07QD-473/482/486 y 08QD-510, y la de 08QD-531.
   - Ejes: X ≈ 6.71 M e Y ≈ 2.53 M sugieren Este y Norte intercambiados (Q13), y de eso depende la
     dirección de los sondajes. La coincidencia entre sondajes vecinos no distingue una opción de
-    otra (ni de giros de control): se mantiene la convención actual hasta que lo aclare la fuente.
+    otra (ni de giros de control): se mantiene la convención actual hasta que lo aclare la fuente. *Reemplazado por el ADR-047.*
   - Sin fuente: densidades de BX y SK (±10 % mueve ±470 MUSD), pagable, tratamiento y flete.
 
 - 2026-12-23: **tarea 6.3 cerrada** (rama `feat/6.3-rajos-anidados-van`; diseño en
@@ -979,8 +979,9 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     mármol) se mostraba como resultado; un corte tenía el rótulo del lado contrario; la pérdida de parecido se medía con el ruido del
     desempate; en el celular no se podían leer valores; al girar no se veía el modelo elegido.
 - 2026-12-26: **tarea 9.4** (rama `feat/9.4-ejes-corregidos`, ADR-047). El este y el norte de los collares venían cruzados (Q13, cerrada).
-  - Entre 16 orientaciones, la corregida es la que mejor calza entre sondajes vecinos en roca, Au, As y Zn; la anterior era la peor en Au. Se
-    repite con `python -m minetwin.drillholes.axis_check`.
+  - Entre 16 orientaciones, la corregida es la que mejor calza entre sondajes vecinos en Au y As, con apoyo del Zn; la anterior era la peor en Au.
+    De 300 giros al azar por plataforma, ninguno la iguala en Au ni As. La roca no distingue. Se repite con
+    `python -m minetwin.drillholes.axis_check --draws 300`.
   - Todo recalculado con `make repro`: 3 344 koz (antes 4 646), VAN 262 MUSD (287), TIR 11.3 % (9.0), estéril/mineral 5.3 (11.0), 2.7 Mt Medidas e
     Indicadas (0). El kriging ahora le gana a la media en BX y MB sin la plataforma más cercana.
   - Textos de la metodología, README e informe corregidos donde la conclusión cambió.
@@ -995,3 +996,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     siete piezas del sistema, un caso resuelto en vivo y el error de los ejes.
   - Las coordenadas se muestran desde una esquina de la zona.
   - **Pendientes:** el nombre y el contacto del autor, cuando los entregue. Los enlaces al código de la 9.2 en adelante funcionan al integrar en `master`.
+  - Revisión independiente de la 9.4 y la 9.5: corregidas afirmaciones más fuertes que la evidencia (ejes, simulación, orden de topes y compósitos,
+    "pierde" por "rinde menos de lo exigido"), el resumen del informe, la entrada en pausa o con "reducir movimiento" y un desborde en Economía.
+  - **Por resolver con el usuario:** la web y el README dicen que los sondajes son sintéticos, pero este archivo y varios ADR hablan de datos "reales",
+    de un profesor y de confidencialidad. Hay que confirmar el origen y dejar una sola versión.

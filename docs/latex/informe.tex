@@ -58,7 +58,7 @@ arsénico y calcula, con código propio y reproducible, sus recursos, un rajo, u
 \item \textbf{Qué manda.} El precio explica el \cifra{plan.sgs.por_precio}~\% de esa variación. El arsénico puede
   cerrar el proyecto: si el material de As alto no se puede vender, el VAN baja a \cifra{plan.sgs_as.van}~MUSD.
 \item \textbf{Cuánto confiar.} Lejos de los sondajes la estimación es débil. Sin los datos de la plataforma más
-  cercana, el kriging no predice un punto mejor que la media del dominio en ningún dominio.
+  cercana, el kriging solo predice un punto mejor que la media del dominio en BX y MB.
 \end{itemize}
 
 La conclusión no es que el proyecto convenga, sino que con estos datos no se puede afirmar: el resultado cambia de signo
@@ -83,7 +83,7 @@ Decisiones que afectan el resultado:
 \item \textbf{Sondajes sospechosos.} \cifra{datos.sospechosos} sondajes tienen coordenadas con espaciamiento
   constante, poco creíble en terreno. Se ven en el visor, pero no entran a la estimación.
 \item \textbf{Ejes cruzados.} La tabla de collares trae cambiados el este y el norte. Con los ejes corregidos, los sondajes que pasan
-  cerca unos de otros coinciden mejor en roca, Au, As y Zn que con cualquiera de otras 15 orientaciones.
+  cerca unos de otros coinciden mejor en Au y As que con cualquiera de otras 15 orientaciones, y ninguno de 300 giros al azar los iguala.
 \item \textbf{Muestras duplicadas.} De cada grupo con el mismo intervalo se conserva una al azar, con semilla fija.
 \item \textbf{Leyes extremas.} Se topan en el percentil 99 de cada litología, o en el 99.5 en dos de ellas\supuesto.
 \end{itemize}
@@ -190,7 +190,7 @@ queda muy por encima en BX cerca de la cota 2\,010.}
 
 \section{Incertidumbre de la ley}
 
-El kriging entrega un mapa suave: sirve para la media, pero esconde la variabilidad que decide qué bloque supera la ley de
+El kriging entrega un mapa suave: sirve para la media cuando los datos están bien repartidos, pero esconde la variabilidad que decide qué bloque supera la ley de
 corte. La simulación gaussiana secuencial~\cite{deutsch1998} genera 100 modelos igual de probables que respetan los datos y el
 variograma. En cada nodo se sortea un valor de la distribución
 \begin{equation}

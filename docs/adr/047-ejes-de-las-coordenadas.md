@@ -17,8 +17,15 @@ rangos, de 0 a 1; menor es más parecido.
 | Las otras 15, rango | 0.673 a 0.697 | 0.204 a 0.211 | 0.181 a 0.193 | 0.199 a 0.215 |
 | La que usaba el proyecto | 0.690 | 0.211 | 0.188 | 0.202 |
 
-Los ejes corregidos ganan en las cuatro medidas. En oro, la orientación anterior era la peor de las 16. En una segunda prueba con giros de 10°,
-el mejor calce de Au, As y Zn cae en 0°. Se repite con `python -m minetwin.drillholes.axis_check`.
+**La evidencia fuerte es la del oro y el arsénico.** Se mantiene con radios de 8 a 30 m y comparando solo plataformas distintas. Para descartar la
+casualidad se giró cada plataforma al azar 300 veces: ninguna igualó a la orientación corregida en Au ni en As (0.3 %); en Zn lo hizo el 4 % y en roca el
+25 %. El zinc apoya, y **la roca no distingue**: su ventaja en la tabla es mínima y cambia con el radio.
+
+Hay pocos pares independientes: de 1 254, solo 108 son de bocas a más de 15 m. Por eso el azar se probó por plataforma y no por sondaje.
+Se repite con `python -m minetwin.drillholes.axis_check --draws 300`.
+
+La tarea 6.2 había concluido que "la coincidencia entre sondajes vecinos no distingue una opción de otra". No quedó escrito cómo se midió. Esta prueba compara
+rangos de ley en vez de solo roca, da el mismo peso a cada par de sondajes y deja fuera los de coordenadas sospechosas.
 
 ## Decisión
 `configs/silver.yaml` toma `northsouth_decimal` como este y `eastwest_decimal` como norte. Se recalculó todo el pipeline.
