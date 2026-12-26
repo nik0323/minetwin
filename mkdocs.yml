@@ -122,4 +122,5 @@ nav:
       - "044 El frontend nuevo es Next.js y el cálculo sigue en Python": adr/044-frontend-next.md
       - "045 La API entrega la escena 3D como arreglos binarios": adr/045-escena-3d.md
       - "046 Las vistas de la variografía se calculan en el pipeline": adr/046-vistas-variografia.md
+      - "047 El este y el norte de los collares vienen cruzados": adr/047-ejes-de-las-coordenadas.md
   - Referencia del código: referencia.md

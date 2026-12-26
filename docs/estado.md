@@ -9,10 +9,13 @@
   para cualquiera; después, bonito y profesional.
 - **Tarea 9.1 (base del frontend y simulador económico):** en `master` por fast-forward (2026-12-25, PR #43; ADR-044).
 - **Tarea 9.2 (portada con el recorrido en 3D):** en la rama `feat/9.2-portada-3d`, que parte de la 9.1 (2026-12-25, PR #44; ADR-045).
-- **Tarea 9.3 (variografía):** en la rama `feat/9.3-variografia`, que parte de la 9.2 (2026-12-25, ADR-046).
-- **Para quién es:** el usuario lo va a mostrar a alguien que pueda contratarle. Agregar una página "Cómo está hecho" (qué se construyó, con qué, y
+- **Tarea 9.3 (variografía):** en la rama `feat/9.3-variografia`, que parte de la 9.2 (2026-12-25, PR #45; ADR-046).
+- **Tarea 9.4 (ejes corregidos):** en la rama `feat/9.4-ejes-corregidos`, que parte de la 9.3 (2026-12-26, ADR-047). **El este y el norte venían
+  cruzados: todos los resultados cambiaron.** Las cifras vigentes son las de `docs/cifras.json`.
+- **Para quién es:** el usuario lo va a mostrar a alguien que pueda contratarle, en trabajos de minería y datos más que de software. Agregar una página "Cómo está hecho" (qué se construyó, con qué, y
   enlaces al código y al informe).
-- **Lo que sigue:** "Cómo está hecho" y la 9.4 (datos, bloques y validación). El usuario tiene más ideas: preguntarle.
+- **Lo que sigue:** identidad nueva (paleta elegida por el usuario, logo, entrada 3D) y "Cómo está hecho"; después, las páginas de datos,
+  bloques, validación, planta y ML. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -975,3 +978,11 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - Revisión independiente: el modelo dibujado coincide con el de Python. Corregido: un alcance en el tope del ajuste (300 m, en skarn y
     mármol) se mostraba como resultado; un corte tenía el rótulo del lado contrario; la pérdida de parecido se medía con el ruido del
     desempate; en el celular no se podían leer valores; al girar no se veía el modelo elegido.
+- 2026-12-26: **tarea 9.4** (rama `feat/9.4-ejes-corregidos`, ADR-047). El este y el norte de los collares venían cruzados (Q13, cerrada).
+  - Entre 16 orientaciones, la corregida es la que mejor calza entre sondajes vecinos en roca, Au, As y Zn; la anterior era la peor en Au. Se
+    repite con `python -m minetwin.drillholes.axis_check`.
+  - Todo recalculado con `make repro`: 3 344 koz (antes 4 646), VAN 262 MUSD (287), TIR 11.3 % (9.0), estéril/mineral 5.3 (11.0), 2.7 Mt Medidas e
+    Indicadas (0). El kriging ahora le gana a la media en BX y MB sin la plataforma más cercana.
+  - Textos de la metodología, README e informe corregidos donde la conclusión cambió.
+  - **Pendientes:** en BX el kriging da 25 % más que el vecino más cercano, el 60 % por una zona cerca de la cota 2 010. Subir los datos nuevos al
+    remoto de DVC y registrar de nuevo el modelo de ley en MLflow (`make ml-track`).

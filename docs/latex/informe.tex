@@ -51,7 +51,7 @@ arsénico y calcula, con código propio y reproducible, sus recursos, un rajo, u
 \begin{itemize}
 \item \textbf{Recurso.} Sobre 0.5~g/t hay \cifra{recursos.TOTAL.mt_p50}~Mt a \cifra{recursos.TOTAL.ley_p50}~g/t:
   \cifra{recursos.TOTAL.koz_p50}~koz (P10--P90: \cifra{recursos.TOTAL.koz_p10} a \cifra{recursos.TOTAL.koz_p90}).
-  Todo es Inferido: ningún bloque cumple el criterio de Medido ni de Indicado.
+  Casi todo es Inferido: solo \cifra{recursos.TOTAL.mt_medido_indicado}~Mt cumplen el criterio de Medido o de Indicado.
 \item \textbf{Valor.} Con el oro a \cifra{supuesto.precio}~USD/oz\supuesto{} el plan vale \cifra{plan.sgs.van}~MUSD
   después de impuestos, con una TIR de \cifra{plan.sgs.tir}~\%. Con precio y ley inciertos, el valor mediano es
   \cifra{plan.sgs.p50}~MUSD y la probabilidad de que sea negativo, \cifra{plan.sgs.negativo}~\%: rendiría menos que la tasa de descuento.
@@ -71,8 +71,8 @@ calidad quedan \cifra{datos.sondajes} sondajes, \cifra{datos.ensayos} ensayos, \
 y \cifra{datos.survey} mediciones de desviación. En cuarentena, con su motivo, hay \cifra{datos.cuarentena} filas;
 \cifra{datos.cuarentena_q6} son intervalos que se traslapan con otro.
 
-\figura{sondajes}{Planta de sondajes en la grilla local. El eje~$y$ va horizontal. Las leyes altas se
-concentran en el extremo izquierdo; la hilera de sondajes de la derecha tiene coordenadas con espaciamiento constante,
+\figura{sondajes}{Planta de sondajes en la grilla local. Las leyes altas se
+concentran a la izquierda; la hilera que sigue hacia la derecha tiene coordenadas con espaciamiento constante,
 no es confiable y queda fuera de la estimación.}
 
 Decisiones que afectan el resultado:
@@ -82,6 +82,8 @@ Decisiones que afectan el resultado:
   bajo él. En las estadísticas y los compósitos toma la mitad del límite\supuesto.
 \item \textbf{Sondajes sospechosos.} \cifra{datos.sospechosos} sondajes tienen coordenadas con espaciamiento
   constante, poco creíble en terreno. Se ven en el visor, pero no entran a la estimación.
+\item \textbf{Ejes cruzados.} La tabla de collares trae cambiados el este y el norte. Con los ejes corregidos, los sondajes que pasan
+  cerca unos de otros coinciden mejor en roca, Au, As y Zn que con cualquiera de otras 15 orientaciones.
 \item \textbf{Muestras duplicadas.} De cada grupo con el mismo intervalo se conserva una al azar, con semilla fija.
 \item \textbf{Leyes extremas.} Se topan en el percentil 99 de cada litología, o en el 99.5 en dos de ellas\supuesto.
 \end{itemize}
@@ -117,7 +119,7 @@ QDP & \cifra{dominio.QDP.metros} & \cifra{dominio.QDP.ley} & \cifra{dominio.QDP.
 Los sólidos salen de un modelo implícito: para cada dominio se interpola la distancia con signo a su contacto y cada celda
 de 20~m toma el dominio de menor distancia. Prediciendo plataformas de sondajes que el modelo no vio, acierta el
 \cifra{solidos.acierto}~\% de los metros; copiar la roca de la muestra más cercana acierta el \cifra{solidos.vecino}~\%, pero
-decir siempre mármol acertaría \cifra{solidos.mayoria}~\%. En el promedio por dominio, el modelo y el vecino empatan
+decir siempre mármol acertaría \cifra{solidos.mayoria}~\%. En el promedio por dominio, el modelo queda apenas detrás del vecino
 (\cifra{solidos.acierto_dominio} y \cifra{solidos.vecino_dominio}~\%). La forma de los cuerpos es, entonces, una fuente importante de error que las bandas de este informe no incluyen.
 
 \section{Estimación de la ley}
@@ -179,12 +181,12 @@ SK & \cifra{kriging.SK.ok} & \cifra{kriging.SK.nn} & \cifra{kriging.SK.diferenci
 QDP & \cifra{kriging.QDP.ok} & \cifra{kriging.QDP.nn} & \cifra{kriging.QDP.diferencia} & \cifra{kriging.QDP.diferencia_p5} a \cifra{kriging.QDP.diferencia_p95} & \cifra{kriging.QDP.ganancia_sondaje} & \cifra{kriging.QDP.ganancia_plataforma}\\
 \bottomrule\end{tabular}\end{table}
 
-La media global es defendible en BX y SK, donde la diferencia cabe en el azar del muestreo. En QDP y MB el muestreo solo no la
-explica. La predicción local es débil: al quitar el sondaje, el kriging le gana a la media solo en BX y MB, y al quitar la
-plataforma entera, en ninguno. Los bloques lejos de los datos no deben leerse uno a uno.
+La media global es defendible en MB, SK y QDP, donde la diferencia cabe en el azar del muestreo. En BX, el dominio con más oro, el
+muestreo solo no la explica: más de la mitad de la diferencia sale de una zona rica cerca de la cota 2\,010. Al quitar la plataforma entera, el kriging le gana a
+la media en BX y MB, pero no en SK ni QDP. Los bloques lejos de los datos no deben leerse uno a uno.
 
 \figura{franjas}{Ley media por franja de 10~m de cota. El kriging sigue la forma del vecino más cercano, pero
-queda sobre él en varias franjas ricas de los dos dominios.}
+queda muy por encima en BX cerca de la cota 2\,010.}
 
 \section{Incertidumbre de la ley}
 
@@ -216,7 +218,7 @@ Indicado si está cerca de tres sondajes, participan al menos tres en su estimac
 respectivamente, se conoce con ±15~\% al 90~\% de confianza\supuesto. El panel anual mide 200~×~200~×~20~m, unas 2.2~Mt. Es Inferido si tiene un sondaje a 50~m o menos.
 
 \begin{table}[htbp]\centering\small
-\caption{Recurso Inferido sobre 0.5~g/t. Simulación: P50, con P10 a P90 en las onzas. No considera rajo ni economía.
+\caption{Recurso clasificado sobre 0.5~g/t. Simulación: P50, con P10 a P90 en las onzas. No considera rajo ni economía.
 Los P50 de los dominios no suman el del total.}\label{tab:recursos}
 \begin{tabular}{lrrrrrrr}\toprule
  & \multicolumn{4}{c}{Simulación} & \multicolumn{3}{c}{Kriging}\\\cmidrule(lr){2-5}\cmidrule(l){6-8}
@@ -230,8 +232,8 @@ Total & \cifra{recursos.TOTAL.mt_p50} & \cifra{recursos.TOTAL.ley_p50} & \cifra{
 
 La banda de las onzas es angosta porque solo mide la variabilidad de la ley con todo lo demás fijo, y se promedia sobre cientos de miles
 de bloques. No incluye la densidad (±10~\% mueve las onzas ±10~\%), la forma de los sólidos ni el variograma. Lo que
-impide llegar a Indicado es el error de los paneles: ninguno baja del 15~\%.
-El panel anual supone 2.2~Mt/año y el plan procesa \cifra{supuesto.planta}; con uno más grande el error bajaría y algún bloque podría llegar a Indicado.
+impide que más bloques lleguen a Indicado es el error de los paneles: pocos bajan del 15~\%.
+El panel anual supone 2.2~Mt/año y el plan procesa \cifra{supuesto.planta}; con uno más grande el error bajaría y más bloques podrían llegar a Indicado.
 
 \figura{tonelaje-ley}{Curvas tonelaje-ley del material clasificado. La línea punteada marca 0.5~g/t. Sobre cortes altos el kriging da menos
 oro, porque suaviza las leyes.}
@@ -307,11 +309,11 @@ Kriging, sin vender As alto & \cifra{plan.ok_as.mineral} & \cifra{plan.ok_as.koz
 Simulación, sin vender As alto & \cifra{plan.sgs_as.mineral} & \cifra{plan.sgs_as.koz} & \cifra{plan.sgs_as.anos} & \cifra{plan.sgs_as.van_antes} & \cifra{plan.sgs_as.van} & \cifra{plan.sgs_as.tir}\\
 \bottomrule\end{tabular}\end{table}
 
-El tamaño del rajo casi no cambia el resultado: entre los factores 0.55 y 1.05 el mejor plan vale entre \cifra{plan.sgs.empate_min} y
+El tamaño del rajo cambia poco el resultado: entre los factores 0.55 y 1.05 el mejor plan vale entre \cifra{plan.sgs.empate_min} y
 \cifra{plan.sgs.empate_max}~MUSD (figura~\ref{fig:rajos-anidados}). Uno chico mueve menos roca por un valor parecido.
 
-\figura{rajos-anidados}{Rajos anidados con las leyes de la simulación. El valor sin descontar es casi plano desde el factor 0.6; el VAN también, y
-baja sobre 1.05.}
+\figura{rajos-anidados}{Rajos anidados con las leyes de la simulación. El valor sin descontar es casi plano desde el factor 0.75; el VAN lo es entre 0.6 y
+0.95, y después baja.}
 
 \subsection{Riesgo}
 
@@ -343,10 +345,10 @@ Un modelo de árboles (LightGBM~\cite{ke2017}) predice el Au de un compósito de
 valida: dos muestras vecinas son casi iguales, y si una entrena y la otra prueba, el modelo parece mejor de lo que es~\cite{roberts2017}.
 
 \figura{ml-validacion}{Varianza explicada según qué se deja fuera. Al azar, el kriging parece excelente; en bloques de 200~m que no
-vio, no explica nada.}
+vio, explica menos que la media.}
 
 La cifra que se informa es la de bloques: $R^2=\cifra{ml.ml.bloque}$. Con una franja de 200~m sin datos alrededor baja a
-\cifra{ml.lejos.r2} y subestima el oro (sesgo de \cifra{ml.lejos.sesgo}~\%). Cerca de la mitad de esa caída es por entrenar con menos datos:
+\cifra{ml.lejos.r2} y subestima el oro (sesgo de \cifra{ml.lejos.sesgo}~\%). Cerca de un cuarto de esa caída es por entrenar con menos datos:
 al quitar la misma cantidad al azar da \cifra{ml.lejos.control}. El modelo no reemplaza al kriging: necesita el ensayo de los otros elementos
 en el mismo punto. Sirve para completar un Au faltante o revisar un ensayo, no para llenar bloques sin muestras.
 
@@ -369,7 +371,7 @@ el laboratorio demore una hora\supuesto; con cuatro baja a \cifra{planta.princip
 
 \section{Reproducibilidad}
 
-Todo se rehace desde los archivos entregados y las fuentes públicas con \texttt{make repro}: 26 etapas en DVC. Los datos crudos se verifican por
+Todo se rehace desde los archivos entregados y las fuentes públicas con \texttt{make repro}: 27 etapas en DVC. Los datos crudos se verifican por
 SHA-256 y las semillas son fijas. Los tests comparan el variograma, el kriging y el pseudoflujo con librerías independientes; la
 simulación se controla con sus propias estadísticas. Las cifras de este documento salen de esas tablas y no se escriben a mano. El código, las decisiones y sus alternativas están
 en \url{https://github.com/nik0323/minetwin}.
@@ -377,7 +379,7 @@ en \url{https://github.com/nik0323/minetwin}.
 \section{Límites}
 
 \begin{enumerate}
-\item \textbf{Todo el recurso es Inferido.} En un estudio real no podría sustentar reservas ni una decisión de inversión.
+\item \textbf{Casi todo el recurso es Inferido.} En un estudio real no podría sustentar reservas ni una decisión de inversión.
 \item \textbf{Densidad, recuperación, talud, costos, inversión y venta del concentrado son supuestos.} Las densidades de BX y SK, donde está gran parte del
   metal, no tienen fuente.
 \item \textbf{El terreno es una superficie interpolada} desde los collares, no una topografía.
