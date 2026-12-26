@@ -4,21 +4,27 @@ import { preload } from "@/lib/layers";
 import { DOMAINS, type SceneInfo } from "@/lib/scene";
 import { Cells, Holes, Pit, Scene, SolidMesh, type Point } from "./Scene";
 
-/** Desde dónde se mira en cada etapa (m, desde el origen de la escena). */
-const VIEWS: { from: Point; to: Point; label: string }[] = [
-  { from: [2500, -3500, 1600], to: [0, -300, -100], label: "Sondajes en 3D, coloreados según su oro" },
-  { from: [2300, -3400, 1600], to: [50, -350, -140], label: "Volúmenes de cada tipo de roca en 3D" },
-  { from: [1700, -3400, 1400], to: [50, -350, -140], label: "Celdas del yacimiento con oro sobre la ley de corte" },
-  { from: [1500, -2700, 3200], to: [0, -150, -140], label: "Terreno con la excavación del rajo" },
-  { from: [3300, -3300, 2300], to: [-100, -150, -100], label: "Terreno con la excavación del rajo, visto de lejos" },
+/** Dirección desde la que se mira en cada etapa (este, norte, alto). El lado largo va hacia el fondo. */
+// Con la luz desde el fondo, la pared que se ve queda en sombra: sin eso, un hoyo se lee como un cerro.
+const BEHIND: Point = [-14, 22, 15];
+const VIEWS: { from: Point; light?: Point; label: string }[] = [
+  { from: [13, -34, 15], label: "Sondajes en 3D, coloreados según su oro" },
+  { from: [13, -34, 15], label: "Volúmenes de cada tipo de roca en 3D" },
+  { from: [13, -34, 15], label: "Celdas del yacimiento con oro sobre la ley de corte" },
+  { from: [9, -26, 29], light: BEHIND, label: "Terreno con la excavación del rajo" },
+  { from: [24, -33, 23], light: BEHIND, label: "Terreno con la excavación del rajo, visto desde otro lado" },
 ];
 
-class Guard extends Component<{ onRetry: () => void; children: React.ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError = () => ({ failed: true });
+interface GuardProps { step: number; onRetry: () => void; children: React.ReactNode }
+class Guard extends Component<GuardProps, { failure: string | null }> {
+  state = { failure: null };
+  static getDerivedStateFromError = (error: unknown) => ({ failure: error instanceof Error ? error.message : "" });
+  // La capa de otra etapa puede estar bien.
+  componentDidUpdate(before: GuardProps) { if (this.state.failure !== null && before.step !== this.props.step) this.setState({ failure: null }); }
   render() {
-    if (!this.state.failed) return this.props.children;
-    return <div className="scene-error" role="alert"><p>No se pudo dibujar la vista 3D. El recorrido sigue funcionando sin ella.</p><button type="button" onClick={this.props.onRetry}>Volver a intentar</button></div>;
+    if (this.state.failure === null) return this.props.children;
+    const changed = String(this.state.failure).startsWith("Los datos cambiaron");
+    return <div className="scene-error" role="alert"><p>{changed ? this.state.failure : "No se pudo dibujar la vista 3D. El recorrido sigue funcionando sin ella."}</p><button type="button" onClick={changed ? () => window.location.reload() : this.props.onRetry}>{changed ? "Volver a cargar" : "Volver a intentar"}</button></div>;
   }
 }
 
@@ -45,5 +51,5 @@ export default function JourneyScene({ step, info }: { step: number; info: Scene
     return () => clearTimeout(timer);
   }, [info]);
   const view = VIEWS[step]!;
-  return <Guard key={attempt} onRetry={() => retry((n) => n + 1)}><Scene info={info} {...view}><Layers step={step} info={info} /></Scene></Guard>;
+  return <Guard key={attempt} step={step} onRetry={() => retry((n) => n + 1)}><Scene info={info} {...view}><Layers step={step} info={info} /></Scene></Guard>;
 }

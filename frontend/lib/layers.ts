@@ -10,6 +10,7 @@ function layer(info: SceneInfo, name: string): Promise<ArrayBuffer> {
   let found = cache.get(path);
   if (!found) {
     found = fetch(path).then((answer) => {
+      if (answer.status === 409) throw new Error("Los datos cambiaron: vuelve a cargar la página.");
       if (!answer.ok || !answer.body) throw new Error(`No se pudo bajar ${name}`);
       return new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     });

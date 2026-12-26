@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { num } from "@/lib/format";
 import { useFloats, useInts } from "@/lib/layers";
-import { coordinates, gradeColor, type SceneInfo } from "@/lib/scene";
+import { coordinates, frameBox, gradeColor, NO_ASSAY, type SceneInfo } from "@/lib/scene";
 
 export type Point = [number, number, number];
 type Bounds = { x: [number, number]; y: [number, number]; z: [number, number]; step: number };
@@ -46,8 +46,8 @@ function Frame3D({ b, origin }: { b: Bounds; origin: [number, number, number] })
       {xs.filter((_, i) => wide || i % 2 === 0).map((x) => <Tick key={`x${x}`} at={[x, nearY + side[1] * pad, b.z[0]]}>{num(x + origin[0])}</Tick>)}
       {ys.filter((_, i) => wide || i % 2 === 0).map((y) => <Tick key={`y${y}`} at={[nearX + side[0] * pad, y, b.z[0]]}>{num(y + origin[1])}</Tick>)}
       {zs.filter((_, i) => wide || i % 2 === 0).map((z) => <Tick key={`z${z}`} at={[farX, nearY + side[1] * pad, z]}>{num(z + origin[2])}</Tick>)}
-      <Tick name at={[cx, nearY + side[1] * pad * (wide ? 3.4 : 6), b.z[0]]}>Este (m)</Tick>
-      <Tick name at={[nearX + side[0] * pad * (wide ? 3.4 : 6), cy, b.z[0]]}>Norte (m)</Tick>
+      <Tick name at={[cx, nearY + side[1] * pad * (wide ? 4 : 7), b.z[0]]}>Este (m)</Tick>
+      <Tick name at={[nearX + side[0] * pad * (wide ? 5 : 9), cy, b.z[0]]}>Norte (m)</Tick>
       <Tick name at={[farX, nearY + side[1] * pad, b.z[1] + pad]}>Cota (msnm)</Tick>
     </>
   );
@@ -69,6 +69,8 @@ function Label({ at, className, children }: { at: [number, number, number]; clas
   }, [gl, className, children, invalidate]);
   useFrame(({ camera, size }) => {
     if (!anchor.current || !el.current) return;
+    // Los controles mueven la cámara antes del dibujo: sin esto el rótulo queda un cuadro atrás.
+    camera.updateMatrixWorld();
     anchor.current.getWorldPosition(point).project(camera);
     const x = (point.x + 1) * size.width / 2, y = (1 - point.y) * size.height / 2;
     const w = el.current.offsetWidth / 2 + 4, inside = x > w && x < size.width - w && y > 8 && y < size.height - 8;
@@ -79,17 +81,31 @@ function Label({ at, className, children }: { at: [number, number, number]; clas
 }
 
 /** Girar, acercar y desplazar. Pide un cuadro nuevo solo cuando algo se mueve. */
-function Controls({ target }: { target: Point }) {
+function Controls() {
   const { camera, gl, invalidate, set } = useThree();
-  const start = useRef(target);
   useEffect(() => {
     const c = new OrbitControls(camera, gl.domElement);
-    Object.assign(c, { enableDamping: false, maxPolarAngle: Math.PI * 0.49, minDistance: 200, maxDistance: 7000, zoomSpeed: 0.7 });
-    c.target.set(...start.current); c.update();
+    Object.assign(c, { enableDamping: false, maxPolarAngle: Math.PI * 0.49, minDistance: 200, zoomSpeed: 0.7 });
+    c.update();
     const redraw = () => invalidate();
     c.addEventListener("change", redraw);
     set({ controls: c });
-    return () => { c.removeEventListener("change", redraw); c.dispose(); set({ controls: null }); };
+    // En pantallas angostas la vista va dentro de una página que se desplaza: el gesto vertical y la rueda son de
+    // la página. Se gira de lado y se acerca con dos dedos.
+    const canvas = gl.domElement, narrow = window.matchMedia("(max-width: 900px)");
+    const touch = () => { canvas.style.touchAction = narrow.matches ? "pan-y" : "none"; };
+    const wheel = (e: WheelEvent) => { if (narrow.matches && !e.ctrlKey) e.stopImmediatePropagation(); };
+    const frame = canvas.parentElement;
+    touch(); narrow.addEventListener("change", touch);
+    frame?.addEventListener("wheel", wheel, { capture: true });
+    // El navegador puede quitar la tarjeta gráfica a una pestaña oculta; al volver hay que dibujar de nuevo.
+    canvas.addEventListener("webglcontextrestored", redraw);
+    return () => {
+      narrow.removeEventListener("change", touch);
+      frame?.removeEventListener("wheel", wheel, { capture: true });
+      canvas.removeEventListener("webglcontextrestored", redraw);
+      c.removeEventListener("change", redraw); c.dispose(); set({ controls: null });
+    };
   }, [camera, gl, invalidate, set]);
   return null;
 }
@@ -103,16 +119,22 @@ function Compass({ needle }: { needle: React.RefObject<SVGGElement | null> }) {
   return null;
 }
 
-/** Mueve la cámara con suavidad cuando cambia la vista pedida. */
-function View({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
+const FOV = 32;
+
+/** Encuadra la caja completa, con sus coordenadas, y mueve la cámara con suavidad cuando cambia la vista. */
+function View({ from, bounds }: { from: Point; bounds: SceneInfo["bounds"] }) {
   const { camera, controls, invalidate, size } = useThree();
-  const back = Math.max(1, 1.1 / (size.width / size.height));
   const goal = useRef<{ p: THREE.Vector3; t: THREE.Vector3 } | null>(null);
-  const key = [...from, ...to, back.toFixed(2)].join();
+  // Los rótulos necesitan aire, y más en una vista chica.
+  const fill = size.width > 600 ? 0.87 : 0.8, aspect = size.width / Math.max(size.height, 1);
+  const key = [...from, ...bounds.flat(), fill, aspect.toFixed(2)].join();
   useEffect(() => {
     const c = controls as OrbitControls | null;
     if (!c) return;
-    const t = new THREE.Vector3(...to), p = new THREE.Vector3(...from).sub(t).multiplyScalar(back).add(t);
+    const { to, distance } = frameBox(from, bounds, FOV, aspect, fill);
+    const t = new THREE.Vector3(...to), p = new THREE.Vector3(...from).setLength(distance).add(t);
+    // Un límite más corto que la vista pedida dejaría a la cámara persiguiéndola sin llegar.
+    c.maxDistance = distance * 2;
     if (reduced()) { camera.position.copy(p); c.target.copy(t); c.update(); invalidate(); return; }
     goal.current = { p, t }; invalidate();
     const stop = () => { goal.current = null; };
@@ -122,27 +144,29 @@ function View({ from, to }: { from: [number, number, number]; to: [number, numbe
   useFrame((_, dt) => {
     const c = controls as OrbitControls | null;
     if (!goal.current || !c) return;
-    const k = 1 - Math.exp(-Math.min(dt, 0.1) * 3.2);
+    const left = camera.position.distanceTo(goal.current.p), k = 1 - Math.exp(-Math.min(dt, 0.1) * 3.2);
     camera.position.lerp(goal.current.p, k); c.target.lerp(goal.current.t, k); c.update();
-    if (camera.position.distanceTo(goal.current.p) < 2) goal.current = null; else invalidate();
+    const now = camera.position.distanceTo(goal.current.p);
+    if (now < 2 || now >= left) goal.current = null; else invalidate();
   });
   return null;
 }
 
-export function Scene({ info, from, to, children, label }: { info: SceneInfo; from: Point; to: Point; children: React.ReactNode; label: string }) {
+/** `from`: dirección desde la que se mira; el encuadre sale del tamaño de la vista. `light`: de dónde viene la luz. */
+export function Scene({ info, from, light = [-15, -9, 26], children, label }: { info: SceneInfo; from: Point; light?: Point; children: React.ReactNode; label: string }) {
   const needle = useRef<SVGGElement>(null);
   const bounds = useMemo<Bounds>(() => ({ x: info.bounds[0], y: info.bounds[1], z: info.bounds[2], step: 500 }), [info]);
   return (
     <div className="scene" role="img" aria-label={label}>
-      <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ up: [0, 0, 1], position: from, fov: 32, near: 10, far: 20000 }}
+      <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ up: [0, 0, 1], position: from.map((v) => v * 150) as Point, fov: FOV, near: 10, far: 40000 }}
         fallback={<p>Este navegador no puede mostrar gráficos 3D.</p>}>
         <color attach="background" args={["#12303A"]} />
         <ambientLight intensity={1.5} />
-        <directionalLight position={[-1500, -900, 2600]} intensity={2.2} />
+        <directionalLight position={light} intensity={2.2} />
         <Frame3D b={bounds} origin={info.origin} />
         {children}
-        <Controls target={to} />
-        <View from={from} to={to} />
+        <Controls />
+        <View from={from} bounds={info.bounds} />
         <Compass needle={needle} />
       </Canvas>
       <svg className="compass" viewBox="0 0 48 48" aria-hidden>
@@ -167,7 +191,7 @@ export function Holes({ info, faded = false, radius = 5 }: { info: SceneInfo; fa
       const len = d.length(); q.setFromUnitVectors(UP, d.normalize());
       const au = data[i * 7 + 6]!, r = !faded && au >= 1 ? radius * 1.5 : radius;
       M.compose(a.add(b).multiplyScalar(0.5), q, new THREE.Vector3(r, len, r)); m.setMatrixAt(i, M);
-      if (faded) c.set("#5E7F89"); else c.setRGB(...gradeColor(au), THREE.SRGBColorSpace);
+      if (faded) c.set("#5E7F89"); else c.setRGB(...(au < 0 ? NO_ASSAY : gradeColor(au)), THREE.SRGBColorSpace);
       m.setColorAt(i, c);
     }
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;

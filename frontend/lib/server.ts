@@ -25,8 +25,8 @@ async function attempt<T>(what: string, load: () => Promise<T>): Promise<T | nul
 
 export const journey = (): Promise<JourneyData | null> =>
   attempt("escena", async () => {
-    const [scene, risk] = await Promise.all([read<SceneInfo>("/scene"), distribution()]);
-    return { scene, risk };
+    const [scene, risk, info] = await Promise.all([read<SceneInfo>("/scene"), distribution(), read<Assumptions>("/economics/assumptions")]);
+    return { scene, risk, slope: info.assumptions.find((a) => a.key === "economics.pit.slope_deg") ?? null };
   });
 
 export const economics = (): Promise<{ info: Assumptions; risk: Distribution } | null> =>

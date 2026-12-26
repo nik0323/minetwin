@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { num } from "@/lib/format";
 import { DOMAINS, GRADE_CSS, type JourneyData } from "@/lib/scene";
 import NpvChart from "./NpvChart";
-import { SourceTag } from "./Source";
+import Source, { SourceTag } from "./Source";
 
 const JourneyScene = dynamic(() => import("./JourneyScene"), { ssr: false, loading: () => <div className="scene" /> });
 const STEPS = ["Sondajes", "Geología", "Estimación", "Rajo", "Negocio"];
@@ -23,13 +23,14 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
   if (step === 0) return (
     <>
       <h1>¿Qué hay bajo el cerro?</h1>
-      <p>Para saberlo se perforó la roca y se analizó en laboratorio, tramo a tramo. Cada línea es un sondaje. Mientras más dorada, más oro tiene ese tramo.</p>
+      <p>Este es un yacimiento de ejemplo: sus datos son sintéticos y se trabajan como los de una campaña real. Cada línea es un sondaje, una perforación que se analiza tramo a tramo. Mientras más dorado el tramo, más oro tiene.</p>
       <div className="facts-list">
-        <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes del proyecto">Campañas de 2005 a 2008. La vista muestra {facts.holes_shown}; los demás quedan lejos del yacimiento.</SourceTag>}>perforados en cuatro años</Fact>
-        <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes del proyecto">Suma de la profundidad final de cada sondaje.</SourceTag>}>de roca perforada</Fact>
+        <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes sintética">Imita campañas de 2005 a 2008. Se usan {facts.holes_used}, que son los que se ven: los otros {facts.holes - facts.holes_used} tienen coordenadas sospechosas, a pasos perfectamente iguales, y quedaron fuera.</SourceTag>}>en la base, de cuatro campañas</Fact>
+        <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes sintética">Suma de la profundidad final de cada sondaje.</SourceTag>}>de perforación en total</Fact>
       </div>
-      <Ramp label="Oro en cada tramo (gramos por tonelada)" />
-      <p className="aside"><SourceTag kind="dato" of="Coordenadas" title="Coordenadas de la base">La base original no deja claro cuál columna es el este y cuál el norte. Si estuvieran al revés, la vista sería la misma en espejo; tonelajes y leyes no cambian.</SourceTag> Los ejes están en metros. Arrastra para girar y usa la rueda, o dos dedos, para acercarte.</p>
+      <Ramp label="Oro en cada tramo (gramos por tonelada). Azul: sin análisis" />
+      <p className="aside">Arrastra para girar. Para acercarte usa la rueda o dos dedos.</p>
+      <p className="aside"><SourceTag kind="supuesto" of="Este y norte" title="Ejes por confirmar">La base no deja claro cuál columna es el este y cuál el norte. Si estuvieran al revés, la vista sería la misma en espejo: tonelajes y leyes no cambian.</SourceTag> El este y el norte podrían venir intercambiados.</p>
     </>
   );
   if (step === 1) return (
@@ -39,18 +40,19 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
       <ul className="rocks">
         {Object.entries(DOMAINS).map(([code, d]) => <li key={code}><i style={{ background: d.color }} /><b>{d.name}</b><span>{d.plain}</span><em>{grade[code] === undefined ? "" : `${num(grade[code], 2)} g/t`}</em></li>)}
       </ul>
-      <p className="aside"><SourceTag kind="calculo" of="Formas de las rocas" title="Volúmenes modelados">Salen de la roca que se registró en cada sondaje. Entre una perforación y otra, la forma es una estimación.</SourceTag> Formas modeladas entre sondajes.</p>
+      <p className="aside"><SourceTag kind="calculo" of="Formas de las rocas" title="Volúmenes modelados">Salen de la roca que se registró en cada sondaje. Entre una perforación y otra, la forma es una estimación. Hay otras dos rocas, muy escasas, que no se muestran.</SourceTag> Formas modeladas entre sondajes.</p>
     </>
   );
   if (step === 2) return (
     <>
       <h1>¿Cuánto oro hay?</h1>
-      <p>Entre sondajes nadie ha visto la roca. Se divide el cerro en cubos y se estima cada uno con las muestras cercanas. Aquí solo se ven los que llegan a {num(cutoff, 1)} gramos por tonelada.</p>
+      <p>Entre sondajes nadie ha visto la roca. Se divide el cerro en cubos y se estima cada uno con las muestras cercanas. Aquí se ven los que llegan a {num(cutoff, 1)} gramos por tonelada.</p>
       <div className="facts-list">
-        <Fact value={moz(ounces.p50)} unit="millones de onzas" source={<SourceTag kind="calculo" of="Oro en el terreno" title="Simulación geoestadística">Valor central, sobre {num(cutoff, 1)} g/t y solo donde hay sondajes suficientes. Es oro en el terreno: no es lo que se recupera ni una reserva.</SourceTag>}>de oro en el terreno</Fact>
+        <Fact value={moz(ounces.p50)} unit="millones de onzas" source={<SourceTag kind="calculo" of="Oro en el terreno" title="Simulación geoestadística">Valor central, sobre {num(cutoff, 1)} g/t y a 50 metros o menos de un sondaje. No es lo que se recupera ni una reserva, y una parte menor queda por sobre el terreno, que es aproximado.</SourceTag>}>de oro en el terreno. Todo es recurso inferido, la categoría de menor confianza.</Fact>
         <Fact value={`${moz(ounces.p10)} a ${moz(ounces.p90)}`} unit="millones" source={<SourceTag kind="calculo" of="Rango del oro" title="Simulación geoestadística">Percentiles 10 y 90. No incluye la duda sobre la forma de las rocas ni sobre su densidad, así que el rango real es más ancho.</SourceTag>}>en 8 de cada 10 simulaciones</Fact>
       </div>
       <Ramp label="Oro estimado por cubo (gramos por tonelada)" />
+      <p className="aside"><SourceTag kind="calculo" of="Cubos de la vista" title="Kriging ordinario">Cada cubo de 20 metros promedia bloques más chicos, estimados con kriging. La cifra de arriba sale de la simulación, que además mide la duda; por eso no son exactamente los mismos bloques.</SourceTag> Los cubos muestran la estimación; la cifra, la simulación.</p>
     </>
   );
   if (step === 3) return (
@@ -61,7 +63,8 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
         <Fact value={num(plan.ore_t / 1e6)} unit="millones de toneladas" source={<SourceTag kind="calculo" of="Mineral" title="Plan minero elegido">Con una ley media de {num(plan.au_gpt, 2)} gramos por tonelada.</SourceTag>}>de mineral, en {num(plan.operating_years)} años</Fact>
         <Fact value={num(plan.strip_ratio)} unit="toneladas" source={<SourceTag kind="calculo" of="Roca sin valor" title="Plan minero elegido">Estéril dividido por mineral, en todo el plan.</SourceTag>}>de roca sin valor por cada tonelada de mineral</Fact>
       </div>
-      <p className="aside"><SourceTag kind="supuesto" of="Inclinación de las paredes" title="Elegido para este ejercicio, sin una fuente">Falta un estudio geotécnico. Paredes más tendidas obligan a sacar más estéril.</SourceTag> Paredes a 45°. Las curvas marcan cada 50 metros de altura.</p>
+      {data.slope && <p className="aside"><Source from={data.slope} /> Paredes a {num(data.slope.value)}°.</p>}
+      <p className="aside"><SourceTag kind="supuesto" of="Terreno" title="Superficie aproximada">No hay topografía: el terreno se interpola desde la boca de los sondajes, con errores de decenas de metros lejos de ellos.</SourceTag> El terreno es aproximado. Las curvas marcan cada 50 metros de altura.</p>
     </>
   );
   const wins = risk.npv_usd >= 0;
@@ -103,7 +106,8 @@ export default function Journey({ data }: { data: JourneyData }) {
   return (
     <main className="journey">
       <div className="stage"><JourneyScene step={step} info={data.scene} /></div>
-      <section className="panel" aria-live="polite" ref={panel}><Panel step={step} data={data} /></section>
+      <p className="sr" aria-live="polite">Paso {step + 1} de {STEPS.length}: {STEPS[step]}</p>
+      <section className="panel" ref={panel}><Panel step={step} data={data} /></section>
       <nav className="steps" aria-label="Etapas del recorrido">
         <ol>{STEPS.map((name, i) => (
           <li key={name}><button type="button" aria-current={i === step ? "step" : undefined} className={i < step ? "done" : ""} onClick={() => go(i)}><span>{i + 1}</span>{name}</button></li>

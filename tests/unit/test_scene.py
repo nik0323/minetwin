@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from minetwin.serving.queries import NotFoundError
 from minetwin.serving.scene import TABLES, Scene, build_scene
 
 
@@ -18,13 +19,13 @@ def scene_tables() -> dict[tuple[str, str], pd.DataFrame]:
             {"hole_id": "A", "au_gpt": 2.5, "au_below_dl": False, **segment},
             {"hole_id": "A", "au_gpt": 0.005, "au_below_dl": True, **segment},
             {"hole_id": "B", "au_gpt": np.nan, "au_below_dl": None, **segment},
-            {"hole_id": "LEJOS", "au_gpt": 9.0, "au_below_dl": False, **segment},
+            {"hole_id": "SOSPECHOSO", "au_gpt": 9.0, "au_below_dl": False, **segment},
         ]
     ).astype({"au_below_dl": "boolean"})
     collars = pd.DataFrame(
         {
-            "hole_id": ["A", "B", "LEJOS"],
-            "x_m": [1000.0, 1010.0, 9000.0],
+            "hole_id": ["A", "B", "SOSPECHOSO"],
+            "x_m": [1000.0, 1010.0, 1005.0],
             "y_m": [2000.0, 2010.0, 2000.0],
             "max_depth_m": [100.0, 50.0, 70.0],
         }
@@ -42,11 +43,13 @@ def scene_tables() -> dict[tuple[str, str], pd.DataFrame]:
     )
     cells = pd.DataFrame(
         {
-            "x": [1000.0, 1020.0],
+            # Las dos últimas: sin clasificar, y sobre el terreno.
+            "x": [1000.0, 1020.0, 1000.0, 1000.0],
             "y": 2000.0,
-            "z": 1900.0,
-            "domain": ["BX", "MB"],
-            "ok": [0.5, 0.49],
+            "z": [1900.0, 1900.0, 1900.0, 2050.0],
+            "domain": ["BX", "MB", "BX", "BX"],
+            "ok": [0.5, 0.49, 0.9, 0.9],
+            "category": ["Inferido", "Inferido", "Sin clasificar", "Inferido"],
         }
     )
     resources = pd.DataFrame(
@@ -74,6 +77,7 @@ def scene_tables() -> dict[tuple[str, str], pd.DataFrame]:
         ("plan", "surface"): surface.sample(frac=1, random_state=1),
         ("plan", "summary"): plan,
         ("estimation", "cells"): cells,
+        ("estimation", "composites"): pd.DataFrame({"hole_id": ["A", "A", "B", "FUERA"]}),
         ("solids", "vertices"): pd.DataFrame(
             {"x": [1000.0, 1010, 1000, 0], "y": 2000.0, "z": 2000.0, "domain": [*"XXXY"]}
         ),
@@ -110,11 +114,11 @@ def test_coordinates_are_metres_from_the_origin() -> None:
     np.testing.assert_allclose(row, [0, 0, -50, 0, 0, -100, 2.5])
 
 
-def test_only_holes_inside_the_surface_are_drawn_but_all_are_counted() -> None:
+def test_only_the_holes_of_the_estimate_are_drawn_but_all_are_counted() -> None:
     found = scene()
     assert found.layers["segments"].rows == 3
     assert found.facts["holes"] == 3
-    assert found.facts["holes_shown"] == 2
+    assert found.facts["holes_used"] == found.facts["holes_shown"] == 2
     assert found.facts["metres"] == 220.0
 
 
@@ -122,7 +126,7 @@ def test_below_detection_is_zero_and_a_missing_grade_is_negative() -> None:
     assert floats(scene(), "segments")[:, 6].tolist() == [2.5, 0.0, -1.0]
 
 
-def test_cells_reach_the_cutoff() -> None:
+def test_cells_are_classified_below_the_terrain_and_reach_the_cutoff() -> None:
     np.testing.assert_allclose(floats(scene(), "cells"), [[0, 0, -100, 0.5]])
 
 
@@ -148,6 +152,18 @@ def test_each_solid_has_its_vertices_and_faces() -> None:
     assert faces.tolist() == [0, 1, 2]
 
 
+def test_the_box_holds_everything_that_is_drawn() -> None:
+    vertices = scene_tables()[("solids", "vertices")].assign(z=2075.0)
+    (_, _, z) = scene({("solids", "vertices"): vertices}).bounds
+    assert z == (-200.0, 75.0)
+
+
+def test_missing_resources_or_plan_are_explained() -> None:
+    plan = scene_tables()[("plan", "summary")]
+    with pytest.raises(NotFoundError, match=r"0\.5 g/t"):
+        scene({("plan", "summary"): plan[plan["scenario"] == "ok"]})
+
+
 def test_the_facts_come_from_the_tables() -> None:
     facts = scene().facts
     assert facts["grade_gpt"] == {"BX": 1.59}
@@ -163,7 +179,7 @@ def test_the_facts_come_from_the_tables() -> None:
 
 def test_the_version_follows_the_content() -> None:
     cells = scene_tables()[("estimation", "cells")]
-    first, other = scene(), scene({("estimation", "cells"): cells.assign(ok=[0.7, 0.1])})
+    first, other = scene(), scene({("estimation", "cells"): cells.assign(ok=0.7)})
     assert first.layers["cells"].version == scene().layers["cells"].version
     assert first.layers["cells"].version != other.layers["cells"].version
     assert first.layers["surface"].version == other.layers["surface"].version

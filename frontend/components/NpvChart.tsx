@@ -10,18 +10,20 @@ const W = 420, H = 150, BASE = 122;
 /** Resultados simulados del plan: cada barra es un tramo de ganancia o pérdida. */
 export default function NpvChart({ bins }: { bins: Distribution["bins"] }) {
   const [hover, set] = useState<number | null>(null);
-  const groups = groupBins(bins, 3).map((b) => ({ low: b.low / 1e6, high: b.high / 1e6, share: b.share }));
+  const groups = groupBins(bins, 3).map((b) => ({ low: b.low / 1e6, high: b.high / 1e6, share: b.share, density: b.density }));
   if (groups.length === 0) return null;
-  const lo = groups[0]!.low, hi = groups[groups.length - 1]!.high, top = Math.max(...groups.map((b) => b.share));
+  const lo = groups[0]!.low, hi = groups[groups.length - 1]!.high, top = Math.max(...groups.map((b) => b.density));
   const x = (v: number) => ((v - lo) / (hi - lo)) * W, shown = hover === null ? null : groups[hover];
+  // Las barras de las puntas juntan todo lo que queda más allá.
+  const range = !shown ? "" : hover === 0 ? `Menos de ${num(shown.high)}` : hover === groups.length - 1 ? `Más de ${num(shown.low)}` : `Entre ${num(shown.low)} y ${num(shown.high)}`;
   return (
     <figure className="npv">
       <figcaption aria-live="polite">{shown
-        ? <>Entre {num(shown.low)} y {num(shown.high)} millones: <b>{num(shown.share * 100, 1)} %</b> de los casos</>
+        ? <>{range} millones: <b>{num(shown.share * 100, 1)} %</b> de los casos</>
         : "Resultados posibles, en millones de dólares de hoy"}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Distribución de los resultados simulados" onPointerLeave={() => set(null)}>
         {groups.map((b, i) => {
-          const height = (b.share / top) * 108;
+          const height = (b.density / top) * 108;
           const parts = [["loss", b.low, Math.min(b.high, 0)], ["gain", Math.max(b.low, 0), b.high]] as const;
           return (
             <g key={b.low} onPointerEnter={() => set(i)}>
