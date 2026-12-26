@@ -653,6 +653,7 @@ class CaseLimitsConfig(_FrozenModel):
         plant_mt_y: rango de la capacidad de planta (Mt/año).
         mining_mt_y: rango de la capacidad de mina (Mt/año).
         max_benches_y: rango de bancos por fase y año.
+        metal_factor: rango del factor sobre el oro que se vende.
     """
 
     max_queued: PositiveInt
@@ -665,6 +666,7 @@ class CaseLimitsConfig(_FrozenModel):
     plant_mt_y: Range
     mining_mt_y: Range
     max_benches_y: Range
+    metal_factor: Range
 
     @property
     def ranges(self) -> dict[str, Range]:
@@ -721,6 +723,100 @@ class ApiConfig(_FrozenModel):
     statement_timeout_s: PositiveInt
     economics: CaseLimitsConfig
     stream: StreamLimitsConfig
+
+
+class SourceDocument(_FrozenModel):
+    """Documento público del que sale un supuesto.
+
+    Attributes:
+        name: quién lo publica y qué es.
+        url: dirección pública.
+    """
+
+    name: str
+    url: Annotated[str, Field(pattern=r"^https://")]
+
+
+type ValueUnit = Literal[
+    "usd_oz", "usd_t", "musd", "percent", "change", "mt_y", "years", "degrees", "count"
+]
+
+
+class SourcedAssumption(_FrozenModel):
+    """Supuesto y su origen; el valor está en la configuración.
+
+    Attributes:
+        key: ruta del valor: archivo y claves separadas por punto.
+        group: tema bajo el que se muestra.
+        label: nombre en palabras simples.
+        unit: cómo se escribe el valor.
+        kind: `ley`, `referencia` o `supuesto` (sin fuente).
+        document: clave de `documents`; obligatoria salvo en `supuesto`.
+        note: explicación corta.
+    """
+
+    key: str
+    group: str
+    label: str
+    unit: ValueUnit
+    kind: Literal["ley", "referencia", "supuesto"]
+    document: str | None = None
+    note: str
+
+    @model_validator(mode="after")
+    def _has_document(self) -> Self:
+        if (self.document is None) != (self.kind == "supuesto"):
+            raise ValueError(f"{self.key}: llevan documento todos salvo los supuestos sin fuente")
+        return self
+
+
+class LeverConfig(_FrozenModel):
+    """Control del simulador.
+
+    Attributes:
+        name: campo de `PlanCase`.
+        label: nombre en palabras simples.
+        unit: cómo se escribe el valor; `change` es la diferencia con 1 en porcentaje.
+        help: qué significa moverlo.
+        range: tramo del control.
+        step: paso del control.
+        assumption: clave del supuesto que explica su valor base.
+    """
+
+    name: str
+    label: str
+    unit: ValueUnit
+    help: str
+    range: Range
+    step: PositiveFloat
+    assumption: str
+
+
+class SourcesConfig(_FrozenModel):
+    """Fuentes de los supuestos económicos (`configs/sources.yaml`, tarea 9.1).
+
+    Attributes:
+        documents: documentos citados.
+        levers: controles del simulador.
+        assumptions: supuestos con su origen.
+    """
+
+    documents: dict[str, SourceDocument]
+    levers: tuple[LeverConfig, ...]
+    assumptions: tuple[SourcedAssumption, ...]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        cited = {a.document for a in self.assumptions if a.document is not None}
+        if cited != set(self.documents):
+            raise ValueError(f"documentos sin uso o sin definir: {cited ^ set(self.documents)}")
+        keys = [a.key for a in self.assumptions]
+        if len(set(keys)) != len(keys):
+            raise ValueError("hay supuestos repetidos")
+        lost = {lever.assumption for lever in self.levers} - set(keys)
+        if lost:
+            raise ValueError(f"controles sin supuesto: {lost}")
+        return self
 
 
 def _read_yaml_mapping(path: Path) -> dict[str, object]:
@@ -2018,6 +2114,18 @@ def load_api_config(path: Path) -> ApiConfig:
         Límites de la API de datos, validados e inmutables.
     """
     return ApiConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_sources_config(path: Path) -> SourcesConfig:
+    """Carga `configs/sources.yaml`.
+
+    Args:
+        path: ruta al archivo YAML.
+
+    Returns:
+        Fuentes de los supuestos, validadas e inmutables.
+    """
+    return SourcesConfig.model_validate(_read_yaml_mapping(path))
 
 
 def load_mine_plan_config(path: Path) -> MinePlanConfig:

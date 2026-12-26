@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from minetwin.config import ValueUnit
+
 BlockField = Literal[
     "au_ok",
     "au_sgs",
@@ -287,6 +289,9 @@ class CaseRequest(BaseModel):
     plant_mt_y: Amount | None = Field(None, description="Capacidad de planta (Mt/año).")
     mining_mt_y: Amount | None = Field(None, description="Capacidad de mina (Mt/año).")
     max_benches_y: int | None = Field(None, description="Bancos por fase y año.")
+    metal_factor: Amount | None = Field(
+        None, description="Factor sobre el oro que se vende: ley y recuperación."
+    )
 
 
 class CaseYear(BaseModel):
@@ -295,9 +300,23 @@ class CaseYear(BaseModel):
     year: int = Field(description="1 = primer gasto.")
     rock_t: float
     ore_t: float
+    sales_usd: float = Field(description="Ventas, netas de los cargos de la fundición.")
+    costs_usd: float = Field(description="Operación, sostenimiento y cierre.")
+    capex_usd: float = Field(description="Inversión inicial.")
+    private_royalty_usd: float
     taxes_usd: float = Field(description="Royalty minero e impuesto a la renta.")
     cash_usd: float = Field(description="Flujo después de impuestos.")
     cumulative_npv_usd: float
+
+
+class PresentValue(BaseModel):
+    """Partidas del VAN, descontadas (USD): ventas menos las demás da el VAN."""
+
+    sales_usd: float
+    costs_usd: float
+    capex_usd: float
+    private_royalty_usd: float
+    taxes_usd: float
 
 
 class CaseResult(BaseModel):
@@ -311,6 +330,7 @@ class CaseResult(BaseModel):
     taxes_usd: float | None = Field(
         None, description="Royalty minero e impuesto a la renta de toda la vida, sin descontar."
     )
+    present_value: PresentValue | None = None
     irr: float | None = None
     payback_years: float | None = None
     operating_years: float | None = None
@@ -339,3 +359,53 @@ class EconomicsRun(BaseModel):
     finished_at: datetime | None
     result: CaseResult | None
     error: str | None
+
+
+class LeverRef(BaseModel):
+    """Control del simulador."""
+
+    name: str = Field(description="Campo de `POST /economics/run`.")
+    label: str
+    unit: ValueUnit
+    help: str
+    value: float = Field(description="Valor del caso vigente.")
+    min: float
+    max: float
+    step: float
+    assumption: str = Field(description="`key` del supuesto que explica su valor.")
+
+
+class DocumentRef(BaseModel):
+    """Documento público citado."""
+
+    name: str
+    url: str
+
+
+class AssumptionRef(BaseModel):
+    """Supuesto con su valor vigente y su fuente."""
+
+    key: str
+    group: str
+    label: str
+    unit: ValueUnit
+    kind: Literal["ley", "referencia", "supuesto"]
+    value: float
+    note: str
+    document: DocumentRef | None = Field(description="Nulo si el supuesto no tiene fuente.")
+
+
+class LastPrice(BaseModel):
+    """Último precio mensual del oro (Banco Mundial)."""
+
+    month: str = Field(description="AAAA-MM.")
+    price_usd_oz: float
+
+
+class Assumptions(BaseModel):
+    """Supuestos económicos y su origen."""
+
+    disclaimer: str
+    last_price: LastPrice | None
+    levers: list[LeverRef]
+    assumptions: list[AssumptionRef]

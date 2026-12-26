@@ -33,7 +33,14 @@ from api.schemas import (
     Problem,
     ServingModel,
 )
-from minetwin.config import ApiConfig, find_project_root, load_api_config, load_ml_config
+from minetwin.config import (
+    ApiConfig,
+    SourcesConfig,
+    find_project_root,
+    load_api_config,
+    load_ml_config,
+    load_sources_config,
+)
 from minetwin.ml.ml_io import DISCLAIMER
 from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedModel
 from minetwin.serving.cases import CaseRunner, QueueFullError
@@ -131,13 +138,16 @@ def _serving(served: ServedModel) -> ServingModel:
     )
 
 
-def create_app(champion: ChampionModel, engine: Engine, config: ApiConfig) -> FastAPI:
+def create_app(
+    champion: ChampionModel, engine: Engine, config: ApiConfig, sources: SourcesConfig
+) -> FastAPI:
     """Arma la aplicación.
 
     Args:
         champion: acceso al modelo vigente.
         engine: motor de la base de servicio.
         config: `configs/api.yaml`.
+        sources: `configs/sources.yaml`.
 
     Returns:
         Aplicación lista para servir; arranca aunque no haya modelo ni base.
@@ -146,6 +156,7 @@ def create_app(champion: ChampionModel, engine: Engine, config: ApiConfig) -> Fa
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        runner.warm()
         yield
         runner.close()
         engine.dispose()
@@ -155,7 +166,7 @@ def create_app(champion: ChampionModel, engine: Engine, config: ApiConfig) -> Fa
     # Parquet ya va comprimido.
     plain = (*DEFAULT_EXCLUDED_CONTENT_TYPES, PARQUET)
     app.add_middleware(GZipMiddleware, minimum_size=2000, exclude_content_types=plain)
-    app.include_router(data_router(engine, runner, config))
+    app.include_router(data_router(engine, runner, config, sources))
     app.include_router(plant_router(engine, config))
 
     @app.exception_handler(HTTPException)
@@ -275,4 +286,5 @@ def from_environment() -> FastAPI:
     url = database_url() or database_url({"POSTGRES_HOST": "127.0.0.1"})
     assert url is not None
     config = load_api_config(root / "configs" / "api.yaml")
-    return create_app(ChampionModel(uri, registry), connect_engine(url), config)
+    sources = load_sources_config(root / "configs" / "sources.yaml")
+    return create_app(ChampionModel(uri, registry), connect_engine(url), config, sources)

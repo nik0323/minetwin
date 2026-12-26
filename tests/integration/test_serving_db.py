@@ -17,7 +17,7 @@ from orchestration.assets import serving_database
 from orchestration.resources import ProjectPaths
 from sqlalchemy import Engine, delete, func, insert, select, text
 
-from minetwin.config import load_api_config
+from minetwin.config import load_api_config, load_sources_config
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
 from minetwin.ml.serving import ChampionModel
 from minetwin.plant.plant_io import TABLES as PLANT_TABLES
@@ -63,7 +63,8 @@ def engine(project: Path) -> Iterator[Engine]:
 @pytest.fixture
 async def client(engine: Engine) -> AsyncIterator[httpx.AsyncClient]:
     champion = ChampionModel("http://127.0.0.1:9", ml_config().registry)
-    app = create_app(champion, engine, CONFIG)
+    sources = load_sources_config(ROOT / "configs" / "sources.yaml")
+    app = create_app(champion, engine, CONFIG, sources)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as opened:
         yield opened
@@ -299,6 +300,16 @@ async def test_the_current_case_repeats_the_pipeline_plan(client: httpx.AsyncCli
     again = await client.post("/economics/run", json={})
     assert again.headers["location"] == location
     assert again.json()["status"] == "done"
+
+
+@pytest.mark.anyio
+async def test_the_assumptions_carry_their_source(client: httpx.AsyncClient) -> None:
+    body = await _get(client, "/economics/assumptions")
+    case = await client.post("/economics/run", json={})
+    for lever in body["levers"]:
+        assert lever["value"] == case.json()["params"][lever["name"]]
+    assert {a["kind"] for a in body["assumptions"]} == {"ley", "referencia", "supuesto"}
+    assert "JORC" in body["disclaimer"]
 
 
 @pytest.mark.anyio

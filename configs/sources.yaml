@@ -1,0 +1,237 @@
+# De dónde sale cada supuesto económico (tarea 9.1). Lo muestra la web junto a cada valor.
+# Esquema: minetwin.config.SourcesConfig (claves desconocidas = error).
+# Aquí no se repiten valores: `key` apunta a la configuración vigente (economics, mine_plan o geomet).
+#
+# kind: `ley` (lo fija una norma), `referencia` (tomado o adaptado de un documento publicado) o
+# `supuesto` (elegido sin una fuente: es lo primero que habría que mejorar).
+
+documents:
+  banco_mundial:
+    name: "Banco Mundial, precios mensuales de materias primas (Pink Sheet)"
+    url: https://www.worldbank.org/en/research/commodity-markets
+  spanish_mountain:
+    name: "Spanish Mountain Gold (Canadá), evaluación económica preliminar, julio de 2025"
+    url: https://spanishmountaingold.com/news/2025/spanish-mountain-gold-announces-larger-scale-preliminary-economic-assessment-with-a-base-case-npv5-after-tax-of-c-1.0-billion/
+  fenix:
+    name: "Rio2, Fenix Gold (Chile), estudio de prefactibilidad de 2019"
+    url: https://www.rio2.com/post/rio2-limited-completes-updated-pre-feasibility-study-for-the-fenix-gold-project-in-chile
+  fenix_informe:
+    name: "Rio2, Fenix Gold (Chile), informe técnico NI 43-101 de 2019, tabla 15-3"
+    url: https://www.rio2.com/post/rio2-limited-files-technical-report-for-the-fenix-gold-project-updated-pre-feasibility-study
+  ley_21850:
+    name: "Ley 21.850, artículo 6 transitorio"
+    url: https://www.bcn.cl/leychile/navegar?idNorma=1229250
+  ley_21591:
+    name: "Ley 21.591, sobre royalty a la minería"
+    url: https://www.bcn.cl/leychile/navegar?idNorma=1194982
+  sii_43:
+    name: "Servicio de Impuestos Internos, resolución exenta 43 de 2002"
+    url: https://www.bcn.cl/leychile/Navegar?idNorma=206354
+
+# Lo que se puede mover en el simulador. El rango está en configs/api.yaml y puede ser más amplio que el
+# del control, [SUPUESTO: tramo en que el resultado se lee bien].
+levers:
+  - name: price_usd_oz
+    label: Precio del oro
+    unit: usd_oz
+    help: A cuánto se vende cada onza (31.1 gramos).
+    range: [1500, 5000]
+    step: 50
+    assumption: economics.revenue.price_usd_oz
+  - name: metal_factor
+    label: Oro que se logra vender
+    unit: change
+    help: Cambia si la roca trae más o menos oro que lo estimado, o si la planta recupera más o menos.
+    range: [0.7, 1.15]
+    step: 0.01
+    assumption: geomet.recovery.maximum
+  - name: cost_factor
+    label: Costos de operación
+    unit: change
+    help: Sacar la roca, procesarla y administrar la mina.
+    range: [0.7, 1.5]
+    step: 0.01
+    assumption: economics.costs.mining_usd_t
+  - name: capex_factor
+    label: Inversión inicial
+    unit: change
+    help: Construir la planta y comprar los equipos, antes de vender la primera onza.
+    range: [0.6, 1.6]
+    step: 0.01
+    assumption: mine_plan.finance.plant_capex_usd
+  - name: discount_rate
+    label: Tasa de descuento
+    unit: percent
+    help: Cuánto menos vale recibir el dinero un año más tarde. Más riesgo, tasa más alta.
+    range: [0.0, 0.15]
+    step: 0.005
+    assumption: mine_plan.finance.discount_rate
+  - name: plant_mt_y
+    label: Tamaño de la planta
+    unit: mt_y
+    help: Millones de toneladas de mineral que procesa al año. Una planta más grande termina antes, pero cuesta más.
+    range: [2, 12]
+    step: 0.5
+    assumption: mine_plan.schedule.plant_mt_y
+
+assumptions:
+  - key: economics.revenue.price_usd_oz
+    group: Ventas
+    label: Precio del oro
+    unit: usd_oz
+    kind: referencia
+    document: banco_mundial
+    note: Promedio redondeado de los últimos 5 años. Es más bajo que el precio de hoy, a propósito.
+  - key: economics.revenue.payable
+    group: Ventas
+    label: Parte del oro que paga la fundición
+    unit: percent
+    kind: supuesto
+    note: Ningún documento público revisado la entrega para un concentrado de este tipo.
+  - key: economics.revenue.refining_usd_oz
+    group: Ventas
+    label: Refinación
+    unit: usd_oz
+    kind: referencia
+    document: fenix_informe
+    note: Mismo valor que ese proyecto.
+  - key: economics.revenue.concentrate_usd_t
+    group: Ventas
+    label: Tratamiento y flete del concentrado
+    unit: usd_t
+    kind: supuesto
+    note: Por tonelada seca de concentrado. Falta una cotización.
+  - key: economics.revenue.royalty
+    group: Ventas
+    label: Regalía privada
+    unit: percent
+    kind: referencia
+    document: spanish_mountain
+    note: Mismo valor que ese proyecto.
+  - key: geomet.recovery.maximum
+    group: Ventas
+    label: Oro que recupera la planta, como máximo
+    unit: percent
+    kind: supuesto
+    note: Baja cuando la roca trae más arsénico. Se confirma con pruebas de laboratorio.
+  - key: economics.costs.mining_usd_t
+    group: Costos
+    label: Sacar una tonelada de roca
+    unit: usd_t
+    kind: referencia
+    document: spanish_mountain
+    note: 3.75 dólares canadienses por tonelada, llevados a dólares de Estados Unidos.
+  - key: economics.costs.mining_depth_usd_t_m
+    group: Costos
+    label: Costo extra por cada metro de profundidad
+    unit: usd_t
+    kind: referencia
+    document: fenix_informe
+    note: 0.021 dólares por tonelada y banco de 10 metros.
+  - key: economics.costs.processing_usd_t
+    group: Costos
+    label: Procesar una tonelada de mineral
+    unit: usd_t
+    kind: referencia
+    document: spanish_mountain
+    note: Ese proyecto usa 12 dólares canadienses con administración incluida. Aquí es algo más, porque la planta es más chica.
+  - key: economics.costs.ga_usd_t
+    group: Costos
+    label: Administración y campamento
+    unit: usd_t
+    kind: referencia
+    document: fenix
+    note: 1.99 dólares por tonelada procesada en ese proyecto.
+  - key: mine_plan.fixed_costs.processing_share
+    group: Costos
+    label: Parte del costo de planta que se paga aunque falte mineral
+    unit: percent
+    kind: supuesto
+    note: Personal y mantención.
+  - key: mine_plan.finance.plant_capex_usd
+    group: Inversión
+    label: Planta e infraestructura de referencia
+    unit: musd
+    kind: referencia
+    document: spanish_mountain
+    note: Es para una planta de 9.5 millones de toneladas al año. Se ajusta al tamaño elegido con la regla de los seis décimos.
+  - key: mine_plan.finance.mine_capex_usd_t_y
+    group: Inversión
+    label: Equipos de mina, por tonelada anual
+    unit: usd_t
+    kind: referencia
+    document: spanish_mountain
+    note: Inversión en mina de ese proyecto, dividida por lo que mueve al año.
+  - key: mine_plan.finance.sustaining_usd_t
+    group: Inversión
+    label: Inversión para mantener la operación
+    unit: usd_t
+    kind: referencia
+    document: spanish_mountain
+    note: Por tonelada de roca movida.
+  - key: mine_plan.finance.closure_usd_t
+    group: Inversión
+    label: Cierre de la mina
+    unit: usd_t
+    kind: referencia
+    document: spanish_mountain
+    note: Por tonelada de roca movida. Se paga el último año.
+  - key: mine_plan.finance.discount_rate
+    group: Inversión
+    label: Tasa de descuento
+    unit: percent
+    kind: referencia
+    document: fenix
+    note: La que usan los dos proyectos de comparación. Un inversionista puede exigir más.
+  - key: mine_plan.finance.build_years
+    group: Inversión
+    label: Construcción de la planta
+    unit: years
+    kind: referencia
+    document: fenix_informe
+    note: Parecido a ese proyecto.
+  - key: mine_plan.schedule.plant_mt_y
+    group: Plan
+    label: Tamaño de la planta
+    unit: mt_y
+    kind: supuesto
+    note: Cercano a la regla de Taylor, que relaciona el tamaño del yacimiento con el de la planta.
+  - key: mine_plan.schedule.mining_mt_y
+    group: Plan
+    label: Roca que se puede mover al año
+    unit: mt_y
+    kind: supuesto
+    note: Mineral más estéril. Depende de la flota.
+  - key: mine_plan.schedule.max_benches_y
+    group: Plan
+    label: Bancos que se profundizan al año
+    unit: count
+    kind: supuesto
+    note: Bancos de 10 metros por fase. Es de lo que más mueve el plazo.
+  - key: economics.pit.slope_deg
+    group: Plan
+    label: Inclinación de las paredes del rajo
+    unit: degrees
+    kind: supuesto
+    note: Sin estudio geotécnico. Paredes más tendidas obligan a sacar más estéril.
+  - key: mine_plan.tax.income_rate
+    group: Impuestos
+    label: Impuesto a la renta de la empresa
+    unit: percent
+    kind: ley
+    document: ley_21850
+    note: Tasa que rige desde 2029; esta mina no tendría utilidades antes.
+  - key: mine_plan.tax.depreciation_years
+    group: Impuestos
+    label: Vida útil de equipos y plantas
+    unit: years
+    kind: ley
+    document: sii_43
+    note: Maquinaria pesada de minas y plantas.
+  - key: mine_plan.tax.royalty.top_margin_rate
+    group: Impuestos
+    label: Royalty minero, tasa más alta
+    unit: percent
+    kind: ley
+    document: ley_21591
+    note: Los tramos dependen de las ventas y del margen. Un proyecto de este tamaño suele quedar en tramos más bajos.

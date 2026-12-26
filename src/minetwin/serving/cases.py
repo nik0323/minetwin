@@ -24,7 +24,7 @@ import pandas as pd
 from sqlalchemy import Connection, Engine, delete, func, insert, select, text, update
 
 from minetwin.config import CaseLimitsConfig, EconomicsConfig, GeometConfig, MinePlanConfig
-from minetwin.economics.npv import irr, payback_years
+from minetwin.economics.npv import discount_factors, irr, payback_years
 from minetwin.economics.plan import (
     CASE_BENCH_COLUMNS,
     CASE_BLOCK_COLUMNS,
@@ -41,8 +41,9 @@ from minetwin.utils.logging import get_logger
 
 _LOG = get_logger(__name__)
 _PENDING: Final = ("queued", "running")
-_VERSION: Final = 2
+_VERSION: Final = 3
 """Súbela si cambia el cálculo de un caso: los guardados dejan de servir."""
+_ITEMS: Final = ("sales_usd", "costs_usd", "capex_usd", "private_royalty_usd", "taxes_usd")
 INTERRUPTED: Final = "el caso se interrumpió: vuelve a pedirlo"
 
 
@@ -111,7 +112,7 @@ def case_result(model: CaseModel, case: PlanCase) -> dict[str, Any]:
 
     Returns:
         `feasible` y, si hay mineral que pague la planta, el VAN antes y después de impuestos
-        (USD), los impuestos sin descontar (USD), TIR (fracción),
+        (USD), sus partidas descontadas (USD), los impuestos sin descontar (USD), TIR (fracción),
         años, toneladas, factor de ingreso del rajo final y el flujo de cada año.
     """
     args = (model.economics, model.geomet, model.config)
@@ -122,10 +123,12 @@ def case_result(model: CaseModel, case: PlanCase) -> dict[str, Any]:
     if years["ore_t"].sum() <= 0:
         # Con muy poco mineral, el mejor "plan" es no esperar a la planta.
         return {"feasible": False}
+    factors = discount_factors(case.discount_rate, len(years))
     return {
         "feasible": True,
         "npv_usd": plan.npv_usd,
         "npv_pretax_usd": plan.npv_pretax_usd,
+        "present_value": {name: float(years[name] @ factors) for name in _ITEMS},
         "taxes_usd": float((plan.mining_royalty_usd + plan.income_tax_usd).sum()),
         "irr": _number(irr(plan.cash_usd)),
         "payback_years": _number(payback_years(plan.cash_usd, plan.wait + plan.plant_start)),
@@ -161,6 +164,19 @@ class CaseRunner:
     def close(self) -> None:
         """Termina el caso en curso y descarta los que esperan."""
         self._pool.shutdown(wait=True, cancel_futures=True)
+
+    def warm(self) -> None:
+        """Deja listo el caso vigente en segundo plano: el primero lee los bloques y compila."""
+        self._pool.submit(self._warm)
+
+    def _warm(self) -> None:
+        """Resuelve el caso vigente sin guardarlo; nunca lanza."""
+        try:
+            model = self.model()
+            case_result(model, model.base)
+        except Exception as exc:
+            # Sin base o sin datos no hay qué preparar; el primer caso lo dirá.
+            _LOG.warning("casos_sin_preparar", motivo=type(exc).__name__)
 
     def model(self) -> CaseModel:
         """Datos de la carga vigente; se leen una vez por carga."""

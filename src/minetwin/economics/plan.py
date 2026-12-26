@@ -26,7 +26,7 @@ from minetwin.config import (
 from minetwin.economics.npv import discount_factors, initial_capex
 from minetwin.economics.pit_io import FloatArray, block_margins, scaled_costs
 from minetwin.economics.schedule import per_year, phase_sums, split_phases, yearly_shares
-from minetwin.economics.taxes import TaxRules, depreciation, tax_rules, yearly_taxes
+from minetwin.economics.taxes import TaxRules, best_flow, depreciation, tax_rules
 
 CASE_BLOCK_COLUMNS: Final = ("shell", "bench", "tonnes", "au_gpt", "as_ppm")
 CASE_BENCH_COLUMNS: Final = ("shell", "bench", "rock_t", "haul_usd")
@@ -183,6 +183,8 @@ class PlanCase:
         plant_mt_y: capacidad de planta (Mt/año).
         mining_mt_y: capacidad de mina (Mt/año).
         max_benches_y: bancos que una fase puede bajar en un año (entero).
+        metal_factor: factor sobre el oro de cada bloque; reúne ley y recuperación, que en el
+            margen entran como un producto.
     """
 
     price_usd_oz: float
@@ -192,6 +194,7 @@ class PlanCase:
     plant_mt_y: float
     mining_mt_y: float
     max_benches_y: float
+    metal_factor: float = 1.0
 
 
 def base_case(economics: EconomicsConfig, config: MinePlanConfig) -> PlanCase:
@@ -204,6 +207,82 @@ def base_case(economics: EconomicsConfig, config: MinePlanConfig) -> PlanCase:
         plant_mt_y=config.schedule.plant_mt_y,
         mining_mt_y=config.schedule.mining_mt_y,
         max_benches_y=config.schedule.max_benches_y,
+    )
+
+
+@dataclass(frozen=True)
+class _Phases:
+    """Cantidades por fase y banco de un plan; `ore_t` y `gain_usd`, `(márgenes, fases, bancos)`."""
+
+    rock_t: FloatArray
+    haul_usd: FloatArray
+    ore_t: FloatArray
+    gain_usd: FloatArray
+
+
+def _phases(table: UnitTable, bounds: tuple[int, ...]) -> _Phases:
+    """Junta los incrementos de rajo de cada fase."""
+    ore, gain = (
+        np.ascontiguousarray(np.moveaxis(phase_sums(values, bounds), 2, 0))
+        for values in (table.ore_t, table.gain_usd)
+    )
+    return _Phases(phase_sums(table.rock_t, bounds), phase_sums(table.haul_usd, bounds), ore, gain)
+
+
+def _evaluate(
+    phases: _Phases, bounds: tuple[int, ...], lag: int, prestrip: bool, level: int, terms: PlanTerms
+) -> MinePlan:
+    """Cuerpo de `evaluate_plan` con las cantidades ya sumadas por fase."""
+    schedule, finance, fixed, rules = terms.schedule, terms.finance, terms.fixed, terms.rules
+    plant, mine = initial_capex(schedule.plant_mt_y, schedule.mining_mt_y, finance)
+    mining, milling, benches = (
+        schedule.mining_mt_y * 1e6,
+        schedule.plant_mt_y * 1e6,
+        schedule.max_benches_y,
+    )
+    rock, ore = phases.rock_t, phases.ore_t[level]
+    shares = yearly_shares(rock, ore, lag, prestrip, mining, milling, benches)
+    wait, start, last, flow, npv, pretax = best_flow(
+        shares,
+        rock,
+        ore,
+        phases.haul_usd,
+        phases.gain_usd[level],
+        (mining, milling, float(benches)),
+        (finance.build_years, schedule.plant_start_options, *terms.lives),
+        (
+            finance.sustaining_usd_t,
+            finance.closure_usd_t,
+            terms.capex_factor * plant,
+            terms.capex_factor * mine,
+            terms.processing_usd_t,
+            terms.ga_usd_t,
+            fixed.processing_share * terms.processing_usd_t,
+            fixed.ga_share * terms.ga_usd_t,
+            terms.private_royalty,
+            finance.discount_rate,
+        ),
+        rules,
+    )
+    sales, spent, capex, private, royalty, income, cash = flow
+    return MinePlan(
+        bounds,
+        lag,
+        prestrip,
+        level,
+        shares,
+        wait,
+        start,
+        len(shares) - start - 1 + min(last, 1.0),
+        sales,
+        spent,
+        capex,
+        private,
+        royalty,
+        income,
+        cash,
+        npv,
+        pretax,
     )
 
 
@@ -231,82 +310,7 @@ def evaluate_plan(
     Returns:
         Plan con su flujo y su VAN.
     """
-    schedule, finance = terms.schedule, terms.finance
-    rock = phase_sums(table.rock_t, bounds)
-    ore = phase_sums(table.ore_t[:, :, level], bounds)
-    shares = yearly_shares(
-        rock,
-        ore,
-        lag,
-        prestrip,
-        schedule.mining_mt_y * 1e6,
-        schedule.plant_mt_y * 1e6,
-        schedule.max_benches_y,
-    )
-    costs = per_year(shares, phase_sums(table.haul_usd, bounds) + finance.sustaining_usd_t * rock)
-    gain = per_year(shares, phase_sums(table.gain_usd[:, :, level], bounds))
-    capex = initial_capex(schedule.plant_mt_y, schedule.mining_mt_y, finance)
-    plant, mine = (terms.capex_factor * part for part in capex)
-    closure = finance.closure_usd_t * float(rock.sum())
-    first = int(np.argmax(gain > 0))
-    last = max(
-        float((shares[-1] * rock).sum()) / (schedule.mining_mt_y * 1e6),
-        float((shares[-1] * ore).sum()) / (schedule.plant_mt_y * 1e6),
-        float(shares[-1].sum(axis=1).max()) / schedule.max_benches_y,
-    )
-    ore_y = per_year(shares, ore)
-    # Toneladas de planta llena; el último año cuenta según lo que ocupa de mina, planta o
-    # bancos por fase, lo que más demore.
-    full = np.full(len(gain), schedule.plant_mt_y * 1e6)
-    full[-1] *= min(last, 1.0)
-    fixed_plant = terms.fixed.processing_share * terms.processing_usd_t
-    fixed_ga = terms.fixed.ga_share * terms.ga_usd_t
-    unit = terms.processing_usd_t + terms.ga_usd_t
-    options = []
-    for start in range(first, min(first + schedule.plant_start_options, len(gain))):
-        wait = max(1, finance.build_years - start)
-        years = wait + len(gain) + 1
-        runs = np.arange(len(gain)) >= start
-        milled = runs * ore_y
-        idle = np.maximum(full - milled, 0.0)
-        sales, spent, capex_y = np.zeros(years), np.zeros(years), np.zeros(years)
-        sales[wait:-1] = (runs * gain + unit * milled) / (1 - terms.private_royalty)
-        spent[wait:-1] = costs + unit * milled + (fixed_ga + runs * fixed_plant) * idle
-        spent[-1] = closure
-        capex_y[wait - 1] = mine
-        capex_y[wait + start - finance.build_years : wait + start] += plant / finance.build_years
-        normal, fast = (
-            depreciation(plant + mine, wait + start, life, years - 2, years) for life in terms.lives
-        )
-        royalty, income_tax = yearly_taxes(
-            sales, spent, terms.private_royalty, normal, fast, terms.rules
-        )
-        private = terms.private_royalty * sales
-        pretax = sales - private - spent - capex_y
-        cash = pretax - royalty - income_tax
-        factors = discount_factors(finance.discount_rate, years)
-        options.append(
-            MinePlan(
-                bounds,
-                lag,
-                prestrip,
-                level,
-                shares,
-                wait,
-                start,
-                len(gain) - start - 1 + min(last, 1.0),
-                sales,
-                spent,
-                capex_y,
-                private,
-                royalty,
-                income_tax,
-                cash,
-                float(cash @ factors),
-                float(pretax @ factors),
-            )
-        )
-    return max(options, key=lambda plan: plan.npv_usd)
+    return _evaluate(_phases(table, bounds), bounds, lag, prestrip, level, terms)
 
 
 def best_plans(table: UnitTable, terms: PlanTerms) -> dict[int, MinePlan]:
@@ -327,8 +331,9 @@ def best_plans(table: UnitTable, terms: PlanTerms) -> dict[int, MinePlan]:
         levels = np.flatnonzero(table.ore_t[: final + 1].sum(axis=(0, 1)) > 0).tolist()
         cuts = {split_phases(ore, final, n + 1) for n in range(schedule.max_phases)}
         plans = [
-            evaluate_plan(table, bounds, lag, prestrip, level, terms)
+            _evaluate(phases, bounds, lag, prestrip, level, terms)
             for bounds in sorted(cuts)
+            for phases in (_phases(table, bounds),)
             # Con una sola fase no hay desfase ni otra fase que adelantar.
             for lag in (schedule.lag_benches if len(bounds) > 1 else (0,))
             for prestrip in ((False, True) if len(bounds) > 1 else (False,))
@@ -373,7 +378,8 @@ def _case_table(
     unit = inputs.blocks["shell"].to_numpy(np.int64) * shape[1] + inputs.blocks["bench"].to_numpy(
         np.int64
     )
-    margin = np.nan_to_num(block_margins(columns["as_ppm"], columns["au_gpt"], economics, geomet))
+    grade = columns["au_gpt"] * case.metal_factor
+    margin = np.nan_to_num(block_margins(columns["as_ppm"], grade, economics, geomet))
     levels = schedule.min_margin_usd_t
     ore = np.zeros((*shape, len(levels)))
     gain = np.zeros_like(ore)
@@ -434,8 +440,9 @@ def case_years(
         config: `configs/mine_plan.yaml`.
 
     Returns:
-        `year` (1 = primer gasto), `rock_t`, `ore_t`, `taxes_usd` (royalty minero e impuesto a la
-        renta), `cash_usd` (después de impuestos) y `cumulative_npv_usd`.
+        `year` (1 = primer gasto), `rock_t`, `ore_t`, `sales_usd` (netas de la fundición),
+        `costs_usd`, `capex_usd`, `private_royalty_usd`, `taxes_usd` (royalty minero e impuesto a
+        la renta), `cash_usd` (después de impuestos) y `cumulative_npv_usd`.
     """
     varied, planned = _applied(case, economics, config)
     table = _case_table(inputs, case, varied, geomet, planned.schedule)
@@ -446,6 +453,8 @@ def case_years(
     ore[: plan.plant_start] = 0.0  # lo que sale antes de que parta la planta no se procesa
     out.loc[plan.wait : years - 2, "rock_t"] = rock
     out.loc[plan.wait : years - 2, "ore_t"] = ore
+    for name in ("sales_usd", "costs_usd", "capex_usd", "private_royalty_usd"):
+        out[name] = getattr(plan, name)
     out["taxes_usd"] = plan.mining_royalty_usd + plan.income_tax_usd
     out["cash_usd"] = plan.cash_usd
     out["cumulative_npv_usd"] = np.cumsum(
