@@ -1,5 +1,6 @@
 import type { SceneInfo } from "./scene.ts";
 
+export interface Model { nugget: number; structures: Structure[] }
 export interface Structure { sill: number; range_major_m: number; range_minor_m: number; range_vertical_m: number }
 /** Distancia media (m), diferencia γ (sin unidad) y pares. */
 export type Class = [number, number, number];
@@ -9,24 +10,23 @@ export type Plane = "horizontal" | "mayor" | "menor";
 /** Variografía de una roca (`GET /variography`), sobre leyes en escala normal. */
 export interface Vario {
   domain: string; n: number; variance: number; azimuth_deg: number; nugget: number; structures: Structure[];
+  /** Modelo de la ley, el que usa el kriging: mismos alcances, otra pepita y otras mesetas. */
+  grade: Model;
   center: [number, number, number]; min_pairs: number; directions: Record<string, Class[]>; vertical: Class[];
   scores: Record<string, number>; maps: Record<Plane, Cell[]>;
 }
-export interface VariographyData { scene: SceneInfo; items: Vario[] }
-
-/** Separación que cubren los pares calculados (m); más allá el modelo extrapola. */
-export const COVERED = 200;
-/** Lado de cada celda de los mapas (m). */
-export const CELL = 20;
+/** `covered_m`: separación máxima de los pares; más allá el modelo extrapola. `range_limit_m`: tope del ajuste. */
+export interface Limits { covered_m: number; cell_m: number; range_limit_m: number }
+export interface VariographyData extends Limits { scene: SceneInfo; items: Vario[] }
 
 const spherical = (r: number): number => (r >= 1 ? 1 : 1.5 * r - 0.5 * r ** 3);
 
 /** γ del modelo para una separación según sus tres ejes (m). */
-export function gamma(v: Vario, major: number, minor: number, vertical: number): number {
+export function gamma(v: Model, major: number, minor: number, vertical: number): number {
   if (major === 0 && minor === 0 && vertical === 0) return 0;
   return v.structures.reduce((sum, s) => sum + s.sill * spherical(Math.hypot(major / s.range_major_m, minor / s.range_minor_m, vertical / s.range_vertical_m)), v.nugget);
 }
-export const totalSill = (v: Vario): number => v.structures.reduce((sum, s) => sum + s.sill, v.nugget);
+export const totalSill = (v: Model): number => v.structures.reduce((sum, s) => sum + s.sill, v.nugget);
 
 /** Alcances del modelo (m): hasta dónde se parecen dos muestras en cada eje. */
 export function ranges(v: Vario): { major: number; minor: number; vertical: number } {
@@ -54,8 +54,20 @@ export function contour(v: Vario, plane: Plane, azimuth: number): [number, numbe
   });
 }
 
-/** Parte del parecido (fracción) que ya se perdió a `h` metros, a lo largo del eje mayor. */
-export const lost = (v: Vario, h: number): number => gamma(v, h, 0, 0) / totalSill(v);
+/** γ del modelo a `h` metros hacia un azimut (°), con el elipsoide en su orientación. */
+export function towards(v: Vario, h: number, azimuth: number): number {
+  const off = ((azimuth - v.azimuth_deg) * Math.PI) / 180;
+  return gamma(v, h * Math.cos(off), h * Math.sin(off), 0);
+}
 
-/** Cuánto más se diferencian las muestras en un azimut que en el elegido (fracción). */
-export const penalty = (v: Vario, azimuth: number): number => (v.scores[azimuth] ?? NaN) / (v.scores[v.azimuth_deg] ?? NaN) - 1;
+/** Parte del parecido (fracción) que ya se perdió a `h` metros en la mejor dirección, según el modelo de la ley. */
+export const lost = (v: Vario, h: number): number => gamma(v.grade, h, 0, 0) / totalSill(v.grade);
+
+/** El ajuste llegó a su tope: el alcance real podría ser mayor. */
+export const capped = (range: number, limits: Limits): boolean => range >= limits.range_limit_m * 0.999;
+
+/** Alcance en palabras. Uno en el tope no es un resultado: solo se sabe que supera lo que cubren los datos. */
+export const reach = (range: number, limits: Limits): string => (capped(range, limits) ? `más de ${limits.covered_m}` : `${Math.round(range)}`);
+
+/** Cuánto más se diferencian dos muestras típicas en un azimut que en el elegido (fracción). γ es un cuadrado. */
+export const penalty = (v: Vario, azimuth: number): number => Math.sqrt((v.scores[azimuth] ?? NaN) / (v.scores[v.azimuth_deg] ?? NaN)) - 1;

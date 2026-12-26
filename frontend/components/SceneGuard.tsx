@@ -10,7 +10,7 @@ class Guard extends Component<GuardProps, { failure: string | null }> {
   render() {
     if (this.state.failure === null) return this.props.children;
     const changed = String(this.state.failure).startsWith("Los datos cambiaron");
-    return <div className="scene-error" role="alert"><p>{changed ? this.state.failure : "No se pudo dibujar la vista 3D. El recorrido sigue funcionando sin ella."}</p><button type="button" onClick={changed ? () => window.location.reload() : this.props.onRetry}>{changed ? "Volver a cargar" : "Volver a intentar"}</button></div>;
+    return <div className="scene-error" role="alert"><p>{changed ? this.state.failure : "No se pudo dibujar la vista 3D. El resto de la página sigue funcionando."}</p><button type="button" onClick={changed ? () => window.location.reload() : this.props.onRetry}>{changed ? "Volver a cargar" : "Volver a intentar"}</button></div>;
   }
 }
 

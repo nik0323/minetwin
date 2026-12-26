@@ -36,11 +36,13 @@ from api.schemas import (
 from minetwin.config import (
     ApiConfig,
     SourcesConfig,
+    VariographyConfig,
     find_project_root,
     load_api_config,
     load_contrast_config,
     load_ml_config,
     load_sources_config,
+    load_variography_config,
 )
 from minetwin.ml.ml_io import DISCLAIMER
 from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedModel
@@ -145,6 +147,7 @@ def create_app(
     config: ApiConfig,
     sources: SourcesConfig,
     cutoff_gpt: float,
+    variography: VariographyConfig,
 ) -> FastAPI:
     """Arma la aplicación.
 
@@ -154,6 +157,7 @@ def create_app(
         config: `configs/api.yaml`.
         sources: `configs/sources.yaml`.
         cutoff_gpt: ley de corte de los recursos (g/t Au), de `configs/contrast.yaml`.
+        variography: `configs/variography.yaml`.
 
     Returns:
         Aplicación lista para servir; arranca aunque no haya modelo ni base.
@@ -172,7 +176,7 @@ def create_app(
     # Parquet ya va comprimido.
     plain = (*DEFAULT_EXCLUDED_CONTENT_TYPES, PARQUET)
     app.add_middleware(GZipMiddleware, minimum_size=2000, exclude_content_types=plain)
-    app.include_router(data_router(engine, runner, config, sources, cutoff_gpt))
+    app.include_router(data_router(engine, runner, config, sources, cutoff_gpt, variography))
     app.include_router(plant_router(engine, config))
 
     @app.exception_handler(HTTPException)
@@ -294,6 +298,7 @@ def from_environment() -> FastAPI:
     config = load_api_config(root / "configs" / "api.yaml")
     sources = load_sources_config(root / "configs" / "sources.yaml")
     cutoff_gpt = load_contrast_config(root / "configs" / "contrast.yaml").cutoff_gpt
+    variography = load_variography_config(root / "configs" / "variography.yaml")
     return create_app(
-        ChampionModel(uri, registry), connect_engine(url), config, sources, cutoff_gpt
+        ChampionModel(uri, registry), connect_engine(url), config, sources, cutoff_gpt, variography
     )

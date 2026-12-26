@@ -1,7 +1,7 @@
 import "server-only";
 import type { JourneyData, SceneInfo } from "./scene.ts";
 import type { Assumptions, Distribution } from "./types.ts";
-import type { Vario, VariographyData } from "./variogram.ts";
+import type { Limits, Vario, VariographyData } from "./variogram.ts";
 
 /** Dirección de la API de datos. Se lee en cada petición, no al compilar. */
 export const apiUrl = (): string => (process.env.API_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
@@ -32,8 +32,8 @@ export const journey = (): Promise<JourneyData | null> =>
 
 export const variography = (): Promise<VariographyData | null> =>
   attempt("variografía", async () => {
-    const [scene, found] = await Promise.all([read<SceneInfo>("/scene"), read<{ items: Vario[] }>("/variography")]);
-    return { scene, items: found.items };
+    const [scene, found] = await Promise.all([read<SceneInfo>("/scene"), read<Limits & { items: Vario[] }>("/variography")]);
+    return { ...found, scene };
   });
 
 export const economics = (): Promise<{ info: Assumptions; risk: Distribution } | null> =>

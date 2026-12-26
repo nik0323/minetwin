@@ -10,6 +10,8 @@ from typing import Any, Final
 
 import pandas as pd
 
+from minetwin.config import VariographyConfig
+from minetwin.geostats.variography import RANGE_LIMIT_FACTOR
 from minetwin.serving.web_store import TableKey
 
 TABLES: Final[tuple[TableKey, ...]] = (
@@ -30,23 +32,36 @@ def _rows(frame: pd.DataFrame, columns: list[str], min_pairs: int) -> list[list[
     return [[round(float(v), 4) for v in row] for row in used.itertuples(index=False)]
 
 
-def build_variography_views(tables: Mapping[TableKey, pd.DataFrame]) -> list[dict[str, Any]]:
+def build_variography_views(
+    tables: Mapping[TableKey, pd.DataFrame], config: VariographyConfig
+) -> dict[str, Any]:
     """Variografía de cada dominio.
 
     Args:
         tables: las de `TABLES`.
+        config: `configs/variography.yaml`, con que se calcularon.
 
     Returns:
-        Por dominio: `n`, `variance`, `azimuth_deg`, `nugget`, `structures` (meseta y alcances en
-        m), `center` (este, norte y cota medianos de sus compósitos, m), `min_pairs`, `directions`
-        y `vertical` (distancia media en m, γ y pares), `scores` (γ medio por azimut) y `maps`
-        (dos coordenadas en m, γ y pares) para los planos `horizontal`, `mayor` y `menor`. Las
-        clases y celdas con menos de `min_pairs` pares no van.
+        `covered_m` (separación máxima de los pares), `cell_m` (lado de las celdas), `range_limit_m`
+        (tope del ajuste: un alcance igual al tope no es un resultado) e `items`. Por dominio:
+
+        - `n`, `variance`, `azimuth_deg`, `nugget`, `structures` (meseta y alcances en m);
+        - `grade`: pepita y estructuras del modelo de la ley, el que usa el kriging;
+        - `center`: este, norte y cota medianos de sus compósitos (m);
+        - `directions` y `vertical`: distancia media (m), γ y pares;
+        - `scores`: γ medio por azimut;
+        - `maps`: dos coordenadas (m), γ y pares, en los planos `horizontal`, `mayor` y `menor`.
+
+        Las clases y celdas con menos de `min_pairs` pares no van.
     """
     models = tables[("variography", "models")]
+    grades = {
+        str(r["domain"]): json.loads(str(r["model_json"]))
+        for r in models[models["variable"] == config.variable].to_dict("records")
+    }
     composites = tables[("estimation", "composites")]
     out = []
-    for row in models[models["variable"].str.endswith("_ns")].to_dict("records"):
+    for row in models[models["variable"] == config.normal_score_variable].to_dict("records"):
         domain, variable, least = str(row["domain"]), str(row["variable"]), int(row["min_pairs"])
 
         def of(
@@ -76,6 +91,7 @@ def build_variography_views(tables: Mapping[TableKey, pd.DataFrame]) -> list[dic
                 "azimuth_deg": float(row["azimuth_deg"]),
                 "nugget": float(model["nugget"]),
                 "structures": model["structures"],
+                "grade": {k: grades[domain][k] for k in ("nugget", "structures")},
                 "center": [float(v) for v in points.median()],
                 "min_pairs": least,
                 "directions": {
@@ -93,4 +109,9 @@ def build_variography_views(tables: Mapping[TableKey, pd.DataFrame]) -> list[dic
                 "maps": maps,
             }
         )
-    return out
+    return {
+        "covered_m": config.max_lag_m,
+        "cell_m": config.map_cell_m,
+        "range_limit_m": RANGE_LIMIT_FACTOR * config.max_lag_m,
+        "items": out,
+    }

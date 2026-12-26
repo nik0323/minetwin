@@ -13,7 +13,7 @@ export default async function Page() {
   return (
     <main className="page">
       <header className="lead"><h1>¿Hasta dónde se parece la roca?</h1>
-        <p>Dos muestras cercanas suelen tener una cantidad de oro parecida; dos lejanas, no. El elipsoide marca hasta qué distancia vale ese parecido en cada dirección, y con él se decide cuánto pesa cada muestra al estimar.</p></header>
+        <p>Dos muestras cercanas suelen tener una cantidad de oro parecida; dos lejanas, no. El elipsoide marca hasta qué distancia vale ese parecido en cada dirección. De ahí sale cuánto pesa cada muestra al estimar.</p></header>
       <Explorer data={data} />
     </main>
   );

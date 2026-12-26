@@ -135,7 +135,7 @@ i.zero { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; b
 .iso { fill: none; stroke: #fff; stroke-width: 3; } .iso-halo { fill: none; stroke: var(--ink); stroke-width: 6; opacity: .55; } .dir { stroke: var(--gold); stroke-width: 3; }
 .pick { margin-bottom: 1rem; } .reach { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; margin: 0 0 1.1rem; font-size: 1.18rem; } .reach p { margin: 0; } .reach .but { flex-basis: 100%; font-size: 1rem; color: var(--soft); } .caution { font-size: .84rem; font-weight: 600; background: #F8E7BF; color: #694700; padding: .1rem .5rem; border-radius: 3px; }
 .vplot { margin: 0; padding: 1.1rem 1.3rem .9rem; min-width: 0; } .vplot + .vplot { border-top: 1px solid var(--line); } .vplot h3, .map h3 { margin: 0; font-size: 1.02rem; font-weight: 640; font-stretch: 108%; } .vplot figcaption p, .map figcaption p { margin: .15rem 0 .6rem; color: var(--soft); font-size: .9rem; line-height: 1.42; }
-.vplot svg { display: block; max-width: 100%; } .vplot text { font-size: 12px; fill: var(--soft); } .vplot .halo { paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; } .sill { stroke: var(--soft); stroke-dasharray: 5 4; } .pt { fill: var(--gold); stroke: #fff; stroke-width: 1.5; }
+.vplot svg { display: block; max-width: 100%; } .vplot text { font-size: 12px; fill: var(--soft); } .vplot .halo { paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; } .line.chosen { stroke: #8FA8AF; stroke-width: 2; } .sill { stroke: var(--soft); stroke-dasharray: 5 4; } .pt { fill: var(--gold); stroke: #fff; stroke-width: 1.5; }
 .maps { margin-top: 2.2rem; } .maps header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .6rem 2rem; margin-bottom: 1rem; } .maps header p { color: var(--soft); max-width: 74ch; margin: .2rem 0 0; }
 .map-key { display: flex; align-items: center; gap: .6rem; font-size: .86rem; color: var(--soft); } .map-key i { width: 8rem; height: 12px; border-radius: 2px; border: 1px solid var(--line); }
 .map-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); border: 1px solid var(--line); background: var(--sheet); } .map { margin: 0; padding: 1.1rem 1.2rem .9rem; min-width: 0; } .map + .map { border-left: 1px solid var(--line); }
@@ -144,7 +144,7 @@ i.zero { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; b
 
 @media (max-width: 900px) {
   :root { font-size: 16px; }
-  .nav { gap: 1.2rem; height: 52px; } .nav nav { gap: 1.2rem; overflow-x: auto; scrollbar-width: none; margin-right: -1rem; padding-right: 1rem; } .nav nav a { white-space: nowrap; }
+  .nav { gap: 1.2rem; height: 52px; } .nav nav { gap: 1.2rem; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); margin-right: -1rem; padding-right: 2rem; } .nav nav a { white-space: nowrap; }
   .journey { display: block; height: auto; min-height: 0; } .stage { height: 50svh; } .panel { overflow: visible; }
   .steps { position: sticky; bottom: 0; z-index: 20; flex-direction: column; } .steps li button { justify-content: center; padding: .55rem 0; flex-direction: column; gap: 0; font-size: .76rem; } .next { padding: .8rem; }
   .sim { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; } .results, .body { display: contents; }
@@ -153,7 +153,7 @@ i.zero { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; b
   .answer.stale { opacity: 1; } .answer.stale strong { opacity: .5; }
   .error { order: 0; } .facts { order: 2; grid-template-columns: 1fr 1fr; } .facts div:nth-child(odd) { border-left: 0; } .facts div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .findings { order: 3; } .findings ul { grid-template-columns: 1fr; } .grid-2 { order: 4; } .years { order: 5; }
-  .lever-track input { height: 34px; }
+  .lever-track input, .turn input { height: 34px; }
   .bench { display: block; } .bench-3d { flex: none; height: 54svh; min-height: 0; } .bench-side { border-left: 0; border-top: 1px solid var(--line); } .map + .map { border-left: 0; border-top: 1px solid var(--line); }
   .card { padding: 1rem .9rem; } .cascade dl > div { grid-template-columns: 7.4rem 1fr 3.4rem; gap: .5rem; } .drivers dl > div { grid-template-columns: 8.6rem 2.4rem 1fr 2.4rem; gap: .35rem; }
 }

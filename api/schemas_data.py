@@ -476,6 +476,13 @@ class VariographyMaps(BaseModel):
     menor: list[tuple[float, float, float, float]] = Field(description="Eje menor y altura.")
 
 
+class GradeModel(BaseModel):
+    """Modelo de la ley, el que usa el kriging: mismos alcances, otra pepita y otras mesetas."""
+
+    nugget: float
+    structures: list[StructureView]
+
+
 class DomainVariographyView(BaseModel):
     """Variografía de un dominio, sobre leyes en escala normal (γ sin unidad)."""
 
@@ -485,6 +492,7 @@ class DomainVariographyView(BaseModel):
     azimuth_deg: float = Field(description="Eje mayor, desde el norte.")
     nugget: float
     structures: list[StructureView]
+    grade: GradeModel
     center: tuple[float, float, float] = Field(description="Este, norte (m) y cota (msnm).")
     min_pairs: int = Field(description="Pares mínimos de cada clase y celda.")
     directions: dict[str, list[tuple[float, float, float]]] = Field(
@@ -499,4 +507,9 @@ class Variography(BaseModel):
     """Variografía de los dominios con modelo."""
 
     disclaimer: str
+    covered_m: float = Field(description="Separación máxima de los pares (m).")
+    cell_m: float = Field(description="Lado de las celdas de los mapas (m).")
+    range_limit_m: float = Field(
+        description="Tope del ajuste (m): un alcance igual al tope no es un resultado."
+    )
     items: list[DomainVariographyView]
