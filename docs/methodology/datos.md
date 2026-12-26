@@ -23,6 +23,8 @@ Hay <!-- cifra:datos.cuarentena -->262<!-- /cifra --> filas en cuarentena; <!-- 
   compósitos toma la mitad del límite `[SUPUESTO]`. Borrarlos subiría la ley media.
 - **Sondajes sospechosos.** <!-- cifra:datos.sospechosos -->17<!-- /cifra --> sondajes tienen coordenadas con espaciamiento constante. Se muestran en el
   visor y quedan fuera de la estimación ([ADR-033](../adr/033-sondajes-sospechosos-fuera-de-la-estimacion.md)).
+- **Ejes cruzados.** La tabla de collares trae cambiados el este y el norte. Se comprobó comparando sondajes vecinos y se corrigió
+  ([ADR-047](../adr/047-ejes-de-las-coordenadas.md)).
 - **Duplicados.** De cada grupo con el mismo intervalo se conserva una muestra al azar, con semilla fija.
 - **Dip positivo.** Se lee como hacia abajo ([ADR-024](../adr/024-decisiones-datos-usuario.md)).
 
@@ -37,7 +39,7 @@ $$
 
 ## ¿Se parece a un depósito real?
 
-La ley media de las muestras sobre 0.5 g/t es <!-- cifra:contraste.ley -->1.78<!-- /cifra --> g/t. En los modelos públicos del USGS eso es el
-percentil <!-- cifra:contraste.carlin.percentil -->45<!-- /cifra --> de los depósitos tipo Carlin y el <!-- cifra:contraste.skarn.percentil -->10<!-- /cifra --> de los skarns auríferos: se
+La ley media de las muestras sobre 0.5 g/t es <!-- cifra:contraste.ley -->1.70<!-- /cifra --> g/t. En los modelos públicos del USGS eso es el
+percentil <!-- cifra:contraste.carlin.percentil -->44<!-- /cifra --> de los depósitos tipo Carlin y el <!-- cifra:contraste.skarn.percentil -->5<!-- /cifra --> de los skarns auríferos: se
 parece más a oro diseminado en carbonatos que a un skarn de alta ley. La media de unas muestras no es la ley de un depósito,
 así que solo sirve para el orden de magnitud.

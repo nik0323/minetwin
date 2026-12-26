@@ -22,10 +22,10 @@ Cada uno está en `configs/`, marcado `[SUPUESTO]`. En la página "Plan" de la w
 
 ## Qué no se puede concluir
 
-- **Que haya reservas.** Todo el recurso es Inferido.
+- **Que haya reservas.** Casi todo el recurso es Inferido.
 - **La categoría definitiva del recurso.** El panel que la decide supone 2.2 Mt/año y el plan procesa <!-- cifra:supuesto.planta -->5<!-- /cifra -->.
-- **Que el proyecto convenga.** La probabilidad de un VAN negativo es <!-- cifra:plan.sgs.negativo -->48<!-- /cifra --> %, y sin comprador para el arsénico
-  alto, <!-- cifra:plan.sgs_as.negativo -->94<!-- /cifra --> %.
+- **Que el proyecto convenga.** La probabilidad de un VAN negativo es <!-- cifra:plan.sgs.negativo -->42<!-- /cifra --> %, y sin comprador para el arsénico
+  alto, <!-- cifra:plan.sgs_as.negativo -->82<!-- /cifra --> %.
 - **La ley de un bloque aislado** lejos de los sondajes.
 - **Un diseño de mina.** No hay rampas, dilución, pérdidas, acopios, financiamiento ni capital de trabajo.
 

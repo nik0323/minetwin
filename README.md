@@ -12,10 +12,10 @@ económico, con geoestadística propia, optimización de rajo, machine learning,
 
 | Pregunta | Respuesta | Cuánto confiar |
 |---|---|---|
-| ¿Cuánto oro hay? | **<!-- cifra:recursos.TOTAL.koz_p50 -->4 646<!-- /cifra --> koz** en <!-- cifra:recursos.TOTAL.mt_p50 -->92.4<!-- /cifra --> Mt a <!-- cifra:recursos.TOTAL.ley_p50 -->1.57<!-- /cifra --> g/t, sobre 0.5 g/t | Todo es Inferido: ningún bloque llega a Indicado |
-| ¿Cuánto vale sacarlo? | VAN de **<!-- cifra:plan.sgs.van -->287<!-- /cifra --> MUSD** después de impuestos, con el oro a <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz | Con precio y ley inciertos, la mediana es <!-- cifra:plan.sgs.p50 -->46<!-- /cifra --> MUSD y hay <!-- cifra:plan.sgs.negativo -->48<!-- /cifra --> % de probabilidad de un VAN negativo |
-| ¿De qué depende? | Del precio, y de poder vender el concentrado con arsénico | Si el de As alto no se vende, el VAN baja a <!-- cifra:plan.sgs_as.van -->−491<!-- /cifra --> MUSD |
-| ¿Se puede predecir el oro desde otros elementos? | R² de **<!-- cifra:ml.ml.bloque -->0.59<!-- /cifra -->** en zonas que el modelo no vio | Al azar daría <!-- cifra:ml.ml.azar -->0.66<!-- /cifra -->; con 200 m sin datos alrededor, y menos datos para entrenar, baja a <!-- cifra:ml.lejos.r2 -->0.43<!-- /cifra --> |
+| ¿Cuánto oro hay? | **<!-- cifra:recursos.TOTAL.koz_p50 -->3 344<!-- /cifra --> koz** en <!-- cifra:recursos.TOTAL.mt_p50 -->72.7<!-- /cifra --> Mt a <!-- cifra:recursos.TOTAL.ley_p50 -->1.43<!-- /cifra --> g/t, sobre 0.5 g/t | Casi todo es Inferido: solo <!-- cifra:recursos.TOTAL.mt_medido_indicado -->2.7<!-- /cifra --> Mt llegan a Medido o Indicado |
+| ¿Cuánto vale sacarlo? | VAN de **<!-- cifra:plan.sgs.van -->262<!-- /cifra --> MUSD** después de impuestos, con el oro a <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz | Con precio y ley inciertos, la mediana es <!-- cifra:plan.sgs.p50 -->117<!-- /cifra --> MUSD y hay <!-- cifra:plan.sgs.negativo -->42<!-- /cifra --> % de probabilidad de un VAN negativo |
+| ¿De qué depende? | Del precio, y de poder vender el concentrado con arsénico | Si el de As alto no se vende, el VAN baja a <!-- cifra:plan.sgs_as.van -->−381<!-- /cifra --> MUSD |
+| ¿Se puede predecir el oro desde otros elementos? | R² de **<!-- cifra:ml.ml.bloque -->0.60<!-- /cifra -->** en zonas que el modelo no vio | Al azar daría <!-- cifra:ml.ml.azar -->0.66<!-- /cifra -->; con 200 m sin datos alrededor, y menos datos para entrenar, baja a <!-- cifra:ml.lejos.r2 -->0.33<!-- /cifra --> |
 | ¿Se puede anticipar la sílice de una planta? | R² de **<!-- cifra:planta.principal -->0.43<!-- /cifra -->** solo con ensayos anteriores | Los sensores no ayudan, y un valor más alto exige datos que llegan junto con la respuesta |
 
 El detalle está en el **[informe técnico (PDF)](docs/informe.pdf)** y en las [páginas de metodología](docs/methodology/index.md).
@@ -80,7 +80,7 @@ actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make pric
 
 ### Reproducir los resultados (DVC)
 
-`dvc.yaml` describe las 26 etapas de raw a gold y `dvc.lock` guarda sus huellas:
+`dvc.yaml` describe las 27 etapas de raw a gold y `dvc.lock` guarda sus huellas:
 
 ```bash
 make repro                 # rehace solo lo que cambió; desde cero tarda más de 20 min
