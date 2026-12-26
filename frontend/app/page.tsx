@@ -14,10 +14,10 @@ export default async function Home() {
   const { facts } = data.scene, { risk } = data, wins = risk.npv_usd >= 0;
   const steps = [
     ["¿Qué hay bajo el cerro?", `${num(facts.holes)} sondajes`, `${num(facts.metres / 1000)} km de perforación, limpiados y ubicados en el espacio.`, "Datos"],
-    ["¿Dónde está el oro?", `${num(facts.grade_gpt.BX ?? 0, 2)} g/t en la brecha`, "Cada tipo de roca se modela en 3D y se estima por separado.", "Geología"],
+    ["¿Dónde está el oro?", `${num(facts.grade_gpt.BX ?? 0, 2)} g/t en la brecha`, "Promedio de sus muestras. Cada tipo de roca se modela en 3D y se estima por separado.", "Geología"],
     ["¿Cuánto hay?", `${moz(facts.ounces.p50)} millones de onzas`, `Entre ${moz(facts.ounces.p10)} y ${moz(facts.ounces.p90)} en 8 de cada 10 simulaciones.`, "Geoestadística"],
     ["¿Qué conviene sacar?", `${num(facts.plan.ore_t / 1e6)} millones de toneladas`, `En ${num(facts.plan.operating_years)} años, moviendo ${num(facts.plan.strip_ratio, 1)} toneladas de estéril por cada una de mineral.`, "Planificación"],
-    ["¿Es negocio?", `${wins ? "Gana" : "Pierde"} ${num(Math.abs(risk.npv_usd) / 1e6)} millones USD`, `Pero pierde en ${num(risk.negative_share * 100)} de cada 100 futuros simulados.`, "Economía"],
+    ["¿Es negocio?", `${wins ? "Gana" : "Faltan"} ${num(Math.abs(risk.npv_usd) / 1e6)} millones USD`, `Con el precio incierto, el valor central baja a ${num(risk.npv_p50_usd / 1e6)}, y en ${num(risk.negative_share * 100)} de cada 100 futuros no rinde lo que se le exige.`, "Economía"],
   ] as const;
   return (
     <main className="home">

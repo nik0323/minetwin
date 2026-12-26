@@ -37,8 +37,8 @@ function Answer({ npv, base, empty, stale }: { npv: number | null; base: number;
   return (
     <div className={`answer ${even || npv === null ? "" : npv < 0 ? "is-loss" : "is-gain"} ${stale ? "stale" : ""}`} aria-live="polite" aria-busy={stale}>
       {npv !== null ? <>
-        <p className="answer-main">{even ? <strong>Ni gana ni pierde</strong> : <>{npv < 0 ? "Pierde" : "Gana"} <strong>{amount(npv).split(" ")[0]}</strong> {amount(npv).split(" ").slice(1).join(" ")}</>}</p>
-        <p className="answer-sub">{gap === 0 ? "Igual que el caso base." : `${num(Math.abs(gap))} millones ${gap > 0 ? "más" : "menos"} que el caso base.`} <span>Ya descontados inversión, costos, impuestos y lo que cuesta esperar.</span></p>
+        <p className="answer-main">{even ? <strong>Rinde justo lo exigido</strong> : <>{npv < 0 ? "Faltan" : "Gana"} <strong>{amount(npv).split(" ")[0]}</strong> {amount(npv).split(" ").slice(1).join(" ")}</>}</p>
+        <p className="answer-sub">{gap === 0 ? "Igual que el caso base." : `${num(Math.abs(gap))} millones ${gap > 0 ? "más" : "menos"} que el caso base.`} <span>{npv < 0 ? "Para rendir la tasa que se le exige, ya descontados inversión, costos e impuestos." : "Ya descontados inversión, costos, impuestos y lo que cuesta esperar."}</span></p>
       </> : <p className="answer-main">{empty}</p>}
     </div>
   );
@@ -53,7 +53,7 @@ const Facts = ({ plan }: { plan: Plan }) => (
   </dl>
 );
 
-export default function Simulator({ info, risk }: { info: Assumptions; risk: Distribution }) {
+export default function Simulator({ info, risk, unsold }: { info: Assumptions; risk: Distribution; unsold: number }) {
   const { levers, last_price: last } = info;
   const search = useSearchParams().toString(), written = useRef(search);
   const [params, setParams] = useState<Params>(() => fromQuery(search, levers));
@@ -83,7 +83,7 @@ export default function Simulator({ info, risk }: { info: Assumptions; risk: Dis
   // El caso base ya viene calculado: se muestra sin esperar.
   const npv = plan?.npv_usd ?? (result === null && untouched(params) ? risk.npv_usd : null);
   const active = cases.findIndex((c) => toQuery({ ...baseParams(levers), ...c.set }, levers) === query);
-  const notes = result && solved && findings(result, { params: solved, breakeven: curve.state === "lista" ? curve.breakeven : null, lastPrice: last?.price_usd_oz ?? null, lossShare: untouched(solved) ? risk.negative_share : null });
+  const notes = result && solved && findings(result, { params: solved, breakeven: curve.state === "lista" ? curve.breakeven : null, lastPrice: last?.price_usd_oz ?? null, lossShare: untouched(solved) ? risk.negative_share : null, unsold: untouched(solved) ? unsold : null });
   const empty = result !== null ? "No hay mineral que pague la planta" : error ? "Sin resultado" : "Calculando…";
   return (
     <div className="sim">

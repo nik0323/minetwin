@@ -21,7 +21,7 @@ export interface Assumptions {
   assumptions: Assumption[];
 }
 export interface Distribution {
-  npv_usd: number; negative_share: number; npv_p10_usd: number; npv_p90_usd: number;
+  npv_usd: number; negative_share: number; npv_p10_usd: number; npv_p50_usd: number; npv_p90_usd: number;
   bins: { risk: string; low_usd: number; high_usd: number; share: number }[];
 }
 
