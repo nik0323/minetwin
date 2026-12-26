@@ -1,0 +1,113 @@
+"use client";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { num } from "@/lib/format";
+import { DOMAINS, GRADE_CSS, type JourneyData } from "@/lib/scene";
+import NpvChart from "./NpvChart";
+import { SourceTag } from "./Source";
+
+const JourneyScene = dynamic(() => import("./JourneyScene"), { ssr: false, loading: () => <div className="scene" /> });
+const STEPS = ["Sondajes", "Geología", "Estimación", "Rajo", "Negocio"];
+const LAST = STEPS.length - 1;
+
+function Fact({ value, unit, children, source }: { value: string; unit: string; children: React.ReactNode; source: React.ReactNode }) {
+  return <div className="fact"><div className="fact-v">{value}<small>{unit}</small></div><div className="fact-l">{children} {source}</div></div>;
+}
+const Ramp = ({ label }: { label: string }) => <div className="ramp"><span>{label}</span><div style={{ background: GRADE_CSS }} /><ol><li>0.1</li><li>1</li><li>10</li></ol></div>;
+const moz = (ounces: number) => num(ounces / 1e6, 1);
+
+function Panel({ step, data }: { step: number; data: JourneyData }) {
+  const { facts } = data.scene, { plan, grade_gpt: grade, ounces, cutoff_gpt: cutoff } = facts, { risk } = data;
+  if (step === 0) return (
+    <>
+      <h1>¿Qué hay bajo el cerro?</h1>
+      <p>Para saberlo se perforó la roca y se analizó en laboratorio, tramo a tramo. Cada línea es un sondaje. Mientras más dorada, más oro tiene ese tramo.</p>
+      <div className="facts-list">
+        <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes del proyecto">Campañas de 2005 a 2008. La vista muestra {facts.holes_shown}; los demás quedan lejos del yacimiento.</SourceTag>}>perforados en cuatro años</Fact>
+        <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes del proyecto">Suma de la profundidad final de cada sondaje.</SourceTag>}>de roca perforada</Fact>
+      </div>
+      <Ramp label="Oro en cada tramo (gramos por tonelada)" />
+      <p className="aside"><SourceTag kind="dato" of="Coordenadas" title="Coordenadas de la base">La base original no deja claro cuál columna es el este y cuál el norte. Si estuvieran al revés, la vista sería la misma en espejo; tonelajes y leyes no cambian.</SourceTag> Los ejes están en metros. Arrastra para girar y usa la rueda, o dos dedos, para acercarte.</p>
+    </>
+  );
+  if (step === 1) return (
+    <>
+      <h1>¿Dónde se concentra el oro?</h1>
+      <p>{grade.BX && grade.MB ? <>En la brecha: tiene en promedio {num(grade.BX, 2)} gramos de oro por tonelada, unas {num(grade.BX / grade.MB)} veces lo que tiene el mármol que la rodea. Por eso cada roca se estima por separado.</> : "Cada tipo de roca tiene una cantidad distinta de oro, y por eso se estima por separado."}</p>
+      <ul className="rocks">
+        {Object.entries(DOMAINS).map(([code, d]) => <li key={code}><i style={{ background: d.color }} /><b>{d.name}</b><span>{d.plain}</span><em>{grade[code] === undefined ? "" : `${num(grade[code], 2)} g/t`}</em></li>)}
+      </ul>
+      <p className="aside"><SourceTag kind="calculo" of="Formas de las rocas" title="Volúmenes modelados">Salen de la roca que se registró en cada sondaje. Entre una perforación y otra, la forma es una estimación.</SourceTag> Formas modeladas entre sondajes.</p>
+    </>
+  );
+  if (step === 2) return (
+    <>
+      <h1>¿Cuánto oro hay?</h1>
+      <p>Entre sondajes nadie ha visto la roca. Se divide el cerro en cubos y se estima cada uno con las muestras cercanas. Aquí solo se ven los que llegan a {num(cutoff, 1)} gramos por tonelada.</p>
+      <div className="facts-list">
+        <Fact value={moz(ounces.p50)} unit="millones de onzas" source={<SourceTag kind="calculo" of="Oro en el terreno" title="Simulación geoestadística">Valor central, sobre {num(cutoff, 1)} g/t y solo donde hay sondajes suficientes. Es oro en el terreno: no es lo que se recupera ni una reserva.</SourceTag>}>de oro en el terreno</Fact>
+        <Fact value={`${moz(ounces.p10)} a ${moz(ounces.p90)}`} unit="millones" source={<SourceTag kind="calculo" of="Rango del oro" title="Simulación geoestadística">Percentiles 10 y 90. No incluye la duda sobre la forma de las rocas ni sobre su densidad, así que el rango real es más ancho.</SourceTag>}>en 8 de cada 10 simulaciones</Fact>
+      </div>
+      <Ramp label="Oro estimado por cubo (gramos por tonelada)" />
+    </>
+  );
+  if (step === 3) return (
+    <>
+      <h1>¿Qué parte conviene sacar?</h1>
+      <p>Solo la que paga su propio costo, contando la roca sin valor que hay que mover para llegar a ella. Lo claro es la excavación que resulta, el rajo.</p>
+      <div className="facts-list">
+        <Fact value={num(plan.ore_t / 1e6)} unit="millones de toneladas" source={<SourceTag kind="calculo" of="Mineral" title="Plan minero elegido">Con una ley media de {num(plan.au_gpt, 2)} gramos por tonelada.</SourceTag>}>de mineral, en {num(plan.operating_years)} años</Fact>
+        <Fact value={num(plan.strip_ratio)} unit="toneladas" source={<SourceTag kind="calculo" of="Roca sin valor" title="Plan minero elegido">Estéril dividido por mineral, en todo el plan.</SourceTag>}>de roca sin valor por cada tonelada de mineral</Fact>
+      </div>
+      <p className="aside"><SourceTag kind="supuesto" of="Inclinación de las paredes" title="Elegido para este ejercicio, sin una fuente">Falta un estudio geotécnico. Paredes más tendidas obligan a sacar más estéril.</SourceTag> Paredes a 45°. Las curvas marcan cada 50 metros de altura.</p>
+    </>
+  );
+  const wins = risk.npv_usd >= 0;
+  return (
+    <>
+      <h1>¿Se gana dinero?</h1>
+      <p>{wins ? "En el caso base sí" : "En el caso base no"}: {wins ? "quedan" : "se pierden"} {num(Math.abs(risk.npv_usd) / 1e6)} millones de dólares. Pero en {num(risk.negative_share * 100)} de cada 100 futuros simulados se pierde, y casi todo depende del precio del oro.</p>
+      <NpvChart bins={risk.bins} />
+      <p className="aside"><SourceTag kind="calculo" of="Resultados simulados" title="Simulación del precio y de la ley">Miles de combinaciones de precio del oro y de ley del mineral sobre el mismo plan, después de impuestos.</SourceTag> No es un pronóstico: muestra qué tan incierto es.</p>
+      <Link className="cta" href="/economia">Probar con otros supuestos</Link>
+    </>
+  );
+}
+
+/** Recorrido del yacimiento en cinco etapas: una pregunta, una vista y las cifras que la responden. */
+export default function Journey({ data }: { data: JourneyData }) {
+  const asked = Number(useSearchParams().get("paso")) - 1;
+  const [step, setStep] = useState(Number.isInteger(asked) && asked >= 0 && asked <= LAST ? asked : 0);
+  const panel = useRef<HTMLElement>(null);
+  const go = (to: number) => {
+    setStep(to);
+    window.history.replaceState(null, "", to === 0 ? "/" : `/?paso=${to + 1}`);
+    panel.current?.scrollTo({ top: 0 });
+  };
+  const latest = useRef({ step, go });
+  latest.current = { step, go };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, select, textarea") || e.altKey || e.ctrlKey || e.metaKey) return;
+      const { step: now, go: move } = latest.current;
+      if (e.key === "ArrowRight" && now < LAST) move(now + 1);
+      if (e.key === "ArrowLeft" && now > 0) move(now - 1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  return (
+    <main className="journey">
+      <div className="stage"><JourneyScene step={step} info={data.scene} /></div>
+      <section className="panel" aria-live="polite" ref={panel}><Panel step={step} data={data} /></section>
+      <nav className="steps" aria-label="Etapas del recorrido">
+        <ol>{STEPS.map((name, i) => (
+          <li key={name}><button type="button" aria-current={i === step ? "step" : undefined} className={i < step ? "done" : ""} onClick={() => go(i)}><span>{i + 1}</span>{name}</button></li>
+        ))}</ol>
+        <button type="button" className="next" onClick={() => go(step === LAST ? 0 : step + 1)}>{step === LAST ? "Volver al inicio" : `Seguir con ${STEPS[step + 1]!.toLowerCase()}`}</button>
+      </nav>
+    </main>
+  );
+}

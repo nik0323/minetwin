@@ -1,6 +1,10 @@
-import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import Journey from "@/components/Journey";
+import NoData from "@/components/NoData";
+import { journey } from "@/lib/server";
 
-// La portada llega en la 9.2; mientras tanto, la única página es la de economía.
-export default function Home() {
-  redirect("/economia");
+export default async function Home() {
+  await connection();
+  const data = await journey();
+  return data ? <Journey data={data} /> : <NoData what="el modelo del yacimiento cargado" />;
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 // Cada etapa de la Fase 9 agrega aquí su página.
-const LINKS = [["/economia", "Economía"]] as const;
+const LINKS = [["/", "Recorrido"], ["/economia", "Economía"]] as const;
 
 export default function Nav() {
   const path = usePathname();

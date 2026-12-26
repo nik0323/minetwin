@@ -2,7 +2,7 @@
 import { apiUrl } from "@/lib/server";
 
 const ALLOWED: Record<string, RegExp> = {
-  GET: /^economics\/runs\/[0-9a-f-]{36}$/,
+  GET: /^(economics\/runs\/[0-9a-f-]{36}|scene\/[A-Za-z_]{1,40})$/,
   POST: /^economics\/run$/,
 };
 const MAX_BODY = 2000;
@@ -28,10 +28,20 @@ async function forward(request: Request, context: RouteContext<"/api/[...path]">
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });
-    return new Response(await answer.text(), {
-      status: answer.status,
-      headers: { "content-type": "application/json", "cache-control": "no-store" },
+    const headers = new Headers({
+      "content-type": answer.headers.get("content-type") ?? "application/json",
+      "cache-control": "no-store",
     });
+    let content = answer.body;
+    if (answer.ok && content && path.startsWith("scene/")) {
+      // La dirección lleva la versión: si es la que se entrega, no hace falta volver a pedirla.
+      const version = new URL(request.url).searchParams.get("v");
+      if (version && answer.headers.get("etag") === `"${version}"`) headers.set("cache-control", "private, max-age=31536000, immutable");
+      // Comprimidas pesan la mitad. Next quita `content-encoding`, así que las abre la página (lib/layers.ts).
+      content = content.pipeThrough(new CompressionStream("gzip"));
+      headers.set("content-type", "application/gzip");
+    }
+    return new Response(content, { status: answer.status, headers });
   } catch {
     return Response.json({ detail: "la API de datos no responde" }, { status: 502 });
   }

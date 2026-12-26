@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import NoData from "@/components/NoData";
 import Simulator from "@/components/Simulator";
 import Sources from "@/components/Sources";
 import { economics } from "@/lib/server";
@@ -9,14 +10,7 @@ export const metadata: Metadata = { title: "Economía" };
 export default async function Page() {
   await connection();
   const found = await economics();
-  if (!found) {
-    return (
-      <main className="page empty"><h1>No hay datos para mostrar</h1>
-        <p>La página está bien, pero la API de datos no responde o todavía no tiene un plan minero cargado.</p>
-        <p>Levanta el proyecto con <code>make up</code>, carga los datos con <code>make load-postgis</code> y vuelve a abrir esta página.</p>
-      </main>
-    );
-  }
+  if (!found) return <NoData what="un plan minero cargado" />;
   return (
     <main className="page">
       <header className="lead"><h1>¿Conviene abrir esta mina?</h1>

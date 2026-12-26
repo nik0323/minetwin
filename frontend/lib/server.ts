@@ -1,4 +1,5 @@
 import "server-only";
+import type { JourneyData, SceneInfo } from "./scene.ts";
 import type { Assumptions, Distribution } from "./types.ts";
 
 /** Dirección de la API de datos. Se lee en cada petición, no al compilar. */
@@ -10,15 +11,26 @@ async function read<T>(path: string): Promise<T> {
   return (await answer.json()) as T;
 }
 
-export async function economics(): Promise<{ info: Assumptions; risk: Distribution } | null> {
+const distribution = () => read<Distribution>("/economics/npv-distribution?scenario=sgs");
+
+/** Lo que necesita una página, o `null` si la API no responde o le faltan datos. */
+async function attempt<T>(what: string, load: () => Promise<T>): Promise<T | null> {
   try {
-    const [info, risk] = await Promise.all([
-      read<Assumptions>("/economics/assumptions"),
-      read<Distribution>("/economics/npv-distribution?scenario=sgs"),
-    ]);
-    return { info, risk };
+    return await load();
   } catch (error) {
-    console.error("sin datos económicos:", error instanceof Error ? error.message : error);
+    console.error(`sin ${what}:`, error instanceof Error ? error.message : error);
     return null;
   }
 }
+
+export const journey = (): Promise<JourneyData | null> =>
+  attempt("escena", async () => {
+    const [scene, risk] = await Promise.all([read<SceneInfo>("/scene"), distribution()]);
+    return { scene, risk };
+  });
+
+export const economics = (): Promise<{ info: Assumptions; risk: Distribution } | null> =>
+  attempt("datos económicos", async () => {
+    const [info, risk] = await Promise.all([read<Assumptions>("/economics/assumptions"), distribution()]);
+    return { info, risk };
+  });
