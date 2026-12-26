@@ -15,10 +15,9 @@
 - **Para quién es:** el usuario lo va a mostrar a alguien que pueda contratarle, en trabajos de minería y datos más que de software. Agregar una página "Cómo está hecho" (qué se construyó, con qué, y
   enlaces al código y al informe).
 - **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en `master` (2026-12-26, PR #47).
-- **Tarea 9.6 (machine learning y planta):** en la rama `feat/9.6-ml-planta` (2026-12-26, PR #48).
-- **Tarea 9.7 (rocas, estimación, recursos, rajo y precio):** en la rama `feat/9.7-modelo-y-mina`, que parte de la 9.6 (2026-12-26). Con ella la web nueva
-  cubre todos los temas de la anterior.
-- **Lo que sigue (9.8):** retirar la web en Streamlit (`web/`, su imagen, su servicio y sus pruebas) y volver a publicar (8.3), cuando el usuario lo pida. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
+- **Tareas 9.6 y 9.7 (todas las páginas en la web nueva):** en `master` (2026-12-26, PR #48 y #49).
+- **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** rama `feat/9.8-recursos-bajo-terreno` (2026-12-26).
+- **Lo que sigue (9.9):** retirar la web en Streamlit (`web/`, su imagen, su servicio y sus pruebas) y volver a publicar (8.3), cuando el usuario lo pida.
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -1022,7 +1021,10 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     celda en las 100 realizaciones (`simulate_cells`), y no del promedio de los P10 y P90 de sus bloques, que exageraba el rango. La sección del arsénico usa
     solo kriging. El contraste de precios dice hasta qué mes llega y que ambas fuentes recogen el mismo mercado. `/rajo` separa el efecto de la ley del precio.
     Las conclusiones de la validación se derivan de los datos. Los gráficos se leen con las flechas del teclado.
-  - **Por decidir:** el 8 % del oro contado en los recursos (ley de corte 0.5 g/t) queda sobre el terreno interpolado, cuyo error medio es de 34 m. La web lo dice y el
-    corte no lo dibuja; descontarlo cambia los recursos y obliga a recalcular las etapas siguientes.
   - Visores 3D: interruptor "Superficie" (terreno translúcido con curvas; en el rajo, al apagarla quedan la excavación y los cubos con oro). Menú del celular
     a pantalla completa, con un dibujo por página.
+- 2026-12-26: **tarea 9.8** (rama `feat/9.8-recursos-bajo-terreno`).
+  - Los recursos y la geometalurgia ya no cuentan los bloques sobre el terreno (ADR-048): **3 344 → 3 171 koz** sobre 0.5 g/t (P50). El plan no cambia en ninguna
+    cifra (VAN 262 MUSD, TIR 11.3 %), porque el rajo ya los excluía. `minetwin.economics.terrain_io` da el mismo terreno a las dos etapas.
+  - La web está en español, inglés, portugués, francés, chino y japonés (ADR-049). Parte en el idioma del navegador y se cambia desde la barra.
+  - Las traducciones no las ha revisado un hablante nativo. Los errores que arma la API con valores adentro siguen en español.

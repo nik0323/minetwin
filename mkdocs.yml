@@ -123,4 +123,6 @@ nav:
       - "045 La API entrega la escena 3D como arreglos binarios": adr/045-escena-3d.md
       - "046 Las vistas de la variografía se calculan en el pipeline": adr/046-vistas-variografia.md
       - "047 El este y el norte de los collares vienen cruzados": adr/047-ejes-de-las-coordenadas.md
+      - "048 Los recursos no cuentan lo que queda sobre el terreno": adr/048-recursos-bajo-el-terreno.md
+      - "049 La web se traduce con el texto en español como clave": adr/049-idiomas-de-la-web.md
   - Referencia del código: referencia.md

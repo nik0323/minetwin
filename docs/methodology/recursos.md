@@ -12,15 +12,17 @@ cambia entre ellos es lo que no se sabe.
 
 | Dominio | Mt | Au (g/t) | koz (P50) | P10 a P90 | koz, kriging |
 |---|---:|---:|---:|---:|---:|
-| BX | <!-- cifra:recursos.BX.mt_p50 -->27.6<!-- /cifra --> | <!-- cifra:recursos.BX.ley_p50 -->2.25<!-- /cifra --> | <!-- cifra:recursos.BX.koz_p50 -->1 998<!-- /cifra --> | <!-- cifra:recursos.BX.koz_p10 -->1 884<!-- /cifra --> a <!-- cifra:recursos.BX.koz_p90 -->2 122<!-- /cifra --> | <!-- cifra:recursos.BX.koz_ok -->1 808<!-- /cifra --> |
-| MB | <!-- cifra:recursos.MB.mt_p50 -->37.4<!-- /cifra --> | <!-- cifra:recursos.MB.ley_p50 -->0.88<!-- /cifra --> | <!-- cifra:recursos.MB.koz_p50 -->1 056<!-- /cifra --> | <!-- cifra:recursos.MB.koz_p10 -->1 007<!-- /cifra --> a <!-- cifra:recursos.MB.koz_p90 -->1 101<!-- /cifra --> | <!-- cifra:recursos.MB.koz_ok -->889<!-- /cifra --> |
-| SK | <!-- cifra:recursos.SK.mt_p50 -->5.7<!-- /cifra --> | <!-- cifra:recursos.SK.ley_p50 -->1.38<!-- /cifra --> | <!-- cifra:recursos.SK.koz_p50 -->255<!-- /cifra --> | <!-- cifra:recursos.SK.koz_p10 -->227<!-- /cifra --> a <!-- cifra:recursos.SK.koz_p90 -->277<!-- /cifra --> | <!-- cifra:recursos.SK.koz_ok -->379<!-- /cifra --> |
-| QDP | <!-- cifra:recursos.QDP.mt_p50 -->2.1<!-- /cifra --> | <!-- cifra:recursos.QDP.ley_p50 -->0.65<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_p50 -->44<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_p10 -->39<!-- /cifra --> a <!-- cifra:recursos.QDP.koz_p90 -->49<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_ok -->4<!-- /cifra --> |
-| **Total** | **<!-- cifra:recursos.TOTAL.mt_p50 -->72.7<!-- /cifra -->** | **<!-- cifra:recursos.TOTAL.ley_p50 -->1.43<!-- /cifra -->** | **<!-- cifra:recursos.TOTAL.koz_p50 -->3 344<!-- /cifra -->** | <!-- cifra:recursos.TOTAL.koz_p10 -->3 210<!-- /cifra --> a <!-- cifra:recursos.TOTAL.koz_p90 -->3 511<!-- /cifra --> | <!-- cifra:recursos.TOTAL.koz_ok -->3 079<!-- /cifra --> |
+| BX | <!-- cifra:recursos.BX.mt_p50 -->26.8<!-- /cifra --> | <!-- cifra:recursos.BX.ley_p50 -->2.25<!-- /cifra --> | <!-- cifra:recursos.BX.koz_p50 -->1 944<!-- /cifra --> | <!-- cifra:recursos.BX.koz_p10 -->1 828<!-- /cifra --> a <!-- cifra:recursos.BX.koz_p90 -->2 062<!-- /cifra --> | <!-- cifra:recursos.BX.koz_ok -->1 717<!-- /cifra --> |
+| MB | <!-- cifra:recursos.MB.mt_p50 -->34.2<!-- /cifra --> | <!-- cifra:recursos.MB.ley_p50 -->0.88<!-- /cifra --> | <!-- cifra:recursos.MB.koz_p50 -->968<!-- /cifra --> | <!-- cifra:recursos.MB.koz_p10 -->926<!-- /cifra --> a <!-- cifra:recursos.MB.koz_p90 -->1 005<!-- /cifra --> | <!-- cifra:recursos.MB.koz_ok -->787<!-- /cifra --> |
+| SK | <!-- cifra:recursos.SK.mt_p50 -->5.0<!-- /cifra --> | <!-- cifra:recursos.SK.ley_p50 -->1.39<!-- /cifra --> | <!-- cifra:recursos.SK.koz_p50 -->223<!-- /cifra --> | <!-- cifra:recursos.SK.koz_p10 -->199<!-- /cifra --> a <!-- cifra:recursos.SK.koz_p90 -->245<!-- /cifra --> | <!-- cifra:recursos.SK.koz_ok -->329<!-- /cifra --> |
+| QDP | <!-- cifra:recursos.QDP.mt_p50 -->1.8<!-- /cifra --> | <!-- cifra:recursos.QDP.ley_p50 -->0.65<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_p50 -->37<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_p10 -->32<!-- /cifra --> a <!-- cifra:recursos.QDP.koz_p90 -->41<!-- /cifra --> | <!-- cifra:recursos.QDP.koz_ok -->3<!-- /cifra --> |
+| **Total** | **<!-- cifra:recursos.TOTAL.mt_p50 -->67.7<!-- /cifra -->** | **<!-- cifra:recursos.TOTAL.ley_p50 -->1.45<!-- /cifra -->** | **<!-- cifra:recursos.TOTAL.koz_p50 -->3 171<!-- /cifra -->** | <!-- cifra:recursos.TOTAL.koz_p10 -->3 022<!-- /cifra --> a <!-- cifra:recursos.TOTAL.koz_p90 -->3 322<!-- /cifra --> | <!-- cifra:recursos.TOTAL.koz_ok -->2 837<!-- /cifra --> |
 
 Los P50 de los dominios no suman el del total: cada uno es la mediana de su propia distribución.
 
-Casi todo es **Inferido**, la categoría de menor confianza: hay un sondaje a 50 m o menos. Solo <!-- cifra:recursos.TOTAL.mt_medido_indicado -->2.7<!-- /cifra --> de <!-- cifra:recursos.TOTAL.mt_p50 -->72.7<!-- /cifra --> Mt llegan a Medido o
+No se cuentan los bloques con el centro sobre el terreno, que es el mismo que usa el rajo ([ADR-048](../adr/048-recursos-bajo-el-terreno.md)).
+
+Casi todo es **Inferido**, la categoría de menor confianza: hay un sondaje a 50 m o menos. Solo <!-- cifra:recursos.TOTAL.mt_medido_indicado -->2.7<!-- /cifra --> de <!-- cifra:recursos.TOTAL.mt_p50 -->67.7<!-- /cifra --> Mt llegan a Medido o
 Indicado, la mayoría en BX. Un bloque sería Indicado si está cerca de tres
 sondajes, al menos tres participan en su estimación y la ley de un panel de 200 × 200 × 20 m (unas 2.2 Mt) se conoce con ±15 % al 90 %
 de confianza `[SUPUESTO]`. Muchos bloques cumplen lo primero y lo segundo; pocos, lo tercero.

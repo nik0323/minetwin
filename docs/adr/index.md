@@ -52,3 +52,5 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 045 | [La API entrega la escena 3D como arreglos binarios](045-escena-3d.md) | aceptado |
 | 046 | [Las vistas de la variografía se calculan en el pipeline](046-vistas-variografia.md) | aceptado |
 | 047 | [El este y el norte de los collares vienen cruzados](047-ejes-de-las-coordenadas.md) | aceptado |
+| 048 | [Los recursos no cuentan lo que queda sobre el terreno](048-recursos-bajo-el-terreno.md) | aceptado |
+| 049 | [La web se traduce con el texto en español como clave](049-idiomas-de-la-web.md) | aceptado |

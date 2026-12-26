@@ -9,8 +9,8 @@ $$
 R=0.92-0.10\log_{10}\left(\frac{\mathrm{As}}{100~\mathrm{ppm}}\right),\qquad 0.60\le R\le0.92 .
 $$
 
-Sobre 0.5 g/t, con las leyes del kriging, el arsénico medio es <!-- cifra:geomet.TOTAL.as -->445<!-- /cifra --> ppm y la recuperación, <!-- cifra:geomet.TOTAL.recuperacion -->85.5<!-- /cifra --> %; con la
-simulación, <!-- cifra:geomet.TOTAL.as_p50 -->354<!-- /cifra --> ppm y <!-- cifra:geomet.TOTAL.recuperacion_p50 -->86.6<!-- /cifra --> %. Sobre 1 % de As el
+Sobre 0.5 g/t, con las leyes del kriging, el arsénico medio es <!-- cifra:geomet.TOTAL.as -->441<!-- /cifra --> ppm y la recuperación, <!-- cifra:geomet.TOTAL.recuperacion -->85.6<!-- /cifra --> %; con la
+simulación, <!-- cifra:geomet.TOTAL.as_p50 -->357<!-- /cifra --> ppm y <!-- cifra:geomet.TOTAL.recuperacion_p50 -->86.6<!-- /cifra --> %. Sobre 1 % de As el
 concentrado puede no tener comprador, así que todo se calcula también **sin vender ese material**.
 
 ## Rajo óptimo
