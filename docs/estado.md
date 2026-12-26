@@ -1017,3 +1017,12 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - `GET /pages/{rocks,validation,resources,mine,prices}` (`minetwin.serving.model_views`) y capa `model` en la escena (todas las celdas).
   - No pasaron: el registro sondaje por sondaje del visor, la plata y la sensibilidad completa del plan (la cubre el simulador).
   - Dicho en la web: solo uno de los seis contactos es duro, y aun así cada roca se estima sola.
+  - Portada: el terreno sigue más allá de los datos y se pierde a lo lejos (`frontend/lib/terrain.ts`). Lo de afuera es decorado; ningún cálculo lo usa.
+  - **Revisión independiente de la 9.6 y la 9.7, corregida.** Lo principal: el rango y la probabilidad de cada celda de 20 m salen ahora de la ley de la
+    celda en las 100 realizaciones (`simulate_cells`), y no del promedio de los P10 y P90 de sus bloques, que exageraba el rango. La sección del arsénico usa
+    solo kriging. El contraste de precios dice hasta qué mes llega y que ambas fuentes recogen el mismo mercado. `/rajo` separa el efecto de la ley del precio.
+    Las conclusiones de la validación se derivan de los datos. Los gráficos se leen con las flechas del teclado.
+  - **Por decidir:** el 8 % del oro contado en los recursos (ley de corte 0.5 g/t) queda sobre el terreno interpolado, cuyo error medio es de 34 m. La web lo dice y el
+    corte no lo dibuja; descontarlo cambia los recursos y obliga a recalcular las etapas siguientes.
+  - Visores 3D: interruptor "Superficie" (terreno translúcido con curvas; en el rajo, al apagarla quedan la excavación y los cubos con oro). Menú del celular
+    a pantalla completa, con un dibujo por página.
