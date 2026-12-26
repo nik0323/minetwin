@@ -17,7 +17,7 @@ const TURNS: Point[] = [[0, 0, 0], [Math.PI / 2, 0, 0], [0, Math.PI / 2, 0]];
 function Rings() {
   const lines = useMemo(() => {
     const geometry = new LineGeometry().setPositions(CIRCLE);
-    const material = new LineMaterial({ color: "#F2F7F7", linewidth: 1.8, transparent: true, opacity: 0.85, depthTest: false });
+    const material = new LineMaterial({ color: "#F2E9E4", linewidth: 1.8, transparent: true, opacity: 0.85, depthTest: false });
     return TURNS.map((turn) => { const line = new Line2(geometry, material); line.rotation.set(...turn); line.renderOrder = 3; return line; });
   }, []);
   useEffect(() => () => { lines[0]!.geometry.dispose(); lines[0]!.material.dispose(); }, [lines]);
@@ -30,7 +30,7 @@ function Axis({ to, label }: { to: Point; label: string }) {
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <>
-      <lineSegments geometry={geometry} renderOrder={4}><lineBasicMaterial color="#DEA026" depthTest={false} transparent /></lineSegments>
+      <lineSegments geometry={geometry} renderOrder={4}><lineBasicMaterial color="#E3BDB3" depthTest={false} transparent /></lineSegments>
       <Label at={[to[0] * 1.08, to[1] * 1.08, to[2] * 1.12]} className="axis-label">{label}</Label>
     </>
   );
@@ -54,7 +54,7 @@ function Body({ v, at, azimuth, limits }: { v: Vario; at: Point; azimuth: number
   return (
     <group position={at} ref={group}>
       <group ref={shell} scale={[1, 1, 1]}>
-        <mesh renderOrder={2}><sphereGeometry args={[1, 48, 32]} /><meshLambertMaterial color="#F2F7F7" transparent opacity={0.26} depthWrite={false} /></mesh>
+        <mesh renderOrder={2}><sphereGeometry args={[1, 48, 32]} /><meshLambertMaterial color="#F2E9E4" transparent opacity={0.26} depthWrite={false} /></mesh>
         <Rings />
       </group>
       <Axis to={[r.major, 0, 0]} label={`${reach(r.major, limits)} m a lo largo`} />
@@ -93,7 +93,7 @@ export default function Ellipsoid({ info, v, azimuth, limits }: { info: SceneInf
     <Scene info={info} bounds={bounds} step={STEP} from={[14, -30, 19]} label={`Elipsoide de alcances de ${rock?.name.toLowerCase() ?? v.domain}, con su eje mayor hacia los ${azimuth}°`}>
       <Clip bounds={bounds} />
       <Holes info={info} radius={2.2} />
-      {info.solids.includes(v.domain) && <SolidMesh info={info} code={v.domain} color={rock?.color ?? "#9DB6BD"} opacity={0.2} />}
+      {info.solids.includes(v.domain) && <SolidMesh info={info} code={v.domain} color={rock?.color ?? "#ADA1B5"} opacity={0.2} />}
       <Body v={v} at={at} azimuth={azimuth} limits={limits} />
     </Scene>
   );

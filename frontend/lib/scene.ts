@@ -9,7 +9,7 @@ export interface SceneInfo {
   layers: Record<string, { rows: number; version: string }>;
   facts: {
     holes: number; holes_used: number; holes_shown: number; metres: number; cutoff_gpt: number;
-    grade_gpt: Record<string, number>; ounces: { p10: number; p50: number; p90: number };
+    grade_gpt: Record<string, number>; ounces: { p10: number; p50: number; p90: number }; inferred_share: number;
     plan: { ore_t: number; au_gpt: number; strip_ratio: number; operating_years: number };
   };
 }
@@ -24,10 +24,10 @@ export const DOMAINS: Record<string, { name: string; plain: string; color: strin
 };
 
 type Rgb = [number, number, number];
-const STOPS: [number, Rgb][] = [[0.1, [70, 92, 97]], [0.5, [128, 108, 62]], [2, [222, 160, 38]], [10, [255, 229, 150]]];
+const STOPS: [number, Rgb][] = [[0.1, [82, 86, 116]], [0.5, [132, 110, 130]], [2, [219, 160, 136]], [10, [255, 240, 226]]];
 
 /** Tramos sin ensayo: fuera de la escala, para no confundirlos con roca sin oro. */
-export const NO_ASSAY: Rgb = [62 / 255, 84 / 255, 122 / 255];
+export const NO_ASSAY: Rgb = [46 / 255, 104 / 255, 108 / 255];
 
 /** Ley de oro (g/t) a color, en escala logarítmica entre 0.1 y 10. Canales de 0 a 1 (sRGB). */
 export function gradeColor(gpt: number): Rgb {
