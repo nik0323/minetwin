@@ -42,6 +42,7 @@ from minetwin.geostats import (
     sgs_validation_io,
     validation_io,
     variography_io,
+    variography_views,
 )
 from minetwin.io.dbt_runner import DBT_PROJECT_DIR_NAME, GOLD_DUCKDB_NAME
 from minetwin.ml import ml_io
@@ -330,6 +331,14 @@ def stages(root: Path) -> tuple[Stage, ...]:
             "Variogramas experimentales y modelos por dominio.",
             samples,
             (*gold(*variography_io.TABLES), report_file(variography_io.REPORT_NAME)),
+            {"project": ("seed",), "composites": ("default_length_m",), "variography": _ALL},
+        ),
+        Stage(
+            "variography_views",
+            "minetwin.geostats.variography_views",
+            "Variogramas por azimut y mapas verticales, para la web.",
+            (*samples, *models),
+            gold(*variography_views.TABLES),
             {"project": ("seed",), "composites": ("default_length_m",), "variography": _ALL},
         ),
         Stage(

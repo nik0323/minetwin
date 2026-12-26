@@ -6,8 +6,6 @@ en metros desde `Scene.origin`. Con coordenadas completas, 32 bits dejan errores
 """
 
 import hashlib
-import io
-import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
@@ -15,11 +13,10 @@ from typing import Any, Final
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
-from sqlalchemy import Connection
 
-from minetwin.serving.queries import NotFoundError, web_content, web_versions
+from minetwin.serving.queries import NotFoundError
+from minetwin.serving.web_store import TableKey
 
-type TableKey = tuple[str, str]
 type Span = tuple[float, float]
 
 SCENARIO: Final = "sgs"
@@ -194,43 +191,3 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
         "plan": {name: float(plan[name]) for name in _PLAN_FACTS},
     }
     return Scene(origin, bounds, grid, solids, layers, facts)
-
-
-class SceneStore:
-    """Guarda la escena en memoria y la rehace solo si cambian sus tablas."""
-
-    def __init__(self, cutoff_gpt: float) -> None:
-        """Prepara el almacén, vacío.
-
-        Args:
-            cutoff_gpt: ver `build_scene`.
-        """
-        self._cutoff_gpt = cutoff_gpt
-        self._lock = threading.Lock()
-        self._known: tuple[Mapping[TableKey, str], Scene] | None = None
-
-    def get(self, connection: Connection) -> Scene:
-        """Escena de las tablas vigentes.
-
-        Args:
-            connection: conexión de lectura.
-
-        Returns:
-            La escena.
-
-        Raises:
-            NotFoundError: si falta alguna tabla; dice cuáles.
-        """
-        found = web_versions(connection)
-        missing = sorted({dataset for dataset, name in TABLES if (dataset, name) not in found})
-        if missing:
-            raise NotFoundError(f"faltan datos para la escena: {', '.join(missing)}")
-        versions = {key: found[key] for key in TABLES}
-        with self._lock:
-            if self._known is None or self._known[0] != versions:
-                tables = {
-                    key: pd.read_parquet(io.BytesIO(web_content(connection, *key).content))
-                    for key in TABLES
-                }
-                self._known = versions, build_scene(tables, self._cutoff_gpt)
-            return self._known[1]

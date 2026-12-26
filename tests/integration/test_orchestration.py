@@ -96,6 +96,7 @@ VARIOGRAPHY_KEYS = {
         "variography_report",
     )
 }
+VARIOGRAPHY_VIEW_KEYS = {dg.AssetKey("variogram_fan"), dg.AssetKey("variogram_sections")}
 KRIGING_KEYS = {
     dg.AssetKey(name) for name in ("block_model", "block_model_summary", "kriging_report")
 }
@@ -226,6 +227,7 @@ ALL_KEYS = (
     | SOLIDS_KEYS
     | COMPOSITE_KEYS
     | VARIOGRAPHY_KEYS
+    | VARIOGRAPHY_VIEW_KEYS
     | KRIGING_KEYS
     | VALIDATION_KEYS
     | IK_KEYS

@@ -281,13 +281,60 @@ def downhole_variogram(
     )
 
 
+def plane_map(
+    values: FloatArray,
+    pairs: Pairs,
+    plane: tuple[FloatArray, FloatArray],
+    cell_m: float,
+    max_lag_m: float,
+    tolerance_deg: float,
+) -> pd.DataFrame:
+    """Mapa de variograma en un plano: γ por celda del vector de separación.
+
+    Solo entran los pares casi paralelos al plano. Cada par se cuenta en `h` y en `−h`, así que el
+    mapa es simétrico.
+
+    Args:
+        values: dato de cada punto (sin NaN).
+        pairs: pares (`find_pairs`).
+        plane: dos vectores unitarios y perpendiculares que generan el plano.
+        cell_m: lado de la celda (m).
+        max_lag_m: medio lado del mapa (m).
+        tolerance_deg: ángulo máximo entre el vector de separación y el plano (°).
+
+    Returns:
+        `hu_m`, `hv_m` (centro de celda según cada vector, m), `gamma` y `n_pairs`, solo celdas con
+        pares.
+    """
+    u, v = pairs.h @ plane[0], pairs.h @ plane[1]
+    away = np.abs(pairs.h @ np.cross(plane[0], plane[1]))
+    near = away <= np.tan(np.radians(tolerance_deg)) * np.hypot(u, v)
+    keep = near & (np.abs(u) < max_lag_m) & (np.abs(v) < max_lag_m)
+    hu, hv = (np.concatenate([part[keep], -part[keep]]) for part in (u, v))
+    sq = np.tile((values[pairs.j[keep]] - values[pairs.i[keep]]) ** 2, 2)
+    n_side = int(np.ceil(max_lag_m / cell_m))
+    iu = np.floor(hu / cell_m).astype(np.int64) + n_side
+    iv = np.floor(hv / cell_m).astype(np.int64) + n_side
+    width = 2 * n_side
+    cell = iu * width + iv
+    count = np.bincount(cell, minlength=width * width)
+    total = np.bincount(cell, weights=sq, minlength=width * width)
+    used = np.flatnonzero(count)
+    centre = (np.arange(width) - n_side + 0.5) * cell_m
+    return pd.DataFrame(
+        {
+            "hu_m": centre[used // width],
+            "hv_m": centre[used % width],
+            "gamma": total[used] / (2 * count[used]),
+            "n_pairs": count[used].astype(np.int64),
+        }
+    )
+
+
 def variogram_map(
     values: FloatArray, pairs: Pairs, cell_m: float, max_lag_m: float, dip_tolerance_deg: float
 ) -> pd.DataFrame:
-    """Mapa de variograma horizontal: γ por celda del vector de separación en planta.
-
-    Solo entran los pares casi horizontales (inclinación del vector dentro de la tolerancia).
-    Cada par se cuenta en `h` y en `−h`, así que el mapa es simétrico.
+    """Mapa de variograma horizontal.
 
     Args:
         values: dato de cada punto (sin NaN).
@@ -299,29 +346,9 @@ def variogram_map(
     Returns:
         `hx_m`, `hy_m` (centro de celda, m), `gamma` y `n_pairs`, solo celdas con pares.
     """
-    horizontal = np.hypot(pairs.h[:, 0], pairs.h[:, 1])
-    flat = np.abs(pairs.h[:, 2]) <= np.tan(np.radians(dip_tolerance_deg)) * horizontal
-    keep = flat & (np.abs(pairs.h[:, 0]) < max_lag_m) & (np.abs(pairs.h[:, 1]) < max_lag_m)
-    hx = np.concatenate([pairs.h[keep, 0], -pairs.h[keep, 0]])
-    hy = np.concatenate([pairs.h[keep, 1], -pairs.h[keep, 1]])
-    sq = np.tile((values[pairs.j[keep]] - values[pairs.i[keep]]) ** 2, 2)
-    n_side = int(np.ceil(max_lag_m / cell_m))
-    ix = np.floor(hx / cell_m).astype(np.int64) + n_side
-    iy = np.floor(hy / cell_m).astype(np.int64) + n_side
-    width = 2 * n_side
-    cell = ix * width + iy
-    count = np.bincount(cell, minlength=width * width)
-    total = np.bincount(cell, weights=sq, minlength=width * width)
-    used = np.flatnonzero(count)
-    centre = (np.arange(width) - n_side + 0.5) * cell_m
-    return pd.DataFrame(
-        {
-            "hx_m": centre[used // width],
-            "hy_m": centre[used % width],
-            "gamma": total[used] / (2 * count[used]),
-            "n_pairs": count[used].astype(np.int64),
-        }
-    )
+    east, north = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
+    found = plane_map(values, pairs, (east, north), cell_m, max_lag_m, dip_tolerance_deg)
+    return found.rename(columns={"hu_m": "hx_m", "hv_m": "hy_m"})
 
 
 @dataclass(frozen=True)

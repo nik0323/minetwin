@@ -457,3 +457,46 @@ class SceneInfo(BaseModel):
     solids: list[str] = Field(description="Dominios con sólido.")
     layers: dict[str, SceneLayer]
     facts: SceneFacts
+
+
+class StructureView(BaseModel):
+    """Estructura esférica del modelo."""
+
+    sill: float
+    range_major_m: float
+    range_minor_m: float
+    range_vertical_m: float
+
+
+class VariographyMaps(BaseModel):
+    """Mapas por plano. Fila: dos coordenadas de la separación (m), γ y pares."""
+
+    horizontal: list[tuple[float, float, float, float]] = Field(description="Este y norte.")
+    mayor: list[tuple[float, float, float, float]] = Field(description="Eje mayor y altura.")
+    menor: list[tuple[float, float, float, float]] = Field(description="Eje menor y altura.")
+
+
+class DomainVariographyView(BaseModel):
+    """Variografía de un dominio, sobre leyes en escala normal (γ sin unidad)."""
+
+    domain: str
+    n: int = Field(description="Compósitos.")
+    variance: float
+    azimuth_deg: float = Field(description="Eje mayor, desde el norte.")
+    nugget: float
+    structures: list[StructureView]
+    center: tuple[float, float, float] = Field(description="Este, norte (m) y cota (msnm).")
+    min_pairs: int = Field(description="Pares mínimos de cada clase y celda.")
+    directions: dict[str, list[tuple[float, float, float]]] = Field(
+        description="Azimut (°) → distancia media (m), γ y pares."
+    )
+    vertical: list[tuple[float, float, float]]
+    scores: dict[str, float] = Field(description="Azimut (°) → γ medio con que se eligió el eje.")
+    maps: VariographyMaps
+
+
+class Variography(BaseModel):
+    """Variografía de los dominios con modelo."""
+
+    disclaimer: str
+    items: list[DomainVariographyView]

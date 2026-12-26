@@ -27,6 +27,7 @@ from api.schemas_data import (
     Trace,
     Variogram,
     VariogramRef,
+    Variography,
 )
 from minetwin.config import ApiConfig, SourcesConfig
 from minetwin.ml.ml_io import DISCLAIMER
@@ -34,7 +35,11 @@ from minetwin.serving import queries
 from minetwin.serving.assumptions import assumptions, last_price
 from minetwin.serving.cases import CaseRunner
 from minetwin.serving.database import reading
-from minetwin.serving.scene import SceneStore
+from minetwin.serving.scene import TABLES as SCENE_TABLES
+from minetwin.serving.scene import build_scene
+from minetwin.serving.variography import TABLES as VARIOGRAPHY_TABLES
+from minetwin.serving.variography import build_variography_views
+from minetwin.serving.web_store import WebStore
 
 # Postgres no admite el carácter nulo en un texto.
 _TEXT: Final = r"^[^\x00]+$"
@@ -71,7 +76,7 @@ def data_router(
     runner: CaseRunner,
     config: ApiConfig,
     sources: SourcesConfig,
-    scenes: SceneStore,
+    cutoff_gpt: float,
 ) -> APIRouter:
     """Rutas de sondajes, bloques, recursos y economía.
 
@@ -80,11 +85,13 @@ def data_router(
         runner: cola de casos económicos.
         config: `configs/api.yaml`.
         sources: `configs/sources.yaml`.
-        scenes: escena 3D de la portada.
+        cutoff_gpt: ley de corte de los recursos (g/t Au).
 
     Returns:
         Rutas para incluir en la aplicación.
     """
+    scenes = WebStore("la escena", SCENE_TABLES, lambda tables: build_scene(tables, cutoff_gpt))
+    views = WebStore("la variografía", VARIOGRAPHY_TABLES, build_variography_views)
     router = APIRouter(responses=_responses(422, 503))
 
     def ask[**P, T](
@@ -224,6 +231,11 @@ def data_router(
     def run_status(run_id: UUID) -> EconomicsRun:
         """Estado y resultado de un caso económico."""
         return EconomicsRun.model_validate({"disclaimer": DISCLAIMER, **runner.get(run_id)})
+
+    @router.get("/variography", tags=["web"], responses=_responses(404))
+    def variography() -> Variography:
+        """Variografía de cada dominio, para explorarla: modelo, direcciones y mapas."""
+        return Variography.model_validate({"disclaimer": DISCLAIMER, "items": ask(views.get)})
 
     @router.get("/scene", tags=["web"], responses=_responses(404))
     def scene() -> SceneInfo:

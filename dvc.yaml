@@ -416,6 +416,27 @@ stages:
     - data/03_gold/variogram_maps.parquet
     - data/03_gold/variogram_models.parquet
     - reports/variografia.md
+  variography_views:
+    desc: Variogramas por azimut y mapas verticales, para la web.
+    cmd: uv run python -m minetwin.geostats.variography_views
+    deps:
+    - data/03_gold/composites_2m.parquet
+    - data/03_gold/variogram_models.parquet
+    - src/minetwin/config.py
+    - src/minetwin/geostats/variography.py
+    - src/minetwin/geostats/variography_io.py
+    - src/minetwin/geostats/variography_views.py
+    - src/minetwin/io/parquet.py
+    - src/minetwin/utils/seeds.py
+    params:
+    - configs/composites.yaml:
+      - default_length_m
+    - configs/project.yaml:
+      - seed
+    - configs/variography.yaml: null
+    outs:
+    - data/03_gold/variogram_fan.parquet
+    - data/03_gold/variogram_sections.parquet
   kriging:
     desc: Modelo de bloques por kriging ordinario y simple.
     cmd: uv run python -m minetwin.geostats.kriging_io

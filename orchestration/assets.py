@@ -26,6 +26,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `composites_<L>m`, `composite_stats`, `composite_metal_balance`, `composites_report`:
   compósitos por dominio de estimación (3.3). `write_composites` no escribe nada si el metal no
   se conserva, y el check bloqueante `conserva_metal` cuelga del compósito principal.
+- `variogram_fan`, `variogram_sections`: variografía por azimut y en planos verticales (9.3).
 - `variogram_experimental`, `variogram_maps`, `variogram_models`, `variography_report`:
   variografía por dominio sobre los compósitos principales (4.1).
 - `block_model`, `block_model_summary`, `kriging_report`: modelo de bloques por kriging
@@ -116,6 +117,8 @@ from minetwin.geostats.variography_io import REPORT_NAME as VARIOGRAPHY_REPORT_N
 from minetwin.geostats.variography_io import TABLES as VARIOGRAM_TABLES
 from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.geostats.variography_io import write_variography
+from minetwin.geostats.variography_views import TABLES as VARIOGRAPHY_VIEW_TABLES
+from minetwin.geostats.variography_views import write_views
 from minetwin.io.bronze import ingest_bronze
 from minetwin.io.external import download_sources
 from minetwin.io.manifest import read_manifest, verify_raw
@@ -791,6 +794,31 @@ def variography(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+@dg.multi_asset(
+    specs=[
+        dg.AssetSpec(
+            name,
+            deps=[COMPOSITE_DEFAULT_TABLE, "variogram_models"],
+            group_name="gold",
+            description="Variografía por azimut y en planos verticales, para la web (9.3).",
+        )
+        for name in VARIOGRAPHY_VIEW_TABLES
+    ]
+)
+def variography_views(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Variogramas por azimut y mapas verticales (tarea 9.3)."""
+    gold = paths.layer("gold")
+    found = write_views(paths.root_path())
+    for name, frame in zip(VARIOGRAPHY_VIEW_TABLES, found, strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+
+
 _KRIGING_DEPS = [COMPOSITE_DEFAULT_TABLE, "variogram_models", CELLS_TABLE]
 
 
@@ -1363,7 +1391,8 @@ SERVED_TABLES: tuple[str, ...] = tuple(
     sorted(
         {"silver_collar" if name == "collar" else name for name in sources(_DEFINITIONS_ROOT)}
         | {SEGMENTS_TABLE, COLLARS_TABLE, SOLIDS_TABLE}
-        | {*DOMAIN_TABLES, *VARIOGRAM_TABLES, *VALIDATION_TABLES, *IK_TABLES, *SGS_TABLES}
+        | {*DOMAIN_TABLES, *VARIOGRAM_TABLES, *VARIOGRAPHY_VIEW_TABLES}
+        | {*VALIDATION_TABLES, *IK_TABLES, *SGS_TABLES}
         | {*SGS_VALIDATION_TABLES, *RESOURCES_TABLES, *GEOMET_TABLES, *PIT_TABLES}
         | {*PLAN_TABLES, *PRICE_TABLES, *ML_TABLES, *PLANT_TABLES}
     )
@@ -1413,6 +1442,7 @@ phase1_assets: list[dg.AssetsDefinition] = [
     domain_solids,
     composites,
     variography,
+    variography_views,
     block_model,
     model_validation,
     indicator_kriging,

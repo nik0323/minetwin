@@ -262,6 +262,7 @@ async def test_the_contract_is_published_with_the_disclaimer(client: httpx.Async
         "/economics/assumptions",
         "/economics/run",
         "/economics/runs/{run_id}",
+        "/variography",
         "/scene",
         "/scene/{layer}",
         "/datasets",

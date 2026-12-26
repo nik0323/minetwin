@@ -19,6 +19,7 @@ from minetwin.geostats.variography import (
     grade_model,
     hermite_variances,
     normal_scores,
+    plane_map,
     rotation_axes,
     select_major_azimuth,
     tied_fraction,
@@ -131,6 +132,18 @@ def test_variogram_map_is_symmetric_and_keeps_only_horizontal_pairs() -> None:
     assert out["n_pairs"].sum() == 2  # el par horizontal en h y −h; los verticales no
     assert set(zip(out["hx_m"], out["hy_m"], strict=True)) == {(12.5, 2.5), (-7.5, 2.5)}
     assert (out["gamma"] == 2.0).all()
+
+
+def test_a_vertical_map_keeps_the_pairs_of_its_plane() -> None:
+    points = np.array([[0.0, 0.0, 0.0], [12.0, 0.0, 12.0], [0.0, 12.0, 0.0], [0.0, 0.0, 28.0]])
+    values = np.array([0.0, 2.0, 5.0, 4.0])
+    plane = unit_vector(90.0, 0.0), np.array([0.0, 0.0, 1.0])
+    out = plane_map(values, find_pairs(points, 100.0), plane, 5.0, 30.0, 22.5)
+    cells = {(u, v): g for u, v, g, _ in out.itertuples(index=False)}
+    # Hacia el este y arriba, y vertical. El punto al norte queda fuera del plano.
+    assert cells[(12.5, 12.5)] == cells[(-12.5, -12.5)] == pytest.approx(2.0)
+    assert cells[(2.5, 27.5)] == pytest.approx(8.0)
+    assert out["n_pairs"].sum() == 6
 
 
 def test_spherical_model_values_and_anisotropy() -> None:
