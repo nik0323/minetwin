@@ -131,6 +131,8 @@ def simulate_cells(
     _, inverse, count = np.unique(index, axis=0, return_inverse=True, return_counts=True)
     if len(count) != len(cells) or not np.array_equal(count, cells["blocks"].to_numpy()):
         raise ValueError("las celdas no corresponden a esos bloques")
+    if cells.empty:
+        return cells
     order = np.argsort(inverse, kind="stable")
     starts = np.concatenate([[0], np.cumsum(count)[:-1]])
     values = realizations[done][order].astype(np.float64)
