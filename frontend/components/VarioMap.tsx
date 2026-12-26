@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { num } from "@/lib/format";
 import { contour, type Limits, type Plane, type Vario } from "@/lib/variogram";
 
-const LOW = [11, 72, 84], HIGH = [226, 236, 236];
+const LOW = [34, 34, 59], HIGH = [240, 228, 222];
 export const RAMP = `linear-gradient(90deg, rgb(${LOW}), rgb(${HIGH}))`;
 /** Escala común a los tres mapas: del 5 % al 95 % de γ, para que las celdas extremas no laven el resto. */
 export function scale(v: Vario): [number, number] {

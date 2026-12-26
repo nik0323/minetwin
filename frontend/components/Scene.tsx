@@ -42,7 +42,7 @@ function Frame3D({ b, origin }: { b: Bounds; origin: [number, number, number] })
   const pad = b.step * 0.14;
   return (
     <>
-      <lineSegments geometry={lines}><lineBasicMaterial color="#3C5E69" transparent opacity={0.75} /></lineSegments>
+      <lineSegments geometry={lines}><lineBasicMaterial color="#5A5E80" transparent opacity={0.75} /></lineSegments>
       {xs.filter((_, i) => wide || i % 2 === 0).map((x) => <Tick key={`x${x}`} at={[x, nearY + side[1] * pad, b.z[0]]}>{num(x + origin[0])}</Tick>)}
       {ys.filter((_, i) => wide || i % 2 === 0).map((y) => <Tick key={`y${y}`} at={[nearX + side[0] * pad, y, b.z[0]]}>{num(y + origin[1])}</Tick>)}
       {/* La de más abajo caería sobre la primera del este. */}
@@ -162,7 +162,7 @@ export function Scene({ info, from, light = [-15, -9, 26], bounds: box = info.bo
     <div className="scene" role="img" aria-label={label}>
       <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ up: [0, 0, 1], position: from.map((v) => v * 150) as Point, fov: FOV, near: 10, far: 40000 }}
         fallback={<p>Este navegador no puede mostrar gráficos 3D.</p>}>
-        <color attach="background" args={["#12303A"]} />
+        <color attach="background" args={["#22223B"]} />
         <ambientLight intensity={1.5} />
         <directionalLight position={light} intensity={2.2} />
         <Frame3D b={bounds} origin={info.origin} />
@@ -193,7 +193,7 @@ export function Holes({ info, faded = false, radius = 5 }: { info: SceneInfo; fa
       const len = d.length(); q.setFromUnitVectors(UP, d.normalize());
       const au = data[i * 7 + 6]!, r = !faded && au >= 1 ? radius * 1.5 : radius;
       M.compose(a.add(b).multiplyScalar(0.5), q, new THREE.Vector3(r, len, r)); m.setMatrixAt(i, M);
-      if (faded) c.set("#5E7F89"); else c.setRGB(...(au < 0 ? NO_ASSAY : gradeColor(au)), THREE.SRGBColorSpace);
+      if (faded) c.set("#7F7A97"); else c.setRGB(...(au < 0 ? NO_ASSAY : gradeColor(au)), THREE.SRGBColorSpace);
       m.setColorAt(i, c);
     }
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -249,11 +249,11 @@ function contours(shader: { vertexShader: string; fragmentShader: string }) {
   shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vZ; varying float vDug;")
     // Más oscuro mientras más hondo: sin esto la excavación se lee como un cerro.
     .replace("#include <color_fragment>", `
-      vec3 pit = mix(vec3(0.88, 0.86, 0.78), vec3(0.03, 0.07, 0.09), clamp(vDug / 330.0, 0.0, 1.0));
-      diffuseColor.rgb = mix(vec3(0.155, 0.31, 0.35), pit, smoothstep(9.0 - fwidth(vDug), 9.0 + fwidth(vDug), vDug));`)
+      vec3 pit = mix(vec3(0.89, 0.80, 0.75), vec3(0.03, 0.02, 0.06), clamp(vDug / 330.0, 0.0, 1.0));
+      diffuseColor.rgb = mix(vec3(0.115, 0.125, 0.235), pit, smoothstep(9.0 - fwidth(vDug), 9.0 + fwidth(vDug), vDug));`)
     .replace("#include <dithering_fragment>", `#include <dithering_fragment>
       float lvl = vZ / 50.0; float d = abs(fract(lvl - 0.5) - 0.5) / max(fwidth(lvl), 1e-5);
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.07, 0.19, 0.23), (1.0 - smoothstep(0.4, 1.4, d)) * 0.55);`);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.02, 0.02, 0.05), (1.0 - smoothstep(0.4, 1.4, d)) * 0.55);`);
 }
 
 /** Terreno que se excava hasta el rajo: la animación muestra qué se saca. */

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { num } from "@/lib/format";
 import { DOMAINS } from "@/lib/scene";
 import { capped, lost, penalty, ranges, reach, type Vario, type VariographyData } from "@/lib/variogram";
+import Method from "./Method";
 import { SceneGuard } from "./SceneGuard";
 import { SourceTag } from "./Source";
 import VarioMap, { RAMP } from "./VarioMap";
@@ -68,11 +69,12 @@ export default function Explorer({ data }: { data: VariographyData }) {
           <p>El centro es una muestra y cada celda, otra a esa distancia y en ese sentido. El contorno blanco marca dónde el modelo ya perdió el 80 % del parecido; por eso es más chico que el elipsoide. Con pocos pares las celdas son ruidosas.</p></div>
           <div className="map-key"><span>se parecen</span><i style={{ background: RAMP }} /><span>no se parecen</span></div></header>
         <div className="map-row">
-          <VarioMap v={v} plane="horizontal" limits={data} azimuth={azimuth} title="Desde arriba">La línea dorada es la dirección del elipsoide.</VarioMap>
+          <VarioMap v={v} plane="horizontal" limits={data} azimuth={azimuth} title="Desde arriba">La línea rosada es la dirección del elipsoide.</VarioMap>
           <VarioMap v={v} plane="mayor" limits={data} azimuth={azimuth} title="De lado, a lo largo">Corte vertical hacia los {v.azimuth_deg}°, el eje mayor del modelo.</VarioMap>
           <VarioMap v={v} plane="menor" limits={data} azimuth={azimuth} title="De lado, a lo ancho">Corte vertical hacia los {across}°, el eje menor del modelo.</VarioMap>
         </div>
-        <p className="note"><SourceTag kind="supuesto" of="Direcciones" title="Ejes por confirmar">La base no deja claro cuál columna es el este y cuál el norte. Si estuvieran al revés, las direcciones cambian; las distancias, no.</SourceTag> Direcciones en grados desde el norte. Las celdas con menos de {v.min_pairs} pares quedan en blanco.</p>
+        <p className="note">Direcciones en grados desde el norte. Las celdas con menos de {v.min_pairs} pares quedan en blanco.</p>
+        <Method of="variograma" />
       </section>
     </>
   );

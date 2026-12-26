@@ -12,6 +12,14 @@ async function read<T>(path: string): Promise<T> {
   return (await answer.json()) as T;
 }
 
+/** Metros este y norte desde la esquina de la superficie: los sondajes son sintéticos y su grilla no es de ningún lugar. */
+function corner(scene: SceneInfo): [number, number, number] {
+  const from = (k: 0 | 1) => Math.floor((scene.origin[k] + scene.bounds[k][0]) / 100) * 100;
+  return [from(0), from(1), 0];
+}
+const shift = (at: [number, number, number], by: [number, number, number]): [number, number, number] => [at[0] - by[0], at[1] - by[1], at[2] - by[2]];
+const localScene = (scene: SceneInfo): SceneInfo => ({ ...scene, origin: shift(scene.origin, corner(scene)) });
+
 const distribution = () => read<Distribution>("/economics/npv-distribution?scenario=sgs");
 
 /** Lo que necesita una página, o `null` si la API no responde o le faltan datos. */
@@ -27,13 +35,14 @@ async function attempt<T>(what: string, load: () => Promise<T>): Promise<T | nul
 export const journey = (): Promise<JourneyData | null> =>
   attempt("escena", async () => {
     const [scene, risk, info] = await Promise.all([read<SceneInfo>("/scene"), distribution(), read<Assumptions>("/economics/assumptions")]);
-    return { scene, risk, slope: info.assumptions.find((a) => a.key === "economics.pit.slope_deg") ?? null };
+    return { scene: localScene(scene), risk, slope: info.assumptions.find((a) => a.key === "economics.pit.slope_deg") ?? null };
   });
 
 export const variography = (): Promise<VariographyData | null> =>
   attempt("variografía", async () => {
     const [scene, found] = await Promise.all([read<SceneInfo>("/scene"), read<Limits & { items: Vario[] }>("/variography")]);
-    return { ...found, scene };
+    const zero = corner(scene);
+    return { ...found, scene: localScene(scene), items: found.items.map((v) => ({ ...v, center: shift(v.center, zero) })) };
   });
 
 export const economics = (): Promise<{ info: Assumptions; risk: Distribution } | null> =>

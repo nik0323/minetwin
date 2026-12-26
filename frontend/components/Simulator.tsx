@@ -9,6 +9,7 @@ import type { Assumptions, Distribution, Lever, LeverName, Params, Plan } from "
 import Cascade from "./Cascade";
 import CashFlow from "./CashFlow";
 import Drivers from "./Drivers";
+import Method from "./Method";
 import PriceCurve from "./PriceCurve";
 import Source from "./Source";
 
@@ -107,6 +108,8 @@ export default function Simulator({ info, risk }: { info: Assumptions; risk: Dis
           <PriceCurve curve={curve} price={solved?.price_usd_oz ?? null} npv={plan?.npv_usd ?? null} last={last} />
           <Drivers drivers={drivers} base={risk.npv_usd} />
         </div>
+        <Method of="van" />
+        <Method of="caso" />
         {plan && <details className="years"><summary>Ver los números en tablas</summary><div className="scroll"><table>
           <thead><tr>{["Año", "Roca (Mt)", "Mineral (Mt)", "Ventas", "Costos", "Inversión", "Impuestos y regalías", "Queda"].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>{plan.years.map((y) => <tr key={y.year}><th scope="row">{y.year}</th><td>{num(y.rock_t / 1e6, 1)}</td><td>{num(y.ore_t / 1e6, 1)}</td><td>{millions(y.sales_usd)}</td><td>{millions(y.costs_usd)}</td><td>{millions(y.capex_usd)}</td><td>{millions(y.taxes_usd + y.private_royalty_usd)}</td><td>{signed(y.cash_usd / 1e6)}</td></tr>)}</tbody>

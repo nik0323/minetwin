@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { num } from "@/lib/format";
 import { DOMAINS, GRADE_CSS, type JourneyData } from "@/lib/scene";
 import NpvChart from "./NpvChart";
+import Method from "./Method";
 import Source, { SourceTag } from "./Source";
 
 const JourneyScene = dynamic(() => import("./JourneyScene"), { ssr: false, loading: () => <div className="scene" /> });
@@ -23,14 +24,15 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
   if (step === 0) return (
     <>
       <h1>¿Qué hay bajo el cerro?</h1>
-      <p>Este es un yacimiento de ejemplo: sus datos son sintéticos y se trabajan como los de una campaña real. Cada línea es un sondaje, una perforación que se analiza tramo a tramo. Mientras más dorado el tramo, más oro tiene.</p>
+      <p>Este es un yacimiento de ejemplo: sus datos son sintéticos y se trabajan como los de una campaña real. Cada línea es un sondaje, una perforación que se analiza tramo a tramo. Mientras más claro el tramo, más oro tiene.</p>
       <div className="facts-list">
         <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes sintética">Imita campañas de 2005 a 2008. Se usan {facts.holes_used}, que son los que se ven: los otros {facts.holes - facts.holes_used} tienen coordenadas sospechosas, a pasos perfectamente iguales, y quedaron fuera.</SourceTag>}>en la base, de cuatro campañas</Fact>
         <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes sintética">Suma de la profundidad final de cada sondaje.</SourceTag>}>de perforación en total</Fact>
       </div>
-      <Ramp label="Oro en cada tramo (gramos por tonelada). Azul: sin análisis" />
+      <Ramp label="Oro en cada tramo (gramos por tonelada). Verde: sin análisis" />
       <p className="aside">Arrastra para girar. Para acercarte usa la rueda o dos dedos.</p>
-      <p className="aside"><SourceTag kind="supuesto" of="Este y norte" title="Ejes por confirmar">La base no deja claro cuál columna es el este y cuál el norte. Si estuvieran al revés, la vista sería la misma en espejo: tonelajes y leyes no cambian.</SourceTag> El este y el norte podrían venir intercambiados.</p>
+      <p className="aside"><SourceTag kind="calculo" of="Este y norte" title="Ejes corregidos">La base trae cruzados el este y el norte. Se comprobó comparando sondajes vecinos: con los ejes corregidos coinciden mejor en roca y en oro. Las coordenadas se muestran desde una esquina de la zona.</SourceTag> Coordenadas locales, en metros.</p>
+      <Method of="traza" />
     </>
   );
   if (step === 1) return (
@@ -41,6 +43,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
         {Object.entries(DOMAINS).map(([code, d]) => <li key={code}><i style={{ background: d.color }} /><b>{d.name}</b><span>{d.plain}</span><em>{grade[code] === undefined ? "" : `${num(grade[code], 2)} g/t`}</em></li>)}
       </ul>
       <p className="aside"><SourceTag kind="calculo" of="Formas de las rocas" title="Volúmenes modelados">Salen de la roca que se registró en cada sondaje. Entre una perforación y otra, la forma es una estimación. Hay otras dos rocas, muy escasas, que no se muestran.</SourceTag> Formas modeladas entre sondajes.</p>
+      <Method of="solidos" />
     </>
   );
   if (step === 2) return (
@@ -48,12 +51,14 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
       <h1>¿Cuánto oro hay?</h1>
       <p>Entre sondajes nadie ha visto la roca. Se divide el cerro en cubos y se estima cada uno con las muestras cercanas. Aquí se ven los que llegan a {num(cutoff, 1)} gramos por tonelada.</p>
       <div className="facts-list">
-        <Fact value={moz(ounces.p50)} unit="millones de onzas" source={<SourceTag kind="calculo" of="Oro en el terreno" title="Simulación geoestadística">Valor central, sobre {num(cutoff, 1)} g/t y a 50 metros o menos de un sondaje. No es lo que se recupera ni una reserva, y una parte menor queda por sobre el terreno, que es aproximado.</SourceTag>}>de oro en el terreno. Todo es recurso inferido, la categoría de menor confianza.</Fact>
+        <Fact value={moz(ounces.p50)} unit="millones de onzas" source={<SourceTag kind="calculo" of="Oro en el terreno" title="Simulación geoestadística">Valor central, sobre {num(cutoff, 1)} g/t y a 50 metros o menos de un sondaje. No es lo que se recupera ni una reserva, y una parte menor queda por sobre el terreno, que es aproximado.</SourceTag>}>de oro en el terreno. El {num(facts.inferred_share * 100)} % es recurso inferido, la categoría de menor confianza.</Fact>
         <Fact value={`${moz(ounces.p10)} a ${moz(ounces.p90)}`} unit="millones" source={<SourceTag kind="calculo" of="Rango del oro" title="Simulación geoestadística">Percentiles 10 y 90. No incluye la duda sobre la forma de las rocas ni sobre su densidad, así que el rango real es más ancho.</SourceTag>}>en 8 de cada 10 simulaciones</Fact>
       </div>
       <Ramp label="Oro estimado por cubo (gramos por tonelada)" />
       <p className="aside"><SourceTag kind="calculo" of="Cubos de la vista" title="Kriging ordinario">Cada cubo de 20 metros promedia bloques más chicos, estimados con kriging. La cifra de arriba sale de la simulación, que además mide la duda; por eso no son exactamente los mismos bloques.</SourceTag> Los cubos muestran la estimación; la cifra, la simulación.</p>
       <p className="aside"><Link href="/variografia">Cómo se decide cuánto pesa cada muestra</Link></p>
+      <Method of="simulacion" />
+      <Method of="kriging" />
     </>
   );
   if (step === 3) return (
@@ -66,6 +71,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
       </div>
       {data.slope && <p className="aside"><Source from={data.slope} /> Paredes a {num(data.slope.value)}°.</p>}
       <p className="aside"><SourceTag kind="supuesto" of="Terreno" title="Superficie aproximada">No hay topografía: el terreno se interpola desde la boca de los sondajes, con errores de decenas de metros lejos de ellos.</SourceTag> El terreno es aproximado. Las curvas marcan cada 50 metros de altura.</p>
+      <Method of="rajo" />
     </>
   );
   const wins = risk.npv_usd >= 0;
@@ -76,6 +82,8 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
       <NpvChart bins={risk.bins} />
       <p className="aside"><SourceTag kind="calculo" of="Resultados simulados" title="Simulación del precio y de la ley">Miles de combinaciones de precio del oro y de ley del mineral sobre el mismo plan, después de impuestos.</SourceTag> No es un pronóstico: muestra qué tan incierto es.</p>
       <Link className="cta" href="/economia">Probar con otros supuestos</Link>
+      <Method of="van" />
+      <Method of="riesgo" />
     </>
   );
 }
@@ -89,7 +97,7 @@ export default function Journey({ data }: { data: JourneyData }) {
   const panel = useRef<HTMLElement>(null);
   const go = (to: number) => {
     setStep(to);
-    window.history.replaceState(null, "", to === 0 ? "/" : `/?paso=${to + 1}`);
+    window.history.replaceState(null, "", to === 0 ? "/recorrido" : `/recorrido?paso=${to + 1}`);
     panel.current?.scrollTo({ top: 0 });
   };
   const latest = useRef({ step, go });

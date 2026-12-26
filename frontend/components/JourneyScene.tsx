@@ -7,13 +7,13 @@ import { SceneGuard } from "./SceneGuard";
 
 /** Dirección desde la que se mira en cada etapa (este, norte, alto). El lado largo va hacia el fondo. */
 // Con la luz desde el fondo, la pared que se ve queda en sombra: sin eso, un hoyo se lee como un cerro.
-const BEHIND: Point = [-14, 22, 15];
+const BEHIND: Point = [22, 16, 15];
 const VIEWS: { from: Point; light?: Point; label: string }[] = [
-  { from: [13, -34, 15], label: "Sondajes en 3D, coloreados según su oro" },
-  { from: [13, -34, 15], label: "Volúmenes de cada tipo de roca en 3D" },
-  { from: [13, -34, 15], label: "Celdas del yacimiento con oro sobre la ley de corte" },
-  { from: [9, -26, 29], light: BEHIND, label: "Terreno con la excavación del rajo" },
-  { from: [24, -33, 23], light: BEHIND, label: "Terreno con la excavación del rajo, visto desde otro lado" },
+  { from: [-27, -21, 15], label: "Sondajes en 3D, coloreados según su oro" },
+  { from: [-27, -21, 15], label: "Volúmenes de cada tipo de roca en 3D" },
+  { from: [-27, -21, 15], label: "Celdas del yacimiento con oro sobre la ley de corte" },
+  { from: [-20, -19, 27], light: BEHIND, label: "Terreno con la excavación del rajo" },
+  { from: [-12, -30, 21], light: BEHIND, label: "Terreno con la excavación del rajo, visto desde otro lado" },
 ];
 
 function Layers({ step, info }: { step: number; info: SceneInfo }) {
