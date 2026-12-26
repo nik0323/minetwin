@@ -50,3 +50,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 043 | [La web no carga las librerías de cálculo ni el modelo de bloques para abrir](043-web-liviana.md) | aceptado |
 | 044 | [El frontend nuevo es Next.js y el cálculo sigue en Python](044-frontend-next.md) | aceptado |
 | 045 | [La API entrega la escena 3D como arreglos binarios](045-escena-3d.md) | aceptado |
+| 046 | [Las vistas de la variografía se calculan en el pipeline](046-vistas-variografia.md) | aceptado |
