@@ -6,6 +6,7 @@ de referencia, en orden fijo (mayor, menor, vertical).
 """
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
@@ -14,7 +15,13 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from minetwin.geostats.variography import VariogramModel, unit_vector, variogram_value
-from minetwin.geostats.variography_io import EXPERIMENTAL_TABLE, MAPS_TABLE, MODELS_TABLE
+from minetwin.geostats.variography_io import (
+    AZIMUTHS_TABLE,
+    EXPERIMENTAL_TABLE,
+    MAPS_TABLE,
+    MODELS_TABLE,
+)
+from minetwin.geostats.variography_views import FAN_TABLE, SECTIONS_TABLE
 from minetwin.viz.theme import (
     BENCH,
     DOMAIN_PALETTE,
@@ -51,10 +58,31 @@ def load_variography(gold_dir: Path) -> dict[str, pd.DataFrame]:
         FileNotFoundError: si falta alguna tabla.
     """
     names = {"experimental": EXPERIMENTAL_TABLE, "maps": MAPS_TABLE, "models": MODELS_TABLE}
+    return _read(gold_dir, names, "make variography")
+
+
+def load_variography_views(gold_dir: Path) -> dict[str, pd.DataFrame]:
+    """Lee las tablas con que la web explora la variografía.
+
+    Args:
+        gold_dir: `data/03_gold/`.
+
+    Returns:
+        `fan` (variograma por azimut), `sections` (mapas verticales) y `azimuths` (γ medio con que
+        se eligió la dirección mayor).
+
+    Raises:
+        FileNotFoundError: si falta alguna tabla.
+    """
+    names = {"fan": FAN_TABLE, "sections": SECTIONS_TABLE, "azimuths": AZIMUTHS_TABLE}
+    return _read(gold_dir, names, "make variography-views")
+
+
+def _read(gold_dir: Path, names: Mapping[str, str], command: str) -> dict[str, pd.DataFrame]:
     paths = {key: gold_dir / f"{name}.parquet" for key, name in names.items()}
     missing = [p.name for p in paths.values() if not p.is_file()]
     if missing:
-        raise FileNotFoundError(f"faltan {missing} en {gold_dir}: corre `make variography`")
+        raise FileNotFoundError(f"faltan {missing} en {gold_dir}: corre `{command}`")
     return {key: pd.read_parquet(path) for key, path in paths.items()}
 
 

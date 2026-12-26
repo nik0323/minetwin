@@ -38,6 +38,7 @@ ASSET_OF = {
     "solids": "domain_solids",
     "composites": "composites_2m",
     "variography": "variogram_models",
+    "variography_views": "variogram_fan",
     "kriging": "block_model",
     "validation": "validation_global",
     "ik": "ik_summary",

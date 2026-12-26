@@ -35,7 +35,7 @@ from minetwin.viz.resources import load_resources
 from minetwin.viz.simulation import load_simulation
 from minetwin.viz.solids import Solid, load_solids
 from minetwin.viz.validation import load_validation
-from minetwin.viz.variography import load_variography
+from minetwin.viz.variography import load_variography, load_variography_views
 from minetwin.viz.viewer_data import ViewerData, load_viewer_data
 
 type Tables = dict[str, pd.DataFrame]
@@ -196,6 +196,7 @@ BUILDERS: Final[Mapping[str, Callable[[Path], Tables]]] = {
     "solids": _solids,
     "domains": _from_gold(load_domain_tables),
     "variography": _from_gold(load_variography),
+    "variography_views": _from_gold(load_variography_views),
     "estimation": _estimation,
     "validation": _from_gold(load_validation),
     "simulation": _from_gold(load_simulation),

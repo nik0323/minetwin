@@ -47,7 +47,6 @@ from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedMode
 from minetwin.serving.cases import CaseRunner, QueueFullError
 from minetwin.serving.database import DataUnavailableError, connect_engine, database_url
 from minetwin.serving.queries import InvalidFilterError, NotFoundError
-from minetwin.serving.scene import SceneStore
 from minetwin.utils.logging import configure_logging, get_logger
 
 PPB_PER_GPT: Final = 1000.0
@@ -173,7 +172,7 @@ def create_app(
     # Parquet ya va comprimido.
     plain = (*DEFAULT_EXCLUDED_CONTENT_TYPES, PARQUET)
     app.add_middleware(GZipMiddleware, minimum_size=2000, exclude_content_types=plain)
-    app.include_router(data_router(engine, runner, config, sources, SceneStore(cutoff_gpt)))
+    app.include_router(data_router(engine, runner, config, sources, cutoff_gpt))
     app.include_router(plant_router(engine, config))
 
     @app.exception_handler(HTTPException)

@@ -914,8 +914,8 @@ stages:
       size: 18629
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -1475,8 +1475,8 @@ stages:
       size: 76552
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -1571,8 +1571,8 @@ stages:
       size: 16935
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -1680,8 +1680,8 @@ stages:
       size: 20668
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -1815,8 +1815,8 @@ stages:
       size: 16935
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -1965,8 +1965,8 @@ stages:
       size: 18629
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2123,8 +2123,8 @@ stages:
       size: 11433
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2280,8 +2280,8 @@ stages:
       size: 18629
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/io/parquet.py
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
@@ -2440,8 +2440,8 @@ stages:
       size: 18629
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -2689,8 +2689,8 @@ stages:
       size: 18629
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -2938,8 +2938,8 @@ stages:
       size: 18629
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -3310,8 +3310,8 @@ stages:
       size: 11433
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -3579,8 +3579,8 @@ stages:
       size: 18629
     - path: src/minetwin/geostats/variography.py
       hash: md5
-      md5: c0f7b1620069237d4d7d356fef64132f
-      size: 28837
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
     - path: src/minetwin/geostats/variography_io.py
       hash: md5
       md5: 1fe8013842d1097c7cfc918a85a43718
@@ -3703,3 +3703,71 @@ stages:
       hash: md5
       md5: 7e4088d05dee2f3aa2d5bf28b9662c8f
       size: 5387
+  variography_views:
+    cmd: uv run python -m minetwin.geostats.variography_views
+    deps:
+    - path: data/03_gold/composites_2m.parquet
+      hash: md5
+      md5: 528ba93c8fbf41f075093c421cdfa391
+      size: 3058551
+    - path: data/03_gold/variogram_models.parquet
+      hash: md5
+      md5: 59c6d3fb94b47c19572243f9bfbc152f
+      size: 12457
+    - path: src/minetwin/config.py
+      hash: md5
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
+    - path: src/minetwin/geostats/variography.py
+      hash: md5
+      md5: 1974a3e3c5bcaf607166281c95f4d8ea
+      size: 29676
+    - path: src/minetwin/geostats/variography_io.py
+      hash: md5
+      md5: 1fe8013842d1097c7cfc918a85a43718
+      size: 24211
+    - path: src/minetwin/geostats/variography_views.py
+      hash: md5
+      md5: bc5663a69aa308c374a44eaede63b059
+      size: 7034
+    - path: src/minetwin/io/parquet.py
+      hash: md5
+      md5: d4edb49863e28700fff86adb20d8396a
+      size: 797
+    - path: src/minetwin/utils/seeds.py
+      hash: md5
+      md5: d3193ce400660cd6ac64a17e34f6f845
+      size: 2293
+    params:
+      configs/composites.yaml:
+        default_length_m: 2.0
+      configs/project.yaml:
+        seed: 20261213
+      configs/variography.yaml:
+        directions:
+          azimuth_step_deg: 15.0
+          angle_tolerance_deg: 22.5
+          bandwidth_horizontal_m: 40.0
+          bandwidth_vertical_m: 20.0
+          selection_max_lag_m: 100.0
+        downhole_lag_m: 2.0
+        downhole_max_lag_m: 40.0
+        lag_m: 10.0
+        map_cell_m: 20.0
+        max_lag_m: 200.0
+        min_direction_classes: 3
+        min_pairs: 30
+        min_samples: 300
+        sill_band:
+        - 0.8
+        - 1.2
+        variable: au_ppb_cap
+    outs:
+    - path: data/03_gold/variogram_fan.parquet
+      hash: md5
+      md5: b9e44041a92553771ebd40757c90c58c
+      size: 26377
+    - path: data/03_gold/variogram_sections.parquet
+      hash: md5
+      md5: 916f1a9f4fe3fe1fa55e53367cb152a0
+      size: 38268
