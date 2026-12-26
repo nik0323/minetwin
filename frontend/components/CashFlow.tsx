@@ -24,10 +24,10 @@ export default function CashFlow({ plan }: { plan: Plan }) {
     <figure className="card" ref={ref}>
       <figcaption>
         <h2>Cuándo sale y cuándo entra el dinero</h2>
-        <p>{start > 0 ? `Se gasta durante ${start} ${start === 1 ? "año" : "años"} antes de procesar la primera tonelada.` : "La planta parte el primer año."} {back >= 0 ? `Contando lo que cuesta esperar, lo gastado se recupera el año ${years[back]!.year}.` : "Contando lo que cuesta esperar, lo gastado nunca se recupera del todo."}</p>
+        <p>{start > 0 ? `Se gasta durante ${start} ${start === 1 ? "año" : "años"} antes de procesar la primera tonelada.` : "La planta parte el primer año."} {back >= 0 ? `Contando lo que cuesta esperar, lo gastado se recupera el año ${years[back]!.year}${plan.npv_usd < 0 ? ", pero el final de la mina vuelve a dejarlo en contra" : ""}.` : "Contando lo que cuesta esperar, lo gastado nunca se recupera del todo."}</p>
       </figcaption>
       {width > 0 && (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Flujo de ${years.length} años; la tabla de más abajo trae cada valor`}
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Flujo de ${years.length} años; las tablas de más abajo traen cada valor`}
           onPointerMove={(e) => { const i = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left - L) / band); setHover(i >= 0 && i < years.length ? i : null); }}
           onPointerLeave={() => setHover(null)}>
           {hover !== null && <rect x={L + band * hover} y={TOP - 6} width={band} height={H - FOOT - TOP + 10} className="hoverband" />}

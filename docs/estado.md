@@ -946,4 +946,10 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     técnico de Fenix (refinación, costo por profundidad, construcción) se cita por lo anotado en la 6.2 y la 6.3.
   - `frontend/`: página `/economia` con la respuesta, palancas, hallazgos, cascada, flujo anual, precio de equilibrio (unos
     2 342 USD/oz en el caso base) y lo que más pesa. Servicio `frontend` en el puerto 3001 y trabajo propio en la CI.
-  - **Pendientes:** los logos de las fuentes, solo si sus dueños lo permiten.
+  - Revisión independiente: el cálculo compilado da lo mismo que el anterior (1 160 evaluaciones sintéticas). Corregido lo que
+    encontró en la página: explicaba mal una pérdida con TIR positiva, un aviso de error quedaba pegado, se mezclaban el
+    resultado anterior y los supuestos nuevos, el proxy aceptaba pedidos de otros sitios y los casos guardados por versiones
+    viejas daban error 500.
+  - **Pendientes:** los logos de las fuentes, solo si sus dueños lo permiten. El tamaño de la planta (5 Mt/año) sale de la regla de
+    Taylor para ~100 Mt, pero el plan procesa 38: con esa cantidad la regla da unas 2.4. El informe de Fenix de 2019 no está
+    en línea; se enlaza su anuncio.

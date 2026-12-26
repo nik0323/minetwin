@@ -300,11 +300,14 @@ class CaseYear(BaseModel):
     year: int = Field(description="1 = primer gasto.")
     rock_t: float
     ore_t: float
-    sales_usd: float = Field(description="Ventas, netas de los cargos de la fundición.")
-    costs_usd: float = Field(description="Operación, sostenimiento y cierre.")
-    capex_usd: float = Field(description="Inversión inicial.")
-    private_royalty_usd: float
-    taxes_usd: float = Field(description="Royalty minero e impuesto a la renta.")
+    # Las partidas son nulas en los casos guardados por versiones anteriores.
+    sales_usd: float | None = Field(
+        None, description="Ventas, netas de los cargos de la fundición."
+    )
+    costs_usd: float | None = Field(None, description="Operación, sostenimiento y cierre.")
+    capex_usd: float | None = Field(None, description="Inversión inicial.")
+    private_royalty_usd: float | None = None
+    taxes_usd: float | None = Field(None, description="Royalty minero e impuesto a la renta.")
     cash_usd: float = Field(description="Flujo después de impuestos.")
     cumulative_npv_usd: float
 

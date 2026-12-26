@@ -1,4 +1,4 @@
-import { millions, num } from "./format.ts";
+import { amount, num } from "./format.ts";
 import type { CaseResult, Params } from "./types.ts";
 
 export type Level = "bien" | "atencion" | "problema";
@@ -21,8 +21,16 @@ export function findings(result: CaseResult, { params, breakeven, lastPrice, los
     return [{ level: "problema", title: "No hay mina", text: "Con estos supuestos, ninguna parte del yacimiento paga lo que cuesta procesarla." }];
   }
   const out: Finding[] = [], price = params.price_usd_oz, rate = params.discount_rate;
-  if (result.npv_usd < 0) {
-    out.push({ level: "problema", title: "El proyecto pierde", text: `Lo que se vende no alcanza a pagar la inversión y los costos: faltan ${millions(-result.npv_usd)} millones de dólares.` });
+  // Sin descontar: ¿lo vendido paga al menos lo gastado?
+  const kept = result.years.reduce((sum, y) => sum + y.cash_usd, 0);
+  if (result.npv_usd < 0 && kept < 0) {
+    out.push({ level: "problema", title: "El proyecto pierde", text: `Lo que se vende no alcanza a pagar la inversión y los costos. La diferencia es de ${amount(result.npv_usd)} de hoy.` });
+  } else if (result.npv_usd < 0) {
+    const asked = num(rate * 100, 1), earned = result.irr === null ? null : num(result.irr * 100, 1);
+    const why = earned === null ? `Recupera lo gastado, pero no llega al ${asked} % al año que se le exige.`
+      : earned === asked ? `Recupera lo gastado y queda apenas por debajo del ${asked} % al año que se le exige.`
+      : `Recupera lo gastado y rinde ${earned} % al año, pero se le exige ${asked} %.`;
+    out.push({ level: "problema", title: "Rinde menos de lo que se le pide", text: `${why} La diferencia es de ${amount(result.npv_usd)} de hoy.` });
   } else if (result.irr !== null && result.irr - rate < LIMITS.thinReturn) {
     out.push({ level: "atencion", title: "La ganancia es estrecha", text: `Rinde ${num(result.irr * 100, 1)} % al año y se le pide ${num(rate * 100, 1)} %. Un atraso o un sobrecosto se la puede comer.` });
   } else if (result.irr !== null) {

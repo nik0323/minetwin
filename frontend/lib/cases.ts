@@ -1,4 +1,4 @@
-import type { CaseResult, Lever, LeverName, Params } from "./types.ts";
+import type { CaseResult, Lever, LeverName, Params, Unit } from "./types.ts";
 
 export const baseParams = (levers: Lever[]): Params =>
   Object.fromEntries(levers.map((l) => [l.name, l.value])) as Params;
@@ -31,7 +31,7 @@ export interface Preset { label: string; set: Partial<Params> }
 export function presets(levers: Lever[], lastPrice: number | null): Preset[] {
   const price = levers.find((l) => l.name === "price_usd_oz");
   const out: Preset[] = [{ label: "Caso base", set: {} }];
-  if (lastPrice && price) out.push({ label: "Oro al precio de hoy", set: { price_usd_oz: Math.min(price.max, Math.round(lastPrice / price.step) * price.step) } });
+  if (lastPrice && price) out.push({ label: "Último precio del oro", set: { price_usd_oz: Math.min(price.max, Math.round(lastPrice / price.step) * price.step) } });
   out.push(
     { label: "Costos 20 % más altos", set: { cost_factor: 1.2 } },
     { label: "10 % menos oro", set: { metal_factor: 0.9 } },
@@ -40,7 +40,8 @@ export function presets(levers: Lever[], lastPrice: number | null): Preset[] {
   return out;
 }
 
-export interface Driver { name: LeverName; label: string; better: number; worse: number }
+/** Efecto de una palanca: valores probados (`from`, `to`) y el peor y el mejor resultado (USD). */
+export interface Driver { name: LeverName; label: string; unit: Unit; from: number; to: number; better: number; worse: number }
 
 /** Precio en que el resultado cruza cero, por interpolación entre los puntos calculados (USD/oz). */
 export function crossing(points: { price: number; npv: number }[]): number | null {

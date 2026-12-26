@@ -26,7 +26,7 @@ economics:
   mining_mt_y: [10.0, 150.0]
   max_benches_y: [1, 30]
   # Oro vendido respecto del estimado: ley y recuperación entran al margen como un producto.
-  # [SUPUESTO: de 30 % menos a 15 % más; sobre eso la planta recuperaría más que todo el oro.]
+  # [SUPUESTO: de 30 % menos a 15 % más. Con 92 % de recuperación, sobre 1.09 el alza solo puede venir de la ley.]
   metal_factor: [0.7, 1.15]
 
 stream:
