@@ -49,3 +49,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 042 | [Las cifras de la documentación salen de gold y se citan por nombre](042-cifras-de-la-documentacion.md) | aceptado |
 | 043 | [La web no carga las librerías de cálculo ni el modelo de bloques para abrir](043-web-liviana.md) | aceptado |
 | 044 | [El frontend nuevo es Next.js y el cálculo sigue en Python](044-frontend-next.md) | aceptado |
+| 045 | [La API entrega la escena 3D como arreglos binarios](045-escena-3d.md) | aceptado |
