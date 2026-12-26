@@ -59,9 +59,9 @@ function Body({ v, at, azimuth, limits }: { v: Vario; at: Point; azimuth: number
         <mesh renderOrder={2}><sphereGeometry args={[1, 48, 32]} /><meshLambertMaterial color="#F2E9E4" transparent opacity={0.26} depthWrite={false} /></mesh>
         <Rings />
       </group>
-      <Axis to={[r.major, 0, 0]} label={t("{0} m a lo largo", reach(t, r.major, limits))} />
-      <Axis to={[0, -r.minor, 0]} label={t("{0} m a lo ancho", reach(t, r.minor, limits))} />
-      <Axis to={[0, 0, r.vertical]} label={t("{0} m de alto", reach(t, r.vertical, limits))} />
+      <Axis to={[r.major, 0, 0]} label={t("{0} a lo largo", reach(t, r.major, limits))} />
+      <Axis to={[0, -r.minor, 0]} label={t("{0} a lo ancho", reach(t, r.minor, limits))} />
+      <Axis to={[0, 0, r.vertical]} label={t("{0} de alto", reach(t, r.vertical, limits))} />
     </group>
   );
 }

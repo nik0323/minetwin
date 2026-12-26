@@ -184,8 +184,8 @@ test("el modelo elegido se puede mirar en cualquier dirección", () => {
 
 test("un alcance en el tope del ajuste no se da como resultado", () => {
   const limits = { covered_m: 200, cell_m: 20, range_limit_m: 300 };
-  assert.equal(reach(es, 300, limits), "más de 200");
-  assert.equal(reach(es, 242.4, limits), "242");
+  assert.equal(reach(es, 300, limits), "más de 200 m");
+  assert.equal(reach(es, 242.4, limits), "242 m");
 });
 
 test("el control logarítmico va y vuelve, también desde cero", () => {

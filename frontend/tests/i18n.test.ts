@@ -13,12 +13,24 @@ const places = (text: string) => [...new Set(text.match(/\{\d+\}/g) ?? [])].sort
 test("cada texto de la web está traducido a todos los idiomas", () => {
   const used = new Set<string>();
   for (const file of ["app", "components", "lib"].flatMap(files))
-    for (const [, text] of readFileSync(file, "utf8").matchAll(/(?<![\w.])(?:t\.rich|t|msg)\(("(?:[^"\\]|\\.)+")/g)) used.add(JSON.parse(text!));
+    for (const [, text] of readFileSync(file, "utf8").matchAll(/(?:(?<![\w.])(?:t\.rich|t|msg)|\(await getT\(\)\))\(("(?:[^"\\]|\\.)+")/g)) used.add(JSON.parse(text!));
   assert.ok(used.size > 900, `solo se encontraron ${used.size} textos`);
   for (const lang of others) {
     const messages = load(lang);
     assert.deepEqual([...used].filter((text) => !messages[text]), [], `faltan en ${lang}`);
   }
+});
+
+test("no queda español a la vista fuera del traductor", () => {
+  const known = Object.keys(load("en"));
+  const spanish = /[áéíóúñ¿¡]|(?:^|[\s}])(?:el|la|los|las|un|una|de|del|con|por|para|que|sobre|sin|a|y|o)(?=[\s{])/i, found: string[] = [];
+  for (const file of ["app", "components"].flatMap(files)) {
+    // Fuera comentarios, lo que ya pasa por el traductor, y las clases e identificadores.
+    const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "").replace(/(?:t\.rich|\bt|\bmsg|\(await getT\(\)\))\(\s*"(?:[^"\\]|\\.)*"/g, "t(").replace(/^import .*$/gm, "");
+    const quoted = [...code.matchAll(/"([^"\n]*)"|`([^`]*)`/g)].map((m) => (m[1] ?? m[2])!), loose = [...code.matchAll(/>([^<>{}=;()]*[a-záéíóúñ]{2}[^<>{}=;()]*)</gi)].map((m) => m[1]!), between = [...code.matchAll(/\} (a|y|o|de|en|con|por) \{/g)].map((m) => m[0]);
+    for (const text of [...quoted, ...loose, ...between]) if (spanish.test(text) && !known.some((k) => k.startsWith(text)) && !/^[\w./-]+$|void main|uniform /.test(text)) found.push(`${file.slice(ROOT.length)}: ${text.slice(0, 90)}`);
+  }
+  assert.deepEqual(found, []);
 });
 
 test("las traducciones conservan los valores y tienen los mismos textos", () => {
