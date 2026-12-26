@@ -2,8 +2,8 @@
 
 ![Planta de sondajes en la grilla local](../img/informe/sondajes.png)
 
-La base tiene cuatro tablas: collares, desviaciones, ensayos (Au, Ag, As, Cu y Zn) y litología. Los sondajes son
-**sintéticos** y están en una grilla local en metros, sin sistema de coordenadas real.
+La base tiene cuatro tablas: collares, desviaciones, ensayos (Au, Ag, As, Cu y Zn) y litología. Es la base de un curso universitario,
+**Modelamiento y Evaluación de Recursos**. Las coordenadas están en metros, sin un sistema de referencia conocido.
 
 ## De los archivos a las tablas
 

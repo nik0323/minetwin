@@ -8,14 +8,16 @@
   `docs/superpowers/specs/2026-12-25-frontend-economia-design.md`. Prioridad del usuario: fácil de entender y de explicar
   para cualquiera; después, bonito y profesional.
 - **Tarea 9.1 (base del frontend y simulador económico):** en `master` por fast-forward (2026-12-25, PR #43; ADR-044).
-- **Tarea 9.2 (portada con el recorrido en 3D):** en la rama `feat/9.2-portada-3d`, que parte de la 9.1 (2026-12-25, PR #44; ADR-045).
-- **Tarea 9.3 (variografía):** en la rama `feat/9.3-variografia`, que parte de la 9.2 (2026-12-25, PR #45; ADR-046).
-- **Tarea 9.4 (ejes corregidos):** en la rama `feat/9.4-ejes-corregidos`, que parte de la 9.3 (2026-12-26, PR #46; ADR-047). **El este y el norte venían
+- **Tarea 9.2 (portada con el recorrido en 3D):** en `master` (2026-12-26, PR #44; ADR-045).
+- **Tarea 9.3 (variografía):** en `master` (2026-12-26, PR #45; ADR-046).
+- **Tarea 9.4 (ejes corregidos):** en `master` (2026-12-26, PR #46; ADR-047). **El este y el norte venían
   cruzados: todos los resultados cambiaron.** Las cifras vigentes son las de `docs/cifras.json`.
 - **Para quién es:** el usuario lo va a mostrar a alguien que pueda contratarle, en trabajos de minería y datos más que de software. Agregar una página "Cómo está hecho" (qué se construyó, con qué, y
   enlaces al código y al informe).
-- **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en la rama `feat/9.5-identidad`, que parte de la 9.4 (2026-12-26).
-- **Lo que sigue:** páginas de datos, bloques, validación, planta y ML. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
+- **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en `master` (2026-12-26, PR #47).
+- **Tarea 9.6 (machine learning y planta):** en la rama `feat/9.6-ml-planta` (2026-12-26).
+- **Lo que sigue (9.7):** lo que queda solo en Streamlit: rocas y contactos, estimación con sus cortes y su validación, simulación, recursos,
+  geometalurgia, rajo y precio del oro. Después se retira Streamlit. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -850,7 +852,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   reporte de la EDA los cuenta por dominio.
 - Q11: el dip positivo significa hacia abajo → `positive_dip_is_down: true` (silver guarda
   −|dip|, `upward` marca el original). Con eso **0 sondajes suben sobre el collar** (antes 36).
-- CRS: los sondajes son **sintéticos**; no hay CRS real (`crs: null`, grilla local). El contraste
+- CRS: los sondajes son **sintéticos** (*reemplazado el 2026-12-26: son la base de un curso universitario*); no hay CRS real (`crs: null`, grilla local). El contraste
   sitio-específico de la 2.5 no aplica.
 - Q6: de cada grupo de ensayos con el mismo intervalo se conserva **una muestra elegida al azar**
   (`duplicate_samples_seed: 20261216`) y queda anotado en la cuarentena y en el reporte de calidad.
@@ -998,5 +1000,12 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - **Pendientes:** el nombre y el contacto del autor, cuando los entregue. Los enlaces al código de la 9.2 en adelante funcionan al integrar en `master`.
   - Revisión independiente de la 9.4 y la 9.5: corregidas afirmaciones más fuertes que la evidencia (ejes, simulación, orden de topes y compósitos,
     "pierde" por "rinde menos de lo exigido"), el resumen del informe, la entrada en pausa o con "reducir movimiento" y un desborde en Economía.
-  - **Por resolver con el usuario:** la web y el README dicen que los sondajes son sintéticos, pero este archivo y varios ADR hablan de datos "reales",
-    de un profesor y de confidencialidad. Hay que confirmar el origen y dejar una sola versión.
+  - **Origen de los datos, resuelto (usuario, 2026-12-26):** es el dataset del curso universitario Modelamiento y Evaluación de Recursos. La web, el README, la metodología y
+    el informe lo dicen así, y ya no los llaman sintéticos.
+- 2026-12-26: **tarea 9.6** (rama `feat/9.6-ml-planta`). Machine learning y planta en la web nueva.
+  - `GET /ml/results` y `GET /plant/results` (`minetwin.serving.lab`): resumen de lo ya calculado. `/machine-learning`: validación al azar contra
+    por zonas, distancia, variables, un sondaje no visto, probar el modelo publicado, roca mal anotada y ensayos raros. `/planta`: repetición
+    hora a hora, qué información sirve, demora del laboratorio y cambio en el tiempo.
+  - El modelo de ley se registró de nuevo en MLflow con los ejes corregidos (`make ml-track`, versión 3).
+  - Autoría en el pie: nombre y GitHub en `frontend/lib/author.ts`; el correo solo en `.env` (`AUTHOR_EMAIL`), para no dejarlo en el repositorio público.
+  - Menú agrupado, y desplegable en el celular.
