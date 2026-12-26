@@ -120,4 +120,5 @@ nav:
       - "042 Las cifras de la documentación salen de gold y se citan por nombre": adr/042-cifras-de-la-documentacion.md
       - "043 La web no carga las librerías de cálculo ni el modelo de bloques para abrir": adr/043-web-liviana.md
       - "044 El frontend nuevo es Next.js y el cálculo sigue en Python": adr/044-frontend-next.md
+      - "045 La API entrega la escena 3D como arreglos binarios": adr/045-escena-3d.md
   - Referencia del código: referencia.md

@@ -7,9 +7,9 @@
 - **Fase 9 activa: rediseño del frontend** (Next.js en `frontend/`, ADR-044). Diseño y etapas en
   `docs/superpowers/specs/2026-12-25-frontend-economia-design.md`. Prioridad del usuario: fácil de entender y de explicar
   para cualquiera; después, bonito y profesional.
-- **Tarea 9.1 (base del frontend y simulador económico):** en la rama `feat/9.1-simulador-economico` (2026-12-25).
-- **Lo que sigue:** 9.2, portada con el recorrido del yacimiento en 3D (grilla, coordenadas y rajo), y 9.3, variografía con
-  elipsoides y mapas también verticales. El usuario tiene más ideas: preguntarle.
+- **Tarea 9.1 (base del frontend y simulador económico):** en la rama `feat/9.1-simulador-economico` (2026-12-25, PR #43).
+- **Tarea 9.2 (portada con el recorrido en 3D):** en la rama `feat/9.2-portada-3d`, que parte de la 9.1 (2026-12-25, ADR-045).
+- **Lo que sigue:** 9.3, variografía con elipsoides y mapas también verticales. El usuario tiene más ideas: preguntarle.
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -953,3 +953,10 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - **Pendientes:** los logos de las fuentes, solo si sus dueños lo permiten. El tamaño de la planta (5 Mt/año) sale de la regla de
     Taylor para ~100 Mt, pero el plan procesa 38: con esa cantidad la regla da unas 2.4. El informe de Fenix de 2019 no está
     en línea; se enlaza su anuncio.
+- 2026-12-25: **tarea 9.2** (rama `feat/9.2-portada-3d`, ADR-045). Portada: recorrido del yacimiento en cinco preguntas.
+  - `GET /scene` y `GET /scene/{capa}`: sondajes, rocas, celdas sobre la ley de corte y terreno con el rajo, en metros desde un
+    origen, desde las tablas que ya usa la web (no hay que recargar la base). Sus cifras son las publicadas: 264 sondajes, 68 321 m,
+    4.6 millones de onzas.
+  - `frontend/`: caja con coordenadas, brújula, excavación animada, y en cada paso las cifras con su origen. El paso queda en la
+    dirección (`/?paso=3`). Si el 3D falla, el texto sigue y se puede reintentar.
+  - **Pendientes:** el este y el norte quizá están intercambiados (Q13); la portada lo dice.
