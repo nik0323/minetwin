@@ -30,7 +30,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
         <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes del curso">Suma de la profundidad final de cada sondaje.</SourceTag>}>de perforación en total</Fact>
       </div>
       <Ramp label="Oro en cada tramo (gramos por tonelada). Verde: sin análisis" />
-      <p className="aside">Arrastra para girar. Para acercarte usa la rueda o dos dedos.</p>
+      <p className="aside">Arrastra para girar. Para acercarte usa la rueda o dos dedos. El velo rosado es la superficie del cerro: puedes apagarlo.</p>
       <p className="aside"><SourceTag kind="calculo" of="Este y norte" title="Ejes corregidos">La base trae cruzados el este y el norte. Se comprobó comparando sondajes vecinos: con los ejes corregidos coinciden mejor en roca y en oro. Las coordenadas se muestran desde una esquina de la zona.</SourceTag> Coordenadas locales, en metros.</p>
       <Method of="traza" />
     </>
@@ -70,7 +70,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
         <Fact value={num(plan.strip_ratio)} unit="toneladas" source={<SourceTag kind="calculo" of="Roca sin valor" title="Plan minero elegido">Estéril dividido por mineral, en todo el plan.</SourceTag>}>de roca sin valor por cada tonelada de mineral</Fact>
       </div>
       {data.slope && <p className="aside"><Source from={data.slope} /> Paredes a {num(data.slope.value)}°.</p>}
-      <p className="aside"><SourceTag kind="supuesto" of="Terreno" title="Superficie aproximada">No hay topografía: el terreno se interpola desde la boca de los sondajes, con errores de decenas de metros lejos de ellos.</SourceTag> El terreno es aproximado. Las curvas marcan cada 50 metros de altura.</p>
+      <p className="aside"><SourceTag kind="supuesto" of="Terreno" title="Superficie aproximada">No hay topografía: el terreno se interpola desde la boca de los sondajes, con errores de decenas de metros lejos de ellos.</SourceTag> El terreno es aproximado. Las curvas marcan cada 50 metros de altura. Apaga la superficie para ver los cubos con oro dentro y fuera del rajo.</p>
       <Method of="rajo" />
     </>
   );

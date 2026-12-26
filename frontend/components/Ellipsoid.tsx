@@ -1,13 +1,13 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { DOMAINS, type SceneInfo } from "@/lib/scene";
 import { reach, ranges, type Limits, type Vario } from "@/lib/variogram";
-import { Holes, Label, reduced, Scene, SolidMesh, type Point } from "./Scene";
+import { Holes, Label, reduced, Scene, SolidMesh, Surface, SurfaceSwitch, type Point } from "./Scene";
 
 const HALF = 500, UP = 300, STEP = 200;
 const CIRCLE = Array.from({ length: 97 }, (_, i) => [Math.cos((i * Math.PI) / 48), Math.sin((i * Math.PI) / 48), 0]).flat();
@@ -88,13 +88,14 @@ export default function Ellipsoid({ info, v, azimuth, limits }: { info: SceneInf
     };
     return [box(0, HALF), box(1, HALF), box(2, UP)];
   }, [at, info]);
-  const rock = DOMAINS[v.domain];
+  const rock = DOMAINS[v.domain], [ground, setGround] = useState(false);
   return (
-    <Scene info={info} bounds={bounds} step={STEP} from={[14, -30, 19]} label={`Elipsoide de alcances de ${rock?.name.toLowerCase() ?? v.domain}, con su eje mayor hacia los ${azimuth}°`}>
+    <><Scene info={info} bounds={bounds} step={STEP} from={[14, -30, 19]} label={`Elipsoide de alcances de ${rock?.name.toLowerCase() ?? v.domain}, con su eje mayor hacia los ${azimuth}°`}>
       <Clip bounds={bounds} />
       <Holes info={info} radius={2.2} />
       {info.solids.includes(v.domain) && <SolidMesh info={info} code={v.domain} color={rock?.color ?? "#ADA1B5"} opacity={0.2} />}
       <Body v={v} at={at} azimuth={azimuth} limits={limits} />
-    </Scene>
+      {ground && <Surface info={info} />}
+    </Scene><SurfaceSwitch on={ground} onChange={setGround} /></>
   );
 }

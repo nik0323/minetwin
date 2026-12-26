@@ -1,8 +1,8 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { preload } from "@/lib/layers";
 import { DOMAINS, type SceneInfo } from "@/lib/scene";
-import { Cells, Holes, Pit, Scene, SolidMesh, type Point } from "./Scene";
+import { Cells, Holes, Pit, Scene, SolidMesh, Surface, SurfaceSwitch, type Point } from "./Scene";
 import { SceneGuard } from "./SceneGuard";
 
 /** Dirección desde la que se mira en cada etapa (este, norte, alto). El lado largo va hacia el fondo. */
@@ -16,7 +16,7 @@ const VIEWS: { from: Point; light?: Point; label: string }[] = [
   { from: [-12, -30, 21], light: BEHIND, label: "Terreno con la excavación del rajo, visto desde otro lado" },
 ];
 
-function Layers({ step, info }: { step: number; info: SceneInfo }) {
+function Layers({ step, info, ground }: { step: number; info: SceneInfo; ground: boolean }) {
   if (step === 0) return <Holes info={info} />;
   if (step === 1) return (
     <>
@@ -27,7 +27,8 @@ function Layers({ step, info }: { step: number; info: SceneInfo }) {
       ))}
     </>
   );
-  return step === 2 ? <Cells info={info} /> : <Pit info={info} />;
+  // Sin el terreno, el rajo deja ver los cubos con oro que hay adentro y los que quedan afuera.
+  return step === 2 ? <Cells info={info} /> : <><Pit info={info} ground={ground} />{!ground && <Cells info={info} />}</>;
 }
 
 export default function JourneyScene({ step, info }: { step: number; info: SceneInfo }) {
@@ -37,6 +38,11 @@ export default function JourneyScene({ step, info }: { step: number; info: Scene
     const timer = setTimeout(() => preload(info, ["cells", "surface", ...solids]), 1500);
     return () => clearTimeout(timer);
   }, [info]);
-  const view = VIEWS[step]!;
-  return <SceneGuard step={step}><Scene info={info} {...view}><Layers step={step} info={info} /></Scene></SceneGuard>;
+  const [ground, setGround] = useState(true), view = VIEWS[step]!;
+  return (
+    <>
+      <SceneGuard step={step}><Scene info={info} {...view}><Layers step={step} info={info} ground={ground} />{ground && step < 3 && <Surface info={info} />}</Scene></SceneGuard>
+      <SurfaceSwitch on={ground} onChange={setGround} />
+    </>
+  );
 }

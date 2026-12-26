@@ -242,13 +242,49 @@ export function Cells({ info }: { info: SceneInfo }) {
   return <instancedMesh ref={mesh} args={[undefined, undefined, count]}><boxGeometry /><meshLambertMaterial /></instancedMesh>;
 }
 
-/** Curvas de nivel cada 50 m, como en un plano topográfico. */
-function contours(shader: { vertexShader: string; fragmentShader: string }) {
+/** Malla del terreno; `dug`: cuánto se excava en cada nodo (m). */
+function groundGeometry(data: Float32Array, nx: number, ny: number): THREE.BufferGeometry {
+  const n = nx * ny, p = new Float32Array(n * 3), dug = new Float32Array(n), idx: number[] = [];
+  for (let i = 0; i < n; i++) { p.set(data.subarray(i * 4, i * 4 + 3), i * 3); dug[i] = data[i * 4 + 2]! - data[i * 4 + 3]!; }
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) { const a = i * ny + j, b = a + ny; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(p, 3)); geo.setAttribute("dug", new THREE.BufferAttribute(dug, 1));
+  geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+
+/** Curvas claras cada 25 m y más marcadas cada 100, sobre un velo que deja ver lo de abajo. */
+function veil(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying float vZ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvZ = position.z;");
+  shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
+      varying float vZ;
+      float level(float step, float width) { float l = vZ / step; float w = max(fwidth(l), 1e-5); return (1.0 - smoothstep(width * 0.5, width, abs(fract(l - 0.5) - 0.5) / w)) * (1.0 - smoothstep(0.25, 0.6, w)); }`)
+    .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.a = max(0.13, max(level(25.0, 1.1) * 0.38, level(100.0, 1.6) * 0.8));");
+}
+/** Superficie translúcida, para ubicarse: qué queda bajo qué parte del cerro. */
+export function Surface({ info }: { info: SceneInfo }) {
+  const data = useFloats(info, "surface"), invalidate = useThree((s) => s.invalidate), [nx, ny] = info.grid;
+  const g = useMemo(() => (data ? groundGeometry(data, nx, ny) : null), [data, nx, ny]);
+  useEffect(() => { invalidate(); return () => { g?.dispose(); invalidate(); }; }, [g, invalidate]);
+  return g && <mesh geometry={g} renderOrder={1}><meshBasicMaterial color="#C9ADA7" transparent depthWrite={false} side={THREE.DoubleSide} onBeforeCompile={veil} /></mesh>;
+}
+/** Interruptor de la superficie; va sobre la escena, no dentro. */
+export function SurfaceSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return <label className="surface-switch"><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden />Superficie</label>;
+}
+
+/** Curvas de nivel cada 50 m, como en un plano topográfico. `whole` en 0 deja solo la excavación, translúcida. */
+const contours = (whole: { value: number }) => (shader: THREE.WebGLProgramParametersWithUniforms) => {
+  shader.uniforms.uWhole = whole;
+  drawContours(shader);
+};
+function drawContours(shader: { vertexShader: string; fragmentShader: string }) {
   shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float dug; varying float vZ; varying float vDug;")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvZ = position.z; vDug = dug;");
-  shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vZ; varying float vDug;")
+  shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uWhole; varying float vZ; varying float vDug;")
     // Más oscuro mientras más hondo: sin esto la excavación se lee como un cerro.
     .replace("#include <color_fragment>", `
+      if (uWhole < 0.5 && vDug < 9.0) discard;
+      diffuseColor.a = mix(0.42, 1.0, uWhole);
       vec3 pit = mix(vec3(0.89, 0.80, 0.75), vec3(0.03, 0.02, 0.06), clamp(vDug / 330.0, 0.0, 1.0));
       diffuseColor.rgb = mix(vec3(0.115, 0.125, 0.235), pit, smoothstep(9.0 - fwidth(vDug), 9.0 + fwidth(vDug), vDug));`)
     .replace("#include <dithering_fragment>", `#include <dithering_fragment>
@@ -256,26 +292,15 @@ function contours(shader: { vertexShader: string; fragmentShader: string }) {
       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.02, 0.02, 0.05), (1.0 - smoothstep(0.4, 1.4, d)) * 0.55);`);
 }
 
-/** Terreno que se excava hasta el rajo: la animación muestra qué se saca. */
-export function Pit({ info }: { info: SceneInfo }) {
+/** Terreno que se excava hasta el rajo: la animación muestra qué se saca. Sin `ground` queda solo la excavación. */
+export function Pit({ info, ground = true }: { info: SceneInfo; ground?: boolean }) {
+  const whole = useRef({ value: 1 }), compile = useMemo(() => contours(whole.current), []);
   const data = useFloats(info, "surface");
   const invalidate = useThree((s) => s.invalidate);
   const t = useRef(0);
   const [nx, ny] = info.grid;
-  const g = useMemo(() => {
-    if (!data) return null;
-    const n = nx * ny, p = new Float32Array(n * 3), c = new Float32Array(n), idx: number[] = [];
-    for (let i = 0; i < n; i++) {
-      p.set(data.subarray(i * 4, i * 4 + 3), i * 3);
-      c[i] = data[i * 4 + 2]! - data[i * 4 + 3]!;
-    }
-    for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) {
-      const a = i * ny + j, b = a + ny; idx.push(a, b, a + 1, b, b + 1, a + 1);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(p, 3)); geo.setAttribute("dug", new THREE.BufferAttribute(c, 1));
-    geo.setIndex(idx); geo.computeVertexNormals(); return geo;
-  }, [data, nx, ny]);
+  const g = useMemo(() => (data ? groundGeometry(data, nx, ny) : null), [data, nx, ny]);
+  useEffect(() => { whole.current.value = ground ? 1 : 0; invalidate(); }, [ground, invalidate]);
   useEffect(() => { t.current = reduced() ? 0.999 : 0; invalidate(); return () => g?.dispose(); }, [g, invalidate]);
   useFrame((_, dt) => {
     if (!g || !data || t.current >= 1) return;
@@ -285,5 +310,5 @@ export function Pit({ info }: { info: SceneInfo }) {
     pos.needsUpdate = true; g.computeVertexNormals(); invalidate();
   });
   if (!g) return null;
-  return <mesh geometry={g}><meshLambertMaterial color="#ffffff" side={THREE.DoubleSide} onBeforeCompile={contours} /></mesh>;
+  return <mesh geometry={g}><meshLambertMaterial color="#ffffff" side={THREE.DoubleSide} transparent depthWrite={ground} onBeforeCompile={compile} /></mesh>;
 }
