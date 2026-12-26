@@ -119,4 +119,5 @@ nav:
       - "041 Sensor virtual de planta": adr/041-sensor-virtual-de-planta.md
       - "042 Las cifras de la documentación salen de gold y se citan por nombre": adr/042-cifras-de-la-documentacion.md
       - "043 La web no carga las librerías de cálculo ni el modelo de bloques para abrir": adr/043-web-liviana.md
+      - "044 El frontend nuevo es Next.js y el cálculo sigue en Python": adr/044-frontend-next.md
   - Referencia del código: referencia.md

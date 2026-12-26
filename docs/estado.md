@@ -4,8 +4,14 @@
 > Última actualización: 2026-12-25
 
 ## Posición actual
-- **Tarea 11.2 (revisión final de la web):** terminada en la rama `feat/11.2-revision-web` (2026-12-25, ADR-043).
-- **Lo que sigue:** publicar (8.3), **preguntando antes** de crear cuentas o publicar. Después, el video y el post de la Fase 11.
+- **Fase 9 activa: rediseño del frontend** (Next.js en `frontend/`, ADR-044). Diseño y etapas en
+  `docs/superpowers/specs/2026-12-25-frontend-economia-design.md`. Prioridad del usuario: fácil de entender y de explicar
+  para cualquiera; después, bonito y profesional.
+- **Tarea 9.1 (base del frontend y simulador económico):** en la rama `feat/9.1-simulador-economico` (2026-12-25).
+- **Lo que sigue:** 9.2, portada con el recorrido del yacimiento en 3D (grilla, coordenadas y rajo), y 9.3, variografía con
+  elipsoides y mapas también verticales. El usuario tiene más ideas: preguntarle.
+- **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
+- **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
 - **Tarea 10.1 (módulo de planta, M10, Fase 10):** en `master` por fast-forward (2026-12-24, PR #40; ADR-041).
 - **Fase 8** — API, PostGIS y despliegue (`docs/PLAN_MAESTRO.md` §10). 8.1 y 8.2 en `master` por
@@ -930,3 +936,14 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - **Requiere `make load-postgis`** en una base cargada antes.
   - **Pendientes:** en el celular, las plantas y secciones quedan chicas dentro de una figura alta. Q13 (Este y Norte quizá
     intercambiados) sigue abierto, y se nota en los rótulos de los ejes.
+- 2026-12-25: **tarea 9.1** (rama `feat/9.1-simulador-economico`, ADR-044). Frontend nuevo y simulador económico.
+  - Un caso económico pasa de 2–5 s (12 s el primero) a unos 0.3 s: el flujo y los impuestos de cada plan están compilados y la
+    API prepara el caso vigente al arrancar. El plan es el mismo: se recalculó y sus tablas difieren en 1e-15.
+  - Palanca nueva `metal_factor` (oro que se vende: ley y recuperación). El resultado trae las partidas descontadas y las de
+    cada año.
+  - `configs/sources.yaml`: 24 supuestos con su origen (3 por ley, 13 con referencia, 8 sin fuente), en
+    `GET /economics/assumptions`. Se comprobaron en línea los comunicados de Fenix y Spanish Mountain y las leyes; el informe
+    técnico de Fenix (refinación, costo por profundidad, construcción) se cita por lo anotado en la 6.2 y la 6.3.
+  - `frontend/`: página `/economia` con la respuesta, palancas, hallazgos, cascada, flujo anual, precio de equilibrio (unos
+    2 342 USD/oz en el caso base) y lo que más pesa. Servicio `frontend` en el puerto 3001 y trabajo propio en la CI.
+  - **Pendientes:** los logos de las fuentes, solo si sus dueños lo permiten.
