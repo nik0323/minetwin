@@ -15,9 +15,10 @@
 - **Para quién es:** el usuario lo va a mostrar a alguien que pueda contratarle, en trabajos de minería y datos más que de software. Agregar una página "Cómo está hecho" (qué se construyó, con qué, y
   enlaces al código y al informe).
 - **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en `master` (2026-12-26, PR #47).
-- **Tarea 9.6 (machine learning y planta):** en la rama `feat/9.6-ml-planta` (2026-12-26).
-- **Lo que sigue (9.7):** lo que queda solo en Streamlit: rocas y contactos, estimación con sus cortes y su validación, simulación, recursos,
-  geometalurgia, rajo y precio del oro. Después se retira Streamlit. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
+- **Tarea 9.6 (machine learning y planta):** en la rama `feat/9.6-ml-planta` (2026-12-26, PR #48).
+- **Tarea 9.7 (rocas, estimación, recursos, rajo y precio):** en la rama `feat/9.7-modelo-y-mina`, que parte de la 9.6 (2026-12-26). Con ella la web nueva
+  cubre todos los temas de la anterior.
+- **Lo que sigue (9.8):** retirar la web en Streamlit (`web/`, su imagen, su servicio y sus pruebas) y volver a publicar (8.3), cuando el usuario lo pida. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -1009,3 +1010,10 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - El modelo de ley se registró de nuevo en MLflow con los ejes corregidos (`make ml-track`, versión 3).
   - Autoría en el pie: nombre y GitHub en `frontend/lib/author.ts`; el correo solo en `.env` (`AUTHOR_EMAIL`), para no dejarlo en el repositorio público.
   - Menú agrupado, y desplegable en el celular.
+- 2026-12-26: **tarea 9.7** (rama `feat/9.7-modelo-y-mina`). Lo que quedaba solo en Streamlit pasa a la web nueva.
+  - `/rocas`: leyes por roca y contactos. `/estimacion`: corte del modelo que se recorre (kriging, simulación, probabilidad, roca) con terreno, rajo y
+    sondajes, y sus comprobaciones. `/recursos`: ley de corte móvil, categorías y arsénico. `/rajo`: rajos anidados, año a año y escenarios.
+    `/precio-del-oro`: serie, precio base y contraste.
+  - `GET /pages/{rocks,validation,resources,mine,prices}` (`minetwin.serving.model_views`) y capa `model` en la escena (todas las celdas).
+  - No pasaron: el registro sondaje por sondaje del visor, la plata y la sensibilidad completa del plan (la cubre el simulador).
+  - Dicho en la web: solo uno de los seis contactos es duro, y aun así cada roca se estima sola.
