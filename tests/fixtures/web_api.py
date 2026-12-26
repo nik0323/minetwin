@@ -78,7 +78,7 @@ def serve() -> Iterator[str]:
     engine = connect_engine(make_url("postgresql+psycopg://u:p@127.0.0.1:1/nada"))
     champion = ChampionModel("http://127.0.0.1:9", ml_config().registry)
     sources = load_sources_config(ROOT / "configs" / "sources.yaml")
-    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"), sources)
+    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"), sources, 0.5)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

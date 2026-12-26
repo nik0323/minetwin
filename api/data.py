@@ -22,6 +22,7 @@ from api.schemas_data import (
     NpvDistribution,
     Resources,
     Scenario,
+    SceneInfo,
     Section,
     Trace,
     Variogram,
@@ -33,10 +34,12 @@ from minetwin.serving import queries
 from minetwin.serving.assumptions import assumptions, last_price
 from minetwin.serving.cases import CaseRunner
 from minetwin.serving.database import reading
+from minetwin.serving.scene import SceneStore
 
 # Postgres no admite el carácter nulo en un texto.
 _TEXT: Final = r"^[^\x00]+$"
 PARQUET: Final = "application/vnd.apache.parquet"
+BINARY: Final = "application/octet-stream"
 Code = Annotated[str, Query(max_length=40, pattern=_TEXT)]
 Name = Annotated[str, Path(max_length=40, pattern=_TEXT)]
 Finite = Annotated[float, Query(allow_inf_nan=False)]
@@ -64,7 +67,11 @@ def _bbox(
 
 
 def data_router(
-    engine: Engine, runner: CaseRunner, config: ApiConfig, sources: SourcesConfig
+    engine: Engine,
+    runner: CaseRunner,
+    config: ApiConfig,
+    sources: SourcesConfig,
+    scenes: SceneStore,
 ) -> APIRouter:
     """Rutas de sondajes, bloques, recursos y economía.
 
@@ -73,6 +80,7 @@ def data_router(
         runner: cola de casos económicos.
         config: `configs/api.yaml`.
         sources: `configs/sources.yaml`.
+        scenes: escena 3D de la portada.
 
     Returns:
         Rutas para incluir en la aplicación.
@@ -216,6 +224,38 @@ def data_router(
     def run_status(run_id: UUID) -> EconomicsRun:
         """Estado y resultado de un caso económico."""
         return EconomicsRun.model_validate({"disclaimer": DISCLAIMER, **runner.get(run_id)})
+
+    @router.get("/scene", tags=["web"], responses=_responses(404))
+    def scene() -> SceneInfo:
+        """Escena 3D del yacimiento: extensión, capas disponibles y cifras del recorrido."""
+        found = ask(scenes.get)
+        return SceneInfo.model_validate(
+            {
+                "disclaimer": DISCLAIMER,
+                "origin": found.origin,
+                "bounds": found.bounds,
+                "grid": found.grid,
+                "solids": found.solids,
+                "layers": {
+                    n: {"rows": v.rows, "version": v.version} for n, v in found.layers.items()
+                },
+                "facts": found.facts,
+            }
+        )
+
+    @router.get(
+        "/scene/{layer}",
+        tags=["web"],
+        response_class=Response,
+        responses={200: {"content": {BINARY: {}}}, **_responses(404)},
+    )
+    def scene_layer(layer: Name) -> Response:
+        """Una capa de la escena: números de 32 bits por filas, en metros desde el origen."""
+        found = ask(scenes.get).layers.get(layer)
+        if found is None:
+            raise queries.NotFoundError(f"no hay una capa {layer!r}")
+        headers = {"ETag": f'"{found.version}"'}
+        return Response(found.content, media_type=BINARY, headers=headers)
 
     @router.get("/datasets", tags=["web"])
     def catalog() -> Catalog:

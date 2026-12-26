@@ -38,6 +38,7 @@ from minetwin.config import (
     SourcesConfig,
     find_project_root,
     load_api_config,
+    load_contrast_config,
     load_ml_config,
     load_sources_config,
 )
@@ -46,6 +47,7 @@ from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedMode
 from minetwin.serving.cases import CaseRunner, QueueFullError
 from minetwin.serving.database import DataUnavailableError, connect_engine, database_url
 from minetwin.serving.queries import InvalidFilterError, NotFoundError
+from minetwin.serving.scene import SceneStore
 from minetwin.utils.logging import configure_logging, get_logger
 
 PPB_PER_GPT: Final = 1000.0
@@ -139,7 +141,11 @@ def _serving(served: ServedModel) -> ServingModel:
 
 
 def create_app(
-    champion: ChampionModel, engine: Engine, config: ApiConfig, sources: SourcesConfig
+    champion: ChampionModel,
+    engine: Engine,
+    config: ApiConfig,
+    sources: SourcesConfig,
+    cutoff_gpt: float,
 ) -> FastAPI:
     """Arma la aplicación.
 
@@ -148,6 +154,7 @@ def create_app(
         engine: motor de la base de servicio.
         config: `configs/api.yaml`.
         sources: `configs/sources.yaml`.
+        cutoff_gpt: ley de corte de los recursos (g/t Au), de `configs/contrast.yaml`.
 
     Returns:
         Aplicación lista para servir; arranca aunque no haya modelo ni base.
@@ -166,7 +173,7 @@ def create_app(
     # Parquet ya va comprimido.
     plain = (*DEFAULT_EXCLUDED_CONTENT_TYPES, PARQUET)
     app.add_middleware(GZipMiddleware, minimum_size=2000, exclude_content_types=plain)
-    app.include_router(data_router(engine, runner, config, sources))
+    app.include_router(data_router(engine, runner, config, sources, SceneStore(cutoff_gpt)))
     app.include_router(plant_router(engine, config))
 
     @app.exception_handler(HTTPException)
@@ -287,4 +294,7 @@ def from_environment() -> FastAPI:
     assert url is not None
     config = load_api_config(root / "configs" / "api.yaml")
     sources = load_sources_config(root / "configs" / "sources.yaml")
-    return create_app(ChampionModel(uri, registry), connect_engine(url), config, sources)
+    cutoff_gpt = load_contrast_config(root / "configs" / "contrast.yaml").cutoff_gpt
+    return create_app(
+        ChampionModel(uri, registry), connect_engine(url), config, sources, cutoff_gpt
+    )

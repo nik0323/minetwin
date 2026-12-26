@@ -412,3 +412,47 @@ class Assumptions(BaseModel):
     last_price: LastPrice | None
     levers: list[LeverRef]
     assumptions: list[AssumptionRef]
+
+
+class SceneLayer(BaseModel):
+    """Capa binaria de la escena, en `GET /scene/{layer}`."""
+
+    rows: int
+    version: str = Field(description="Huella del contenido; es el `ETag` del archivo.")
+
+
+class PlanFacts(BaseModel):
+    """Plan minero en cifras."""
+
+    ore_t: float
+    au_gpt: float
+    strip_ratio: float = Field(description="Toneladas de estéril por tonelada de mineral.")
+    operating_years: float
+
+
+class SceneFacts(BaseModel):
+    """Cifras del recorrido."""
+
+    holes: int = Field(description="Sondajes del proyecto.")
+    holes_shown: int = Field(description="Sondajes dentro de la vista.")
+    metres: float = Field(description="Metros perforados.")
+    grade_gpt: dict[str, float] = Field(description="Au medio de cada dominio (g/t).")
+    cutoff_gpt: float = Field(description="Ley de corte de las celdas y de `ounces` (g/t).")
+    ounces: dict[str, float] = Field(description="Onzas clasificadas: `p10`, `p50` y `p90`.")
+    plan: PlanFacts
+
+
+class SceneInfo(BaseModel):
+    """Escena 3D del yacimiento."""
+
+    disclaimer: str
+    origin: tuple[float, float, float] = Field(
+        description="Este, norte (m) y cota (msnm) del cero."
+    )
+    bounds: tuple[tuple[float, float], tuple[float, float], tuple[float, float]] = Field(
+        description="Extensión en cada eje, desde el origen (m)."
+    )
+    grid: tuple[int, int] = Field(description="Nodos de `surface` en este y en norte.")
+    solids: list[str] = Field(description="Dominios con sólido.")
+    layers: dict[str, SceneLayer]
+    facts: SceneFacts

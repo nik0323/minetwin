@@ -46,7 +46,7 @@ def _client(max_open: int = 2) -> httpx.AsyncClient:
     engine = connect_engine(make_url("postgresql+psycopg://u:secreta@127.0.0.1:1/nada"))
     champion = ChampionModel("http://127.0.0.1:9", ml_config().registry)
     sources = load_sources_config(ROOT / "configs" / "sources.yaml")
-    app = create_app(champion, engine, config.model_copy(update={"stream": limits}), sources)
+    app = create_app(champion, engine, config.model_copy(update={"stream": limits}), sources, 0.5)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     return httpx.AsyncClient(transport=transport, base_url="http://test")
 

@@ -26,13 +26,14 @@ from minetwin.serving import load, queries
 from minetwin.serving.cases import INTERRUPTED, CaseRunner, QueueFullError
 from minetwin.serving.database import connect_engine, current_load, reading
 from minetwin.serving.frames import case_config, serving_frames
-from minetwin.serving.schema import drillhole, economics_run
-from minetwin.viz.datasets import BUILDERS, build_datasets, from_parquet
+from minetwin.serving.schema import drillhole, economics_run, web_dataset, web_table
+from minetwin.viz.datasets import BUILDERS, build_datasets, from_parquet, to_parquet
 from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_db import temporary_database
 from tests.fixtures.serving_gold import make_serving_project
 from tests.unit.test_ml_io import config as ml_config
 from tests.unit.test_plant_io import result as plant_run
+from tests.unit.test_scene import scene_tables
 
 pytestmark = pytest.mark.docker
 CONFIG = load_api_config(ROOT / "configs" / "api.yaml")
@@ -64,7 +65,7 @@ def engine(project: Path) -> Iterator[Engine]:
 async def client(engine: Engine) -> AsyncIterator[httpx.AsyncClient]:
     champion = ChampionModel("http://127.0.0.1:9", ml_config().registry)
     sources = load_sources_config(ROOT / "configs" / "sources.yaml")
-    app = create_app(champion, engine, CONFIG, sources)
+    app = create_app(champion, engine, CONFIG, sources, 0.5)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as opened:
         yield opened
@@ -349,6 +350,45 @@ async def test_a_case_saved_by_an_older_version_can_still_be_read(
         connection.execute(delete(economics_run).where(economics_run.c.id == run_id))
     year = body["result"]["years"][0]
     assert year["sales_usd"] is year["taxes_usd"] is None
+
+
+@pytest.mark.anyio
+async def test_the_scene_follows_the_loaded_tables(
+    client: httpx.AsyncClient, engine: Engine
+) -> None:
+    missing = await _get(client, "/scene", 404)
+    assert "faltan datos para la escena" in missing["detail"]
+    tables = scene_tables()
+    with engine.begin() as connection:
+        # Lo que hubiera de antes se repone al final.
+        saved = connection.execute(select(web_table)).mappings().all()
+        connection.execute(delete(web_table))
+        known = set(connection.execute(select(web_dataset.c.name)).scalars())
+        for dataset in {d for d, _ in tables} - known:
+            connection.execute(insert(web_dataset).values(name=dataset, position=99))
+        for (dataset, name), frame in tables.items():
+            content = to_parquet(frame)
+            connection.execute(
+                insert(web_table).values(
+                    dataset=dataset,
+                    name=name,
+                    version="1",
+                    rows=len(frame),
+                    bytes=len(content),
+                    content=content,
+                )
+            )
+    body = await _get(client, "/scene")
+    assert body["facts"]["holes"] == 3
+    layer = await client.get("/scene/surface")
+    assert layer.status_code == 200
+    assert layer.headers["etag"] == f'"{body["layers"]["surface"]["version"]}"'
+    assert len(layer.content) == body["grid"][0] * body["grid"][1] * 4 * 4
+    await _get(client, "/scene/nada", 404)
+    with engine.begin() as connection:
+        connection.execute(delete(web_table))
+        if saved:
+            connection.execute(insert(web_table), [dict(row) for row in saved])
 
 
 def _pending(engine: Engine, key: str, age_s: int) -> uuid.UUID:
