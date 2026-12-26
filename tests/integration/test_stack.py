@@ -13,7 +13,7 @@ import pytest
 
 pytestmark = pytest.mark.docker
 
-SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon", "web", "api")
+SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon", "web", "api", "frontend")
 
 
 def compose(*args: str) -> str:
@@ -58,6 +58,12 @@ def test_mlflow_health() -> None:
 def test_web_health() -> None:
     port = os.environ.get("WEB_PORT", "8501")
     assert http_status(f"http://127.0.0.1:{port}/_stcore/health") == 200
+
+
+def test_the_frontend_answers() -> None:
+    # Con o sin datos cargados, la página abre y explica qué hacer.
+    port = os.environ.get("FRONTEND_PORT", "3001")
+    assert http_status(f"http://127.0.0.1:{port}/economia") == 200
 
 
 def test_the_api_reads_the_mlflow_registry() -> None:

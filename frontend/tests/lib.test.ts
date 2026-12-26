@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { baseParams, changes, crossing, fromQuery, presets, toQuery } from "../lib/cases.ts";
+import { findings } from "../lib/findings.ts";
+import { num, signed, withUnit } from "../lib/format.ts";
+import type { Lever, Plan } from "../lib/types.ts";
+
+const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
+const LEVERS = [
+  lever("price_usd_oz", 2750, 1500, 5000, 10), lever("metal_factor", 1, 0.7, 1.15, 0.01), lever("cost_factor", 1, 0.7, 1.5, 0.01),
+  lever("capex_factor", 1, 0.6, 1.6, 0.01), lever("discount_rate", 0.05, 0, 0.15, 0.005), lever("plant_mt_y", 5, 2, 12, 0.5),
+];
+const PLAN: Plan = {
+  feasible: true, npv_usd: 287e6, npv_pretax_usd: 4e8, taxes_usd: 1e8, irr: 0.09, payback_years: 5, operating_years: 10,
+  present_value: { sales_usd: 0, costs_usd: 0, capex_usd: 0, private_royalty_usd: 0, taxes_usd: 0 },
+  revenue_factor: 0.75, largest_pit: false, phases: 3, ore_t: 1, total_t: 1, years: [],
+};
+const context = { params: baseParams(LEVERS), breakeven: 2480, lastPrice: 3821, lossShare: null };
+const titles = (plan: Plan, more = {}) => findings(plan, { ...context, ...more }).map((f) => f.title);
+
+test("los números llevan espacio en los miles, punto decimal y signo menos", () => {
+  assert.equal(num(1234567.891, 1), "1\u00a0234\u00a0567.9");
+  assert.equal(num(-1500), "−1\u00a0500");
+  assert.equal(num(-0.2), "0");
+  assert.equal(signed(0.2), "0");
+  assert.equal(signed(12), "+12");
+});
+
+test("cada unidad se escribe completa", () => {
+  assert.equal(withUnit(0.0021, "usd_t"), "0.0021\u00a0USD/t");
+  assert.equal(withUnit(2.75, "usd_t"), "2.75\u00a0USD/t");
+  assert.equal(withUnit(0.015, "percent"), "1.5\u00a0%");
+  assert.equal(withUnit(0.07, "percent"), "7\u00a0%");
+  assert.equal(withUnit(1, "change"), "sin cambio");
+  assert.equal(withUnit(0.9, "change"), "−10\u00a0%");
+  assert.equal(withUnit(842e6, "musd"), "842\u00a0millones USD");
+});
+
+test("un caso va y vuelve por la dirección", () => {
+  const params = { ...baseParams(LEVERS), price_usd_oz: 3820, cost_factor: 1.2 };
+  assert.deepEqual(fromQuery(toQuery(params, LEVERS), LEVERS), params);
+  assert.equal(toQuery(baseParams(LEVERS), LEVERS), "");
+  assert.deepEqual(changes(params, LEVERS), { price_usd_oz: 3820, cost_factor: 1.2 });
+});
+
+test("una dirección con valores raros no rompe el caso", () => {
+  const found = fromQuery("?price_usd_oz=99999&cost_factor=abc&otra=1&plant_mt_y=", LEVERS);
+  assert.deepEqual(found, { ...baseParams(LEVERS), price_usd_oz: 5000 });
+});
+
+test("los casos armados quedan dentro de los límites", () => {
+  for (const preset of presets(LEVERS, 9000)) {
+    for (const l of LEVERS) {
+      const v = preset.set[l.name] ?? l.value;
+      assert.ok(v >= l.min && v <= l.max, `${preset.label}: ${l.name}`);
+    }
+  }
+  assert.equal(presets(LEVERS, null).some((p) => p.label.includes("hoy")), false);
+});
+
+test("el precio de equilibrio está donde el resultado cruza cero", () => {
+  assert.equal(crossing([{ price: 2000, npv: -100 }, { price: 3000, npv: 100 }]), 2500);
+  assert.equal(crossing([{ price: 2000, npv: 10 }, { price: 3000, npv: 100 }]), null);
+  assert.equal(crossing([]), null);
+});
+
+test("los hallazgos siguen al resultado", () => {
+  assert.deepEqual(titles(PLAN), ["La ganancia es estrecha", "Depende mucho del precio del oro"]);
+  assert.ok(titles({ ...PLAN, irr: 0.3 }, { breakeven: 1800 }).includes("Aguanta una baja del oro"));
+  assert.equal(titles({ ...PLAN, npv_usd: -1e8 })[0], "El proyecto pierde");
+  assert.ok(titles({ ...PLAN, payback_years: null }).includes("No recupera la inversión"));
+  assert.ok(titles({ ...PLAN, largest_pit: true, operating_years: 4 }).includes("La mina dura poco"));
+  assert.ok(titles(PLAN, { lastPrice: 2000 }).includes("El precio es optimista"));
+  assert.ok(titles(PLAN, { breakeven: 3000 }).includes("Necesita un oro más caro"));
+  assert.deepEqual(findings({ feasible: false }, context).map((f) => f.level), ["problema"]);
+});
+
+test("lo grave va primero", () => {
+  const levels = findings({ ...PLAN, npv_usd: -1, payback_years: null, largest_pit: true }, context).map((f) => f.level);
+  assert.deepEqual(levels, [...levels].sort((a, b) => ["problema", "atencion", "bien"].indexOf(a) - ["problema", "atencion", "bien"].indexOf(b)));
+});

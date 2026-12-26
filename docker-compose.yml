@@ -169,6 +169,28 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  frontend:
+    # Frontend nuevo (9.1). El navegador solo habla con este servicio, que pasa a la API lo que necesita.
+    build:
+      context: frontend
+      dockerfile: ../docker/frontend/Dockerfile
+    image: minetwin-frontend:0.1
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3001}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # `/icon.svg` no depende de la API ni de los datos.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/icon.svg').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   pgdata:
   mlflow-artifacts:
