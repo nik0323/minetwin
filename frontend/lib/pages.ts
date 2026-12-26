@@ -21,8 +21,6 @@ type Case = "p10" | "p50" | "p90" | "ok";
 export type CurvePoint = { domain: string; cutoff_gpt: number } & Record<`tonnes_${Case}` | `ounces_${Case}`, number> & Record<`grade_gpt_${Case}`, number | null>;
 export interface ResourcesData {
   cutoff_gpt: number;
-  /** Parte del oro contado que queda sobre el terreno interpolado (0-1). */
-  above_terrain: number;
   curve: CurvePoint[]; categories: { category: string; cutoff_gpt: number; tonnes_p50: number; ounces_p50: number }[];
   arsenic: { as_from_ppm: number; as_to_ppm: number | null; ounces: number; recovered_ounces: number }[];
   recovery: { cutoff_gpt: number; recovered_ounces_ok: number; recovery_ok: number | null }[];

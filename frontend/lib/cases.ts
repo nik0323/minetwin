@@ -1,3 +1,4 @@
+import type { T } from "./i18n.ts";
 import type { CaseResult, Lever, LeverName, Params, Unit } from "./types.ts";
 
 export const baseParams = (levers: Lever[]): Params =>
@@ -28,15 +29,15 @@ export function toQuery(params: Params, levers: Lever[]): string {
 export interface Preset { label: string; set: Partial<Params> }
 
 /** Casos armados. [SUPUESTO: cambios redondos, para comparar; no son pronósticos.] */
-export function presets(levers: Lever[], lastPrice: number | null): Preset[] {
+export function presets(t: T, levers: Lever[], lastPrice: number | null): Preset[] {
   const price = levers.find((l) => l.name === "price_usd_oz");
-  const out: Preset[] = [{ label: "Caso base", set: {} }];
-  if (lastPrice && price) out.push({ label: "Último precio del oro", set: { price_usd_oz: Math.min(price.max, Math.round(lastPrice / price.step) * price.step) } });
+  const out: Preset[] = [{ label: t("Caso base"), set: {} }];
+  if (lastPrice && price) out.push({ label: t("Último precio del oro"), set: { price_usd_oz: Math.min(price.max, Math.round(lastPrice / price.step) * price.step) } });
   out.push(
-    { label: "Costos 20 % más altos", set: { cost_factor: 1.2 } },
-    { label: "10 % menos oro", set: { metal_factor: 0.9 } },
+    { label: t("Costos 20 % más altos"), set: { cost_factor: 1.2 } },
+    { label: t("10 % menos oro"), set: { metal_factor: 0.9 } },
   );
-  if (price) out.push({ label: "Todo sale peor", set: { price_usd_oz: Math.round((price.value * 0.9) / price.step) * price.step, metal_factor: 0.95, cost_factor: 1.1, capex_factor: 1.15 } });
+  if (price) out.push({ label: t("Todo sale peor"), set: { price_usd_oz: Math.round((price.value * 0.9) / price.step) * price.step, metal_factor: 0.95, cost_factor: 1.1, capex_factor: 1.15 } });
   return out;
 }
 

@@ -8,6 +8,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { DOMAINS, type SceneInfo } from "@/lib/scene";
 import { reach, ranges, type Limits, type Vario } from "@/lib/variogram";
 import { Holes, Label, reduced, Scene, SolidMesh, Surface, SurfaceSwitch, type Point } from "./Scene";
+import { useT } from "@/lib/lang";
 
 const HALF = 500, UP = 300, STEP = 200;
 const CIRCLE = Array.from({ length: 97 }, (_, i) => [Math.cos((i * Math.PI) / 48), Math.sin((i * Math.PI) / 48), 0]).flat();
@@ -37,6 +38,7 @@ function Axis({ to, label }: { to: Point; label: string }) {
 }
 
 function Body({ v, at, azimuth, limits }: { v: Vario; at: Point; azimuth: number; limits: Limits }) {
+  const t = useT();
   const invalidate = useThree((s) => s.invalidate), group = useRef<THREE.Group>(null), shell = useRef<THREE.Group>(null);
   const r = ranges(v), size = useMemo(() => new THREE.Vector3(r.major, r.minor, r.vertical), [r.major, r.minor, r.vertical]);
   // Azimut horario desde el norte: el eje mayor (x local) apunta a 90° − azimut.
@@ -57,9 +59,9 @@ function Body({ v, at, azimuth, limits }: { v: Vario; at: Point; azimuth: number
         <mesh renderOrder={2}><sphereGeometry args={[1, 48, 32]} /><meshLambertMaterial color="#F2E9E4" transparent opacity={0.26} depthWrite={false} /></mesh>
         <Rings />
       </group>
-      <Axis to={[r.major, 0, 0]} label={`${reach(r.major, limits)} m a lo largo`} />
-      <Axis to={[0, -r.minor, 0]} label={`${reach(r.minor, limits)} m a lo ancho`} />
-      <Axis to={[0, 0, r.vertical]} label={`${reach(r.vertical, limits)} m de alto`} />
+      <Axis to={[r.major, 0, 0]} label={t("{0} m a lo largo", reach(t, r.major, limits))} />
+      <Axis to={[0, -r.minor, 0]} label={t("{0} m a lo ancho", reach(t, r.minor, limits))} />
+      <Axis to={[0, 0, r.vertical]} label={t("{0} m de alto", reach(t, r.vertical, limits))} />
     </group>
   );
 }
@@ -80,6 +82,7 @@ function Clip({ bounds }: { bounds: SceneInfo["bounds"] }) {
 
 /** Elipsoide de alcances en el centro de su roca, con los sondajes alrededor. */
 export default function Ellipsoid({ info, v, azimuth, limits }: { info: SceneInfo; v: Vario; azimuth: number; limits: Limits }) {
+  const t = useT();
   const at = useMemo(() => v.center.map((c, k) => c - info.origin[k]!) as Point, [v, info]);
   const bounds = useMemo<SceneInfo["bounds"]>(() => {
     const box = (k: 0 | 1 | 2, half: number): [number, number] => {
@@ -90,7 +93,7 @@ export default function Ellipsoid({ info, v, azimuth, limits }: { info: SceneInf
   }, [at, info]);
   const rock = DOMAINS[v.domain], [ground, setGround] = useState(false);
   return (
-    <><Scene info={info} bounds={bounds} step={STEP} from={[14, -30, 19]} label={`Elipsoide de alcances de ${rock?.name.toLowerCase() ?? v.domain}, con su eje mayor hacia los ${azimuth}°`}>
+    <><Scene info={info} bounds={bounds} step={STEP} from={[14, -30, 19]} label={t("Elipsoide de alcances de {0}, con su eje mayor hacia los {1}°", t(rock?.name ?? v.domain).toLowerCase(), azimuth)}>
       <Clip bounds={bounds} />
       <Holes info={info} radius={2.2} />
       {info.solids.includes(v.domain) && <SolidMesh info={info} code={v.domain} color={rock?.color ?? "#ADA1B5"} opacity={0.2} />}

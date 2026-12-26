@@ -3,6 +3,7 @@ import { useState } from "react";
 import { num } from "@/lib/format";
 import { stepKeys, useWidth } from "@/lib/hooks";
 import { linear, ticks } from "./scale";
+import { useT } from "@/lib/lang";
 
 /** `at`: posición en x; `low` y `high`: rango entre repartos. */
 export interface Dot { at: number; y: number; low?: number; high?: number }
@@ -11,6 +12,7 @@ interface Props { series: Series[]; labels: string[]; axis?: string; height?: nu
 
 /** Líneas con pocos puntos, rotuladas al final. El eje x son `labels`, a espacios iguales. */
 export default function Lines({ series, labels, axis, height: H = 270, low, label, digits = 2, hint }: Props) {
+  const t = useT();
   const [ref, width] = useWidth<HTMLDivElement>(), [hover, set] = useState<number | null>(null);
   const W = Math.max(width, 280), side = W > 520 ? 170 : 14, L = 36, T = 14, bottom = H - (axis ? 44 : 28);
   const all = series.flatMap((s) => s.dots.flatMap((d) => [d.y, d.low ?? d.y, d.high ?? d.y]));
@@ -23,7 +25,7 @@ export default function Lines({ series, labels, axis, height: H = 270, low, labe
     <div ref={ref} className="lines">
       {W <= 520 && <p className="lines-key">{series.map((s) => <span key={s.name} className={`tone-${s.tone}`}>{s.name}</span>)}</p>}
       {width > 0 && (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}. Usa las flechas para leer cada valor.`} tabIndex={0} onKeyDown={stepKeys(labels.length, hover, set)} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("{0}. Usa las flechas para leer cada valor.", label)} tabIndex={0} onKeyDown={stepKeys(labels.length, hover, set)} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
           {ticks(floor, top, 4).map((v) => <g key={v}><line x1={L} x2={W - side} y1={y(v)} y2={y(v)} className={v === 0 ? "zero" : "grid"} /><text x={L - 7} y={y(v) + 4} textAnchor="end">{num(v, Number.isInteger(Math.round(v * 1000) / 100) ? 1 : 2)}</text></g>)}
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={bottom} className="cursor" />}
           {labels.map((l, i) => <text key={l} x={x(i)} y={bottom + 19} textAnchor="middle">{l}</text>)}

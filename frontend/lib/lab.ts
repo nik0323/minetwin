@@ -1,3 +1,4 @@
+import { msg, type Msg } from "./i18n.ts";
 /** Contratos de `GET /ml/results`, `GET /plant/results` y `GET /ml/models`. Leyes en g/t, sílice en %. */
 export type Scheme = "random" | "hole" | "pad" | "block";
 export interface R2Score { model: string; scheme: Scheme; mean: number; low: number; high: number }
@@ -27,11 +28,11 @@ export interface PlantData {
   drift: { sensors: number; test: [number, number] | null; control: [number, number] | null; new: string[] };
 }
 
-export const SCHEMES: Record<Scheme, { name: string; plain: string }> = {
-  random: { name: "Al azar", plain: "Se esconden muestras sueltas. La vecina, casi idéntica, queda a la vista: es hacer trampa sin querer." },
-  hole: { name: "Un sondaje", plain: "Se esconde un sondaje entero. Los de su misma plataforma siguen a la vista." },
-  pad: { name: "Una plataforma", plain: "Se esconden todos los sondajes que parten del mismo lugar." },
-  block: { name: "Una zona", plain: "Se esconde un bloque completo de terreno. Es lo más parecido a predecir donde no se ha perforado." },
+export const SCHEMES: Record<Scheme, { name: Msg; plain: Msg }> = {
+  random: { name: msg("Al azar"), plain: msg("Se esconden muestras sueltas. La vecina, casi idéntica, queda a la vista: es hacer trampa sin querer.") },
+  hole: { name: msg("Un sondaje"), plain: msg("Se esconde un sondaje entero. Los de su misma plataforma siguen a la vista.") },
+  pad: { name: msg("Una plataforma"), plain: msg("Se esconden todos los sondajes que parten del mismo lugar.") },
+  block: { name: msg("Una zona"), plain: msg("Se esconde un bloque completo de terreno. Es lo más parecido a predecir donde no se ha perforado.") },
 };
 export const score = (data: MlData, model: string, scheme: Scheme): R2Score | undefined => data.r2.find((r) => r.model === model && r.scheme === scheme);
 

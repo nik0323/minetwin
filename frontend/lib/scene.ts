@@ -1,4 +1,5 @@
 import type { Assumption, Distribution } from "./types.ts";
+import { msg, type Msg } from "./i18n.ts";
 
 /** Contrato de `GET /scene`: metros desde `origin`; leyes en g/t; onzas y toneladas sin escalar. */
 export interface SceneInfo {
@@ -18,11 +19,11 @@ export interface SceneInfo {
 export interface JourneyData { scene: SceneInfo; risk: Distribution; slope: Assumption | null; rate: Assumption | null }
 
 /** Rocas del yacimiento. Colores comprobados sobre el fondo oscuro, también para daltonismo. */
-export const DOMAINS: Record<string, { name: string; plain: string; color: string }> = {
-  BX: { name: "Brecha", plain: "roca fracturada y vuelta a cementar", color: "#E0553F" },
-  SK: { name: "Skarn", plain: "mármol transformado por fluidos calientes", color: "#1FA884" },
-  MB: { name: "Mármol", plain: "caliza recristalizada por el calor", color: "#3D8FE8" },
-  QDP: { name: "Pórfido", plain: "roca que subió fundida y trajo el calor", color: "#D070B8" },
+export const DOMAINS: Record<string, { name: Msg; plain: Msg; color: string }> = {
+  BX: { name: msg("Brecha"), plain: msg("roca fracturada y vuelta a cementar"), color: "#E0553F" },
+  SK: { name: msg("Skarn"), plain: msg("mármol transformado por fluidos calientes"), color: "#1FA884" },
+  MB: { name: msg("Mármol"), plain: msg("caliza recristalizada por el calor"), color: "#3D8FE8" },
+  QDP: { name: msg("Pórfido"), plain: msg("roca que subió fundida y trajo el calor"), color: "#D070B8" },
 };
 
 type Rgb = [number, number, number];
