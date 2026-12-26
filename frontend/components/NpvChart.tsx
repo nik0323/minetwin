@@ -35,7 +35,7 @@ export default function NpvChart({ bins }: { bins: Distribution["bins"] }) {
           );
         })}
         <line x1={x(0)} x2={x(0)} y1={6} y2={BASE + 5} className="zero" />
-        <text x={x(0) - 8} y={14} textAnchor="end">pierde</text><text x={x(0) + 8} y={14}>gana</text>
+        <text x={x(0) - 8} y={14} textAnchor="end">no alcanza</text><text x={x(0) + 8} y={14}>gana</text>
         {ticks(lo, hi, 5).filter((v) => x(v) > 14 && x(v) < W - 14).map((v) => <text key={v} x={x(v)} y={H - 8} textAnchor="middle">{num(v)}</text>)}
       </svg>
     </figure>

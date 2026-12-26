@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFloats } from "@/lib/layers";
 import type { SceneInfo } from "@/lib/scene";
-import { reduced } from "./Scene";
 
 /** Una sola secuencia (s): aparece el terreno, bajan los sondajes, se enciende el oro y se abre el rajo. */
 const TERRAIN = [0, 2.4], DRILL = [1.2, 5.2], GOLD = [3.4, 6], PIT = [6.4, 10.4];
@@ -40,7 +39,8 @@ function Terrain({ info, clock }: { info: SceneInfo; clock: React.RefObject<numb
     g.setAttribute("position", new THREE.BufferAttribute(at, 3)); g.setAttribute("pit", new THREE.BufferAttribute(pit, 1)); g.setIndex(index);
     return g;
   }, [data, nx, ny]);
-  useEffect(() => () => { geometry?.dispose(); }, [geometry]);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => { invalidate(); return () => { geometry?.dispose(); }; }, [geometry, invalidate]);
   useEffect(() => () => material.dispose(), [material]);
   useFrame(() => { material.uniforms.uShow!.value = span(clock.current, TERRAIN); material.uniforms.uPit!.value = span(clock.current, PIT); });
   return geometry && <mesh geometry={geometry} material={material} renderOrder={1} />;
@@ -76,7 +76,8 @@ function Drill({ info, clock }: { info: SceneInfo; clock: React.RefObject<number
         fragmentShader: "varying float vA; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 2.2) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.95, 0.70, 0.60), a * 0.42); }" }),
     ] as const;
   }, []);
-  useEffect(() => () => { made?.lines.dispose(); made?.points.dispose(); }, [made]);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => { invalidate(); return () => { made?.lines.dispose(); made?.points.dispose(); }; }, [made, invalidate]);
   useEffect(() => () => { line.dispose(); glow.dispose(); }, [line, glow]);
   useFrame(() => {
     const u = line.uniforms as Record<string, { value: number }>;
@@ -86,10 +87,10 @@ function Drill({ info, clock }: { info: SceneInfo; clock: React.RefObject<number
 }
 
 /** Gira muy lento alrededor del yacimiento; el puntero la inclina apenas. */
-function Orbit({ info, clock }: { info: SceneInfo; clock: React.RefObject<number> }) {
-  const still = useMemo(() => reduced(), []), angle = useRef(-0.95), lean = useRef({ x: 0, y: 0 });
+function Orbit({ info, clock, moving, still }: { info: SceneInfo; clock: React.RefObject<number>; moving: boolean; still: boolean }) {
+  const angle = useRef(-0.95), lean = useRef({ x: 0, y: 0 });
   useFrame(({ camera, pointer, size }, dt) => {
-    const step = Math.min(dt, 0.05);
+    const step = moving ? Math.min(dt, 0.05) : 0;
     if (still) clock.current = 99; else { clock.current += step; angle.current += step * 0.035; }
     lean.current.x += (pointer.x * 0.10 - lean.current.x) * step * 2; lean.current.y += (pointer.y * 0.05 - lean.current.y) * step * 2;
     const wide = size.width / size.height, reach = (info.bounds[0][1] - info.bounds[0][0]) * (wide > 1.2 ? 0.92 : 1.5), a = angle.current + (still ? 0 : lean.current.x), tilt = 0.52 - (still ? 0 : lean.current.y);
@@ -102,11 +103,12 @@ function Orbit({ info, clock }: { info: SceneInfo; clock: React.RefObject<number
   return null;
 }
 
-export default function HeroScene({ info, running }: { info: SceneInfo; running: boolean }) {
+/** `seen`: está a la vista. `moving`: la animación corre. Quieta, solo se dibuja cuando algo cambia, como el tamaño. */
+export default function HeroScene({ info, seen, moving, still }: { info: SceneInfo; seen: boolean; moving: boolean; still: boolean }) {
   const clock = useRef(0);
   return (
-    <Canvas flat dpr={[1, 2]} frameloop={running ? "always" : "never"} camera={{ fov: 38, near: 10, far: 20000 }} gl={{ antialias: true, alpha: true }}>
-      <Orbit info={info} clock={clock} />
+    <Canvas flat dpr={[1, 2]} frameloop={!seen ? "never" : moving ? "always" : "demand"} camera={{ fov: 38, near: 10, far: 20000 }} gl={{ antialias: true, alpha: true }}>
+      <Orbit info={info} clock={clock} moving={moving} still={still} />
       <Terrain info={info} clock={clock} />
       <Drill info={info} clock={clock} />
     </Canvas>

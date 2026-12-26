@@ -26,7 +26,7 @@ export default function PriceCurve({ curve, price: chosen, npv, last }: Props) {
     <figure className={`card ${state === "calculando" ? "stale" : ""}`} ref={ref}>
       <figcaption>
         <h2>Qué pasa si cambia el precio del oro</h2>
-        <p>{state === "fallida" ? "No se pudo calcular con otros precios. Prueba de nuevo en un momento." : points.length === 0 ? (state === "lista" ? "Con estos supuestos no hay mina a ninguno de los precios probados." : "Calculando con otros precios…") : breakeven !== null ? <>Este caso deja de perder cuando el oro pasa de <b>{num(breakeven)} USD por onza</b>.</> : (points[0]?.npv ?? 0) >= 0 ? <>Gana con todos los precios desde {num(first)} USD por onza.{first > 1500 && " Con un oro más barato no hay mina."}</> : <>Pierde en todo el rango, incluso con el oro a {num(end)} USD por onza.</>}</p>
+        <p>{state === "fallida" ? "No se pudo calcular con otros precios. Prueba de nuevo en un momento." : points.length === 0 ? (state === "lista" ? "Con estos supuestos no hay mina a ninguno de los precios probados." : "Calculando con otros precios…") : breakeven !== null ? <>Este caso rinde lo exigido cuando el oro pasa de <b>{num(breakeven)} USD por onza</b>.</> : (points[0]?.npv ?? 0) >= 0 ? <>Gana con todos los precios desde {num(first)} USD por onza.{first > 1500 && " Con un oro más barato no hay mina."}</> : <>No alcanza lo exigido en todo el rango, incluso con el oro a {num(end)} USD por onza.</>}</p>
       </figcaption>
       {width > 0 && points.length > 1 ? (
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Resultado según el precio del oro"
@@ -43,7 +43,7 @@ export default function PriceCurve({ curve, price: chosen, npv, last }: Props) {
         </svg>
       ) : <div className="blank" style={{ height: H }} />}
       <p className="read" aria-live="polite">{hover !== null && read !== null
-        ? <>Con el oro a {num(Math.round(hover / 10) * 10)} USD por onza, {read < 0 ? "pierde" : "gana"} cerca de <b>{num(Math.abs(read))}</b> millones</>
+        ? <>Con el oro a {num(Math.round(hover / 10) * 10)} USD por onza, {read < 0 ? "faltan" : "gana"} cerca de <b>{num(Math.abs(read))}</b> millones</>
         : "Resultado en millones de dólares, según el precio en USD por onza."}</p>
     </figure>
   );

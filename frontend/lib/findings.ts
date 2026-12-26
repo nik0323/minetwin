@@ -13,10 +13,12 @@ interface Context {
   lastPrice: number | null;
   /** Fracción de los escenarios simulados que pierde; solo vale para el caso base. */
   lossShare: number | null;
+  /** VAN si el mineral con mucho arsénico no se puede vender (USD); solo vale para el caso base. */
+  unsold: number | null;
 }
 
 /** Lo que conviene mirar de un caso, de lo más grave a lo menos grave. */
-export function findings(result: CaseResult, { params, breakeven, lastPrice, lossShare }: Context): Finding[] {
+export function findings(result: CaseResult, { params, breakeven, lastPrice, lossShare, unsold }: Context): Finding[] {
   if (!result.feasible) {
     return [{ level: "problema", title: "No hay mina", text: "Con estos supuestos, ninguna parte del yacimiento paga lo que cuesta procesarla." }];
   }
@@ -50,7 +52,10 @@ export function findings(result: CaseResult, { params, breakeven, lastPrice, los
     out.push({ level: "atencion", title: "El precio es optimista", text: `Supone ${num(price)} USD por onza y el último precio mensual es ${num(lastPrice)}.` });
   }
   if (lossShare !== null) {
-    out.push({ level: lossShare > 0.3 ? "atencion" : "bien", title: `Pierde en ${num(lossShare * 100)} de cada 100 escenarios`, text: "Se simularon miles de combinaciones de precio y de ley del mineral con el caso base." });
+    out.push({ level: lossShare > 0.3 ? "atencion" : "bien", title: `No alcanza lo exigido en ${num(lossShare * 100)} de cada 100 escenarios`, text: "Se simularon miles de combinaciones de precio y de ley del mineral con el caso base." });
+  }
+  if (unsold !== null && unsold < 0) {
+    out.push({ level: "problema", title: "Depende de vender mineral con arsénico", text: `Una parte del concentrado puede no tener comprador. Sin ella, en vez de ganar faltan ${amount(unsold)}.` });
   }
   if (result.payback_years === null) {
     out.push({ level: "problema", title: "No recupera la inversión", text: "El dinero que entra nunca alcanza lo que se gastó al principio." });

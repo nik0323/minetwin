@@ -17,7 +17,7 @@ const PLAN: Plan = {
   present_value: { sales_usd: 0, costs_usd: 0, capex_usd: 0, private_royalty_usd: 0, taxes_usd: 0 },
   revenue_factor: 0.75, largest_pit: false, phases: 3, ore_t: 1, total_t: 1, years: [],
 };
-const context = { params: baseParams(LEVERS), breakeven: 2480, lastPrice: 3821, lossShare: null };
+const context = { params: baseParams(LEVERS), breakeven: 2480, lastPrice: 3821, lossShare: null, unsold: null };
 const titles = (plan: Plan, more = {}) => findings(plan, { ...context, ...more }).map((f) => f.title);
 
 test("los números llevan espacio en los miles, punto decimal y signo menos", () => {
@@ -91,6 +91,7 @@ test("los hallazgos siguen al resultado", () => {
   assert.ok(titles({ ...PLAN, largest_pit: true, operating_years: 4 }).includes("La mina dura poco"));
   assert.ok(titles(PLAN, { lastPrice: 2000 }).includes("El precio es optimista"));
   assert.ok(titles(PLAN, { breakeven: 3000 }).includes("Necesita un oro más caro"));
+  assert.ok(titles(PLAN, { unsold: -3e8 }).includes("Depende de vender mineral con arsénico"));
   assert.deepEqual(findings({ feasible: false }, context).map((f) => f.level), ["problema"]);
 });
 

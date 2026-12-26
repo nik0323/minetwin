@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { num } from "@/lib/format";
+import { num, withUnit } from "@/lib/format";
 import { DOMAINS, GRADE_CSS, type JourneyData } from "@/lib/scene";
 import NpvChart from "./NpvChart";
 import Method from "./Method";
@@ -26,7 +26,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
       <h1>¿Qué hay bajo el cerro?</h1>
       <p>Este es un yacimiento de ejemplo: sus datos son sintéticos y se trabajan como los de una campaña real. Cada línea es un sondaje, una perforación que se analiza tramo a tramo. Mientras más claro el tramo, más oro tiene.</p>
       <div className="facts-list">
-        <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes sintética">Imita campañas de 2005 a 2008. Se usan {facts.holes_used}, que son los que se ven: los otros {facts.holes - facts.holes_used} tienen coordenadas sospechosas, a pasos perfectamente iguales, y quedaron fuera.</SourceTag>}>en la base, de cuatro campañas</Fact>
+        <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes sintética">Los sondajes están rotulados en cuatro campañas, de 2005 a 2008. Se usan {facts.holes_used}, que son los que se ven: los otros {facts.holes - facts.holes_used} tienen coordenadas sospechosas, a pasos perfectamente iguales, y quedaron fuera.</SourceTag>}>en la base, de cuatro campañas</Fact>
         <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes sintética">Suma de la profundidad final de cada sondaje.</SourceTag>}>de perforación en total</Fact>
       </div>
       <Ramp label="Oro en cada tramo (gramos por tonelada). Verde: sin análisis" />
@@ -38,7 +38,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
   if (step === 1) return (
     <>
       <h1>¿Dónde se concentra el oro?</h1>
-      <p>{grade.BX && grade.MB ? <>En la brecha: tiene en promedio {num(grade.BX, 2)} gramos de oro por tonelada, unas {num(grade.BX / grade.MB)} veces lo que tiene el mármol que la rodea. Por eso cada roca se estima por separado.</> : "Cada tipo de roca tiene una cantidad distinta de oro, y por eso se estima por separado."}</p>
+      <p>{grade.BX && grade.MB ? <>En la brecha: tiene en promedio {num(grade.BX, 2)} gramos de oro por tonelada en sus muestras, unas {num(grade.BX / grade.MB)} veces lo que tiene el mármol que la rodea. Por eso cada roca se estima por separado.</> : "Cada tipo de roca tiene una cantidad distinta de oro, y por eso se estima por separado."}</p>
       <ul className="rocks">
         {Object.entries(DOMAINS).map(([code, d]) => <li key={code}><i style={{ background: d.color }} /><b>{d.name}</b><span>{d.plain}</span><em>{grade[code] === undefined ? "" : `${num(grade[code], 2)} g/t`}</em></li>)}
       </ul>
@@ -78,7 +78,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
   return (
     <>
       <h1>¿Se gana dinero?</h1>
-      <p>{wins ? "En el caso base sí" : "En el caso base no"}: {wins ? "quedan" : "se pierden"} {num(Math.abs(risk.npv_usd) / 1e6)} millones de dólares. Pero en {num(risk.negative_share * 100)} de cada 100 futuros simulados se pierde, y casi todo depende del precio del oro.</p>
+      <p>{wins ? "En el caso base sí: quedan" : "En el caso base no: faltan"} {num(Math.abs(risk.npv_usd) / 1e6)} millones de dólares, después de exigirle {data.rate ? `un ${withUnit(data.rate.value, data.rate.unit)} al año` : "un rendimiento anual"}. Con el precio incierto, el valor central baja a {num(risk.npv_p50_usd / 1e6)}, y en {num(risk.negative_share * 100)} de cada 100 futuros simulados no alcanza lo exigido.</p>
       <NpvChart bins={risk.bins} />
       <p className="aside"><SourceTag kind="calculo" of="Resultados simulados" title="Simulación del precio y de la ley">Miles de combinaciones de precio del oro y de ley del mineral sobre el mismo plan, después de impuestos.</SourceTag> No es un pronóstico: muestra qué tan incierto es.</p>
       <Link className="cta" href="/economia">Probar con otros supuestos</Link>

@@ -20,7 +20,8 @@ function corner(scene: SceneInfo): [number, number, number] {
 const shift = (at: [number, number, number], by: [number, number, number]): [number, number, number] => [at[0] - by[0], at[1] - by[1], at[2] - by[2]];
 const localScene = (scene: SceneInfo): SceneInfo => ({ ...scene, origin: shift(scene.origin, corner(scene)) });
 
-const distribution = () => read<Distribution>("/economics/npv-distribution?scenario=sgs");
+/** `sgs_as`: el mismo plan sin vender el mineral con mucho arsénico. */
+const distribution = (scenario: "sgs" | "sgs_as" = "sgs") => read<Distribution>(`/economics/npv-distribution?scenario=${scenario}`);
 
 /** Lo que necesita una página, o `null` si la API no responde o le faltan datos. */
 async function attempt<T>(what: string, load: () => Promise<T>): Promise<T | null> {
@@ -35,7 +36,8 @@ async function attempt<T>(what: string, load: () => Promise<T>): Promise<T | nul
 export const journey = (): Promise<JourneyData | null> =>
   attempt("escena", async () => {
     const [scene, risk, info] = await Promise.all([read<SceneInfo>("/scene"), distribution(), read<Assumptions>("/economics/assumptions")]);
-    return { scene: localScene(scene), risk, slope: info.assumptions.find((a) => a.key === "economics.pit.slope_deg") ?? null };
+    const given = (key: string) => info.assumptions.find((a) => a.key === key) ?? null;
+    return { scene: localScene(scene), risk, slope: given("economics.pit.slope_deg"), rate: given("mine_plan.finance.discount_rate") };
   });
 
 export const variography = (): Promise<VariographyData | null> =>
@@ -45,8 +47,8 @@ export const variography = (): Promise<VariographyData | null> =>
     return { ...found, scene: localScene(scene), items: found.items.map((v) => ({ ...v, center: shift(v.center, zero) })) };
   });
 
-export const economics = (): Promise<{ info: Assumptions; risk: Distribution } | null> =>
+export const economics = (): Promise<{ info: Assumptions; risk: Distribution; unsold: number } | null> =>
   attempt("datos económicos", async () => {
-    const [info, risk] = await Promise.all([read<Assumptions>("/economics/assumptions"), distribution()]);
-    return { info, risk };
+    const [info, risk, unsold] = await Promise.all([read<Assumptions>("/economics/assumptions"), distribution(), distribution("sgs_as")]);
+    return { info, risk, unsold: unsold.npv_usd };
   });
