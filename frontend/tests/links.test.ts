@@ -9,7 +9,7 @@ test("cada enlace al código apunta a algo que existe en el repositorio", () => 
   let found = 0;
   for (const file of ["lib/methods.tsx", "components/Backend.tsx", "app/como-esta-hecho/page.tsx"]) {
     const text = readFileSync(join(FRONTEND, file), "utf8");
-    for (const [, path] of text.matchAll(/\["((?:src|docs|api|orchestration|configs|frontend|dvc)[\w./-]*)", "/g)) {
+    for (const [, path] of text.matchAll(/\["((?:src|docs|api|orchestration|configs|frontend|dvc)[\w./-]*)", (?:msg\()?"/g)) {
       found++;
       assert.ok(existsSync(join(ROOT, path!)), `${file}: no existe ${path}`);
     }

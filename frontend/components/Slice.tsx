@@ -8,16 +8,18 @@ import { COL, MODEL_WIDTH, onPlane, planes, type Axis } from "@/lib/pages";
 import { DOMAINS, GRADE_CSS, gradeColor, type SceneInfo } from "@/lib/scene";
 import { SceneGuard } from "./SceneGuard";
 import { ticks } from "./scale";
+import { useT } from "@/lib/lang";
+import { msg, type Msg } from "@/lib/i18n";
 
 type Field = "ok" | "p50" | "prob" | "domain";
 /** `LEAST`: escala mínima (px por metro). */
 const CELL = 20, NEAR = 10, SEGMENT = 7, LEAST = 0.22;
-const VIEWS: Record<Axis, { name: string; across: string; up: string; where: string }> = {
-  z: { name: "Desde arriba", across: "Este (m)", up: "Norte (m)", where: "Cota" },
-  y: { name: "Corte oeste a este", across: "Este (m)", up: "Cota (msnm)", where: "Norte" },
-  x: { name: "Corte sur a norte", across: "Norte (m)", up: "Cota (msnm)", where: "Este" },
+const VIEWS: Record<Axis, { name: Msg; across: Msg; up: Msg; where: Msg }> = {
+  z: { name: msg("Desde arriba"), across: msg("Este (m)"), up: msg("Norte (m)"), where: msg("Cota") },
+  y: { name: msg("Corte oeste a este"), across: msg("Este (m)"), up: msg("Cota (msnm)"), where: msg("Norte") },
+  x: { name: msg("Corte sur a norte"), across: msg("Norte (m)"), up: msg("Cota (msnm)"), where: msg("Este") },
 };
-const FIELDS: Record<Field, string> = { ok: "Kriging", p50: "Simulación", prob: "Probabilidad de superar el corte", domain: "Tipo de roca" };
+const FIELDS: Record<Field, Msg> = { ok: msg("Kriging"), p50: msg("Simulación"), prob: msg("Probabilidad de superar el corte"), domain: msg("Tipo de roca") };
 const css = (rgb: readonly number[]) => `rgb(${rgb.map((c) => Math.round(c * 255)).join(" ")})`;
 /** La probabilidad usa la misma rampa que la ley, estirada de 0 a 1. */
 const probColor = (p: number) => css(gradeColor(0.1 * 100 ** Math.min(1, Math.max(0, p))));
@@ -25,11 +27,13 @@ const probColor = (p: number) => css(gradeColor(0.1 * 100 ** Math.min(1, Math.ma
 type Floats = Float32Array<ArrayBuffer>;
 /** Espera los datos: el dibujo mide su ancho al montarse, y para eso ya tiene que estar en la página. */
 function Loader({ info, cutoff }: { info: SceneInfo; cutoff: number }) {
+  const t = useT();
   const model = useFloats(info, "model"), surface = useFloats(info, "surface"), segments = useFloats(info, "segments");
-  return model && surface && segments ? <Plane info={info} cutoff={cutoff} model={model} surface={surface} segments={segments} /> : <p className="read">Bajando el modelo…</p>;
+  return model && surface && segments ? <Plane info={info} cutoff={cutoff} model={model} surface={surface} segments={segments} /> : <p className="read">{t("Bajando el modelo…")}</p>;
 }
 
 function Plane({ info, cutoff, model, surface, segments }: { info: SceneInfo; cutoff: number; model: Floats; surface: Floats; segments: Floats }) {
+  const t = useT();
   const [axis, setAxis] = useState<Axis>("y"), [field, setField] = useState<Field>("ok"), [step, setStep] = useState<Partial<Record<Axis, number>>>({}), [holes, showHoles] = useState(true), [playing, play] = useState(false);
   const [ref, width] = useWidth<HTMLDivElement>(), canvas = useRef<HTMLCanvasElement>(null), [hover, setHover] = useState<number | null>(null);
   const stops = useMemo(() => ({ x: planes(model, "x"), y: planes(model, "y"), z: planes(model, "z") }), [model]);
@@ -97,7 +101,7 @@ function Plane({ info, cutoff, model, surface, segments }: { info: SceneInfo; cu
     g.restore();
     g.fillStyle = "#C3B7C4"; g.font = "13px system-ui, sans-serif"; g.strokeStyle = "#4A4E69"; g.lineWidth = 1;
     g.textAlign = "center"; for (const t of ticks(u0 + info.origin[across]!, u1 + info.origin[across]!, W > 700 ? 7 : 4)) g.fillText(num(t), X(t - info.origin[across]!), H - B + 18);
-    g.fillText(VIEWS[axis].across, (L + W) / 2, H - 5);
+    g.fillText(t(VIEWS[axis].across), (L + W) / 2, H - 5);
     g.textAlign = "right"; for (const t of ticks(v0 + info.origin[up]!, v1 + info.origin[up]!, 5)) g.fillText(num(t), L - 7, Y(t - info.origin[up]!) + 4);
     g.strokeRect(L, T, W - L - 10, H - T - B);
   });
@@ -131,19 +135,19 @@ function Plane({ info, cutoff, model, surface, segments }: { info: SceneInfo; cu
   return (
     <div className="slice">
       <div className="slice-bar">
-        <fieldset className="pick"><legend>Vista</legend>{(Object.keys(VIEWS) as Axis[]).reverse().map((a) => <label key={a}><input type="radio" name="axis" checked={a === axis} onChange={() => { setAxis(a); setHover(null); }} />{VIEWS[a].name}</label>)}</fieldset>
-        <fieldset className="pick"><legend>Color</legend>{(Object.keys(FIELDS) as Field[]).map((f) => <label key={f}><input type="radio" name="field" checked={f === field} onChange={() => setField(f)} />{FIELDS[f]}</label>)}</fieldset>
+        <fieldset className="pick"><legend>{t("Vista")}</legend>{(Object.keys(VIEWS) as Axis[]).reverse().map((a) => <label key={a}><input type="radio" name="axis" checked={a === axis} onChange={() => { setAxis(a); setHover(null); }} />{t(VIEWS[a].name)}</label>)}</fieldset>
+        <fieldset className="pick"><legend>{t("Color")}</legend>{(Object.keys(FIELDS) as Field[]).map((f) => <label key={f}><input type="radio" name="field" checked={f === field} onChange={() => setField(f)} />{t(FIELDS[f])}</label>)}</fieldset>
       </div>
-      <div ref={ref} className="slice-view"><canvas ref={canvas} style={{ width: width ? W : undefined, height: width ? H : undefined }} role="img" aria-label={`${VIEWS[axis].name}, ${where} metros, según ${FIELDS[field].toLowerCase()}. Usa las flechas para leer cada celda.`} tabIndex={0} onKeyDown={keys} onPointerMove={find} onPointerDown={find} onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }} /></div>
-      <div className="replay-bar"><button type="button" className="go go-dark" onClick={() => play((p) => !p)}>{playing ? "Pausar" : "Recorrer"}</button>
+      <div ref={ref} className="slice-view"><canvas ref={canvas} style={{ width: width ? W : undefined, height: width ? H : undefined }} role="img" aria-label={t("{0}, {1} metros, según {2}. Usa las flechas para leer cada celda.", t(VIEWS[axis].name), where, t(FIELDS[field]).toLowerCase())} tabIndex={0} onKeyDown={keys} onPointerMove={find} onPointerDown={find} onPointerLeave={(e) => { if (e.pointerType !== "touch") setHover(null); }} /></div>
+      <div className="replay-bar"><button type="button" className="go go-dark" onClick={() => play((p) => !p)}>{playing ? t("Pausar") : t("Recorrer")}</button>
         <label className="slice-at"><span>{where} m</span><input type="range" min={0} max={list.length - 1} value={at} onChange={(e) => { play(false); setStep((old) => ({ ...old, [axis]: Number(e.target.value) })); }} /></label>
-        <label className="check"><input type="checkbox" checked={holes} onChange={(e) => showHoles(e.target.checked)} />Sondajes</label></div>
-      <p className="read" aria-live="polite">{cell === null ? "Pasa o toca una celda para leerla. Las apagadas están lejos de los sondajes y no cuentan como recurso."
-        : <><b>{DOMAINS[info.domains[c("domain")]!]?.name ?? info.domains[c("domain")]}.</b> Kriging {short(c("ok"))} g/t. Simulación {short(c("p50"))}; en 8 de cada 10 queda entre {short(c("p10"))} y {short(c("p90"))}. Supera {num(cutoff, 1)} g/t en {num(c("prob") * 100)} de cada 100 simulaciones.</>}</p>
+        <label className="check"><input type="checkbox" checked={holes} onChange={(e) => showHoles(e.target.checked)} />{t("Sondajes")}</label></div>
+      <p className="read" aria-live="polite">{cell === null ? t("Pasa o toca una celda para leerla. Las apagadas están lejos de los sondajes y no cuentan como recurso.")
+        : <>{t.rich("{0} Kriging {1} g/t. Simulación {2}; en 8 de cada 10 queda entre {3} y {4}. Supera {5} g/t en {6} de cada 100 simulaciones.", <b>{t(DOMAINS[info.domains[c("domain")]!]?.name ?? info.domains[c("domain")]!)}.</b>, short(c("ok")), short(c("p50")), short(c("p10")), short(c("p90")), num(cutoff, 1), num(c("prob") * 100))}</>}</p>
       <div className="slice-key">
-        {field === "domain" ? <ul>{info.domains.map((d) => <li key={d}><i style={{ background: DOMAINS[d]?.color ?? "#ADA1B5" }} />{DOMAINS[d]?.name ?? d}</li>)}</ul>
-          : <div className="ramp"><span>{field === "prob" ? "Probabilidad" : "Oro (gramos por tonelada)"}</span><div style={{ background: GRADE_CSS }} /><ol>{(field === "prob" ? ["0", "50 %", "100 %"] : ["0.1", "1", "10"]).map((t) => <li key={t}>{t}</li>)}</ol></div>}
-        <p>{axis === "z" ? "Línea clara: lo que el plan excava a esa cota." : "Línea clara: rajo del plan. Punteada: terreno."}{holes && ` Los sondajes a ${NEAR} metros o menos del corte van con su propio color.`}</p>
+        {field === "domain" ? <ul>{info.domains.map((d) => <li key={d}><i style={{ background: DOMAINS[d]?.color ?? "#ADA1B5" }} />{t(DOMAINS[d]?.name ?? d)}</li>)}</ul>
+          : <div className="ramp"><span>{field === "prob" ? t("Probabilidad") : t("Oro (gramos por tonelada)")}</span><div style={{ background: GRADE_CSS }} /><ol>{(field === "prob" ? ["0", "50 %", "100 %"] : ["0.1", "1", "10"]).map((t) => <li key={t}>{t}</li>)}</ol></div>}
+        <p>{axis === "z" ? t("Línea clara: lo que el plan excava a esa cota.") : t("Línea clara: rajo del plan. Punteada: terreno.")}{holes && " " + t("Los sondajes a {0} metros o menos del corte van con su propio color.", NEAR)}</p>
       </div>
     </div>
   );

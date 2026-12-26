@@ -4,12 +4,14 @@ import { num } from "@/lib/format";
 import { useWidth } from "@/lib/hooks";
 import type { Hour, PlantData } from "@/lib/lab";
 import { linear } from "./scale";
+import { useT } from "@/lib/lang";
 
 const WINDOW = 72, H = 300, L = 38, T = 12, B = H - 30, MAX = 6;
-const stamp = (ms: number) => new Date(ms).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
+const stamp = (lang: string, ms: number) => new Date(ms).toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
 
 /** Tres días de planta que avanzan solos: la predicción sale antes que el ensayo del laboratorio. */
 export default function Replay({ data }: { data: PlantData }) {
+  const t = useT();
   const last = Math.max(0, data.hours.length - WINDOW), [at, setAt] = useState(Math.min(120, last)), [playing, play] = useState(false), [ref, width] = useWidth<HTMLDivElement>();
   useEffect(() => {
     if (!playing) return;
@@ -28,18 +30,18 @@ export default function Replay({ data }: { data: PlantData }) {
   return (
     <div ref={ref} className="replay">
       {width > 0 && (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Sílice medida y predicha, hora a hora">
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("Sílice medida y predicha, hora a hora")}>
           {[1, 2, 3, 4, 5].map((v) => <g key={v}><line x1={L} x2={W - 12} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 7} y={y(v) + 4} textAnchor="end">{v} %</text></g>)}
-          {midnight.map(([ms, i]) => <g key={ms}><line x1={x(i)} x2={x(i)} y1={T} y2={B} className="grid" />{x(i) < W - 60 && <text x={x(i) + 4} y={B + 18}>{new Date(ms).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "UTC" })}</text>}</g>)}
+          {midnight.map(([ms, i]) => <g key={ms}><line x1={x(i)} x2={x(i)} y1={T} y2={B} className="grid" />{x(i) < W - 60 && <text x={x(i) + 4} y={B + 18}>{new Date(ms).toLocaleDateString(t.lang, { day: "numeric", month: "short", timeZone: "UTC" })}</text>}</g>)}
           <polygon className="band" points={[...bandOf.map(([, hi, i]) => `${x(i)},${y(Math.min(MAX, hi))}`), ...[...bandOf].reverse().map(([lo, , i]) => `${x(i)},${y(lo)}`)].join(" ")} />
           <path d={path(2, () => true)} className="guess" />
           <path d={path(1, (h, i) => h[5] && i <= known)} className="truth-line" />
           {now[2] !== null && <circle cx={x(WINDOW - 1)} cy={y(Math.min(MAX, now[2]))} r={6} className="now" />}
         </svg>
       )}
-      <div className="replay-bar"><button type="button" className="go go-dark" onClick={() => play((p) => !p)}>{playing ? "Pausar" : "Reproducir"}</button>
-        <input type="range" min={0} max={last} value={at} onChange={(e) => { play(false); setAt(Number(e.target.value)); }} aria-label="Momento de la planta" aria-valuetext={stamp(now[0])} /></div>
-      <p className="read">{stamp(now[0])}. El modelo espera <b>{now[2] === null ? "sin dato" : `${num(now[2], 1)} %`}</b> de sílice{arrived && arrived[1] !== null && arrived[5] ? <>; el último ensayo que ya llegó dice {num(arrived[1], 1)} %</> : "; el laboratorio no entrega un valor válido"}.</p>
+      <div className="replay-bar"><button type="button" className="go go-dark" onClick={() => play((p) => !p)}>{playing ? t("Pausar") : t("Reproducir")}</button>
+        <input type="range" min={0} max={last} value={at} onChange={(e) => { play(false); setAt(Number(e.target.value)); }} aria-label={t("Momento de la planta")} aria-valuetext={stamp(t.lang, now[0])} /></div>
+      <p className="read">{t.rich("{0}. El modelo espera {1} de sílice{2}.", stamp(t.lang, now[0]), <b>{now[2] === null ? t("sin dato") : `${num(now[2], 1)} %`}</b>, arrived && arrived[1] !== null && arrived[5] ? t("; el último ensayo que ya llegó dice {0} %", num(arrived[1], 1)) : t("; el laboratorio no entrega un valor válido"))}</p>
     </div>
   );
 }

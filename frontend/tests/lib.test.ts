@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { baseParams, changes, crossing, fromQuery, presets, toQuery } from "../lib/cases.ts";
 import { findings } from "../lib/findings.ts";
 import { amount, listed, month, num, range, signed, withUnit } from "../lib/format.ts";
+import { preferred, translator } from "../lib/i18n.ts";
 import { coordinates, frameBox, gradeColor, groupBins } from "../lib/scene.ts";
 import { contour, gamma, lost, penalty, ranges, reach, totalSill, towards, type Vario } from "../lib/variogram.ts";
 import { fromSlider, runs, short, toSlider, type HoleRow } from "../lib/lab.ts";
@@ -10,6 +11,7 @@ import { biased, lastYears, onPlane, planes, unreliable } from "../lib/pages.ts"
 import { extend, FAR } from "../lib/terrain.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
+const es = translator("es", {});
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
 const LEVERS = [
   lever("price_usd_oz", 2750, 1500, 5000, 10), lever("metal_factor", 1, 0.7, 1.15, 0.01), lever("cost_factor", 1, 0.7, 1.5, 0.01),
@@ -21,7 +23,7 @@ const PLAN: Plan = {
   revenue_factor: 0.75, largest_pit: false, phases: 3, ore_t: 1, total_t: 1, years: [],
 };
 const context = { params: baseParams(LEVERS), breakeven: 2480, lastPrice: 3821, lossShare: null, unsold: null };
-const titles = (plan: Plan, more = {}) => findings(plan, { ...context, ...more }).map((f) => f.title);
+const titles = (plan: Plan, more = {}) => findings(es, plan, { ...context, ...more }).map((f) => f.title);
 
 test("los números llevan espacio en los miles, punto decimal y signo menos", () => {
   assert.equal(num(1234567.891, 1), "1\u00a0234\u00a0567.9");
@@ -32,27 +34,27 @@ test("los números llevan espacio en los miles, punto decimal y signo menos", ()
 });
 
 test("cada unidad se escribe completa", () => {
-  assert.equal(withUnit(0.0021, "usd_t"), "0.0021\u00a0USD/t");
-  assert.equal(withUnit(2.75, "usd_t"), "2.75\u00a0USD/t");
-  assert.equal(withUnit(0.015, "percent"), "1.5\u00a0%");
-  assert.equal(withUnit(0.07, "percent"), "7\u00a0%");
-  assert.equal(withUnit(1, "change"), "sin cambio");
-  assert.equal(withUnit(0.9, "change"), "−10\u00a0%");
-  assert.equal(withUnit(842e6, "musd"), "842\u00a0millones USD");
+  assert.equal(withUnit(es, 0.0021, "usd_t"), "0.0021\u00a0USD/t");
+  assert.equal(withUnit(es, 2.75, "usd_t"), "2.75\u00a0USD/t");
+  assert.equal(withUnit(es, 0.015, "percent"), "1.5\u00a0%");
+  assert.equal(withUnit(es, 0.07, "percent"), "7\u00a0%");
+  assert.equal(withUnit(es, 1, "change"), "sin cambio");
+  assert.equal(withUnit(es, 0.9, "change"), "−10\u00a0%");
+  assert.equal(withUnit(es, 842e6, "musd"), "842\u00a0millones USD");
 });
 
 test("los montos chicos no se escriben como cero", () => {
-  assert.equal(amount(-3e5), "menos de un millón de dólares");
-  assert.equal(amount(-1e6), "1 millón de dólares");
-  assert.equal(amount(2.87e8), "287 millones de dólares");
-  assert.equal(month("2026-11"), "noviembre de 2026");
+  assert.equal(amount(es, -3e5), "menos de un millón de dólares");
+  assert.equal(amount(es, -1e6), "1 millón de dólares");
+  assert.equal(amount(es, 2.87e8), "287 millones de dólares");
+  assert.equal(month(es, "2026-11"), "noviembre de 2026");
 });
 
 test("un rango lleva la unidad una vez", () => {
-  assert.equal(range(2475, 3025, "usd_oz"), "2\u00a0475 a 3\u00a0025\u00a0USD/oz");
-  assert.equal(range(0.045, 0.055, "percent"), "4.5 a 5.5\u00a0%");
-  assert.equal(range(0.9, 1.1, "change"), "−10 a +10\u00a0%");
-  assert.equal(range(1000, 2000, "count"), "1\u00a0000 a 2\u00a0000");
+  assert.equal(range(es, 2475, 3025, "usd_oz"), "2\u00a0475 a 3\u00a0025\u00a0USD/oz");
+  assert.equal(range(es, 0.045, 0.055, "percent"), "4.5 a 5.5\u00a0%");
+  assert.equal(range(es, 0.9, 1.1, "change"), "−10 a +10\u00a0%");
+  assert.equal(range(es, 1000, 2000, "count"), "1\u00a0000 a 2\u00a0000");
 });
 
 test("un caso va y vuelve por la dirección", () => {
@@ -68,13 +70,13 @@ test("una dirección con valores raros no rompe el caso", () => {
 });
 
 test("los casos armados quedan dentro de los límites", () => {
-  for (const preset of presets(LEVERS, 9000)) {
+  for (const preset of presets(es, LEVERS, 9000)) {
     for (const l of LEVERS) {
       const v = preset.set[l.name] ?? l.value;
       assert.ok(v >= l.min && v <= l.max, `${preset.label}: ${l.name}`);
     }
   }
-  assert.equal(presets(LEVERS, null).some((p) => p.label.includes("Último")), false);
+  assert.equal(presets(es, LEVERS, null).some((p) => p.label.includes("Último")), false);
 });
 
 test("el precio de equilibrio está donde el resultado cruza cero", () => {
@@ -95,11 +97,11 @@ test("los hallazgos siguen al resultado", () => {
   assert.ok(titles(PLAN, { lastPrice: 2000 }).includes("El precio es optimista"));
   assert.ok(titles(PLAN, { breakeven: 3000 }).includes("Necesita un oro más caro"));
   assert.ok(titles(PLAN, { unsold: -3e8 }).includes("Depende de vender mineral con arsénico"));
-  assert.deepEqual(findings({ feasible: false }, context).map((f) => f.level), ["problema"]);
+  assert.deepEqual(findings(es, { feasible: false }, context).map((f) => f.level), ["problema"]);
 });
 
 test("lo grave va primero", () => {
-  const levels = findings({ ...PLAN, npv_usd: -1, payback_years: null, largest_pit: true }, context).map((f) => f.level);
+  const levels = findings(es, { ...PLAN, npv_usd: -1, payback_years: null, largest_pit: true }, context).map((f) => f.level);
   assert.deepEqual(levels, [...levels].sort((a, b) => ["problema", "atencion", "bien"].indexOf(a) - ["problema", "atencion", "bien"].indexOf(b)));
 });
 
@@ -182,8 +184,8 @@ test("el modelo elegido se puede mirar en cualquier dirección", () => {
 
 test("un alcance en el tope del ajuste no se da como resultado", () => {
   const limits = { covered_m: 200, cell_m: 20, range_limit_m: 300 };
-  assert.equal(reach(300, limits), "más de 200");
-  assert.equal(reach(242.4, limits), "242");
+  assert.equal(reach(es, 300, limits), "más de 200");
+  assert.equal(reach(es, 242.4, limits), "242");
 });
 
 test("el control logarítmico va y vuelve, también desde cero", () => {
@@ -241,5 +243,5 @@ test("las conclusiones de la validación salen de los datos", () => {
   assert.deepEqual([out.map((r) => r.domain), within.map((r) => r.domain)], [["BX", "SK"], ["MB"]]);
   const skill = (domain: string, scheme: "hole" | "pad", value: number) => ({ domain, scheme, n: 1, skill: value });
   assert.deepEqual(unreliable([skill("BX", "pad", 0.15), skill("SK", "hole", -0.1), skill("QDP", "pad", -0.01)]), ["QDP"]);
-  assert.equal(listed(["brecha", "skarn", "mármol"]), "brecha, skarn y mármol");
+  assert.equal(listed(es, ["brecha", "skarn", "mármol"]), "brecha, skarn y mármol");
 });

@@ -5,6 +5,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { num } from "@/lib/format";
 import { useFloats, useInts } from "@/lib/layers";
+import type { T } from "@/lib/i18n";
+import { useT } from "@/lib/lang";
 import { coordinates, frameBox, gradeColor, NO_ASSAY, type SceneInfo } from "@/lib/scene";
 
 export type Point = [number, number, number];
@@ -12,7 +14,7 @@ type Bounds = { x: [number, number]; y: [number, number]; z: [number, number]; s
 export const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Caja con coordenadas: piso y paredes del fondo, que cambian según desde dónde se mira. */
-function Frame3D({ b, origin }: { b: Bounds; origin: [number, number, number] }) {
+function Frame3D({ b, origin, t }: { b: Bounds; origin: [number, number, number]; t: T }) {
   const [side, setSide] = useState<[number, number]>([-1, -1]);
   // En el celular, la mitad de las coordenadas: si no, se enciman.
   const wide = useThree((s) => s.size.width > 600);
@@ -47,9 +49,9 @@ function Frame3D({ b, origin }: { b: Bounds; origin: [number, number, number] })
       {ys.filter((_, i) => wide || i % 2 === 0).map((y) => <Tick key={`y${y}`} at={[nearX + side[0] * pad, y, b.z[0]]}>{num(y + origin[1])}</Tick>)}
       {/* La de más abajo caería sobre la primera del este. */}
       {zs.filter((z) => z > b.z[0] + pad).filter((_, i) => wide || i % 2 === 0).map((z) => <Tick key={`z${z}`} at={[farX, nearY + side[1] * pad, z]}>{num(z + origin[2])}</Tick>)}
-      <Tick name at={[cx, nearY + side[1] * pad * (wide ? 4 : 7), b.z[0]]}>Este (m)</Tick>
-      <Tick name at={[nearX + side[0] * pad * (wide ? 5 : 9), cy, b.z[0]]}>Norte (m)</Tick>
-      <Tick name at={[farX, nearY + side[1] * pad, b.z[1] + pad]}>Cota (msnm)</Tick>
+      <Tick name at={[cx, nearY + side[1] * pad * (wide ? 4 : 7), b.z[0]]}>{t("Este (m)")}</Tick>
+      <Tick name at={[nearX + side[0] * pad * (wide ? 5 : 9), cy, b.z[0]]}>{t("Norte (m)")}</Tick>
+      <Tick name at={[farX, nearY + side[1] * pad, b.z[1] + pad]}>{t("Cota (msnm)")}</Tick>
     </>
   );
 }
@@ -156,16 +158,16 @@ function View({ from, bounds }: { from: Point; bounds: SceneInfo["bounds"] }) {
 /** `from`: dirección desde la que se mira; el encuadre sale del tamaño de la vista. `light`: de dónde viene la luz.
  * `bounds`: caja que se muestra (m), si no es la del yacimiento; `step`: separación de sus coordenadas (m). */
 export function Scene({ info, from, light = [-15, -9, 26], bounds: box = info.bounds, step = 500, children, label }: { info: SceneInfo; from: Point; light?: Point; bounds?: SceneInfo["bounds"]; step?: number; children: React.ReactNode; label: string }) {
-  const needle = useRef<SVGGElement>(null);
+  const needle = useRef<SVGGElement>(null), t = useT();
   const bounds = useMemo<Bounds>(() => ({ x: box[0], y: box[1], z: box[2], step }), [box, step]);
   return (
     <div className="scene" role="img" aria-label={label}>
       <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ up: [0, 0, 1], position: from.map((v) => v * 150) as Point, fov: FOV, near: 10, far: 40000 }}
-        fallback={<p>Este navegador no puede mostrar gráficos 3D.</p>}>
+        fallback={<p>{t("Este navegador no puede mostrar gráficos 3D.")}</p>}>
         <color attach="background" args={["#22223B"]} />
         <ambientLight intensity={1.5} />
         <directionalLight position={light} intensity={2.2} />
-        <Frame3D b={bounds} origin={info.origin} />
+        <Frame3D b={bounds} origin={info.origin} t={t} />
         {children}
         <Controls />
         <View from={from} bounds={box} />
@@ -269,7 +271,8 @@ export function Surface({ info }: { info: SceneInfo }) {
 }
 /** Interruptor de la superficie; va sobre la escena, no dentro. */
 export function SurfaceSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return <label className="surface-switch"><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden />Superficie</label>;
+  const t = useT();
+  return <label className="surface-switch"><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden />{t("Superficie")}</label>;
 }
 
 /** Curvas de nivel cada 50 m, como en un plano topográfico. `whole` en 0 deja solo la excavación, translúcida. */

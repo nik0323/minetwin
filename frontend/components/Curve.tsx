@@ -3,6 +3,7 @@ import { useState } from "react";
 import { num } from "@/lib/format";
 import { stepKeys, useWidth } from "@/lib/hooks";
 import { linear, ticks } from "./scale";
+import { useT } from "@/lib/lang";
 
 export interface CurveSeries { name: string; tone: "main" | "other" | "base"; ys: (number | null)[]; low?: (number | null)[]; high?: (number | null)[]; thin?: boolean; color?: string }
 interface Props {
@@ -18,6 +19,7 @@ const own = (s: CurveSeries) => (s.color ? ({ "--tone": s.color } as React.CSSPr
 
 /** Curvas sobre un eje numérico, con franja opcional y lectura al pasar o tocar. */
 export default function Curve({ xs, series, label, hint, xName, height: H = 280, digits = 1, unit = "", xText = (x) => num(x, 1), xTicks, marker, lines = [], from = 0 }: Props) {
+  const t = useT();
   const [ref, width] = useWidth<HTMLDivElement>(), [hover, set] = useState<number | null>(null);
   const all = [...series.flatMap((s) => [...s.ys, ...(s.low ?? []), ...(s.high ?? [])]), ...lines.map((l) => l.y)].filter((v): v is number => v !== null);
   const W = Math.max(width, 280), L = 52, T = 12, B = H - 42, low = Math.min(from, ...all), high = Math.max(...all) * 1.05 || 1, x0 = Math.min(...xs), x1 = Math.max(...xs);
@@ -34,7 +36,7 @@ export default function Curve({ xs, series, label, hint, xName, height: H = 280,
     <div ref={ref} className="lines curve">
       {series.length > 1 && <p className="lines-key">{series.map((s) => <span key={s.name} className={`tone-${s.tone}`} style={own(s)}>{s.name}</span>)}</p>}
       {width > 0 && xs.length > 0 && (
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}. Usa las flechas para leer cada valor.`} tabIndex={0} onKeyDown={stepKeys(xs.length, hover, set)} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("{0}. Usa las flechas para leer cada valor.", label)} tabIndex={0} onKeyDown={stepKeys(xs.length, hover, set)} onPointerMove={near} onPointerDown={near} onPointerLeave={(e) => { if (e.pointerType !== "touch") set(null); }}>
           {step.map((v) => <g key={v}><line x1={L} x2={W - 14} y1={y(v)} y2={y(v)} className={v === 0 ? "zero" : "grid"} /><text x={L - 7} y={y(v) + 4} textAnchor="end">{num(v, fine)}</text></g>)}
           {marks.map((m) => <text key={m.at} x={x(m.at)} y={B + 18} textAnchor="middle">{m.text}</text>)}
           <text x={(L + W) / 2} y={H - 4} textAnchor="middle">{xName}</text>
@@ -45,7 +47,7 @@ export default function Curve({ xs, series, label, hint, xName, height: H = 280,
           {hover !== null && xs[hover] !== undefined && <><line x1={x(xs[hover])} x2={x(xs[hover])} y1={T} y2={B} className="cursor" />{series.map((s) => { const v = s.ys[hover]; return v !== null && v !== undefined && <circle key={s.name} cx={x(xs[hover]!)} cy={y(v)} r={5} className={`tone-${s.tone}`} style={own(s)} />; })}</>}
         </svg>
       )}
-      <p className="read" aria-live="polite">{hover === null || xs[hover] === undefined ? hint : <><b>{xText(xs[hover]!)}.</b> {series.map((s) => { const v = s.ys[hover!]; if (v === null || v === undefined) return null; const lo = s.low?.[hover!], hi = s.high?.[hover!]; return `${series.length > 1 ? `${s.name}: ` : ""}${say(v)}${lo != null && hi != null ? ` (${num(lo, digits)} a ${num(hi, digits)})` : ""}`; }).filter(Boolean).join("; ")}</>}</p>
+      <p className="read" aria-live="polite">{hover === null || xs[hover] === undefined ? hint : <><b>{xText(xs[hover]!)}.</b> {series.map((s) => { const v = s.ys[hover!]; if (v === null || v === undefined) return null; const lo = s.low?.[hover!], hi = s.high?.[hover!]; return `${series.length > 1 ? `${s.name}: ` : ""}${say(v)}${lo != null && hi != null ? ` (${t("{0} a {1}", num(lo, digits), num(hi, digits))})` : ""}`; }).filter(Boolean).join("; ")}</>}</p>
     </div>
   );
 }
