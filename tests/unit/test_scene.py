@@ -134,13 +134,13 @@ def test_cells_are_classified_below_the_terrain_and_reach_the_cutoff() -> None:
     np.testing.assert_allclose(floats(scene(), "cells"), [[0, 0, -100, 0.5]])
 
 
-def test_the_model_keeps_every_cell_with_its_code() -> None:
+def test_the_model_keeps_every_cell_below_the_terrain_with_its_code() -> None:
     found = scene()
     assert found.domains == ("BX", "MB")
     rows = floats(found, "model")
-    assert len(rows) == 4
+    assert len(rows) == 3
     np.testing.assert_allclose(rows[1], [20, 0, -100, 1, 0.49, 0.1, 0.4, 0.8, 0.3, 1], rtol=1e-6)
-    assert rows[:, 9].tolist() == [1, 1, 0, 1]
+    assert rows[:, 9].tolist() == [1, 1, 0]
 
 
 def test_the_surface_is_ordered_by_column_and_row() -> None:

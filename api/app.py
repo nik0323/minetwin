@@ -53,8 +53,8 @@ PPB_PER_GPT: Final = 1000.0
 MAX_BODY_BYTES: Final = 1_000_000
 """Tamaño máximo de una solicitud: 1 000 muestras ocupan unos 100 kB."""
 _DESCRIPTION: Final = (
-    f"**{DISCLAIMER}.** Los sondajes son sintéticos: las predicciones muestran el método y no "
-    "sirven en otro depósito."
+    f"**{DISCLAIMER}.** Los sondajes vienen de un curso universitario: las predicciones "
+    "muestran el método y no sirven en otro depósito."
 )
 
 

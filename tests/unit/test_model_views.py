@@ -2,11 +2,12 @@
 
 import pandas as pd
 import pytest
-from api.schemas_data import MineView, PricesView, RocksView, ValidationView
+from api.schemas_data import MineView, PricesView, ResourcesView, RocksView, ValidationView
 
 from minetwin.serving.model_views import (
     build_mine,
     build_prices,
+    build_resources,
     build_rocks,
     build_validation,
 )
@@ -92,6 +93,50 @@ def test_validation_is_in_grams_and_missing_composites_are_null() -> None:
     assert view.swaths[0].composite_mean is None
 
 
+def test_resources_say_how_much_gold_lies_above_the_terrain() -> None:
+    ix, iy = [0, 0, 1, 1], [0, 1, 0, 1]
+    surface = pd.DataFrame({"ix": ix, "iy": iy, "x": ix, "y": iy, "terrain_m": 100.0})
+    cells = pd.DataFrame(
+        {
+            # Bajo el terreno; sobre él; pobre; sin clasificar. Solo cuentan las dos primeras.
+            "x": 0.0,
+            "y": 0.0,
+            "z": [90.0, 110.0, 110.0, 110.0],
+            "ok": [3.0, 1.0, 0.1, 9.0],
+            "blocks": [16, 16, 16, 16],
+            "category": ["Inferido", "Indicado", "Inferido", "Sin clasificar"],
+        }
+    )
+    cases = [
+        f"{n}_{c}" for n in ("tonnes", "grade_gpt", "ounces") for c in ("p10", "p50", "p90", "ok")
+    ]
+    row = {"domain": "TOTAL", "cutoff_gpt": 0.5}
+    summary = pd.DataFrame(
+        [{**row, "category": c, **dict.fromkeys(cases, 1.0)} for c in ("Clasificado", "Inferido")]
+    )
+    metal = pd.DataFrame([{**row, "recovered_ounces_ok": 0.8, "recovery_ok": 0.8}])
+    limits = {"as_from_ppm": 0.0, "as_to_ppm": float("inf")}
+    bins = pd.DataFrame([{**row, **limits, "ounces": 1.0, "recovered_ounces": 0.8}])
+    slopes = pd.DataFrame(
+        {"slope_per_decade": [0.1], "current": [True], "recovered_ounces_ok": [0.8]}
+    )
+    found = build_resources(
+        {
+            ("resources", "summary"): summary,
+            ("geomet", "summary"): metal,
+            ("geomet", "bins"): bins,
+            ("geomet", "sensitivity"): slopes,
+            ("estimation", "cells"): cells,
+            ("plan", "surface"): surface,
+        },
+        0.5,
+    )
+    view = ResourcesView.model_validate({"disclaimer": "x", **found})
+    assert view.above_terrain == pytest.approx(0.25)
+    assert view.arsenic[0].as_to_ppm is None
+    assert view.recovery[0].recovery_ok == 0.8
+
+
 def test_the_mine_joins_the_pit_and_the_plan_of_each_scenario() -> None:
     pits = pd.DataFrame(
         {
@@ -110,6 +155,7 @@ def test_the_mine_joins_the_pit_and_the_plan_of_each_scenario() -> None:
             "npv_usd": 1.0,
             "irr": [None, 0.1],
             "negative_share": 0.4,
+            "npv_grade_p50_usd": 0.5,
         }
     )
     pit = {"total_t": 1.0, "ore_t": 1.0, "strip_ratio": 1.0, "recovered_ounces": 1.0}
@@ -150,7 +196,11 @@ def test_prices_compare_only_gold() -> None:
                 {"metal": ["gold", "silver"], "statistic": "last", "value_usd_oz": [3821.0, 47.0]}
             ),
             ("prices", "crosscheck"): pd.DataFrame(
-                {"metal": ["gold", "gold", "silver"], "relative_difference": [-0.02, 0.01, 0.9]}
+                {
+                    "metal": ["gold", "gold", "silver"],
+                    "month": pd.to_datetime(["1980-12-01", "2024-12-01", "2025-01-01"]),
+                    "relative_difference": [-0.02, 0.01, 0.9],
+                }
             ),
             ("prices", "sources"): pd.DataFrame(
                 {"name": ["pink", "cochilco_silver"], "role": "r", "citation": "c", "url": "u"}
@@ -161,5 +211,6 @@ def test_prices_compare_only_gold() -> None:
     view = PricesView.model_validate({"disclaimer": "x", **found})
     assert view.months[-1] == ("2026-11", 3821.0)
     assert view.means == {"last": 3821.0}
-    assert (view.check.months, view.check.worst) == (2, 0.02)
+    assert (view.check.months, view.check.worst, view.check.worst_month) == (2, 0.02, "1980-12")
+    assert (view.check.first, view.check.last) == ("1980-12", "2024-12")
     assert [s.name for s in view.sources] == ["pink"]

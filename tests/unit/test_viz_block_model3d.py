@@ -9,6 +9,7 @@ from minetwin.viz.block_model3d import (
     available_block_layers,
     block_traces,
     parent_cells,
+    simulate_cells,
 )
 from minetwin.viz.theme import CATEGORY_COLORS
 
@@ -113,3 +114,29 @@ def test_recovery_layer_is_filtered_by_grade_and_not_rescaled() -> None:
     assert "Recuperación" in trace.hovertemplate
     unknown = block_traces(cells.assign(recovery=np.nan), "recovery", 0.5)  # tabla de otro modelo
     assert unknown[0].marker.cmin < unknown[0].marker.cmax
+
+
+def test_a_cell_takes_its_range_from_its_own_grade_in_each_realization() -> None:
+    frame = full_blocks()
+    # Bloques opuestos: cada uno varía entre 0 y 2 g/t, pero la celda siempre promedia 1 g/t.
+    high = np.arange(len(frame)) % 2 == 0
+    simulated = np.where(high[:, None] == (np.arange(10) % 2 == 0), 2000.0, 0.0).astype(np.float32)
+    frame.loc[0, "au_ppb_ok"] = 1000.0
+    shuffled = frame.sample(frac=1, random_state=3)
+    cells = simulate_cells(
+        parent_cells(shuffled, (2, 2, 4)), shuffled, simulated[shuffled.index], (2, 2, 4), 0.5
+    )
+    assert cells["sgs_p10"].to_numpy() == pytest.approx([1.0, 1.0])
+    assert cells["sgs_p90"].to_numpy() == pytest.approx([1.0, 1.0])
+    assert cells["sgs_prob"].to_numpy() == pytest.approx([1.0, 1.0])
+    with pytest.raises(ValueError, match="no corresponden"):
+        simulate_cells(cells.iloc[:1], shuffled, simulated, (2, 2, 4), 0.5)
+
+
+def test_a_cell_with_a_block_that_was_not_simulated_has_no_range() -> None:
+    frame = full_blocks()
+    simulated = np.ones((len(frame), 4), dtype=np.float32)
+    simulated[5] = np.nan
+    cells = simulate_cells(parent_cells(frame, (2, 2, 4)), frame, simulated, (2, 2, 4), 0.5)
+    assert cells["sgs_p50"].isna().tolist() == [True, False]
+    assert cells["sgs_prob"].isna().tolist() == [True, False]

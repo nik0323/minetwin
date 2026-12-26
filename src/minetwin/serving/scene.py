@@ -87,10 +87,10 @@ def _span(low: float, high: float) -> Span:
     return float(low), float(high)
 
 
-def _minable(
+def underground(
     cells: pd.DataFrame, heights: NDArray[np.float64], grid: tuple[int, int]
-) -> pd.DataFrame:
-    """Celdas clasificadas y con su centro bajo el terreno.
+) -> NDArray[np.bool_]:
+    """Qué celdas tienen su centro bajo el terreno.
 
     Args:
         cells: `estimation/cells`.
@@ -98,17 +98,15 @@ def _minable(
         grid: nodos en este y en norte.
 
     Returns:
-        Las celdas que cumplen; las que caen fuera de la superficie se comparan con su borde.
+        Una marca por celda; las que caen fuera de la superficie se comparan con su borde.
     """
     low, high = heights[0, :2], heights[-1, :2]
     steps = (high - low) / np.maximum(np.array(grid) - 1, 1)
     node = np.rint((cells[["x", "y"]].to_numpy(np.float64) - low) / steps).astype(np.int64)
     ix, iy = np.clip(node[:, 0], 0, grid[0] - 1), np.clip(node[:, 1], 0, grid[1] - 1)
     terrain = heights[ix * grid[1] + iy, 2]
-    minable: pd.DataFrame = cells[
-        (cells["z"].to_numpy() <= terrain) & (cells["category"] != "Sin clasificar")
-    ]
-    return minable
+    below: NDArray[np.bool_] = cells["z"].to_numpy(np.float64) <= terrain
+    return below
 
 
 def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> Scene:
@@ -149,9 +147,11 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
     grade = np.where(below, 0.0, segments["au_gpt"].fillna(-1.0).to_numpy(np.float64))
 
     heights = surface[["x", "y", "terrain_m", "sgs_m"]].to_numpy(np.float64)
-    model = tables[("estimation", "cells")]
-    cells = _minable(model, heights, grid).query("ok >= @cutoff_gpt")
-    domains = tuple(sorted(str(d) for d in model["domain"].unique()))
+    whole = tables[("estimation", "cells")]
+    domains = tuple(sorted(str(d) for d in whole["domain"].unique()))
+    # Lo que queda sobre el terreno es aire: no se dibuja en ninguna capa.
+    model = whole[underground(whole, heights, grid)]
+    cells = model[model["category"] != "Sin clasificar"].query("ok >= @cutoff_gpt")
     codes = model["domain"].astype(str).map({d: i for i, d in enumerate(domains)})
     values = ["ok", "sgs_p10", "sgs_p50", "sgs_p90", "sgs_prob"]
     layers = {

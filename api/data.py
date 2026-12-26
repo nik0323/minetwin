@@ -116,7 +116,9 @@ def data_router(
         "la validación", model_views.VALIDATION_TABLES, model_views.build_validation
     )
     resource_page = WebStore(
-        "los recursos", model_views.RESOURCE_TABLES, model_views.build_resources
+        "los recursos",
+        model_views.RESOURCE_TABLES,
+        lambda tables: model_views.build_resources(tables, pages.cutoff_gpt),
     )
     mine_page = WebStore("la mina", model_views.MINE_TABLES, model_views.build_mine)
     price_page = WebStore(

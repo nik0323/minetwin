@@ -820,8 +820,8 @@ class RecoveryPoint(BaseModel):
     """Onzas recuperables sobre una ley de corte."""
 
     cutoff_gpt: float
-    recovered_ounces_p50: float
-    recovery_p50: float | None
+    recovered_ounces_ok: float
+    recovery_ok: float | None
 
 
 class RecoverySlope(BaseModel):
@@ -829,13 +829,15 @@ class RecoverySlope(BaseModel):
 
     slope_per_decade: float
     current: bool
-    recovered_ounces_p50: float
+    recovered_ounces_ok: float
 
 
 class ResourcesView(BaseModel):
     """Recursos según la ley de corte."""
 
     disclaimer: str
+    cutoff_gpt: float
+    above_terrain: float = Field(description="Parte del oro sobre el terreno interpolado (0-1).")
     curve: list[CurvePoint]
     categories: list[CategoryPoint]
     arsenic: list[ArsenicBin]
@@ -882,7 +884,8 @@ class MineScenario(BaseModel):
     recovered_ounces: float
     npv_usd: float
     irr: float | None
-    negative_share: float
+    negative_share: float = Field(description="Casos con VAN negativo, por ley y precio.")
+    npv_grade_p50_usd: float = Field(description="VAN central con las leyes simuladas.")
 
 
 class MineView(BaseModel):
@@ -898,8 +901,11 @@ class PriceCheck(BaseModel):
     """Diferencia relativa entre las dos fuentes, en valor absoluto."""
 
     months: int
+    first: str
+    last: str
     median: float
     worst: float
+    worst_month: str
 
 
 class PriceSource(BaseModel):

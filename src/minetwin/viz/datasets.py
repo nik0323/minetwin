@@ -14,15 +14,18 @@ from typing import Final
 import numpy as np
 import pandas as pd
 
+from minetwin.block_model.resources_io import load_realizations
 from minetwin.config import (
     load_composites_config,
+    load_contrast_config,
     load_kriging_config,
     load_project_config,
     load_silver_config,
     load_solids_config,
 )
+from minetwin.geostats.sgs_io import ZARR_NAME
 from minetwin.io.vtk import TriangleMesh
-from minetwin.viz.block_model3d import parent_cells
+from minetwin.viz.block_model3d import parent_cells, simulate_cells
 from minetwin.viz.domains import load_domain_tables
 from minetwin.viz.estimation import load_estimation
 from minetwin.viz.geomet import load_geomet
@@ -183,7 +186,12 @@ def _estimation(root: Path) -> Tables:
     found = load_estimation(_gold(root), table, kriging.variable)
     blocks = found["blocks"]
     # El visor dibuja celdas de los sólidos: con ellas no necesita bajar los bloques.
-    cells = parent_cells(blocks, tuple(round(cell_m / size) for size in kriging.block_size_m))
+    factor = tuple(round(cell_m / size) for size in kriging.block_size_m)
+    cells = parent_cells(blocks, factor)
+    if (_gold(root) / ZARR_NAME).exists():
+        simulated = load_realizations(_gold(root), blocks, kriging.variable)
+        cutoff_gpt = load_contrast_config(root / "configs" / "contrast.yaml").cutoff_gpt
+        cells = simulate_cells(cells, blocks, simulated, factor, cutoff_gpt)
     return {**found, "blocks": web_blocks(blocks), "cells": cells}
 
 
