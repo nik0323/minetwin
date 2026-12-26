@@ -1201,6 +1201,20 @@ def test_the_viewer_explains_a_cut_download(
     assert "No se pudieron bajar los datos" in app.error[0].value
 
 
+CASE_YEAR = {
+    "year": 1,
+    "rock_t": 1.0,
+    "ore_t": 1.0,
+    "sales_usd": 1.0,
+    "costs_usd": 0.0,
+    "capex_usd": 0.0,
+    "private_royalty_usd": 0.0,
+    "taxes_usd": 0.0,
+    "cash_usd": 1.0,
+    "cumulative_npv_usd": 1.0,
+}
+
+
 def _case_api(result: dict[str, object] | None, sent: list[object]) -> object:
     """API que resuelve un caso en dos consultas, con el esquema del contrato."""
     states = iter(["running", "done" if result else "failed"])
@@ -1231,14 +1245,6 @@ def test_plan_page_solves_a_case(project: Path, monkeypatch: pytest.MonkeyPatch)
     sent: list[object] = []
     plan = pd.read_parquet(project / "data" / "03_gold" / "plan_summary.parquet")
     npv = float(plan.set_index("scenario")["npv_usd"]["sgs"])
-    year = {
-        "year": 1,
-        "rock_t": 1.0,
-        "ore_t": 1.0,
-        "taxes_usd": 0.0,
-        "cash_usd": 1.0,
-        "cumulative_npv_usd": 1.0,
-    }
     result: dict[str, object] = {
         "feasible": True,
         "npv_usd": npv + 250e6,
@@ -1247,7 +1253,7 @@ def test_plan_page_solves_a_case(project: Path, monkeypatch: pytest.MonkeyPatch)
         "operating_years": 9.0,
         "largest_pit": True,
         "ore_t": 40e6,
-        "years": [year],
+        "years": [CASE_YEAR],
     }
     monkeypatch.setattr("minetwin.io.api_client.request_json", _case_api(result, sent))
     app = _page("plan")
@@ -1286,14 +1292,6 @@ def test_a_case_is_not_compared_with_an_old_plan(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """La página sigue abierta mientras entra una carga nueva."""
-    year = {
-        "year": 1,
-        "rock_t": 1.0,
-        "ore_t": 1.0,
-        "taxes_usd": 0.0,
-        "cash_usd": 1.0,
-        "cumulative_npv_usd": 1.0,
-    }
     result: dict[str, object] = {
         "feasible": True,
         "npv_usd": 9e8,
@@ -1302,7 +1300,7 @@ def test_a_case_is_not_compared_with_an_old_plan(
         "operating_years": 9.0,
         "largest_pit": False,
         "ore_t": 40e6,
-        "years": [year],
+        "years": [CASE_YEAR],
     }
     monkeypatch.setattr("minetwin.io.api_client.request_json", _case_api(result, []))
     app = _page("plan")

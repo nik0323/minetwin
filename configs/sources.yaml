@@ -16,7 +16,7 @@ documents:
     name: "Rio2, Fenix Gold (Chile), estudio de prefactibilidad de 2019"
     url: https://www.rio2.com/post/rio2-limited-completes-updated-pre-feasibility-study-for-the-fenix-gold-project-in-chile
   fenix_informe:
-    name: "Rio2, Fenix Gold (Chile), informe técnico NI 43-101 de 2019, tabla 15-3"
+    name: "Rio2, Fenix Gold (Chile), informe técnico NI 43-101 de 2019"
     url: https://www.rio2.com/post/rio2-limited-files-technical-report-for-the-fenix-gold-project-updated-pre-feasibility-study
   ley_21850:
     name: "Ley 21.850, artículo 6 transitorio"
@@ -36,7 +36,7 @@ levers:
     unit: usd_oz
     help: A cuánto se vende cada onza (31.1 gramos).
     range: [1500, 5000]
-    step: 50
+    step: 10
     assumption: economics.revenue.price_usd_oz
   - name: metal_factor
     label: Oro que se logra vender
@@ -94,7 +94,7 @@ assumptions:
     unit: usd_oz
     kind: referencia
     document: fenix_informe
-    note: Mismo valor que ese proyecto.
+    note: Mismo valor que ese proyecto (tabla 15-3).
   - key: economics.revenue.concentrate_usd_t
     group: Ventas
     label: Tratamiento y flete del concentrado
@@ -127,7 +127,7 @@ assumptions:
     unit: usd_t
     kind: referencia
     document: fenix_informe
-    note: 0.021 dólares por tonelada y banco de 10 metros.
+    note: 0.021 dólares por tonelada y banco de 10 metros (tabla 15-3).
   - key: economics.costs.processing_usd_t
     group: Costos
     label: Procesar una tonelada de mineral

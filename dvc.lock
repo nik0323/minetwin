@@ -14,8 +14,8 @@ stages:
       size: 1023
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/io/bronze.py
       hash: md5
       md5: dc5c75ef57e8994c5918e2f04ed9f3a3
@@ -88,8 +88,8 @@ stages:
       size: 22870
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/intervals.py
       hash: md5
       md5: 4479780f5821565d2fe904f084f0a1c7
@@ -219,8 +219,8 @@ stages:
       size: 23643
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/intervals.py
       hash: md5
       md5: 4479780f5821565d2fe904f084f0a1c7
@@ -327,8 +327,8 @@ stages:
       size: 23643
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/intervals.py
       hash: md5
       md5: 4479780f5821565d2fe904f084f0a1c7
@@ -410,8 +410,8 @@ stages:
       size: 23643
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -458,8 +458,8 @@ stages:
       size: 57206
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -536,8 +536,8 @@ stages:
       nfiles: 4
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/io/dbt_runner.py
       hash: md5
       md5: a751472f73fbf9acfb8f62ab5796b898
@@ -556,8 +556,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -709,8 +709,8 @@ stages:
       nfiles: 7
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -842,8 +842,8 @@ stages:
       size: 28721
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -1045,8 +1045,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -1093,8 +1093,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -1208,8 +1208,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -1338,8 +1338,8 @@ stages:
       size: 1660840
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/compositing.py
       hash: md5
       md5: 1e4a2b3a9501e530e058c6f3e83629fd
@@ -1471,8 +1471,8 @@ stages:
       size: 3058551
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geostats/variography.py
       hash: md5
       md5: c0f7b1620069237d4d7d356fef64132f
@@ -1555,8 +1555,8 @@ stages:
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -1652,8 +1652,8 @@ stages:
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geology/implicit.py
       hash: md5
       md5: 3d81e42337845983a863fe9b7aca1748
@@ -1791,8 +1791,8 @@ stages:
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -1941,8 +1941,8 @@ stages:
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -2083,8 +2083,8 @@ stages:
       size: 2825
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -2256,8 +2256,8 @@ stages:
       size: 28721
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geostats/declustering.py
       hash: md5
       md5: e5f523896094369e808ba31aefee6f77
@@ -2408,8 +2408,8 @@ stages:
       size: 28721
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/geomet/geomet_io.py
       hash: md5
       md5: f9a3118ae9f12ce0109f0665e08e685c
@@ -2625,8 +2625,8 @@ stages:
       size: 28721
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -2846,8 +2846,8 @@ stages:
       size: 28721
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -2882,8 +2882,8 @@ stages:
       size: 13876
     - path: src/minetwin/economics/plan.py
       hash: md5
-      md5: 3f1d329732e316af431921176c13cd2f
-      size: 17324
+      md5: 57357fd1eb475f5c1effaf235d0f87b0
+      size: 17015
     - path: src/minetwin/economics/plan_io.py
       hash: md5
       md5: 02f94281d2f1a5e08e560856156773fa
@@ -2902,8 +2902,8 @@ stages:
       size: 5823
     - path: src/minetwin/economics/taxes.py
       hash: md5
-      md5: 0c1ccaf54e999ac4ea7d8222c84fa8d2
-      size: 10130
+      md5: e39aea334de5b8302c529b71bb980776
+      size: 15757
     - path: src/minetwin/economics/terrain.py
       hash: md5
       md5: d2e6689cbc487372c0c81449a4730f9c
@@ -3175,16 +3175,16 @@ stages:
     outs:
     - path: data/03_gold/mine_plan.parquet
       hash: md5
-      md5: b3ebae5a0e9717e3a22a3f1ff9c29fe5
+      md5: 90b4aa5066ccfd0f1bc6f25ddc87ebe8
       size: 16550
     - path: data/03_gold/nested_pits.parquet
       hash: md5
-      md5: 41372a57d786e4f70d300a2ab2317b6f
+      md5: 3b1b9e25dc26e7d4a9cdc836f5064d8c
       size: 13857
     - path: data/03_gold/npv_distribution.parquet
       hash: md5
-      md5: b9ee4f9f515bf8819e5c0a8e7666fa9c
-      size: 10991
+      md5: 19a747da5cd73467559a2a5ea6a79ccc
+      size: 10990
     - path: data/03_gold/plan_case_benches.parquet
       hash: md5
       md5: 1a83acae339b2a94c9febea6293ec432
@@ -3195,11 +3195,11 @@ stages:
       size: 3422972
     - path: data/03_gold/plan_sensitivity.parquet
       hash: md5
-      md5: 0e2619369e35f21568c11325db2a7ec3
+      md5: 3f3a88013d113b15840d19673c51c4b3
       size: 5050
     - path: data/03_gold/plan_summary.parquet
       hash: md5
-      md5: 89ad4e542bf616895397692026bde8a8
+      md5: cd0fd70eb24df2ede60e0bc2276d85bc
       size: 25398
     - path: data/03_gold/plan_surface.parquet
       hash: md5
@@ -3238,8 +3238,8 @@ stages:
       size: 28721
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
@@ -3511,8 +3511,8 @@ stages:
       size: 28721
     - path: src/minetwin/config.py
       hash: md5
-      md5: 3cb8b2c9d033af4fada9dd5032366345
-      size: 73333
+      md5: 27b87e01a7475759693c0d43055e1a82
+      size: 76552
     - path: src/minetwin/drillholes/desurvey.py
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
