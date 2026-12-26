@@ -5,6 +5,7 @@ import { findings } from "../lib/findings.ts";
 import { amount, month, num, range, signed, withUnit } from "../lib/format.ts";
 import { coordinates, frameBox, gradeColor, groupBins } from "../lib/scene.ts";
 import { contour, gamma, lost, penalty, ranges, reach, totalSill, towards, type Vario } from "../lib/variogram.ts";
+import { fromSlider, runs, short, toSlider, type HoleRow } from "../lib/lab.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
@@ -181,4 +182,20 @@ test("un alcance en el tope del ajuste no se da como resultado", () => {
   const limits = { covered_m: 200, cell_m: 20, range_limit_m: 300 };
   assert.equal(reach(300, limits), "más de 200");
   assert.equal(reach(242.4, limits), "242");
+});
+
+test("el control logarítmico va y vuelve, también desde cero", () => {
+  for (const [value, min, max] of [[5, 0.5, 200], [250, 2, 5600]] as const) assert.ok(Math.abs(fromSlider(toSlider(value, min, max), min, max) - value) < 1e-9);
+  assert.equal(toSlider(0, 0, 100), 0);
+  assert.ok(Math.abs(fromSlider(100, 0, 100) - 100) < 1e-9);
+});
+
+test("un sondaje se corta donde faltan muestras", () => {
+  const row = (from: number, to: number): HoleRow => [from, to, 1, 0.5, 1, 2];
+  assert.deepEqual(runs([row(0, 2), row(2, 4), row(10, 12)]).map((r) => r.length), [2, 1]);
+});
+
+test("una ley baja no se lee como cero", () => {
+  assert.equal(short(0.0234), "0.023");
+  assert.equal(short(1234), "1\u00a0230");
 });
