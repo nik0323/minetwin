@@ -359,6 +359,13 @@ def datasets(connection: Connection) -> list[Row]:
     ]
 
 
+def web_versions(connection: Connection) -> dict[tuple[str, str], str]:
+    """Versión de cada tabla de la web, por conjunto y nombre."""
+    t = web_table.c
+    rows = connection.execute(select(t.dataset, t.name, t.version))
+    return {(str(dataset), str(name)): str(version) for dataset, name, version in rows}
+
+
 @dataclass(frozen=True)
 class WebContent:
     """Una tabla de la web.

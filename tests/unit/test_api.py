@@ -47,7 +47,7 @@ def _client(champion: ChampionModel) -> httpx.AsyncClient:
     # Sin base: las rutas de datos se prueban en `tests/integration/test_serving_db.py`.
     engine = connect_engine(make_url("postgresql+psycopg://u:secreta@127.0.0.1:1/nada"))
     sources = load_sources_config(ROOT / "configs" / "sources.yaml")
-    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"), sources)
+    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"), sources, 0.5)
     # Como un servidor real: el error llega como respuesta, no como excepción.
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     return httpx.AsyncClient(transport=transport, base_url="http://test")
@@ -262,6 +262,8 @@ async def test_the_contract_is_published_with_the_disclaimer(client: httpx.Async
         "/economics/assumptions",
         "/economics/run",
         "/economics/runs/{run_id}",
+        "/scene",
+        "/scene/{layer}",
         "/datasets",
         "/datasets/{dataset}/{table}",
     }
