@@ -998,5 +998,13 @@
  "Cochilco, Histórico Precio de los Metales, precio del oro mensual": "Cochilco, histórico de preços dos metais, preço mensal do ouro",
  "sondajes": "furos",
  "metros": "metros",
- "millones": "milhões"
+ "millones": "milhões",
+ "Medido": "Medido",
+ "Indicado": "Indicado",
+ "Inferido": "Inferido",
+ "Sobre {0} g/t": "Acima de {0} g/t",
+ "Diseñado con {0} USD/oz": "Projetado com {0} USD/oz",
+ "la API de datos no responde": "a API de dados não responde",
+ "hay demasiados casos en espera: prueba en unos segundos": "há casos demais na fila: tente em alguns segundos",
+ "error interno: revisa el registro de la API": "erro interno: verifique o registro da API"
 }

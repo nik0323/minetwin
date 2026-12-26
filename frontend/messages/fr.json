@@ -215,7 +215,7 @@
  "El kriging baja de {0} a {1}; el modelo, de {2} a {3}.": "Le krigeage passe de {0} à {1} ; le modèle, de {2} à {3}.",
  "Variación del oro explicada según lo que se esconde": "Variation de l'or expliquée selon ce qui est caché",
  "Parte de la variación que explica cada método: 1 es perfecto. Toca una columna para ver los valores.": "Part de la variation expliquée par chaque méthode : 1 est parfait. Touchez une colonne pour voir les valeurs.",
- "Mide {0} metros por lado.": "Elle mesure {0} mètres de côté.",
+ "Mide {0} metros por lado.": "Il mesure {0} mètres de côté.",
  "Mientras más lejos, peor": "Plus c'est loin, moins c'est bon",
  "Si además se quita una franja sin datos alrededor, el acierto baja a {0}. Una parte es por entrenar con menos datos: al quitar la misma cantidad al azar da {1}.": "Si on retire en plus une bande sans données autour, le score descend à {0}. Une partie vient d'un entraînement avec moins de données : en retirer autant au hasard donne {1}.",
  "Con la franja vacía": "Avec la bande vide",
@@ -998,5 +998,13 @@
  "Cochilco, Histórico Precio de los Metales, precio del oro mensual": "Cochilco, historique des prix des métaux, prix mensuel de l'or",
  "sondajes": "sondages",
  "metros": "mètres",
- "millones": "millions"
+ "millones": "millions",
+ "Medido": "Mesurée",
+ "Indicado": "Indiquée",
+ "Inferido": "Inférée",
+ "Sobre {0} g/t": "Au-dessus de {0} g/t",
+ "Diseñado con {0} USD/oz": "Conçue à {0} USD/oz",
+ "la API de datos no responde": "l'API de données ne répond pas",
+ "hay demasiados casos en espera: prueba en unos segundos": "trop de cas en attente : réessayez dans quelques secondes",
+ "error interno: revisa el registro de la API": "erreur interne : consultez le journal de l'API"
 }

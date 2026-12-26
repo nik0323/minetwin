@@ -958,7 +958,7 @@
  "Parte del costo de planta que se paga aunque falte mineral": "即使矿石不足也需支付的选矿厂成本比例",
  "Personal y mantención.": "人员和维护。",
  "Planta e infraestructura de referencia": "参考选矿厂和基础设施",
- "Es para una planta de 9.5 millones de toneladas al año. Se ajusta al tamaño elegido con la regla de los seis décimos.": "适用于每年 9.5 百万吨的选矿厂。按六次方规则（0.6 指数）调整到所选规模。",
+ "Es para una planta de 9.5 millones de toneladas al año. Se ajusta al tamaño elegido con la regla de los seis décimos.": "适用于每年 9.5 百万吨的选矿厂。按0.6 次方规则调整到所选规模。",
  "Equipos de mina, por tonelada anual": "采矿设备，按年吨位计",
  "Inversión en mina de ese proyecto, dividida por lo que mueve al año.": "该项目的采矿投资除以每年移动的岩石量。",
  "Inversión para mantener la operación": "维持生产的投资",
@@ -998,5 +998,13 @@
  "Cochilco, Histórico Precio de los Metales, precio del oro mensual": "Cochilco，金属历史价格，月度金价",
  "sondajes": "个钻孔",
  "metros": "米",
- "millones": "百万"
+ "millones": "百万",
+ "Medido": "探明",
+ "Indicado": "控制",
+ "Inferido": "推断",
+ "Sobre {0} g/t": "高于 {0} g/t",
+ "Diseñado con {0} USD/oz": "按 {0} 美元/盎司设计",
+ "la API de datos no responde": "数据 API 没有响应",
+ "hay demasiados casos en espera: prueba en unos segundos": "等待中的方案过多：请几秒后再试",
+ "error interno: revisa el registro de la API": "内部错误：请查看 API 日志"
 }

@@ -1028,3 +1028,10 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     cifra (VAN 262 MUSD, TIR 11.3 %), porque el rajo ya los excluía. `minetwin.economics.terrain_io` da el mismo terreno a las dos etapas.
   - La web está en español, inglés, portugués, francés, chino y japonés (ADR-049). Parte en el idioma del navegador y se cambia desde la barra.
   - Las traducciones no las ha revisado un hablante nativo. Los errores que arma la API con valores adentro siguen en español.
+  - **Revisión independiente de la 9.8: el cálculo es correcto, pero el PR #50 no se integra hasta cerrar esto:**
+    1. `docs/informe.pdf` quedó con las cifras viejas y falla `test_the_pdf_was_compiled_from_the_current_sources`: `make informe` y agregar el PDF y su huella.
+    2. `reports/rajo.md` contradice a `reports/recursos.md` (dice 3 344 koz): `_selected_ounces` en `pit_io.py` debe usar `grid.in_rock`; reescribir la frase
+       de los 242 koz, agregar una prueba y regenerar la etapa `pit`.
+    3. Mencionar el descuento en el método de recursos de la web y en la sección de recursos del informe.
+    4. Idiomas: «más de {0}» queda mal unido a «m» en chino y japonés (`lib/variogram.ts`); en francés faltan artículos en `/estimacion`; corregir en el
+       ADR-049 que «olvidarlo no compila» vale solo para `msg`, y agregar una prueba que busque español fuera de `t`.
