@@ -9,6 +9,7 @@ from sqlalchemy import Connection, Engine
 
 from api.schemas import Problem
 from api.schemas_data import (
+    Assumptions,
     Bench,
     BlockField,
     BlockModelSummary,
@@ -26,9 +27,10 @@ from api.schemas_data import (
     Variogram,
     VariogramRef,
 )
-from minetwin.config import ApiConfig
+from minetwin.config import ApiConfig, SourcesConfig
 from minetwin.ml.ml_io import DISCLAIMER
 from minetwin.serving import queries
+from minetwin.serving.assumptions import assumptions, last_price
 from minetwin.serving.cases import CaseRunner
 from minetwin.serving.database import reading
 
@@ -61,13 +63,16 @@ def _bbox(
     return x0, y0, x1, y1
 
 
-def data_router(engine: Engine, runner: CaseRunner, config: ApiConfig) -> APIRouter:
+def data_router(
+    engine: Engine, runner: CaseRunner, config: ApiConfig, sources: SourcesConfig
+) -> APIRouter:
     """Rutas de sondajes, bloques, recursos y economía.
 
     Args:
         engine: motor de la base.
         runner: cola de casos económicos.
         config: `configs/api.yaml`.
+        sources: `configs/sources.yaml`.
 
     Returns:
         Rutas para incluir en la aplicación.
@@ -186,6 +191,14 @@ def data_router(engine: Engine, runner: CaseRunner, config: ApiConfig) -> APIRou
         """
         found = ask(queries.npv_distribution, scenario)
         return NpvDistribution.model_validate({"disclaimer": DISCLAIMER, **found})
+
+    @router.get("/economics/assumptions", tags=["economía"])
+    def sourced_assumptions() -> Assumptions:
+        """Supuestos económicos vigentes: valor, rango que se puede probar y de dónde salen."""
+        found = assumptions(runner.model(), sources, config.economics)
+        return Assumptions.model_validate(
+            {"disclaimer": DISCLAIMER, "last_price": ask(last_price), **found}
+        )
 
     @router.post("/economics/run", tags=["economía"], status_code=202, responses=_responses(429))
     def run(body: CaseRequest, response: Response) -> EconomicsRun:

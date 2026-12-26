@@ -188,6 +188,16 @@ def _crossed_npv(
     return out
 
 
+@njit(cache=True)
+def _depreciation(amount_usd: float, start: int, life: int, end: int, years: int) -> FloatArray:
+    """Cuerpo de `depreciation`, compilado."""
+    out = np.zeros(years)
+    used = min(life, end - start + 1)
+    out[start : start + used] = amount_usd / life
+    out[start + used - 1] += amount_usd * (life - used) / life
+    return out
+
+
 def depreciation(amount_usd: float, start: int, life: int, end: int, years: int) -> FloatArray:
     """Depreciación lineal; lo que queda al terminar la operación se carga el último año.
 
@@ -201,11 +211,150 @@ def depreciation(amount_usd: float, start: int, life: int, end: int, years: int)
     Returns:
         Cargo de cada año (USD).
     """
-    out = np.zeros(years)
-    used = min(life, end - start + 1)
-    out[start : start + used] = amount_usd / life
-    out[start + used - 1] += amount_usd * (life - used) / life
+    charges: FloatArray = _depreciation(amount_usd, start, life, end, years)
+    return charges
+
+
+@njit(cache=True)
+def _per_year(shares: FloatArray, amount: FloatArray) -> FloatArray:
+    """`schedule.per_year` para una cantidad `(fases, bancos)`, compilado."""
+    out = np.zeros(shares.shape[0])
+    for t in range(shares.shape[0]):
+        for p in range(shares.shape[1]):
+            for b in range(shares.shape[2]):
+                out[t] += shares[t, p, b] * amount[p, b]
     return out
+
+
+@njit(cache=True)
+def _best_flow(
+    shares: FloatArray,
+    rock: FloatArray,
+    ore: FloatArray,
+    haul: FloatArray,
+    gain: FloatArray,
+    limits: tuple[float, float, float],
+    counts: tuple[int, int, int, int],
+    money: tuple[float, ...],
+    scalars: Scalars,
+    sales_t: FloatArray,
+    sales_rates: FloatArray,
+    margins: FloatArray,
+    margin_rates: FloatArray,
+) -> tuple[int, int, float, FloatArray, float, float]:
+    """Cuerpo de `best_flow`, compilado."""
+    rock_cap, ore_cap, max_benches = limits
+    build_years, start_options, life, fast_life = counts
+    sustaining, closing, plant, mine, unit_plant, unit_ga, fixed_plant, fixed_ga, private, rate = (
+        money
+    )
+    costs = _per_year(shares, haul + sustaining * rock)
+    gain_y, ore_y = _per_year(shares, gain), _per_year(shares, ore)
+    mined = len(gain_y)
+    first = 0
+    while first < mined and gain_y[first] <= 0:
+        first += 1
+    if first == mined:
+        first = 0
+    benches = 0.0
+    for p in range(shares.shape[1]):
+        benches = max(benches, shares[-1, p].sum())
+    last = max((shares[-1] * rock).sum() / rock_cap, ore_y[-1] / ore_cap, benches / max_benches)
+    unit = unit_plant + unit_ga
+    best_npv, best_pretax, best_start, best_wait = -np.inf, -np.inf, -1, 0
+    best = np.zeros((7, 1))
+    for start in range(first, min(first + start_options, mined)):
+        wait = max(1, build_years - start)
+        years = wait + mined + 1
+        flow = np.zeros((7, years))
+        sales, spent, capex, owed, royalty, income, cash = flow
+        for t in range(mined):
+            # Toneladas de planta llena; el último año cuenta según lo que ocupa de mina, planta o
+            # bancos por fase, lo que más demore.
+            full = ore_cap * (min(last, 1.0) if t == mined - 1 else 1.0)
+            running = t >= start
+            milled = ore_y[t] if running else 0.0
+            idle = max(full - milled, 0.0)
+            sold = (gain_y[t] if running else 0.0) + unit * milled
+            sales[wait + t] = sold / (1 - private)
+            idle_cost = fixed_ga + (fixed_plant if running else 0.0)
+            spent[wait + t] = costs[t] + unit * milled + idle_cost * idle
+        spent[-1] = closing * rock.sum()
+        capex[wait - 1] = mine
+        capex[wait + start - build_years : wait + start] += plant / build_years
+        _taxes(
+            sales,
+            spent,
+            private,
+            _depreciation(plant + mine, wait + start, life, years - 2, years),
+            _depreciation(plant + mine, wait + start, fast_life, years - 2, years),
+            scalars,
+            sales_t,
+            sales_rates,
+            margins,
+            margin_rates,
+            royalty,
+            income,
+        )
+        npv, pretax_npv = 0.0, 0.0
+        for y in range(years):
+            owed[y] = private * sales[y]
+            pretax = sales[y] - owed[y] - spent[y] - capex[y]
+            cash[y] = pretax - royalty[y] - income[y]
+            factor = (1 + rate) ** -(y + 1.0)
+            npv += cash[y] * factor
+            pretax_npv += pretax * factor
+        if best_start < 0 or npv > best_npv:
+            best_npv, best_pretax, best_start, best_wait, best = npv, pretax_npv, start, wait, flow
+    return best_wait, best_start, last, best, best_npv, best_pretax
+
+
+def best_flow(
+    shares: FloatArray,
+    rock_t: FloatArray,
+    ore_t: FloatArray,
+    haul_usd: FloatArray,
+    gain_usd: FloatArray,
+    limits: tuple[float, float, float],
+    counts: tuple[int, int, int, int],
+    money: tuple[float, ...],
+    rules: TaxRules,
+) -> tuple[int, int, float, FloatArray, float, float]:
+    """Flujo de un programa, con el año de partida de la planta que da mayor VAN.
+
+    Args:
+        shares: salida de `schedule.yearly_shares`.
+        rock_t: roca por fase y banco (t).
+        ore_t: mineral, ídem (t).
+        haul_usd: costo de extraer la roca, ídem (USD).
+        gain_usd: margen de planta, ídem (USD).
+        limits: mina (t/año), planta (t/año) y bancos por fase y año.
+        counts: años de construcción, alternativas de partida y vidas útiles normal y acelerada.
+        money: sostenimiento y cierre (USD/t de roca), inversión en planta y en mina (USD), costo
+            de planta y gastos generales, y la parte fija de cada uno (USD/t), regalía privada y
+            tasa de descuento (fracción).
+        rules: salida de `tax_rules`.
+
+    Returns:
+        Espera, año de partida, ocupación del último año, series anuales en el orden de
+        `plan.MinePlan` `(7, años)`, y VAN después y antes de impuestos (USD).
+    """
+    found: tuple[int, int, float, FloatArray, float, float] = _best_flow(
+        shares,
+        rock_t,
+        ore_t,
+        haul_usd,
+        gain_usd,
+        limits,
+        counts,
+        money,
+        rules.scalars,
+        rules.sales_t,
+        rules.sales_rates,
+        rules.margins,
+        rules.margin_rates,
+    )
+    return found
 
 
 def yearly_taxes(

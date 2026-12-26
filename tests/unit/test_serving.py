@@ -8,8 +8,10 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import create_engine
 
-from minetwin.config import load_api_config
+from minetwin.config import SourcesConfig, load_api_config, load_sources_config
+from minetwin.economics.plan import base_case
 from minetwin.serving import load
+from minetwin.serving.assumptions import assumptions, lookup
 from minetwin.serving.cases import CaseModel, case_result
 from minetwin.serving.database import DataUnavailableError, database_url, reading
 from minetwin.serving.frames import case_config, load_identity, serving_frames, sources
@@ -153,6 +155,7 @@ def test_api_yaml(tmp_path: Path) -> None:
         "plant_mt_y",
         "mining_mt_y",
         "max_benches_y",
+        "metal_factor",
     }
     bad = tmp_path / "api.yaml"
     text = source.read_text(encoding="utf-8").replace("[0.5, 2.0]", "[2.0, 0.5]", 1)
@@ -192,3 +195,64 @@ def test_a_plan_that_never_processes_ore_is_not_feasible(
     years = pd.DataFrame({"year": [1], "rock_t": 1.0, "ore_t": 0.0, "cash_usd": -1.0})
     monkeypatch.setattr("minetwin.serving.cases.case_years", lambda *args: years)
     assert case_result(model, model.base) == {"feasible": False}
+
+
+def test_the_items_of_a_case_add_up_to_its_value(project: Path) -> None:
+    frames = serving_frames(project)
+    model = _model(frames["plan_case_block"], frames["plan_case_bench"], project)
+    found = case_result(model, model.base)
+    items = found["present_value"]
+    spent = sum(value for name, value in items.items() if name != "sales_usd")
+    assert items["sales_usd"] - spent == pytest.approx(found["npv_usd"])
+    for year in found["years"]:
+        out = sum(year[f"{n}_usd"] for n in ("costs", "capex", "private_royalty", "taxes"))
+        assert year["sales_usd"] - out == pytest.approx(year["cash_usd"])
+
+
+def test_more_gold_is_worth_the_same_as_a_better_grade(project: Path) -> None:
+    frames = serving_frames(project)
+    blocks, benches = frames["plan_case_block"], frames["plan_case_bench"]
+    model = _model(blocks, benches, project)
+    richer = _model(blocks.assign(au_gpt=blocks["au_gpt"] * 1.1), benches, project)
+    more = case_result(model, replace(model.base, metal_factor=1.1))
+    assert more["npv_usd"] == pytest.approx(case_result(richer, richer.base)["npv_usd"])
+    assert more["npv_usd"] > case_result(model, model.base)["npv_usd"]
+
+
+SOURCES = load_sources_config(ROOT / "configs" / "sources.yaml")
+
+
+def test_every_assumption_shows_its_current_value(project: Path) -> None:
+    frames = serving_frames(project)
+    model = _model(frames["plan_case_block"], frames["plan_case_bench"], project)
+    limits = load_api_config(ROOT / "configs" / "api.yaml").economics
+    found = assumptions(model, SOURCES, limits)
+    values = {a["key"]: a["value"] for a in found["assumptions"]}
+    assert values["economics.revenue.price_usd_oz"] == model.economics.revenue.price_usd_oz
+    assert values["mine_plan.tax.income_rate"] == model.config.tax.income_rate
+    for a in found["assumptions"]:
+        assert (a["document"] is None) == (a["kind"] == "supuesto")
+    base = base_case(model.economics, model.config)
+    for lever in found["levers"]:
+        assert lever["value"] == getattr(base, lever["name"])
+        assert lever["min"] <= lever["value"] <= lever["max"]
+        assert lever["assumption"] in values
+
+
+def test_a_key_that_is_not_a_number_is_rejected() -> None:
+    for key in ("economics.nada", "economics.pit", "nada"):
+        with pytest.raises(KeyError):
+            lookup({"economics": {"pit": {"slope_deg": 45.0}}}, key)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"documents": {}},
+        {"assumptions": SOURCES.model_dump()["assumptions"] * 2},
+        {"levers": [{**SOURCES.model_dump()["levers"][0], "assumption": "economics.nada"}]},
+    ],
+)
+def test_sources_must_be_consistent(change: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        SourcesConfig.model_validate({**SOURCES.model_dump(), **change})

@@ -16,7 +16,7 @@ import uvicorn
 from api.app import create_app
 from sqlalchemy import make_url
 
-from minetwin.config import load_api_config
+from minetwin.config import load_api_config, load_sources_config
 from minetwin.ml.serving import ChampionModel
 from minetwin.serving import queries
 from minetwin.serving.database import connect_engine
@@ -77,7 +77,8 @@ def serve() -> Iterator[str]:
     """API en un puerto libre; sin base ni MLflow."""
     engine = connect_engine(make_url("postgresql+psycopg://u:p@127.0.0.1:1/nada"))
     champion = ChampionModel("http://127.0.0.1:9", ml_config().registry)
-    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"))
+    sources = load_sources_config(ROOT / "configs" / "sources.yaml")
+    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"), sources)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

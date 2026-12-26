@@ -14,7 +14,7 @@ from api.app import MAX_BODY_BYTES, create_app, from_environment
 from api.schemas import MAX_SAMPLES
 from sqlalchemy import make_url
 
-from minetwin.config import load_api_config
+from minetwin.config import load_api_config, load_sources_config
 from minetwin.ml.serving import ChampionModel, ModelUnavailableError
 from minetwin.serving.database import connect_engine
 from tests.fixtures.ml_registry import empty_registry, register
@@ -46,7 +46,8 @@ def champion(tmp_path_factory: pytest.TempPathFactory) -> ChampionModel:
 def _client(champion: ChampionModel) -> httpx.AsyncClient:
     # Sin base: las rutas de datos se prueban en `tests/integration/test_serving_db.py`.
     engine = connect_engine(make_url("postgresql+psycopg://u:secreta@127.0.0.1:1/nada"))
-    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"))
+    sources = load_sources_config(ROOT / "configs" / "sources.yaml")
+    app = create_app(champion, engine, load_api_config(ROOT / "configs" / "api.yaml"), sources)
     # Como un servidor real: el error llega como respuesta, no como excepción.
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     return httpx.AsyncClient(transport=transport, base_url="http://test")
@@ -258,6 +259,7 @@ async def test_the_contract_is_published_with_the_disclaimer(client: httpx.Async
         "/block-model/section",
         "/resources",
         "/economics/npv-distribution",
+        "/economics/assumptions",
         "/economics/run",
         "/economics/runs/{run_id}",
         "/datasets",
