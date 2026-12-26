@@ -78,8 +78,10 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
 
 /** Recorrido del yacimiento en cinco etapas: una pregunta, una vista y las cifras que la responden. */
 export default function Journey({ data }: { data: JourneyData }) {
-  const asked = Number(useSearchParams().get("paso")) - 1;
-  const [step, setStep] = useState(Number.isInteger(asked) && asked >= 0 && asked <= LAST ? asked : 0);
+  const asked = Number(useSearchParams().get("paso")) - 1, valid = Number.isInteger(asked) && asked >= 0 && asked <= LAST ? asked : 0;
+  const [step, setStep] = useState(valid);
+  // El menú o un enlace cambian la dirección sin pasar por `go`.
+  useEffect(() => setStep(valid), [valid]);
   const panel = useRef<HTMLElement>(null);
   const go = (to: number) => {
     setStep(to);
