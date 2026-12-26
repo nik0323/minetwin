@@ -19,21 +19,26 @@ from api.schemas_data import (
     CompositePage,
     EconomicsRun,
     HoleDetail,
+    MineView,
     MlView,
     NpvDistribution,
     PlantView,
+    PricesView,
     Resources,
+    ResourcesView,
+    RocksView,
     Scenario,
     SceneInfo,
     Section,
     Trace,
+    ValidationView,
     Variogram,
     VariogramRef,
     Variography,
 )
 from minetwin.config import ApiConfig, SourcesConfig
 from minetwin.ml.ml_io import DISCLAIMER
-from minetwin.serving import queries
+from minetwin.serving import model_views, queries
 from minetwin.serving.assumptions import assumptions, last_price
 from minetwin.serving.cases import CaseRunner
 from minetwin.serving.database import reading
@@ -105,6 +110,19 @@ def data_router(
     lab = WebStore("machine learning", ML_TABLES, lambda tables: build_ml_view(tables, pages.ml))
     plant = WebStore(
         "la planta", PLANT_TABLES, lambda tables: build_plant_view(tables, pages.plant)
+    )
+    rock_page = WebStore("las rocas", model_views.ROCK_TABLES, model_views.build_rocks)
+    validation_page = WebStore(
+        "la validación", model_views.VALIDATION_TABLES, model_views.build_validation
+    )
+    resource_page = WebStore(
+        "los recursos", model_views.RESOURCE_TABLES, model_views.build_resources
+    )
+    mine_page = WebStore("la mina", model_views.MINE_TABLES, model_views.build_mine)
+    price_page = WebStore(
+        "el precio",
+        model_views.PRICE_TABLES,
+        lambda tables: model_views.build_prices(tables, pages.price_usd_oz),
     )
     router = APIRouter(responses=_responses(422, 503))
 
@@ -251,6 +269,31 @@ def data_router(
         """Variografía de cada dominio, para explorarla: modelo, direcciones y mapas."""
         return Variography.model_validate({"disclaimer": DISCLAIMER, **ask(views.get)})
 
+    @router.get("/pages/rocks", tags=["web"], responses=_responses(404))
+    def rocks() -> RocksView:
+        """Leyes por tipo de roca y cómo cambian en los contactos."""
+        return RocksView.model_validate({"disclaimer": DISCLAIMER, **ask(rock_page.get)})
+
+    @router.get("/pages/validation", tags=["web"], responses=_responses(404))
+    def validation() -> ValidationView:
+        """Comprobaciones del kriging y de la simulación."""
+        return ValidationView.model_validate({"disclaimer": DISCLAIMER, **ask(validation_page.get)})
+
+    @router.get("/pages/resources", tags=["web"], responses=_responses(404))
+    def resource_curves() -> ResourcesView:
+        """Tonelaje, ley y onzas según la ley de corte, y el efecto del arsénico."""
+        return ResourcesView.model_validate({"disclaimer": DISCLAIMER, **ask(resource_page.get)})
+
+    @router.get("/pages/mine", tags=["web"], responses=_responses(404))
+    def mine() -> MineView:
+        """Rajos anidados, producción por año y escenarios."""
+        return MineView.model_validate({"disclaimer": DISCLAIMER, **ask(mine_page.get)})
+
+    @router.get("/pages/prices", tags=["web"], responses=_responses(404))
+    def prices() -> PricesView:
+        """Precio histórico del oro y su contraste con otra fuente."""
+        return PricesView.model_validate({"disclaimer": DISCLAIMER, **ask(price_page.get)})
+
     @router.get("/ml/results", tags=["web"], responses=_responses(404))
     def ml_results() -> MlView:
         """Machine learning sobre los sondajes: ley, tipo de roca y ensayos raros."""
@@ -272,6 +315,7 @@ def data_router(
                 "bounds": found.bounds,
                 "grid": found.grid,
                 "solids": found.solids,
+                "domains": found.domains,
                 "layers": {
                     n: {"rows": v.rows, "version": v.version} for n, v in found.layers.items()
                 },
