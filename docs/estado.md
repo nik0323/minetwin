@@ -959,4 +959,7 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     4.6 millones de onzas.
   - `frontend/`: caja con coordenadas, brújula, excavación animada, y en cada paso las cifras con su origen. El paso queda en la
     dirección (`/?paso=3`). Si el 3D falla, el texto sigue y se puede reintentar.
+  - Revisión independiente: la portada no decía que los sondajes son sintéticos ni que todo el recurso es Inferido; dibujaba celdas sin
+    clasificar o sobre el terreno y los 6 sondajes sospechosos que caían en la vista; en ventanas angostas se redibujaba sin
+    parar, y en el celular atrapaba el desplazamiento. Corregido. El encuadre se calcula según el tamaño de la vista.
   - **Pendientes:** el este y el norte quizá están intercambiados (Q13); la portada lo dice.

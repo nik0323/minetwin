@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <Nav />
         {children}
-        <footer className="foot">Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.</footer>
+        <footer className="foot">Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235. Los sondajes son sintéticos.</footer>
       </body>
     </html>
   );

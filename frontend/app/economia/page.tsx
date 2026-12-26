@@ -14,7 +14,7 @@ export default async function Page() {
   return (
     <main className="page">
       <header className="lead"><h1>¿Conviene abrir esta mina?</h1>
-        <p>Un yacimiento puede tener mucho oro y aun así no ser negocio. Cambia el precio, los costos o la inversión: el plan de la mina se vuelve a calcular entero y te dice cuánto queda.</p></header>
+        <p>Un yacimiento puede tener mucho oro y aun así no ser negocio. Este es de ejemplo, con sondajes sintéticos y costos tomados de proyectos reales. Cambia el precio, los costos o la inversión: el plan de la mina se vuelve a calcular entero y te dice cuánto queda.</p></header>
       <Simulator info={found.info} risk={found.risk} />
       <Sources rows={found.info.assumptions} />
     </main>

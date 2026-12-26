@@ -34,9 +34,10 @@ async function forward(request: Request, context: RouteContext<"/api/[...path]">
     });
     let content = answer.body;
     if (answer.ok && content && path.startsWith("scene/")) {
-      // La dirección lleva la versión: si es la que se entrega, no hace falta volver a pedirla.
+      // La dirección lleva la versión. Si los datos cambiaron, la capa nueva no calza con la página abierta.
       const version = new URL(request.url).searchParams.get("v");
-      if (version && answer.headers.get("etag") === `"${version}"`) headers.set("cache-control", "private, max-age=31536000, immutable");
+      if (answer.headers.get("etag") !== `"${version}"`) return Response.json({ detail: "la capa cambió" }, { status: 409 });
+      headers.set("cache-control", "private, max-age=31536000, immutable");
       // Comprimidas pesan la mitad. Next quita `content-encoding`, así que las abre la página (lib/layers.ts).
       content = content.pipeThrough(new CompressionStream("gzip"));
       headers.set("content-type", "application/gzip");

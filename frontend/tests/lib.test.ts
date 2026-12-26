@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { baseParams, changes, crossing, fromQuery, presets, toQuery } from "../lib/cases.ts";
 import { findings } from "../lib/findings.ts";
 import { amount, month, num, range, signed, withUnit } from "../lib/format.ts";
-import { coordinates, gradeColor, groupBins } from "../lib/scene.ts";
+import { coordinates, frameBox, gradeColor, groupBins } from "../lib/scene.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
@@ -112,5 +112,25 @@ test("el color de la ley no se sale de la escala", () => {
 test("al juntar tramos no se pierde ningún caso", () => {
   const bins = [0, 1, 2, 3].map((i) => ({ risk: "total", low_usd: i, high_usd: i + 1, share: 0.25 }));
   const found = groupBins([...bins, { risk: "price", low_usd: 0, high_usd: 9, share: 1 }], 3);
-  assert.deepEqual(found, [{ low: 0, high: 3, share: 0.75 }, { low: 3, high: 4, share: 0.25 }]);
+  assert.deepEqual(found, [{ low: 0, high: 3, share: 0.75, density: 0.25 }, { low: 3, high: 4, share: 0.25, density: 0.25 }]);
+});
+
+test("la caja cabe entera en la vista, también si es angosta", () => {
+  const box: [[number, number], [number, number], [number, number]] = [[-100, 100], [-100, 100], [-50, 50]];
+  // De frente, 90° de apertura: media altura de 50 en la cara más cercana, que está 100 m antes del centro.
+  assert.deepEqual(frameBox([0, -1, 0], box, 90, 2, 1), { to: [0, 0, 0], distance: 150 });
+  assert.equal(frameBox([0, -1, 0], box, 90, 0.5, 1).distance, 300);
+});
+
+test("el encuadre deja el mismo margen a ambos lados", () => {
+  const box: [[number, number], [number, number], [number, number]] = [[0, 400], [-300, 900], [-50, 50]];
+  const from: [number, number, number] = [1, -2, 1], tan = Math.tan((32 * Math.PI) / 360), { to, distance } = frameBox(from, box, 32, 1.2, 0.8);
+  const n = Math.hypot(...from), eye = to.map((v, k) => v + (from[k]! / n) * distance), ahead = from.map((v) => -v / n);
+  const flat = Math.hypot(ahead[0]!, ahead[1]!), right = [ahead[1]! / flat, -ahead[0]! / flat, 0];
+  const across = box[0].flatMap((x) => box[1].flatMap((y) => box[2].map((z) => {
+    const q = [x - eye[0]!, y - eye[1]!, z - eye[2]!], along = (a: number[]) => q.reduce((s, v, k) => s + v * a[k]!, 0);
+    return along(right) / along(ahead) / (tan * 1.2);
+  })));
+  assert.ok(Math.max(...across.map(Math.abs)) <= 0.8 + 1e-9);
+  assert.ok(Math.abs(Math.max(...across) + Math.min(...across)) < 0.02);
 });

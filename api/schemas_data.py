@@ -434,7 +434,8 @@ class SceneFacts(BaseModel):
     """Cifras del recorrido."""
 
     holes: int = Field(description="Sondajes del proyecto.")
-    holes_shown: int = Field(description="Sondajes dentro de la vista.")
+    holes_used: int = Field(description="Sondajes que entran a la estimación.")
+    holes_shown: int = Field(description="Los que además caen dentro de la vista.")
     metres: float = Field(description="Metros perforados.")
     grade_gpt: dict[str, float] = Field(description="Au medio de cada dominio (g/t).")
     cutoff_gpt: float = Field(description="Ley de corte de las celdas y de `ounces` (g/t).")

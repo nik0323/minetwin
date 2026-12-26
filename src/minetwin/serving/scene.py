@@ -29,6 +29,7 @@ TABLES: Final[tuple[TableKey, ...]] = (
     ("solids", "vertices"),
     ("solids", "faces"),
     ("estimation", "cells"),
+    ("estimation", "composites"),
     ("plan", "surface"),
     ("plan", "summary"),
     ("domains", "domain_grade_stats"),
@@ -84,6 +85,30 @@ def _span(low: float, high: float) -> Span:
     return float(low), float(high)
 
 
+def _minable(
+    cells: pd.DataFrame, heights: NDArray[np.float64], grid: tuple[int, int]
+) -> pd.DataFrame:
+    """Celdas clasificadas y con su centro bajo el terreno.
+
+    Args:
+        cells: `estimation/cells`.
+        heights: este, norte y terreno de cada nodo, ordenados por columna y fila (m).
+        grid: nodos en este y en norte.
+
+    Returns:
+        Las celdas que cumplen; las que caen fuera de la superficie se comparan con su borde.
+    """
+    low, high = heights[0, :2], heights[-1, :2]
+    steps = (high - low) / np.maximum(np.array(grid) - 1, 1)
+    node = np.rint((cells[["x", "y"]].to_numpy(np.float64) - low) / steps).astype(np.int64)
+    ix, iy = np.clip(node[:, 0], 0, grid[0] - 1), np.clip(node[:, 1], 0, grid[1] - 1)
+    terrain = heights[ix * grid[1] + iy, 2]
+    minable: pd.DataFrame = cells[
+        (cells["z"].to_numpy() <= terrain) & (cells["category"] != "Sin clasificar")
+    ]
+    return minable
+
+
 def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> Scene:
     """Arma la escena.
 
@@ -91,11 +116,16 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
         tables: las de `TABLES`.
         cutoff_gpt: ley desde la que se dibuja una celda y se cuentan los recursos (g/t Au).
 
+    Los sondajes sin compósitos no entraron a la estimación (coordenadas sospechosas, ADR-033): se
+    cuentan, pero no se dibujan. Tampoco las celdas sin clasificar o sobre el terreno, que no están
+    en los recursos o no se podrían sacar.
+
     Returns:
         Capas y cifras.
 
     Raises:
         ValueError: si la superficie no es una grilla completa.
+        NotFoundError: si no hay recursos con esa ley de corte o falta el plan.
     """
     surface = tables[("plan", "surface")].sort_values(["ix", "iy"])
     grid = int(surface["ix"].max()) + 1, int(surface["iy"].max()) + 1
@@ -109,14 +139,15 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
     )
 
     collars, segments = tables[("viewer", "collars")], tables[("viewer", "segments")]
-    near = collars["x_m"].between(*x) & collars["y_m"].between(*y)
+    used = collars["hole_id"].isin(tables[("estimation", "composites")]["hole_id"])
+    near = used & collars["x_m"].between(*x) & collars["y_m"].between(*y)
     segments = segments[segments["hole_id"].isin(collars.loc[near, "hole_id"])]
     ends = segments[["x0", "y0", "z0", "x1", "y1", "z1"]].to_numpy(np.float64)
     below = segments["au_below_dl"].fillna(False).to_numpy(np.bool_)
     grade = np.where(below, 0.0, segments["au_gpt"].fillna(-1.0).to_numpy(np.float64))
 
-    cells = tables[("estimation", "cells")].query("ok >= @cutoff_gpt")
     heights = surface[["x", "y", "terrain_m", "sgs_m"]].to_numpy(np.float64)
+    cells = _minable(tables[("estimation", "cells")], heights, grid).query("ok >= @cutoff_gpt")
     layers = {
         "segments": _layer(np.column_stack([ends - np.tile(origin, 2), grade])),
         "cells": _layer(
@@ -126,30 +157,32 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
     }
     vertices, faces = tables[("solids", "vertices")], tables[("solids", "faces")]
     solids = tuple(str(d) for d in faces["domain"].unique())
+    drawn = [heights[:, [0, 1, 2]], heights[:, [0, 1, 3]], ends[:, :3], ends[:, 3:]]
     for domain in solids:
         points = vertices.loc[vertices["domain"] == domain, ["x", "y", "z"]].to_numpy(np.float64)
+        drawn.append(points)
         corners = faces.loc[faces["domain"] == domain, ["a", "b", "c"]].to_numpy()
         layers[f"solid_{domain}"] = _layer(points - origin)
         layers[f"solid_{domain}_faces"] = _layer(corners, "<u4")
 
-    lows = [heights[:, 3].min(), *ends[:, [2, 5]].min(axis=0)] if len(ends) else heights[:, 3]
-    z = _span(min(lows) - origin[2], heights[:, 2].max() - origin[2])
-    bounds = (
-        _span(x[0] - origin[0], x[1] - origin[0]),
-        _span(y[0] - origin[1], y[1] - origin[1]),
-        z,
-    )
+    everything = np.concatenate(drawn) - origin
+    lows, highs = everything.min(axis=0), everything.max(axis=0)
+    bounds = _span(lows[0], highs[0]), _span(lows[1], highs[1]), _span(lows[2], highs[2])
 
     stats = tables[("domains", "domain_grade_stats")].query("level == 'estimación'")
     resources = tables[("resources", "summary")]
-    total = resources[
+    totals = resources[
         (resources["domain"] == "TOTAL")
         & (resources["category"] == "Clasificado")
         & ((resources["cutoff_gpt"] - cutoff_gpt).abs() < 1e-9)
-    ].iloc[0]
-    plan = tables[("plan", "summary")].query("scenario == @SCENARIO").iloc[0]
+    ]
+    plans = tables[("plan", "summary")].query("scenario == @SCENARIO")
+    if totals.empty or plans.empty:
+        raise NotFoundError(f"no hay recursos sobre {cutoff_gpt:g} g/t o falta el plan {SCENARIO}")
+    total, plan = totals.iloc[0], plans.iloc[0]
     facts = {
         "holes": len(collars),
+        "holes_used": int(used.sum()),
         "holes_shown": int(near.sum()),
         "metres": float(collars["max_depth_m"].sum()),
         "grade_gpt": {
