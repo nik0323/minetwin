@@ -1,9 +1,12 @@
 """Clasificación y curvas tonelaje-ley: tablas gold y reporte (tarea 5.3).
 
-Entradas (gold): `block_model` (4.2), `block_model_sgs.zarr` (5.1) y `composites_<L>m` del largo
-principal. Cada bloque simulado recibe densidad, toneladas y categoría
-(`minetwin.block_model.resources`); por realización se calculan toneladas, ley y onzas sobre cada
-ley de corte.
+Entradas (gold): `block_model` (4.2), `block_model_sgs.zarr` (5.1), `composites_<L>m` del largo
+principal y, para el terreno, `viewer_collars` (2.6) e `intervals_merged` (2.2). Cada bloque
+simulado recibe densidad, toneladas y categoría (`minetwin.block_model.resources`); por realización
+se calculan toneladas, ley y onzas sobre cada ley de corte.
+
+Los bloques con el centro sobre el terreno no se cuentan (ADR-048). Quedan en `block_class`, con
+`above_terrain`, porque el rajo prueba otros terrenos.
 
 El total de una realización suma la misma realización de cada dominio: los dominios se simularon
 por separado, así que supone independencia entre ellos.
@@ -15,12 +18,13 @@ Salidas: gold `block_class`, `grade_tonnage`, `grade_tonnage_summary`, `probabil
 import argparse
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
 import numpy as np
 import pandas as pd
+from numpy.typing import NDArray
 
 from minetwin.block_model.resources import (
     CATEGORIES,
@@ -43,6 +47,7 @@ from minetwin.config import (
     load_project_config,
     load_resources_config,
 )
+from minetwin.economics.terrain_io import above_terrain, load_terrain
 from minetwin.geostats.kriging_io import COORDS, grade_prefix
 from minetwin.geostats.sgs_io import ZARR_NAME
 from minetwin.io.parquet import write_parquet_atomic
@@ -81,10 +86,11 @@ CLASS_COLUMNS: Final = (
     "error_quarter",
     "error_year",
     "category",
+    "above_terrain",
 )
 """Por bloque simulado: densidad, toneladas, distancia al sondaje más cercano y media a los más
-cercanos (m; ∞ si faltan), sondajes del OK, error relativo de los paneles trimestral y anual y
-categoría."""
+cercanos (m; ∞ si faltan), sondajes del OK, error relativo de los paneles trimestral y anual
+(NaN sobre el terreno), categoría y si está sobre el terreno, donde no cuenta como recurso."""
 CURVES_COLUMNS: Final = (
     "domain",
     "category",
@@ -122,6 +128,9 @@ class ResourcesResult:
         criteria: bloques (fracción del tonelaje) que pasan cada criterio de Medido e Indicado.
         sensitivity: toneladas sobre la ley de corte por categoría según la tolerancia de error.
         excluded: bloques del modelo sin simular (`domain`, `blocks`, `tonnes`): fuera de todo.
+        airborne: bloques simulados sobre el terreno por dominio (`domain`, `blocks`, `tonnes`) y
+            onzas del OK sobre la ley de corte de los clasificados (`ounces_ok`): fuera de las
+            curvas.
     """
 
     blocks: pd.DataFrame
@@ -131,6 +140,7 @@ class ResourcesResult:
     criteria: pd.DataFrame
     sensitivity: pd.DataFrame
     excluded: pd.DataFrame
+    airborne: pd.DataFrame
 
 
 def _spacing(distances: np.ndarray) -> np.ndarray:
@@ -154,6 +164,7 @@ def build_resources(
     densities: DensitiesConfig,
     config: ResourcesConfig,
     cutoff_gpt: float,
+    airborne: NDArray[np.bool_],
 ) -> ResourcesResult:
     """Clasifica los bloques simulados y calcula las curvas tonelaje-ley.
 
@@ -166,15 +177,17 @@ def build_resources(
         densities: `configs/densities.yaml`.
         config: `configs/resources.yaml`.
         cutoff_gpt: ley de corte del proyecto (g/t), para la sensibilidad.
+        airborne: bloques sobre el terreno, en el orden de `blocks`: no son recurso.
 
     Returns:
-        Tablas de recursos; sin bloques simulados, vacías con sus columnas (salvo `excluded`).
+        Tablas de recursos; sin bloques simulados bajo el terreno, vacías con sus columnas (salvo
+        `excluded`, `airborne` y `blocks`).
 
     Raises:
         ValueError: si las realizaciones no corresponden a los bloques, alguno simulado no tiene
             kriging o falta la densidad de un dominio.
     """
-    if len(simulated) != len(blocks):
+    if not len(simulated) == len(blocks) == len(airborne):
         raise ValueError("las realizaciones no corresponden a block_model: corre `make sgs`")
     done = np.isfinite(simulated).all(axis=1)
     names = blocks["domain"].astype(str)
@@ -193,7 +206,8 @@ def build_resources(
     if not done.any():
         return _empty(excluded)
     b = blocks[done].reset_index(drop=True)
-    values = simulated[done]
+    rock = ~airborne[done]
+    values = simulated[done][rock]
     domains = sorted(names[done].unique())
     c = config.classification
     variable = kriging.variable
@@ -214,12 +228,13 @@ def build_resources(
     density = np.array([densities.densities[d] for d in domains])[domain_code]
     tonnes = density * block_m3
     ijk = b[["i", "j", "k"]].to_numpy(dtype=np.int64)
-    errors = {
-        name: moving_panel_error(
-            values, tonnes, ijk, kriging.block_size_m, rule.panel_m, c.confidence
-        )
-        for name, rule in (("measured", c.measured), ("indicated", c.indicated))
-    }
+    # Un panel solo tiene la roca que hay bajo el terreno.
+    errors = {name: np.full(len(b), np.nan) for name in ("measured", "indicated")}
+    if rock.any():
+        for name, rule in (("measured", c.measured), ("indicated", c.indicated)):
+            errors[name][rock] = moving_panel_error(
+                values, tonnes[rock], ijk[rock], kriging.block_size_m, rule.panel_m, c.confidence
+            )
     spacing, nearest = _spacing(distances), distances[:, 0]
     holes = b["n_holes"].to_numpy(dtype=np.int64)
     category = classify(spacing, nearest, holes, errors["measured"], errors["indicated"], c)
@@ -230,13 +245,6 @@ def build_resources(
     groups = domain_code * n_cat + category
     n_groups = len(domains) * n_cat
     gpt = values / np.float32(1000)  # float32: 100 realizaciones de ~760 mil bloques
-    curves, summary = _tables(
-        domains,
-        cutoffs,
-        grade_tonnage(gpt, tonnes, groups, n_groups, cutoffs),
-        grade_tonnage(ok_gpt, tonnes, groups, n_groups, cutoffs),
-    )
-
     table = b[["i", "j", "k", "x", "y", "z", "domain"]].assign(
         density_t_m3=density,
         tonnes=tonnes,
@@ -246,16 +254,40 @@ def build_resources(
         error_quarter=errors["measured"],
         error_year=errors["indicated"],
         category=np.asarray(CATEGORIES, dtype=object)[category],
+        above_terrain=~rock,
+    )[list(CLASS_COLUMNS)]
+    air = _airborne(table, ok_gpt[:, 0], cutoff_gpt)
+    if not rock.any():
+        return replace(_empty(excluded), blocks=table, airborne=air)
+    # Desde aquí, solo lo que está bajo el terreno.
+    groups, tonnes, ok_gpt = groups[rock], tonnes[rock], ok_gpt[rock]
+    spacing, nearest, holes = spacing[rock], nearest[rock], holes[rock]
+    errors = {name: v[rock] for name, v in errors.items()}
+    curves, summary = _tables(
+        domains,
+        cutoffs,
+        grade_tonnage(gpt, tonnes, groups, n_groups, cutoffs),
+        grade_tonnage(ok_gpt, tonnes, groups, n_groups, cutoffs),
     )
     return ResourcesResult(
-        table[list(CLASS_COLUMNS)],
+        table,
         curves,
         summary,
         _probability(domains, groups, tonnes, (gpt >= cutoff_gpt).mean(axis=1)),
         _criteria(spacing, holes, errors, tonnes, config),
         _sensitivity(spacing, nearest, holes, errors, tonnes, gpt, cutoff_gpt, config),
         excluded,
+        air,
     )
+
+
+def _airborne(table: pd.DataFrame, ok_gpt: np.ndarray, cutoff_gpt: float) -> pd.DataFrame:
+    """Lo que se descuenta por estar sobre el terreno, por dominio."""
+    counted = (ok_gpt >= cutoff_gpt) & (table["category"] != CATEGORIES[-1]).to_numpy()
+    ounces = np.where(counted, table["tonnes"] * ok_gpt / GRAMS_PER_OZ, 0.0)
+    up = table.assign(ounces_ok=ounces, blocks=1)[table["above_terrain"]]
+    sums = up.groupby("domain", observed=True)[["blocks", "tonnes", "ounces_ok"]].sum()
+    return sums.sort_index().reset_index()
 
 
 def _empty(excluded: pd.DataFrame) -> ResourcesResult:
@@ -268,6 +300,7 @@ def _empty(excluded: pd.DataFrame) -> ResourcesResult:
         pd.DataFrame(columns=["category", "criterion", "fraction"]),
         pd.DataFrame(columns=["max_error", "category", "tonnes"]),
         excluded,
+        pd.DataFrame(columns=["domain", "blocks", "tonnes", "ounces_ok"]),
     )
 
 
@@ -488,11 +521,12 @@ def build_resources_report(
     Returns:
         Texto de `reports/recursos.md`.
     """
-    if result.blocks.empty:
+    if result.summary.empty:
         return (
             "# Clasificación y curvas tonelaje-ley (tarea 5.3)\n\n"
             f"> {DISCLAIMER}.\n\n"
-            "No hay bloques simulados: ningún dominio tiene variograma y muestras suficientes.\n"
+            "No hay bloques simulados bajo el terreno: ningún dominio tiene variograma y "
+            "muestras suficientes.\n"
         )
     c = config.classification
     at_cutoff = result.summary[np.isclose(result.summary["cutoff_gpt"], cutoff_gpt)]
@@ -558,7 +592,13 @@ def build_resources_report(
         "Fuera de las tablas quedan "
         f"{_n(float(result.excluded['blocks'].sum()))} bloques del modelo "
         f"({_n(float(result.excluded['tonnes'].sum()) / 1e6, 1)} Mt) que no se pudieron simular "
-        "(sin variograma o sin muestras suficientes).",
+        "(sin variograma o sin muestras suficientes).\n\n"
+        "Tampoco se cuentan los bloques con el centro sobre el terreno: "
+        f"{_n(float(result.airborne['blocks'].sum()))} "
+        f"({_n(float(result.airborne['tonnes'].sum()) / 1e6, 1)} Mt), con "
+        f"{_n(float(result.airborne['ounces_ok'].sum()) / 1e3)} koz clasificadas del OK sobre "
+        f"{cutoff_gpt:g} g/t. El terreno se interpola desde los collares, con decenas de metros de "
+        "error (reports/rajo.md), así que ese descuento también es aproximado.",
         "## Densidades [SUPUESTO]\n\n| Dominio | t/m³ |\n|---|---:|\n"
         + density_rows
         + f"\n\nToneladas y onzas son proporcionales a la densidad: {swing} de error en ella "
@@ -591,6 +631,19 @@ def build_resources_report(
         + sensitivity_rows,
     ]
     return "\n\n".join(sections) + "\n"
+
+
+def counted_category(classes: pd.DataFrame) -> pd.DataFrame:
+    """Categoría con que se muestra cada bloque.
+
+    Args:
+        classes: gold `block_class`, con `category` y `above_terrain`.
+
+    Returns:
+        Sin `above_terrain`; lo que está sobre el terreno pasa a «Sin clasificar», porque no cuenta.
+    """
+    shown = classes["category"].mask(classes["above_terrain"], CATEGORIES[-1])
+    return classes.assign(category=shown).drop(columns="above_terrain")
 
 
 def load_realizations(gold: Path, blocks: pd.DataFrame, variable: str) -> np.ndarray:
@@ -658,6 +711,7 @@ def write_resources(root: Path) -> ResourcesResult:
         densities,
         config,
         cutoff_gpt,
+        above_terrain(load_terrain(root), blocks),
     )
     for table_name, frame in zip(
         TABLES,
@@ -696,10 +750,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    if result.blocks.empty:
+    if result.summary.empty:
         print(f"recursos: sin bloques simulados; reporte en reports/{REPORT_NAME}")
         return 0
-    share = result.blocks.groupby("category")["tonnes"].sum() / result.blocks["tonnes"].sum()
+    counted = result.blocks[~result.blocks["above_terrain"]]
+    share = counted.groupby("category")["tonnes"].sum() / counted["tonnes"].sum()
     listed = ", ".join(f"{c} {100 * float(share.get(c, 0.0)):.1f} %" for c in CATEGORIES)
     print(f"recursos: {listed} del tonelaje; reporte en reports/{REPORT_NAME}")
     return 0

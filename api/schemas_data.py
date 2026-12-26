@@ -837,7 +837,6 @@ class ResourcesView(BaseModel):
 
     disclaimer: str
     cutoff_gpt: float
-    above_terrain: float = Field(description="Parte del oro sobre el terreno interpolado (0-1).")
     curve: list[CurvePoint]
     categories: list[CategoryPoint]
     arsenic: list[ArsenicBin]

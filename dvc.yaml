@@ -248,6 +248,7 @@ stages:
     - src/minetwin/economics/prices.py
     - src/minetwin/economics/prices_io.py
     - src/minetwin/economics/terrain.py
+    - src/minetwin/economics/terrain_io.py
     - src/minetwin/geomet/geomet_io.py
     - src/minetwin/geomet/recovery.py
     - src/minetwin/geostats/declustering.py
@@ -611,10 +612,18 @@ stages:
     - data/03_gold/block_model.parquet
     - data/03_gold/block_model_sgs.zarr
     - data/03_gold/composites_2m.parquet
+    - data/03_gold/intervals_merged.parquet
+    - data/03_gold/viewer_collars.parquet
     - src/minetwin/block_model/grid.py
     - src/minetwin/block_model/resources.py
     - src/minetwin/block_model/resources_io.py
     - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/economics/terrain.py
+    - src/minetwin/economics/terrain_io.py
     - src/minetwin/geostats/declustering.py
     - src/minetwin/geostats/kriging.py
     - src/minetwin/geostats/kriging_io.py
@@ -622,6 +631,7 @@ stages:
     - src/minetwin/geostats/sgs_io.py
     - src/minetwin/geostats/variography.py
     - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
     - src/minetwin/utils/seeds.py
     params:
     - configs/composites.yaml:
@@ -629,10 +639,14 @@ stages:
     - configs/contrast.yaml:
       - cutoff_gpt
     - configs/densities.yaml: null
+    - configs/economics.yaml:
+      - pit
     - configs/kriging.yaml:
       - block_size_m
       - variable
     - configs/resources.yaml: null
+    - configs/solids.yaml:
+      - pad_m
     outs:
     - data/03_gold/block_class.parquet
     - data/03_gold/grade_tonnage.parquet
@@ -651,6 +665,12 @@ stages:
     - src/minetwin/block_model/resources.py
     - src/minetwin/block_model/resources_io.py
     - src/minetwin/config.py
+    - src/minetwin/drillholes/desurvey.py
+    - src/minetwin/drillholes/intervals.py
+    - src/minetwin/drillholes/merged.py
+    - src/minetwin/drillholes/traces.py
+    - src/minetwin/economics/terrain.py
+    - src/minetwin/economics/terrain_io.py
     - src/minetwin/geomet/geomet_io.py
     - src/minetwin/geomet/recovery.py
     - src/minetwin/geostats/declustering.py
@@ -661,6 +681,7 @@ stages:
     - src/minetwin/geostats/variography.py
     - src/minetwin/geostats/variography_io.py
     - src/minetwin/io/parquet.py
+    - src/minetwin/schemas/gold.py
     - src/minetwin/utils/seeds.py
     params:
     - configs/composites.yaml:
@@ -705,6 +726,7 @@ stages:
     - src/minetwin/economics/pit_io.py
     - src/minetwin/economics/pit_optimization.py
     - src/minetwin/economics/terrain.py
+    - src/minetwin/economics/terrain_io.py
     - src/minetwin/geomet/geomet_io.py
     - src/minetwin/geomet/recovery.py
     - src/minetwin/geostats/declustering.py
@@ -769,6 +791,7 @@ stages:
     - src/minetwin/economics/schedule.py
     - src/minetwin/economics/taxes.py
     - src/minetwin/economics/terrain.py
+    - src/minetwin/economics/terrain_io.py
     - src/minetwin/geomet/geomet_io.py
     - src/minetwin/geomet/recovery.py
     - src/minetwin/geostats/declustering.py
@@ -829,6 +852,7 @@ stages:
     - src/minetwin/economics/pit_io.py
     - src/minetwin/economics/pit_optimization.py
     - src/minetwin/economics/terrain.py
+    - src/minetwin/economics/terrain_io.py
     - src/minetwin/geology/implicit.py
     - src/minetwin/geomet/geomet_io.py
     - src/minetwin/geomet/recovery.py
@@ -893,6 +917,7 @@ stages:
     - src/minetwin/economics/pit_io.py
     - src/minetwin/economics/pit_optimization.py
     - src/minetwin/economics/terrain.py
+    - src/minetwin/economics/terrain_io.py
     - src/minetwin/geology/implicit.py
     - src/minetwin/geomet/geomet_io.py
     - src/minetwin/geomet/recovery.py

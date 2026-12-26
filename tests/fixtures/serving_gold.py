@@ -148,7 +148,7 @@ def _tables() -> dict[str, pd.DataFrame]:
         "block_model_sgs_summary": known.assign(
             mean=ley, p10=ley / 2, p50=ley, p90=ley * 2, prob_above_cutoff=0.5
         ),
-        "block_class": known.assign(category="Inferido", tonnes=1325.0),
+        "block_class": known.assign(category="Inferido", tonnes=1325.0, above_terrain=False),
         "block_geomet": known.assign(as_ppm=200.0, recovery=0.9, penalty_usd_t=1.5),
         "block_value": index.assign(margin_sgs_usd_t=5.0, pit_sgs=True),
         "grade_tonnage_summary": resources,

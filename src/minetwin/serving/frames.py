@@ -9,7 +9,7 @@ from typing import Any, Final
 import numpy as np
 import pandas as pd
 
-from minetwin.block_model.resources_io import CLASS_TABLE, SUMMARY_TABLE
+from minetwin.block_model.resources_io import CLASS_TABLE, SUMMARY_TABLE, counted_category
 from minetwin.config import (
     load_composites_config,
     load_economics_config,
@@ -139,7 +139,7 @@ def _blocks(read: Callable[[str], pd.DataFrame], variable: str) -> pd.DataFrame:
         read(SGS_BLOCK_TABLE)[[*_INDEX, *simulated, "prob_above_cutoff"]].rename(
             columns={**simulated, "prob_above_cutoff": "prob_above"}
         ),
-        read(CLASS_TABLE)[[*_INDEX, "category", "tonnes"]],
+        counted_category(read(CLASS_TABLE)[[*_INDEX, "category", "tonnes", "above_terrain"]]),
         read(GEOMET_BLOCK_TABLE)[[*_INDEX, "as_ppm", "recovery"]],
         read(VALUE_TABLE)[
             [*_INDEX, f"margin_{SENSITIVITY_SCENARIO}_usd_t", f"pit_{SENSITIVITY_SCENARIO}"]

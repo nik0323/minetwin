@@ -7,11 +7,9 @@ oro en onzas troy, dinero en USD y distancias en m.
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-import numpy as np
 import pandas as pd
 
 from minetwin.serving.queries import NotFoundError
-from minetwin.serving.scene import underground
 from minetwin.serving.web_store import TableKey
 
 PPB_PER_GPT: Final = 1000.0
@@ -34,8 +32,6 @@ RESOURCE_TABLES: Final[tuple[TableKey, ...]] = (
     ("geomet", "summary"),
     ("geomet", "bins"),
     ("geomet", "sensitivity"),
-    ("estimation", "cells"),
-    ("plan", "surface"),
 )
 MINE_TABLES: Final[tuple[TableKey, ...]] = (
     ("pit", "scenarios"),
@@ -121,26 +117,6 @@ def build_validation(tables: Mapping[TableKey, pd.DataFrame]) -> dict[str, Any]:
     }
 
 
-def _share_in_the_air(cells: pd.DataFrame, surface: pd.DataFrame, cutoff_gpt: float) -> float:
-    """Parte del oro contado que queda sobre el terreno interpolado (0-1).
-
-    Args:
-        cells: `estimation/cells`; ley de kriging en g/t y bloques estimados por celda.
-        surface: `plan/surface`; terreno en m.
-        cutoff_gpt: ley de corte (g/t).
-
-    Returns:
-        Fracción de ley por bloques de las celdas clasificadas sobre el corte. No pesa por
-        densidad: es una medida aproximada, no un recurso.
-    """
-    nodes = surface.sort_values(["ix", "iy"])
-    grid = int(nodes["ix"].max()) + 1, int(nodes["iy"].max()) + 1
-    counted = cells[(cells["category"] != "Sin clasificar") & (cells["ok"] >= cutoff_gpt)]
-    metal = (counted["ok"] * counted["blocks"]).to_numpy(np.float64)
-    below = underground(counted, nodes[["x", "y", "terrain_m"]].to_numpy(np.float64), grid)
-    return float(metal[~below].sum() / metal.sum()) if len(metal) else 0.0
-
-
 def build_resources(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> dict[str, Any]:
     """Tonelaje, ley y onzas según la ley de corte, y qué hace el arsénico.
 
@@ -149,13 +125,12 @@ def build_resources(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) 
         cutoff_gpt: ley de corte del proyecto (g/t).
 
     Returns:
-        `cutoff_gpt`, `above_terrain` (parte del oro que queda sobre el terreno, 0-1), `curve` (por
-        roca y ley de corte, material clasificado), `categories` (por ley de corte), `arsenic`
-        (onzas por tramo de As, ppm), `recovery` (onzas recuperables por ley de corte) y `slopes`
-        (onzas recuperables si la curva de recuperación fuera otra). Estas tres usan el kriging: el
-        As solo se estimó así.
+        `cutoff_gpt`, `curve` (por roca y ley de corte, material clasificado), `categories` (por
+        ley de corte), `arsenic` (onzas por tramo de As, ppm), `recovery` (onzas recuperables por
+        ley de corte) y `slopes` (onzas recuperables si la curva de recuperación fuera otra).
+        Estas tres usan el kriging: el As solo se estimó así.
     """
-    summary, metal, bins, slopes, cells, surface = (tables[key] for key in RESOURCE_TABLES)
+    summary, metal, bins, slopes = (tables[key] for key in RESOURCE_TABLES)
     values = [
         f"{name}_{case}"
         for name in ("tonnes", "grade_gpt", "ounces")
@@ -165,7 +140,6 @@ def build_resources(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) 
     total = bins[bins["domain"] == "TOTAL"]
     return {
         "cutoff_gpt": cutoff_gpt,
-        "above_terrain": _share_in_the_air(cells, surface, cutoff_gpt),
         "curve": _records(
             summary[summary["category"] == "Clasificado"], ["domain", "cutoff_gpt", *values]
         ),
