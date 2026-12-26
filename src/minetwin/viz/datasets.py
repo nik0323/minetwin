@@ -100,8 +100,8 @@ def web_blocks(blocks: pd.DataFrame) -> pd.DataFrame:
     Returns:
         Sin las columnas que ninguna figura usa y con las propiedades en precisión simple. Quedan
         en doble las coordenadas (m), que en simple perderían decimales, y las probabilidades
-        simuladas (0-1): son múltiplos exactos de 1/n y el visor las compara con un umbral. Los
-        textos quedan como categorías y los índices, en 16 bits si caben.
+        simuladas (0-1), que son múltiplos exactos de 1/n. Los textos quedan como categorías y
+        los índices, en 16 bits si caben.
     """
     kept = blocks.drop(columns=[c for c in _NOT_DRAWN if c in blocks])
     floats = [c for c in kept.select_dtypes("float64") if c not in _EXACT]

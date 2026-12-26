@@ -32,12 +32,14 @@ class WebApi:
         url: dirección del servidor.
         root: proyecto cuyos datos se sirven.
         downloads: tablas pedidas, como `conjunto/tabla`.
+        absent: tablas que faltan en la base, con el mismo formato.
     """
 
     def __init__(self, url: str) -> None:
         self.url = url
         self.root = Path()
         self.downloads: list[str] = []
+        self.absent: set[str] = set()
         self._loaded: dict[str, Dataset] = {}
 
     def catalog(self, connection: object) -> list[dict[str, Any]]:
@@ -56,6 +58,7 @@ class WebApi:
                         "bytes": len(t.content),
                     }
                     for t in d.tables
+                    if f"{d.name}/{t.name}" not in self.absent
                 ],
             }
             for d in self._loaded.values()

@@ -44,6 +44,7 @@ from minetwin.ml.ml_io import result_frames as ml_frames
 from minetwin.plant.plant_io import TABLES as PLANT_TABLES
 from minetwin.plant.plant_io import metric
 from minetwin.plant.plant_io import result_frames as plant_frames
+from minetwin.viz.block_model3d import parent_cells
 from minetwin.viz.datasets import build_datasets, from_parquet
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.fixtures.public_sources import register_fake_prices
@@ -456,7 +457,34 @@ def test_viewer_does_not_download_the_block_model(project: Path, api: WebApi) ->
     app.selectbox(key="blocks").set_value("Ley OK").run()
     assert not app.exception
     assert "estimation/cells" in api.downloads
-    assert "estimation/blocks" not in api.downloads  # el 90 % de los datos de la web
+    assert "estimation/blocks" not in api.downloads  # la mayor parte de los datos de la web
+
+
+def test_viewer_works_with_a_database_loaded_before_the_cells(project: Path, api: WebApi) -> None:
+    api.absent = {"estimation/cells"}
+    app = _viewer()
+    assert not app.exception
+    assert not app.error
+    assert "make load-postgis" in app.sidebar.warning[0].value
+    assert all(s.key != "blocks" for s in app.selectbox)
+    assert _scene_names(app)  # los sondajes se ven igual
+
+
+def test_the_viewer_cells_have_the_size_their_label_says(project: Path) -> None:
+    tables = {
+        t.name: from_parquet(t.content)
+        for d in build_datasets(project)
+        if d.name == "estimation"
+        for t in d.tables
+    }
+    # Celdas de 20 m con bloques de 10 × 10 × 5 m.
+    expected = parent_cells(tables["blocks"], (2, 2, 4))
+    pd.testing.assert_frame_equal(
+        tables["cells"][["x", "y", "z", "blocks"]].reset_index(drop=True),
+        expected[["x", "y", "z", "blocks"]].reset_index(drop=True),
+        check_dtype=False,
+    )
+    assert len(tables["cells"]) < len(tables["blocks"])
 
 
 def test_viewer_without_block_model_has_no_block_control(project: Path) -> None:

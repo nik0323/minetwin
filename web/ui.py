@@ -86,8 +86,10 @@ _CSS: Final = """
   @media (max-width: 760px) {
     .mt-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .mt-figure:nth-child(3) { padding-left: 0; border-left: 0; }
-    /* Sin mouse, las barras de herramientas quedan fijas y tapan leyendas y textos: de la de
-       los gráficos se deja solo "pantalla completa". */
+  }
+  /* Sin mouse, las barras de herramientas quedan fijas y tapan leyendas y textos: de la de
+     los gráficos se deja solo "pantalla completa". */
+  @media (max-width: 760px) and (hover: none) {
     .modebar-group:not(:last-child), [data-testid="stElementToolbar"] { display: none !important; }
   }
 </style>
@@ -110,6 +112,10 @@ RELOAD: Final = "Los datos se acaban de actualizar: recarga la página."
 
 class NoDataError(RuntimeError):
     """Faltan los datos de una página; el mensaje dice qué hacer y se puede mostrar."""
+
+
+class OldDataError(NoDataError):
+    """La base se cargó antes de que existiera la tabla."""
 
 
 @st.cache_data(ttl=15, show_spinner=False)
@@ -164,7 +170,7 @@ def _table(url: str, name: str, table: str, version: str) -> pd.DataFrame:
     """Tabla de un conjunto; se baja solo si cambió su contenido.
 
     Todas las visitas comparten la misma tabla, sin copiarla, y solo queda en memoria la última
-    versión: el modelo de bloques ocupa unos 100 MB. Las páginas no las modifican.
+    versión: el modelo de bloques ocupa unos 60 MB. Las páginas no las modifican.
     """
     slot = _slot(url, name, table)
     with slot.lock:
@@ -199,10 +205,11 @@ def load_table(name: str, table: str) -> pd.DataFrame:
 
     Raises:
         NoDataError: como `load`.
+        OldDataError: si el conjunto está cargado sin esa tabla.
     """
     versions = {str(t["name"]): str(t["version"]) for t in _entry(name)["tables"]}
     if table not in versions:
-        raise NoDataError("Los datos cargados son de una versión anterior: `make load-postgis`.")
+        raise OldDataError("Los datos cargados son de una versión anterior: `make load-postgis`.")
     return _table(api_url(), name, table, versions[table])
 
 
@@ -285,10 +292,17 @@ def variography_config(root: str) -> VariographyConfig:
 
 
 def block_layers() -> list[BlockLayer]:
-    """Propiedades de los bloques disponibles para el visor (vacío sin modelo de bloques)."""
+    """Propiedades de los bloques disponibles para el visor (vacío sin modelo de bloques).
+
+    Los bloques son opcionales: si la base es anterior a las celdas, avisa y el visor sigue.
+    """
     if not version("estimation"):
         return []
-    return available_cell_layers(load_table("estimation", "cells"))
+    try:
+        return available_cell_layers(load_table("estimation", "cells"))
+    except OldDataError as exc:
+        st.warning(f"Sin modelo de bloques. {exc}")
+        return []
 
 
 @st.cache_data
