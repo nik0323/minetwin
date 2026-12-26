@@ -866,8 +866,8 @@ stages:
       size: 3720
     - path: src/minetwin/economics/pit_io.py
       hash: md5
-      md5: 126e64b3da90a4b7b8761b18a25ac9cc
-      size: 42097
+      md5: 3046d5b05f573e6a6eec4f8c1eaee1c9
+      size: 42152
     - path: src/minetwin/economics/pit_optimization.py
       hash: md5
       md5: 5ceb67da763c1dc6fe30ef8807983ae4
@@ -2727,8 +2727,8 @@ stages:
       size: 3720
     - path: src/minetwin/economics/pit_io.py
       hash: md5
-      md5: 126e64b3da90a4b7b8761b18a25ac9cc
-      size: 42097
+      md5: 3046d5b05f573e6a6eec4f8c1eaee1c9
+      size: 42152
     - path: src/minetwin/economics/pit_optimization.py
       hash: md5
       md5: 5ceb67da763c1dc6fe30ef8807983ae4
@@ -2880,8 +2880,8 @@ stages:
       size: 647216
     - path: reports/rajo.md
       hash: md5
-      md5: f316a8f2631a1abeeca46f870a5f39ec
-      size: 5544
+      md5: 6cf434e17be4934d63e0f253b94b7f05
+      size: 5573
   plan:
     cmd: uv run python -m minetwin.economics.plan_io
     deps:
@@ -2956,8 +2956,8 @@ stages:
       size: 5976
     - path: src/minetwin/economics/pit_io.py
       hash: md5
-      md5: 126e64b3da90a4b7b8761b18a25ac9cc
-      size: 42097
+      md5: 3046d5b05f573e6a6eec4f8c1eaee1c9
+      size: 42152
     - path: src/minetwin/economics/pit_optimization.py
       hash: md5
       md5: 5ceb67da763c1dc6fe30ef8807983ae4
@@ -3348,8 +3348,8 @@ stages:
       size: 3720
     - path: src/minetwin/economics/pit_io.py
       hash: md5
-      md5: 126e64b3da90a4b7b8761b18a25ac9cc
-      size: 42097
+      md5: 3046d5b05f573e6a6eec4f8c1eaee1c9
+      size: 42152
     - path: src/minetwin/economics/pit_optimization.py
       hash: md5
       md5: 5ceb67da763c1dc6fe30ef8807983ae4
@@ -3625,8 +3625,8 @@ stages:
       size: 3720
     - path: src/minetwin/economics/pit_io.py
       hash: md5
-      md5: 126e64b3da90a4b7b8761b18a25ac9cc
-      size: 42097
+      md5: 3046d5b05f573e6a6eec4f8c1eaee1c9
+      size: 42152
     - path: src/minetwin/economics/pit_optimization.py
       hash: md5
       md5: 5ceb67da763c1dc6fe30ef8807983ae4

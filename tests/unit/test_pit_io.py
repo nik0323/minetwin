@@ -107,6 +107,12 @@ def test_blocks_above_the_terrain_are_air() -> None:
     lost, total = out.airborne["ok"]
     assert lost == pytest.approx(total / 2)
     assert row(out, "ok")["ounces"] == pytest.approx(total / 2)
+    # Las onzas que se comparan con los recursos tampoco cuentan el aire.
+    whole = build_pits(inputs(), FLAT, economics(), geomet(), CUTOFF_GPT).selected
+    assert out.selected["mean"] == pytest.approx(whole["mean"] / 2)
+    assert out.selected["each"] == pytest.approx(whole["each"] / 2)
+    text = build_pit_report(out, economics(), geomet(), CUTOFF_GPT)
+    assert "tampoco se cuentan en los recursos" in text
 
 
 def test_terrain_below_the_model_leaves_no_rock_and_no_pit() -> None:

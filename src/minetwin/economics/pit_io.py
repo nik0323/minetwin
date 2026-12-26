@@ -564,13 +564,18 @@ def pit_surface(
     return pd.DataFrame(data)
 
 
-def _selected_ounces(inputs: PitInputs, cutoff_gpt: float) -> dict[str, float]:
-    """Onzas de la SGS sobre la ley de corte, eligiendo con la media o en cada realización."""
-    tonnes = inputs.tonnes[inputs.classified]
-    mean = inputs.grades["sgs"][inputs.classified]
-    each = [
-        float(tonnes @ np.where(grade >= cutoff_gpt, grade, 0.0)) for grade in inputs.realizations.T
-    ]
+def _selected_ounces(
+    inputs: PitInputs, in_rock: NDArray[np.bool_], cutoff_gpt: float
+) -> dict[str, float]:
+    """Onzas de la SGS sobre la ley de corte, eligiendo con la media o en cada realización.
+
+    Como los recursos (ADR-048), no cuenta los bloques sobre el terreno.
+    """
+    counted = inputs.classified & in_rock
+    tonnes = inputs.tonnes[counted]
+    mean = inputs.grades["sgs"][counted]
+    realizations = inputs.realizations[in_rock[inputs.classified]]
+    each = [float(tonnes @ np.where(grade >= cutoff_gpt, grade, 0.0)) for grade in realizations.T]
     return {
         "mean": float(tonnes @ np.where(mean >= cutoff_gpt, mean, 0.0)) / GRAMS_PER_OZ,
         "each": float(np.median(each)) / GRAMS_PER_OZ,
@@ -634,7 +639,7 @@ def build_pits(
         len(terrain.pads),
         len(terrain.contacts),
         pad_conflicts(terrain, float(grid.cell_m[0])),
-        _selected_ounces(inputs, cutoff_gpt),
+        _selected_ounces(inputs, grid.in_rock, cutoff_gpt),
         airborne,
     )
 
@@ -817,8 +822,7 @@ def build_pit_report(
         )
         for a in (clean, dirty)
     ]
-    lost, total = result.airborne["ok"]
-    lost_sgs, total_sgs = result.airborne["sgs"]
+    lost, lost_sgs = (result.airborne[source][0] for source in ("ok", "sgs"))
     conflicts = (
         f"En {len(result.conflicts_m)} plataformas los datos se contradicen: un sondaje vecino "
         f"cortó roca hasta {fmt(float(result.conflicts_m.max()))} m más arriba, casi encima; puede "
@@ -826,9 +830,6 @@ def build_pit_report(
         if len(result.conflicts_m)
         else ""
     )
-
-    def share(part: float, whole: float) -> str:
-        return fmt(100 * part / whole, 1) if whole > 0 else "—"
 
     sections = [
         "# Valor de bloque y rajo óptimo (tarea 6.2)",
@@ -852,9 +853,9 @@ def build_pit_report(
         "sondaje cortó roca sobre esa superficie, se sube hasta la muestra "
         f"({fmt(result.contacts)} puntos): es la superficie más suave que respeta los datos, no el "
         f"terreno real. {conflicts}Los "
-        "bloques del modelo que quedan sobre esa superficie son aire: "
-        f"{fmt(lost / 1e3)} koz del OK ({share(lost, total)} % del recurso sobre {cutoff_gpt:g} "
-        f"g/t) y {fmt(lost_sgs / 1e3)} koz de la SGS ({share(lost_sgs, total_sgs)} %).",
+        "bloques del modelo que quedan sobre esa superficie son aire y tampoco se cuentan en los "
+        f"recursos (ADR-048). Tendrían {fmt(lost / 1e3)} koz del OK y {fmt(lost_sgs / 1e3)} koz de "
+        f"la SGS sobre {cutoff_gpt:g} g/t.",
         "## Rajos\n\n"
         + markdown_table(
             [
