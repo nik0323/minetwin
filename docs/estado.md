@@ -972,4 +972,6 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - `GET /variography` y página `/variografia`: elipsoide que se gira sobre su roca, variograma en esa dirección y en vertical, y tres
     mapas con el contorno del modelo. Avisa si el alcance es extrapolado (sobre 200 m) o si el parecido se pierde en los primeros metros.
   - **Requiere `make load-postgis`** en una base cargada antes.
-  - **Pendientes:** en skarn y mármol el alcance mayor quedó en el tope del ajuste (300 m).
+  - Revisión independiente: el modelo dibujado coincide con el de Python. Corregido: un alcance en el tope del ajuste (300 m, en skarn y
+    mármol) se mostraba como resultado; un corte tenía el rótulo del lado contrario; la pérdida de parecido se medía con el ruido del
+    desempate; en el celular no se podían leer valores; al girar no se veía el modelo elegido.

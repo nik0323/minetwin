@@ -13,6 +13,7 @@ from minetwin.geostats.variography_views import (
     SECTION_COLUMNS,
     TABLES,
     build_views,
+    domain_views,
     main,
 )
 from tests.fixtures.pipeline import ROOT
@@ -67,3 +68,15 @@ def test_main_writes_the_tables(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert "celdas verticales" in capsys.readouterr().out
     for name in TABLES:
         assert len(pd.read_parquet(gold / f"{name}.parquet")) > 0
+
+
+def test_each_plane_points_to_its_own_azimuth() -> None:
+    """Con el eje mayor a 150°, la derecha del corte menor es 240°, no 60°."""
+    away = np.array([np.sin(np.radians(240.0)), np.cos(np.radians(240.0)), 0.0]) * 50
+    points = np.array([[0.0, 0.0, 0.0], away + np.array([0.0, 0.0, 30.0])])
+    _, sections = domain_views(np.array([0.0, 1.0]), points, 150.0, config())
+    minor = sections[sections["plane"] == "menor"]
+    assert {(a, u) for a, u in zip(minor["along_m"], minor["up_m"], strict=True)} == {
+        (50.0, 30.0),
+        (-50.0, -30.0),
+    }

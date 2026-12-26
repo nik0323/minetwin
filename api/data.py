@@ -29,7 +29,7 @@ from api.schemas_data import (
     VariogramRef,
     Variography,
 )
-from minetwin.config import ApiConfig, SourcesConfig
+from minetwin.config import ApiConfig, SourcesConfig, VariographyConfig
 from minetwin.ml.ml_io import DISCLAIMER
 from minetwin.serving import queries
 from minetwin.serving.assumptions import assumptions, last_price
@@ -77,6 +77,7 @@ def data_router(
     config: ApiConfig,
     sources: SourcesConfig,
     cutoff_gpt: float,
+    variography_config: VariographyConfig,
 ) -> APIRouter:
     """Rutas de sondajes, bloques, recursos y economía.
 
@@ -86,12 +87,17 @@ def data_router(
         config: `configs/api.yaml`.
         sources: `configs/sources.yaml`.
         cutoff_gpt: ley de corte de los recursos (g/t Au).
+        variography_config: `configs/variography.yaml`.
 
     Returns:
         Rutas para incluir en la aplicación.
     """
     scenes = WebStore("la escena", SCENE_TABLES, lambda tables: build_scene(tables, cutoff_gpt))
-    views = WebStore("la variografía", VARIOGRAPHY_TABLES, build_variography_views)
+    views = WebStore(
+        "la variografía",
+        VARIOGRAPHY_TABLES,
+        lambda tables: build_variography_views(tables, variography_config),
+    )
     router = APIRouter(responses=_responses(422, 503))
 
     def ask[**P, T](
@@ -235,7 +241,7 @@ def data_router(
     @router.get("/variography", tags=["web"], responses=_responses(404))
     def variography() -> Variography:
         """Variografía de cada dominio, para explorarla: modelo, direcciones y mapas."""
-        return Variography.model_validate({"disclaimer": DISCLAIMER, "items": ask(views.get)})
+        return Variography.model_validate({"disclaimer": DISCLAIMER, **ask(views.get)})
 
     @router.get("/scene", tags=["web"], responses=_responses(404))
     def scene() -> SceneInfo:

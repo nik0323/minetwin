@@ -34,7 +34,7 @@ def test_the_tables_are_the_declared_ones() -> None:
 
 def test_each_domain_brings_its_model_directions_and_maps() -> None:
     source = variography_tables()
-    (found,) = build_variography_views(source)
+    (found,) = build_variography_views(source, config())["items"]
     model = source[("variography", "models")].query("variable == 'au_ppb_cap_ns'").iloc[0]
     assert found["domain"] == "A"
     assert found["azimuth_deg"] == model["azimuth_deg"]
@@ -47,14 +47,23 @@ def test_each_domain_brings_its_model_directions_and_maps() -> None:
 
 
 def test_the_chosen_direction_has_the_lowest_score() -> None:
-    (found,) = build_variography_views(variography_tables())
+    (found,) = build_variography_views(variography_tables(), config())["items"]
     best = min(found["scores"], key=found["scores"].__getitem__)
     assert float(best) == found["azimuth_deg"]
 
 
 def test_only_well_supported_classes_are_sent() -> None:
-    (found,) = build_variography_views(variography_tables())
+    (found,) = build_variography_views(variography_tables(), config())["items"]
     rows = [r for part in found["directions"].values() for r in part]
     rows += [r for part in found["maps"].values() for r in part]
     assert rows
     assert min(r[-1] for r in rows) >= found["min_pairs"] == config().min_pairs
+
+
+def test_the_limits_of_the_fit_and_the_model_of_the_grade_are_sent() -> None:
+    source = variography_tables()
+    found = build_variography_views(source, config())
+    assert found["covered_m"] == config().max_lag_m
+    assert found["range_limit_m"] == 1.5 * config().max_lag_m
+    grade = source[("variography", "models")].query("variable == 'au_ppb_cap'").iloc[0]
+    assert found["items"][0]["grade"]["nugget"] == grade["nugget"]

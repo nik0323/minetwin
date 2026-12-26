@@ -4,7 +4,7 @@ import { baseParams, changes, crossing, fromQuery, presets, toQuery } from "../l
 import { findings } from "../lib/findings.ts";
 import { amount, month, num, range, signed, withUnit } from "../lib/format.ts";
 import { coordinates, frameBox, gradeColor, groupBins } from "../lib/scene.ts";
-import { contour, gamma, lost, penalty, ranges, totalSill, type Vario } from "../lib/variogram.ts";
+import { contour, gamma, lost, penalty, ranges, reach, totalSill, towards, type Vario } from "../lib/variogram.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
@@ -138,7 +138,8 @@ test("el encuadre deja el mismo margen a ambos lados", () => {
 
 const VARIO: Vario = {
   domain: "BX", n: 10, variance: 1, azimuth_deg: 90, nugget: 0.2, center: [0, 0, 0], min_pairs: 30, directions: {}, vertical: [],
-  structures: [{ sill: 0.8, range_major_m: 200, range_minor_m: 100, range_vertical_m: 50 }], scores: { 0: 0.6, 90: 0.5 }, maps: { horizontal: [], mayor: [], menor: [] },
+  structures: [{ sill: 0.8, range_major_m: 200, range_minor_m: 100, range_vertical_m: 50 }], scores: { 0: 0.605, 90: 0.5 },
+  grade: { nugget: 0.4, structures: [{ sill: 0.6, range_major_m: 200, range_minor_m: 100, range_vertical_m: 50 }] }, maps: { horizontal: [], mayor: [], menor: [] },
 };
 
 test("el modelo parte en cero, salta a la pepita y llega a la meseta en su alcance", () => {
@@ -161,11 +162,22 @@ test("el contorno sigue al eje mayor y a los planos", () => {
 });
 
 test("lo perdido va de la pepita al total", () => {
-  assert.ok(lost(VARIO, 0.001) >= 0.2 && lost(VARIO, 0.001) < 0.21);
+  assert.ok(lost(VARIO, 0.001) >= 0.4 && lost(VARIO, 0.001) < 0.41);
   assert.equal(lost(VARIO, 200), 1);
 });
 
 test("la dirección elegida no tiene castigo", () => {
   assert.equal(penalty(VARIO, 90), 0);
-  assert.ok(Math.abs(penalty(VARIO, 0) - 0.2) < 1e-12);
+  assert.ok(Math.abs(penalty(VARIO, 0) - 0.1) < 1e-12);
+});
+
+test("el modelo elegido se puede mirar en cualquier dirección", () => {
+  assert.ok(Math.abs(towards(VARIO, 50, 90) - gamma(VARIO, 50, 0, 0)) < 1e-12);
+  assert.ok(Math.abs(towards(VARIO, 50, 0) - gamma(VARIO, 0, 50, 0)) < 1e-12);
+});
+
+test("un alcance en el tope del ajuste no se da como resultado", () => {
+  const limits = { covered_m: 200, cell_m: 20, range_limit_m: 300 };
+  assert.equal(reach(300, limits), "más de 200");
+  assert.equal(reach(242.4, limits), "242");
 });

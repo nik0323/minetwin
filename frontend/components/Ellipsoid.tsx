@@ -5,9 +5,8 @@ import * as THREE from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { num } from "@/lib/format";
 import { DOMAINS, type SceneInfo } from "@/lib/scene";
-import { ranges, type Vario } from "@/lib/variogram";
+import { reach, ranges, type Limits, type Vario } from "@/lib/variogram";
 import { Holes, Label, reduced, Scene, SolidMesh, type Point } from "./Scene";
 
 const HALF = 500, UP = 300, STEP = 200;
@@ -37,7 +36,7 @@ function Axis({ to, label }: { to: Point; label: string }) {
   );
 }
 
-function Body({ v, at, azimuth }: { v: Vario; at: Point; azimuth: number }) {
+function Body({ v, at, azimuth, limits }: { v: Vario; at: Point; azimuth: number; limits: Limits }) {
   const invalidate = useThree((s) => s.invalidate), group = useRef<THREE.Group>(null), shell = useRef<THREE.Group>(null);
   const r = ranges(v), size = useMemo(() => new THREE.Vector3(r.major, r.minor, r.vertical), [r.major, r.minor, r.vertical]);
   // Azimut horario desde el norte: el eje mayor (x local) apunta a 90° − azimut.
@@ -58,9 +57,9 @@ function Body({ v, at, azimuth }: { v: Vario; at: Point; azimuth: number }) {
         <mesh renderOrder={2}><sphereGeometry args={[1, 48, 32]} /><meshLambertMaterial color="#F2F7F7" transparent opacity={0.26} depthWrite={false} /></mesh>
         <Rings />
       </group>
-      <Axis to={[r.major, 0, 0]} label={`${num(r.major)} m`} />
-      <Axis to={[0, r.minor, 0]} label={`${num(r.minor)} m`} />
-      <Axis to={[0, 0, r.vertical]} label={`${num(r.vertical)} m`} />
+      <Axis to={[r.major, 0, 0]} label={`${reach(r.major, limits)} m a lo largo`} />
+      <Axis to={[0, -r.minor, 0]} label={`${reach(r.minor, limits)} m a lo ancho`} />
+      <Axis to={[0, 0, r.vertical]} label={`${reach(r.vertical, limits)} m de alto`} />
     </group>
   );
 }
@@ -80,7 +79,7 @@ function Clip({ bounds }: { bounds: SceneInfo["bounds"] }) {
 }
 
 /** Elipsoide de alcances en el centro de su roca, con los sondajes alrededor. */
-export default function Ellipsoid({ info, v, azimuth }: { info: SceneInfo; v: Vario; azimuth: number }) {
+export default function Ellipsoid({ info, v, azimuth, limits }: { info: SceneInfo; v: Vario; azimuth: number; limits: Limits }) {
   const at = useMemo(() => v.center.map((c, k) => c - info.origin[k]!) as Point, [v, info]);
   const bounds = useMemo<SceneInfo["bounds"]>(() => {
     const box = (k: 0 | 1 | 2, half: number): [number, number] => {
@@ -91,11 +90,11 @@ export default function Ellipsoid({ info, v, azimuth }: { info: SceneInfo; v: Va
   }, [at, info]);
   const rock = DOMAINS[v.domain];
   return (
-    <Scene info={info} bounds={bounds} step={STEP} from={[14, -30, 19]} label={`Elipsoide de alcances de ${rock?.name.toLowerCase() ?? v.domain}`}>
+    <Scene info={info} bounds={bounds} step={STEP} from={[14, -30, 19]} label={`Elipsoide de alcances de ${rock?.name.toLowerCase() ?? v.domain}, con su eje mayor hacia los ${azimuth}°`}>
       <Clip bounds={bounds} />
       <Holes info={info} radius={2.2} />
       {info.solids.includes(v.domain) && <SolidMesh info={info} code={v.domain} color={rock?.color ?? "#9DB6BD"} opacity={0.2} />}
-      <Body v={v} at={at} azimuth={azimuth} />
+      <Body v={v} at={at} azimuth={azimuth} limits={limits} />
     </Scene>
   );
 }
