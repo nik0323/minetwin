@@ -15,6 +15,7 @@ Uso: `python -m minetwin.drillholes.axis_check` (requiere `make composites`).
 import argparse
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
@@ -28,7 +29,7 @@ FloatArray = NDArray[np.float64]
 
 RADIUS_M: Final = 12.0
 """Distancia (m) a la que dos compósitos de sondajes distintos se comparan. [SUPUESTO: con 8 y 20 m
-gana la misma orientación.]"""
+gana la misma en Au, As y Zn; en roca, no.]"""
 ELEMENTS: Final = ("au_ppb_cap", "as_ppm", "zn_ppm")
 
 
@@ -85,6 +86,44 @@ def neighbour_agreement(
     return len(by_pair), float(means.pop("rock")), means.to_numpy(dtype=np.float64)
 
 
+@dataclass(frozen=True)
+class _Data:
+    """Compósitos de los sondajes confiables, listos para reorientar."""
+
+    names: pd.Series
+    mouth: FloatArray
+    offsets: FloatArray
+    height: FloatArray
+    holes: NDArray[np.int64]
+    rock: NDArray[np.int64]
+    ranks: FloatArray
+
+    def points(self, offsets: FloatArray) -> FloatArray:
+        return np.column_stack([self.mouth + offsets, self.height])
+
+    def measure(self, offsets: FloatArray) -> FloatArray:
+        """Desacuerdo con esa orientación (menor = mejor): roca distinta y cada elemento."""
+        points = self.points(offsets)
+        _, same, gaps = neighbour_agreement(points, self.holes, self.rock, self.ranks)
+        return np.array([1 - same, *gaps])
+
+
+def _prepare(composites: pd.DataFrame, collars: pd.DataFrame) -> _Data:
+    good = collars[collars["coord_quality"] == "ok"].set_index("hole_id")
+    data = composites[composites["hole_id"].isin(good.index)]
+    mouth = good.loc[data["hole_id"], ["x", "y"]].to_numpy(dtype=np.float64)
+    holes, rock = (pd.factorize(data[c])[0].astype(np.int64) for c in ("hole_id", "domain"))
+    return _Data(
+        data["hole_id"],
+        mouth,
+        data[["x_mid", "y_mid"]].to_numpy(dtype=np.float64) - mouth,
+        data["z_mid"].to_numpy(dtype=np.float64),
+        holes,
+        rock,
+        data[list(ELEMENTS)].rank(pct=True).to_numpy(dtype=np.float64),
+    )
+
+
 def compare_orientations(
     composites: pd.DataFrame, collars: pd.DataFrame, step_deg: float = 45.0
 ) -> pd.DataFrame:
@@ -99,20 +138,51 @@ def compare_orientations(
         Una fila por orientación: `mirror`, `angle_deg`, `pairs`, `same_rock` y la diferencia de
         rango de cada elemento. La vigente es `mirror = False` y `angle_deg = 0`.
     """
-    good = collars[collars["coord_quality"] == "ok"].set_index("hole_id")
-    data = composites[composites["hole_id"].isin(good.index)]
-    mouth = good.loc[data["hole_id"], ["x", "y"]].to_numpy(dtype=np.float64)
-    offsets = data[["x_mid", "y_mid"]].to_numpy(dtype=np.float64) - mouth
-    height = data["z_mid"].to_numpy(dtype=np.float64)
-    holes, rock = (pd.factorize(data[c])[0].astype(np.int64) for c in ("hole_id", "domain"))
-    ranks = data[list(ELEMENTS)].rank(pct=True).to_numpy(dtype=np.float64)
-    rows = []
+    data, rows = _prepare(composites, collars), []
     for mirror in (False, True):
         for angle in np.arange(0.0, 360.0, step_deg):
-            points = np.column_stack([mouth + rotated(offsets, float(angle), mirror), height])
-            pairs, same, gaps = neighbour_agreement(points, holes, rock, ranks)
+            points = data.points(rotated(data.offsets, float(angle), mirror))
+            pairs, same, gaps = neighbour_agreement(points, data.holes, data.rock, data.ranks)
             rows.append((mirror, float(angle), pairs, same, *gaps))
     return pd.DataFrame(rows, columns=["mirror", "angle_deg", "pairs", "same_rock", *ELEMENTS])
+
+
+def chance_test(
+    composites: pd.DataFrame, collars: pd.DataFrame, draws: int, seed: int, pad_m: float = 15.0
+) -> pd.Series:
+    """¿Puede ser casualidad? Compara la orientación vigente con girar cada plataforma al azar.
+
+    Los sondajes de una plataforma giran juntos: sus parecidos no son independientes entre sí.
+
+    Args:
+        composites: ver `compare_orientations`; además, `depth_from`.
+        collars: ídem.
+        draws: sorteos.
+        seed: semilla.
+        pad_m: bocas a esta distancia o menos forman una plataforma (m).
+
+    Returns:
+        Por medida, fracción de sorteos que calzan igual o mejor que la vigente: `same_rock` y
+        `ELEMENTS`. Cuenta la vigente como un sorteo más.
+    """
+    from minetwin.geology.implicit import pad_groups
+
+    prepared = _prepare(composites, collars)
+    used = composites[composites["hole_id"].isin(prepared.names.unique())]
+    pad = pd.factorize(pad_groups(used, pad_m))[0]
+    base = prepared.measure(prepared.offsets)
+    rng, better = np.random.default_rng(seed), np.zeros(len(base))
+    for _ in range(draws):
+        angle = rng.uniform(0, 2 * np.pi, pad.max() + 1)[pad]
+        east, north = prepared.offsets.T
+        turned = np.column_stack(
+            [
+                east * np.cos(angle) - north * np.sin(angle),
+                east * np.sin(angle) + north * np.cos(angle),
+            ]
+        )
+        better += prepared.measure(turned) <= base
+    return pd.Series((better + 1) / (draws + 1), index=["same_rock", *ELEMENTS])
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -126,6 +196,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description="Comprueba la orientación de los ejes")
     parser.add_argument("--root", type=Path, default=None, help="raíz del repositorio")
+    parser.add_argument("--draws", type=int, default=0, help="sorteos de la prueba de azar")
     args = parser.parse_args(argv)
     root = args.root if args.root is not None else find_project_root(Path.cwd())
     paths = load_project_config(root / "configs" / "project.yaml").paths
@@ -136,8 +207,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if missing:
         print(f"faltan {missing}: corre antes `make composites`", file=sys.stderr)
         return 1
-    found = compare_orientations(pd.read_parquet(files[0]), pd.read_parquet(files[1]))
+    composites, collars = (pd.read_parquet(f) for f in files)
+    found = compare_orientations(composites, collars)
     print(found.sort_values(ELEMENTS[0]).round(4).to_string(index=False))
+    if args.draws > 0:
+        seed = load_project_config(root / "configs" / "project.yaml").seed
+        print("\nfracción de giros al azar que calzan igual o mejor:")
+        print(chance_test(composites, collars, args.draws, seed).round(3).to_string())
     best = found.iloc[int(found[ELEMENTS[0]].argmin())]
     return int(bool(best["mirror"]) or best["angle_deg"] != 0)
 

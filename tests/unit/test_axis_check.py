@@ -7,7 +7,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from minetwin.drillholes.axis_check import ELEMENTS, compare_orientations, main, rotated
+from minetwin.drillholes.axis_check import (
+    ELEMENTS,
+    chance_test,
+    compare_orientations,
+    main,
+    rotated,
+)
 from tests.fixtures.pipeline import ROOT
 
 
@@ -31,6 +37,7 @@ def deposit(crossed: bool) -> tuple[pd.DataFrame, pd.DataFrame]:
                     "x_mid": start[0] + flat[:, 0],
                     "y_mid": start[1] + flat[:, 1],
                     "z_mid": z,
+                    "depth_from": along,
                     "domain": np.where(field > 0, "A", "B"),
                     **dict.fromkeys(ELEMENTS, field),
                 }
@@ -50,6 +57,13 @@ def test_the_true_orientation_agrees_best(crossed: bool) -> None:
     best = found.iloc[int(found["au_ppb_cap"].argmin())]
     assert (bool(best["mirror"]), best["angle_deg"]) == (crossed, 0.0)
     assert found["same_rock"].max() == best["same_rock"]
+
+
+def test_chance_rarely_beats_the_true_orientation() -> None:
+    right = chance_test(*deposit(False), draws=19, seed=1)
+    wrong = chance_test(*deposit(True), draws=19, seed=1)
+    assert (right == 1 / 20).all()
+    assert wrong["au_ppb_cap"] > 0.05
 
 
 def test_rotations_and_mirror() -> None:
