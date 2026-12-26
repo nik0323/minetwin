@@ -140,3 +140,10 @@ def test_a_cell_with_a_block_that_was_not_simulated_has_no_range() -> None:
     cells = simulate_cells(parent_cells(frame, (2, 2, 4)), frame, simulated, (2, 2, 4), 0.5)
     assert cells["sgs_p50"].isna().tolist() == [True, False]
     assert cells["sgs_prob"].isna().tolist() == [True, False]
+
+
+def test_without_estimated_blocks_there_are_no_simulated_cells() -> None:
+    frame = full_blocks().assign(au_ppb_ok=np.nan)
+    empty = parent_cells(frame, (2, 2, 4))
+    simulated = np.full((len(frame), 4), np.nan, dtype=np.float32)
+    assert simulate_cells(empty, frame, simulated, (2, 2, 4), 0.5).empty
