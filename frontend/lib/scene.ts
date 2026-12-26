@@ -6,6 +6,8 @@ export interface SceneInfo {
   bounds: [[number, number], [number, number], [number, number]];
   grid: [number, number];
   solids: string[];
+  /** Rocas del modelo; la posición es su código en la capa `model`. */
+  domains: string[];
   layers: Record<string, { rows: number; version: string }>;
   facts: {
     holes: number; holes_used: number; holes_shown: number; metres: number; cutoff_gpt: number;

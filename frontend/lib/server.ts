@@ -1,6 +1,7 @@
 import "server-only";
 import type { MlData, PlantData, Served } from "./lab.ts";
 import type { JourneyData, SceneInfo } from "./scene.ts";
+import type { EstimateData, MineData, PricesData, ResourcesData, RocksData, ValidationData } from "./pages.ts";
 import type { Assumptions, Distribution } from "./types.ts";
 import type { Limits, Vario, VariographyData } from "./variogram.ts";
 
@@ -46,6 +47,17 @@ export const machineLearning = (): Promise<{ data: MlData; served: Served | null
     // Sin modelo publicado la página sigue: solo falta la parte para probarlo.
     const [data, models] = await Promise.all([read<MlData>("/ml/results"), attempt("modelo", () => read<{ serving: Served | null }>("/ml/models"))]);
     return { data, served: models?.serving ?? null };
+  });
+
+export const rocks = (): Promise<RocksData | null> => attempt("rocas", () => read<RocksData>("/pages/rocks"));
+export const resources = (): Promise<ResourcesData | null> => attempt("recursos", () => read<ResourcesData>("/pages/resources"));
+export const mine = (): Promise<MineData | null> => attempt("mina", () => read<MineData>("/pages/mine"));
+export const prices = (): Promise<PricesData | null> => attempt("precios", () => read<PricesData>("/pages/prices"));
+
+export const estimate = (): Promise<EstimateData | null> =>
+  attempt("estimación", async () => {
+    const [scene, found] = await Promise.all([read<SceneInfo>("/scene"), read<ValidationData>("/pages/validation")]), [east, north] = corner(scene), zero = { x: east, y: north, z: 0 };
+    return { ...found, scene: localScene(scene), swaths: found.swaths.map((s) => ({ ...s, band_center: s.band_center - zero[s.axis] })) };
   });
 
 export const plant = (): Promise<PlantData | null> => attempt("planta", () => read<PlantData>("/plant/results"));

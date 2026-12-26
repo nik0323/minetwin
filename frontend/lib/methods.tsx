@@ -180,6 +180,55 @@ const ALL = {
     limit: "La fuente no dice cuánto demora el laboratorio: se supone una hora. El rango falla más cuando la sílice es alta, que es cuando más importa.",
     code: [["src/minetwin/plant/soft_sensor.py", "Sensor virtual"], ["docs/adr/041-sensor-virtual-de-planta.md", "Decisión"]],
   },
+  contactos: {
+    title: "los contactos entre rocas",
+    steps: [
+      "En cada sondaje se busca dónde termina una roca y empieza otra.",
+      "Se promedia la ley a cada lado, según la distancia al borde, hasta 20 metros.",
+      "Si a menos de 4 metros del borde se conserva el 70 % o más de la diferencia que hay lejos, la ley salta. Si no, cambia de a poco.",
+    ],
+    check: "Solo se clasifican pares con 10 contactos y 20 metros de datos o más.",
+    limit: "Los límites de 4 metros y 70 % son criterios elegidos para este ejercicio, sin una fuente.",
+    code: [["src/minetwin/geology/contacts.py", "Contactos"], ["configs/domains.yaml", "Criterios"]],
+  },
+  validacion: {
+    title: "la comprobación del modelo",
+    steps: [
+      "Promedio: la media del kriging se compara con la del vecino más cercano en los mismos bloques. El rango sale de repetir la comparación con la mitad de las plataformas, elegidas al azar.",
+      "Predicción: se esconde un sondaje, o todos los de su plataforma, y se estima cada muestra escondida.",
+      "Franjas: se compara la ley media del modelo y de las muestras a lo largo de cada eje.",
+    ],
+    formula: <><mtext>ganancia</mtext><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow>{sum(<mi>i</mi>)}<msup><mrow><mo>(</mo><msub><mi>z</mi><mi>i</mi></msub><mo>−</mo><msubsup><mi>z</mi><mi>i</mi><mo>*</mo></msubsup><mo>)</mo></mrow><mn>2</mn></msup></mrow><mrow>{sum(<mi>i</mi>)}<msup><mrow><mo>(</mo><msub><mi>z</mi><mi>i</mi></msub><mo>−</mo><mi>m</mi><mo>)</mo></mrow><mn>2</mn></msup></mrow></mfrac></>,
+    where: "z: ley real de la muestra escondida. z*: ley estimada. m: promedio de las demás muestras de esa roca.",
+    check: "Las muestras vecinas nunca quedan a ambos lados de la prueba: se esconden sondajes o plataformas completas.",
+    limit: "El variograma y los topes se ajustaron con todos los datos, así que el error real es algo mayor.",
+    code: [["src/minetwin/geostats/validation_io.py", "Validación"], ["src/minetwin/geostats/sgs_validation_io.py", "Control de la simulación"]],
+  },
+  arsenico: {
+    title: "la recuperación",
+    steps: [
+      "El arsénico de cada bloque se estima igual que el oro, con kriging.",
+      "La recuperación parte en 92 % y baja 10 puntos cada vez que el arsénico se multiplica por diez, sobre 100 ppm.",
+      "Las onzas recuperables son las del bloque por su recuperación.",
+    ],
+    formula: <><mi>R</mi><mo>=</mo><mn>0.92</mn><mo>−</mo><mn>0.10</mn><mspace width=".3em" /><msub><mi>log</mi><mn>10</mn></msub><mfrac><mtext>As</mtext><mn>100</mn></mfrac><mo>,</mo><mspace width="1em" /><mn>0.60</mn><mo>≤</mo><mi>R</mi><mo>≤</mo><mn>0.92</mn></>,
+    where: "R: parte del oro que se recupera. As: arsénico del bloque, en ppm.",
+    check: "Se repitió el cálculo con otras cuatro pendientes, para ver cuánto pesa el supuesto.",
+    limit: "No hay ensayos metalúrgicos. El máximo viene de la literatura; la pendiente no tiene fuente.",
+    code: [["src/minetwin/geomet/recovery.py", "Recuperación"], ["configs/geomet.yaml", "Supuestos"]],
+  },
+  precio: {
+    title: "el precio del oro",
+    steps: [
+      "Se descarga la serie mensual del Banco Mundial y se guarda con su huella, para saber si cambia.",
+      "Se compara mes a mes con la de Cochilco.",
+      "El precio base es el promedio de los últimos cinco años, redondeado.",
+      "Para el riesgo se simulan 20 000 trayectorias con la volatilidad de los últimos 20 años, alrededor de ese precio.",
+    ],
+    check: "Dos fuentes independientes coinciden casi siempre.",
+    limit: "Son dólares de cada época, sin corregir la inflación. El pasado no dice cuánto valdrá el oro.",
+    code: [["src/minetwin/economics/prices.py", "Serie de precios"], ["src/minetwin/economics/npv.py", "Trayectorias"]],
+  },
 } satisfies Record<string, MethodInfo>;
 
 export type MethodId = keyof typeof ALL;
