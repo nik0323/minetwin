@@ -3,7 +3,7 @@ import { apiUrl } from "@/lib/server";
 
 const ALLOWED: Record<string, RegExp> = {
   GET: /^(economics\/runs\/[0-9a-f-]{36}|scene\/[A-Za-z_]{1,40})$/,
-  POST: /^economics\/run$/,
+  POST: /^(economics\/run|ml\/predict\/au)$/,
 };
 const MAX_BODY = 2000;
 

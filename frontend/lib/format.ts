@@ -1,7 +1,7 @@
 import type { Origin, Unit } from "./types.ts";
 
 /** Nombre a la vista de cada tipo de origen. */
-export const KINDS: Record<Origin, string> = { dato: "Dato sintético", calculo: "Calculado", ley: "Ley", referencia: "Con referencia", supuesto: "Sin fuente" };
+export const KINDS: Record<Origin, string> = { dato: "Dato", calculo: "Calculado", ley: "Ley", referencia: "Con referencia", supuesto: "Sin fuente" };
 
 const NBSP = "\u00a0";
 

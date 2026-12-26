@@ -133,6 +133,53 @@ const ALL = {
     limit: "No vuelve a optimizar los rajos ni a simular el riesgo. Con precios mucho más altos podría convenir un rajo mayor.",
     code: [["src/minetwin/serving/cases.py", "Cola de casos"], ["src/minetwin/economics/plan.py", "Búsqueda del plan"], ["docs/adr/044-frontend-next.md", "Por qué el cálculo sigue en Python"]],
   },
+  ml: {
+    title: "la predicción del oro",
+    steps: [
+      "Cada tramo de 2 metros aporta su plata, arsénico, cobre, zinc y tipo de roca. No se usa la posición.",
+      "Un modelo de árboles (LightGBM) aprende a predecir el logaritmo de la ley, con las leyes extremas topadas.",
+      "Se esconden bloques completos de terreno, se entrena con el resto y se predice lo escondido. Se repite con cinco repartos distintos.",
+      "El rango sale de modelos que predicen los percentiles 10 y 90, corregidos con sus propios errores.",
+    ],
+    formula: <><msup><mi>R</mi><mn>2</mn></msup><mo>=</mo><mn>1</mn><mo>−</mo><mfrac><mrow>{sum(<mi>i</mi>)}<msup><mrow><mo>(</mo><msub><mi>z</mi><mi>i</mi></msub><mo>−</mo><msub><mover><mi>z</mi><mo>^</mo></mover><mi>i</mi></msub><mo>)</mo></mrow><mn>2</mn></msup></mrow><mrow>{sum(<mi>i</mi>)}<msup><mrow><mo>(</mo><msub><mi>z</mi><mi>i</mi></msub><mo>−</mo><mover><mi>z</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup></mrow></mfrac></>,
+    where: "z: ley ensayada. ẑ: ley predicha. z̄: promedio. 1 es perfecto; 0, igual que decir siempre el promedio.",
+    check: "Se compara con el kriging y con el promedio en los mismos tramos y los mismos grupos.",
+    limit: "Sirve para completar un ensayo de oro que falta o dudar de uno, no para llenar zonas sin muestras. Lejos de los datos subestima el oro.",
+    code: [["src/minetwin/ml/grade.py", "Modelo de ley"], ["src/minetwin/ml/spatial_cv.py", "Qué se esconde"], ["docs/adr/032-casos-ml-validacion.md", "Decisión"]],
+  },
+  roca: {
+    title: "el tipo de roca deducido",
+    steps: [
+      "Un modelo de árboles aprende a reconocer el tipo de roca desde el oro, la plata, el arsénico, el cobre y el zinc.",
+      "Se prueba escondiendo bloques completos, igual que la ley.",
+      "Un tramo se marca si en 10 metros o más el modelo da menos de 10 % a la roca anotada y más de 70 % a otra.",
+    ],
+    check: "Se informa el promedio por roca, porque el mármol es cerca de dos tercios de las muestras y acertarlo siempre inflaría el resultado.",
+    limit: "Un tramo marcado no prueba un error: dice dónde mirar primero.",
+    code: [["src/minetwin/ml/domains.py", "Modelo de roca"]],
+  },
+  raros: {
+    title: "los ensayos raros",
+    steps: [
+      "Cada muestra se compara con las cuatro más cercanas de su sondaje.",
+      "Se combinan dos métodos: la mayor diferencia en un elemento, e Isolation Forest, que mide cuán fácil es aislar una muestra del resto.",
+      "Se alteró a propósito el 1 % de las muestras, con cinco tipos de error, para medir cuántos se encuentran.",
+    ],
+    check: "Se conoce la respuesta, porque los errores los metió la prueba. Se promedian cinco sorteos.",
+    limit: "Detecta bien un cambio de unidad y mal una coma corrida, que se pierde en la variación natural.",
+    code: [["src/minetwin/ml/anomalies.py", "Detección"]],
+  },
+  planta: {
+    title: "la sílice anticipada",
+    steps: [
+      "Los sensores y ensayos se llevan a una tabla por hora. Se apartan las horas con el laboratorio detenido.",
+      "Un modelo lineal usa los ensayos que ya habrían llegado en ese momento.",
+      "Se entrena siempre con el pasado y se predice el futuro: el primer 40 % de las horas, y después seis tramos, con un día libre entre medio.",
+    ],
+    check: "Se compara con repetir el último ensayo y con decir el promedio. También se midieron las trampas, para mostrar cuánto inflan.",
+    limit: "La fuente no dice cuánto demora el laboratorio: se supone una hora. El rango falla más cuando la sílice es alta, que es cuando más importa.",
+    code: [["src/minetwin/plant/soft_sensor.py", "Sensor virtual"], ["docs/adr/041-sensor-virtual-de-planta.md", "Decisión"]],
+  },
 } satisfies Record<string, MethodInfo>;
 
 export type MethodId = keyof typeof ALL;

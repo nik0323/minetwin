@@ -1,4 +1,5 @@
 import "server-only";
+import type { MlData, PlantData, Served } from "./lab.ts";
 import type { JourneyData, SceneInfo } from "./scene.ts";
 import type { Assumptions, Distribution } from "./types.ts";
 import type { Limits, Vario, VariographyData } from "./variogram.ts";
@@ -12,7 +13,7 @@ async function read<T>(path: string): Promise<T> {
   return (await answer.json()) as T;
 }
 
-/** Metros este y norte desde la esquina de la superficie: los sondajes son sintéticos y su grilla no es de ningún lugar. */
+/** Metros este y norte desde la esquina de la superficie: la grilla de la base es local y no se ubica en un mapa. */
 function corner(scene: SceneInfo): [number, number, number] {
   const from = (k: 0 | 1) => Math.floor((scene.origin[k] + scene.bounds[k][0]) / 100) * 100;
   return [from(0), from(1), 0];
@@ -39,6 +40,15 @@ export const journey = (): Promise<JourneyData | null> =>
     const given = (key: string) => info.assumptions.find((a) => a.key === key) ?? null;
     return { scene: localScene(scene), risk, slope: given("economics.pit.slope_deg"), rate: given("mine_plan.finance.discount_rate") };
   });
+
+export const machineLearning = (): Promise<{ data: MlData; served: Served | null } | null> =>
+  attempt("machine learning", async () => {
+    // Sin modelo publicado la página sigue: solo falta la parte para probarlo.
+    const [data, models] = await Promise.all([read<MlData>("/ml/results"), attempt("modelo", () => read<{ serving: Served | null }>("/ml/models"))]);
+    return { data, served: models?.serving ?? null };
+  });
+
+export const plant = (): Promise<PlantData | null> => attempt("planta", () => read<PlantData>("/plant/results"));
 
 export const variography = (): Promise<VariographyData | null> =>
   attempt("variografía", async () => {

@@ -24,10 +24,10 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
   if (step === 0) return (
     <>
       <h1>¿Qué hay bajo el cerro?</h1>
-      <p>Este es un yacimiento de ejemplo: sus datos son sintéticos y se trabajan como los de una campaña real. Cada línea es un sondaje, una perforación que se analiza tramo a tramo. Mientras más claro el tramo, más oro tiene.</p>
+      <p>Los datos vienen de un curso universitario, Modelamiento y Evaluación de Recursos. Cada línea es un sondaje, una perforación que se analiza tramo a tramo. Mientras más claro el tramo, más oro tiene.</p>
       <div className="facts-list">
-        <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes sintética">Los sondajes están rotulados en cuatro campañas, de 2005 a 2008. Se usan {facts.holes_used}, que son los que se ven: los otros {facts.holes - facts.holes_used} tienen coordenadas sospechosas, a pasos perfectamente iguales, y quedaron fuera.</SourceTag>}>en la base, de cuatro campañas</Fact>
-        <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes sintética">Suma de la profundidad final de cada sondaje.</SourceTag>}>de perforación en total</Fact>
+        <Fact value={num(facts.holes)} unit="sondajes" source={<SourceTag kind="dato" of="Sondajes" title="Base de sondajes del curso">Los sondajes están rotulados en cuatro campañas, de 2005 a 2008. Se usan {facts.holes_used}, que son los que se ven: los otros {facts.holes - facts.holes_used} tienen coordenadas sospechosas, a pasos perfectamente iguales, y quedaron fuera.</SourceTag>}>en la base, de cuatro campañas</Fact>
+        <Fact value={num(facts.metres)} unit="metros" source={<SourceTag kind="dato" of="Metros perforados" title="Base de sondajes del curso">Suma de la profundidad final de cada sondaje.</SourceTag>}>de perforación en total</Fact>
       </div>
       <Ramp label="Oro en cada tramo (gramos por tonelada). Verde: sin análisis" />
       <p className="aside">Arrastra para girar. Para acercarte usa la rueda o dos dedos.</p>
