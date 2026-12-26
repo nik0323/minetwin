@@ -14,7 +14,15 @@ import yaml
 from minetwin.config import find_project_root
 
 ROOT = find_project_root(Path(__file__).parent)
-EXPECTED_SERVICES = {"db", "mlflow", "dagster-webserver", "dagster-daemon", "web", "api"}
+EXPECTED_SERVICES = {
+    "db",
+    "mlflow",
+    "dagster-webserver",
+    "dagster-daemon",
+    "web",
+    "api",
+    "frontend",
+}
 VAR_PATTERN = re.compile(r"\$\{([A-Z0-9_]+)")
 
 
@@ -102,6 +110,13 @@ def test_the_web_gets_its_data_only_from_the_api(compose: dict[str, Any]) -> Non
         "MINETWIN_API_URL": "http://api:8000",
     }
     assert web["depends_on"]["api"]["condition"] == "service_healthy"
+
+
+def test_the_frontend_gets_its_data_only_from_the_api(compose: dict[str, Any]) -> None:
+    frontend = compose["services"]["frontend"]
+    assert "volumes" not in frontend
+    assert frontend["environment"] == {"API_URL": "http://api:8000"}
+    assert frontend["depends_on"]["api"]["condition"] == "service_healthy"
 
 
 def test_dagster_image_installs_groups_its_assets_import() -> None:
