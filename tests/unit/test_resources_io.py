@@ -19,6 +19,7 @@ from minetwin.block_model.resources_io import (
     ResourcesResult,
     build_resources,
     build_resources_report,
+    counted_category,
     main,
 )
 from minetwin.config import (
@@ -52,7 +53,11 @@ def resources_config(max_error: float = 0.15) -> ResourcesConfig:
     )
 
 
-def run(max_error: float = 0.15) -> ResourcesResult:
+GROUND = np.zeros(len(block_model()), dtype=np.bool_)
+"""Ningún bloque sobre el terreno."""
+
+
+def run(max_error: float = 0.15, airborne: np.ndarray = GROUND) -> ResourcesResult:
     return build_resources(
         block_model(),
         sgs_run().values,
@@ -61,6 +66,7 @@ def run(max_error: float = 0.15) -> ResourcesResult:
         DENSITIES,
         resources_config(max_error),
         CUTOFF_GPT,
+        airborne,
     )
 
 
@@ -113,6 +119,42 @@ def test_summary_has_ordered_bands_and_the_kriging_curve() -> None:
     assert (empty["tonnes_p90"] == 0).all()
 
 
+def test_blocks_above_the_terrain_are_kept_but_not_counted() -> None:
+    blocks = block_model()
+    top = (blocks["z"] == blocks["z"].max()).to_numpy()
+    whole, clipped = run(), run(airborne=top)
+    table = clipped.blocks
+    done = np.isfinite(sgs_run().values).all(axis=1)
+    assert table["above_terrain"].tolist() == top[done].tolist()  # el rajo necesita todas las filas
+    assert table.loc[table["above_terrain"], "error_year"].isna().all()
+
+    def total(result: ResourcesResult, group: str) -> float:
+        s = result.summary
+        here = s[(s["domain"] == TOTAL) & (s["category"] == group) & (s["cutoff_gpt"] == 0.0)]
+        return float(here["tonnes_p50"].iloc[0])
+
+    def everything(result: ResourcesResult) -> float:
+        return total(result, "Clasificado") + total(result, "Sin clasificar")
+
+    lost = 1000.0 * int(top[done].sum())
+    assert lost > 0
+    assert everything(clipped) == pytest.approx(everything(whole) - lost)
+    assert clipped.airborne["tonnes"].sum() == pytest.approx(lost)
+    assert clipped.probability["tonnes"].max() < whole.probability["tonnes"].max()
+    text = build_resources_report(clipped, resources_config(), DENSITIES, CUTOFF_GPT)
+    assert "sobre el terreno" in text
+    shown = counted_category(table)
+    assert (shown.loc[table["above_terrain"], "category"] == "Sin clasificar").all()
+    assert "above_terrain" not in shown
+
+
+def test_a_terrain_below_every_block_leaves_no_resource() -> None:
+    out = run(airborne=~GROUND)
+    assert out.summary.empty
+    assert len(out.blocks) == 64
+    assert out.airborne["blocks"].sum() == 64
+
+
 def test_probability_curve_counts_blocks_by_certainty() -> None:
     out = run()
     sims = sgs_run().values
@@ -148,7 +190,7 @@ def test_total_adds_the_same_realization_of_every_domain() -> None:
     sims[b] = np.array([5000.0, 100.0, 5000.0, 100.0, 100.0], dtype=np.float32)
     blocks.loc[b, "au_ppb_ok"] = 1000.0
     out = build_resources(
-        blocks, sims, composites(), config(), DENSITIES, resources_config(), CUTOFF_GPT
+        blocks, sims, composites(), config(), DENSITIES, resources_config(), CUTOFF_GPT, GROUND
     )
     at = out.curves[
         (out.curves["category"] == "Clasificado") & (out.curves["cutoff_gpt"] == CUTOFF_GPT)
@@ -188,6 +230,7 @@ def test_without_simulated_blocks_tables_are_empty_with_columns() -> None:
         DENSITIES,
         resources_config(),
         CUTOFF_GPT,
+        GROUND,
     )
     assert out.blocks.empty
     assert list(out.blocks.columns) == list(CLASS_COLUMNS)
@@ -199,7 +242,7 @@ def test_without_simulated_blocks_tables_are_empty_with_columns() -> None:
 
 def test_build_resources_rejects_inconsistent_inputs() -> None:
     blocks, sims = block_model(), sgs_run().values
-    args = (composites(), config(), DENSITIES, resources_config(), CUTOFF_GPT)
+    args = (composites(), config(), DENSITIES, resources_config(), CUTOFF_GPT, GROUND)
     with pytest.raises(ValueError, match="no corresponden"):
         build_resources(blocks, sims[:-1], *args)
     stale = blocks.assign(au_ppb_ok=blocks["au_ppb_ok"].where(blocks.index > 0))
@@ -208,7 +251,7 @@ def test_build_resources_rejects_inconsistent_inputs() -> None:
     only_b = DensitiesConfig(densities={"B": 3.0}, sensitivity=0.1)
     with pytest.raises(ValueError, match="densidad"):
         build_resources(
-            blocks, sims, composites(), config(), only_b, resources_config(), CUTOFF_GPT
+            blocks, sims, composites(), config(), only_b, resources_config(), CUTOFF_GPT, GROUND
         )
 
 
@@ -232,13 +275,20 @@ def _project(tmp_path: Path) -> Path:
     (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
     configs = tmp_path / "configs"
     configs.mkdir()
-    for name in ("project", "composites", "kriging", "resources", "contrast"):
+    names = ("project", "composites", "kriging", "resources", "contrast", "economics", "solids")
+    for name in names:
         shutil.copy(ROOT / "configs" / f"{name}.yaml", configs / f"{name}.yaml")
     (configs / "densities.yaml").write_text(
         "densities: {A: 2.0, B: 3.0}\nsensitivity: 0.1\n", encoding="utf-8"
     )
     gold = tmp_path / "data" / "03_gold"
     gold.mkdir(parents=True)
+    # Terreno plano, por sobre todos los bloques.
+    top = float(block_model()["z"].max()) + 30
+    collars = {"hole_id": ["A"], "x_m": [0.0], "y_m": [0.0], "z_msnm": [top]}
+    pd.DataFrame(collars).to_parquet(gold / "viewer_collars.parquet")
+    samples = {"x_mid": [0.0], "y_mid": [0.0], "z_mid": [top - 50], "for_estimation": [True]}
+    pd.DataFrame({"hole_id": ["A"], **samples}).to_parquet(gold / "intervals_merged.parquet")
     return gold
 
 

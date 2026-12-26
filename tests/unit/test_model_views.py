@@ -93,20 +93,7 @@ def test_validation_is_in_grams_and_missing_composites_are_null() -> None:
     assert view.swaths[0].composite_mean is None
 
 
-def test_resources_say_how_much_gold_lies_above_the_terrain() -> None:
-    ix, iy = [0, 0, 1, 1], [0, 1, 0, 1]
-    surface = pd.DataFrame({"ix": ix, "iy": iy, "x": ix, "y": iy, "terrain_m": 100.0})
-    cells = pd.DataFrame(
-        {
-            # Bajo el terreno; sobre él; pobre; sin clasificar. Solo cuentan las dos primeras.
-            "x": 0.0,
-            "y": 0.0,
-            "z": [90.0, 110.0, 110.0, 110.0],
-            "ok": [3.0, 1.0, 0.1, 9.0],
-            "blocks": [16, 16, 16, 16],
-            "category": ["Inferido", "Indicado", "Inferido", "Sin clasificar"],
-        }
-    )
+def test_resources_use_the_kriging_for_the_arsenic() -> None:
     cases = [
         f"{n}_{c}" for n in ("tonnes", "grade_gpt", "ounces") for c in ("p10", "p50", "p90", "ok")
     ]
@@ -126,13 +113,11 @@ def test_resources_say_how_much_gold_lies_above_the_terrain() -> None:
             ("geomet", "summary"): metal,
             ("geomet", "bins"): bins,
             ("geomet", "sensitivity"): slopes,
-            ("estimation", "cells"): cells,
-            ("plan", "surface"): surface,
         },
         0.5,
     )
     view = ResourcesView.model_validate({"disclaimer": "x", **found})
-    assert view.above_terrain == pytest.approx(0.25)
+    assert view.cutoff_gpt == 0.5
     assert view.arsenic[0].as_to_ppm is None
     assert view.recovery[0].recovery_ok == 0.8
 

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from minetwin.block_model.resources_io import CLASS_TABLE
+from minetwin.block_model.resources_io import CLASS_TABLE, counted_category
 from minetwin.geomet.geomet_io import BLOCK_TABLE as GEOMET_TABLE
 from minetwin.geostats.ik_io import BLOCK_TABLE as IK_TABLE
 from minetwin.geostats.kriging_io import BLOCK_TABLE, SUMMARY_TABLE
@@ -159,7 +159,8 @@ def load_estimation(
         blocks = blocks.merge(sgs, on=["i", "j", "k"], how="left")
     class_path = gold_dir / f"{CLASS_TABLE}.parquet"
     if class_path.is_file():  # categoría de recursos (5.3), opcional
-        category = pd.read_parquet(class_path, columns=["i", "j", "k", "category"])
+        columns = ["i", "j", "k", "category", "above_terrain"]
+        category = counted_category(pd.read_parquet(class_path, columns=columns))
         blocks = blocks.merge(category, on=["i", "j", "k"], how="left")
     geomet_path = gold_dir / f"{GEOMET_TABLE}.parquet"
     if geomet_path.is_file():  # As, recuperación y penalidad (6.1), opcionales

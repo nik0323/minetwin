@@ -25,8 +25,8 @@ from minetwin.config import (
     load_project_config,
     load_solids_config,
 )
-from minetwin.economics.pit_io import terrain_points
 from minetwin.economics.terrain import terrain_errors, terrain_from_collars
+from minetwin.economics.terrain_io import terrain_points
 from minetwin.plant.plant_io import gain_row, metric, number
 
 DOMAINS: Final = ("BX", "MB", "SK", "QDP")

@@ -34,9 +34,8 @@ from minetwin.config import (
     load_geomet_config,
     load_kriging_config,
     load_project_config,
-    load_solids_config,
 )
-from minetwin.drillholes.merged import MERGED_TABLE, estimation_intervals
+from minetwin.drillholes.merged import MERGED_TABLE
 from minetwin.economics.block_value import (
     fixed_cost,
     grade_value,
@@ -47,10 +46,9 @@ from minetwin.economics.pit_optimization import optimal_pit, precedence_offsets
 from minetwin.economics.terrain import (
     Terrain,
     pad_conflicts,
-    raise_over_samples,
     terrain_errors,
-    terrain_from_collars,
 )
+from minetwin.economics.terrain_io import load_terrain
 from minetwin.geomet.geomet_io import BLOCK_TABLE as GEOMET_TABLE
 from minetwin.geomet.geomet_io import DISCLAIMER, UNCLASSIFIED
 from minetwin.geomet.recovery import arsenic_in_concentrate, arsenic_penalty, gold_recovery
@@ -679,6 +677,7 @@ def pit_inputs(
     if not np.array_equal(index[known], geomet[keys].to_numpy()):
         raise ValueError("block_geomet no corresponde al modelo de bloques: corre `make geomet`")
     classified = np.zeros(len(blocks), dtype=np.bool_)
+    # Los que están sobre el terreno los descarta la grilla, que en la sensibilidad lo sube y baja.
     classified[done] = (classes["category"] != UNCLASSIFIED).to_numpy(dtype=np.bool_)
     as_ppm = np.full(len(blocks), np.nan)
     as_ppm[known] = geomet["as_ppm"].to_numpy(dtype=np.float64)
@@ -945,28 +944,6 @@ class PitProject:
     seed: int
 
 
-def terrain_points(collars: pd.DataFrame, merged: pd.DataFrame) -> tuple[FloatArray, FloatArray]:
-    """Collares y muestras que fijan el terreno, sin los sondajes de posición dudosa (Q12).
-
-    Args:
-        collars: `viewer_collars` (`hole_id`; m, m, msnm).
-        merged: gold `intervals_merged`. Un collar sin tramos se conserva.
-
-    Returns:
-        `(x, y, z)` de los collares y de los puntos medios de las muestras (m, m, msnm).
-
-    Raises:
-        ValueError: si `merged` es anterior a la columna `for_estimation`.
-    """
-    samples = estimation_intervals(merged)[["x_mid", "y_mid", "z_mid"]].dropna()
-    excluded = merged.loc[~merged["for_estimation"], "hole_id"]
-    good = collars[~collars["hole_id"].isin(excluded)]
-    return (
-        good[["x_m", "y_m", "z_msnm"]].to_numpy(dtype=np.float64),
-        samples.to_numpy(dtype=np.float64),
-    )
-
-
 def load_pit_project(root: Path) -> PitProject:
     """Lee configuraciones y tablas gold.
 
@@ -1007,16 +984,9 @@ def load_pit_project(root: Path) -> PitProject:
         kriging.block_size_m,
         f"{grade_prefix(kriging.variable)}_ok",
     )
-    collars, samples = terrain_points(
-        pd.read_parquet(gold / "viewer_collars.parquet"),
-        pd.read_parquet(gold / f"{MERGED_TABLE}.parquet"),
-    )
-    terrain = terrain_from_collars(collars, load_solids_config(configs / "solids.yaml").pad_m)
-    spacing_m = float(inputs.size_m[0] * economics.pit.block_factor[0])
-    terrain = raise_over_samples(terrain, samples, spacing_m)
     return PitProject(
         inputs,
-        terrain,
+        load_terrain(root),
         economics,
         geomet,
         cutoff_gpt,

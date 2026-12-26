@@ -1072,7 +1072,13 @@ def simulation_validation(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]
     )
 
 
-_RESOURCES_DEPS = [BLOCK_TABLE, COMPOSITE_DEFAULT_TABLE, "block_model_sgs"]
+_RESOURCES_DEPS = [
+    BLOCK_TABLE,
+    COMPOSITE_DEFAULT_TABLE,
+    "block_model_sgs",
+    "viewer_collars",
+    "intervals_merged",
+]
 
 
 @dg.multi_asset(

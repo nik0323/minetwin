@@ -11,7 +11,7 @@ import pytest
 from minetwin.config import find_project_root
 from minetwin.drillholes import compositing_io
 from minetwin.drillholes.merged import estimation_intervals
-from minetwin.economics.pit_io import terrain_points
+from minetwin.economics.terrain_io import terrain_points
 from minetwin.geology import contrast_io, domain_validation, solids_io
 from minetwin.geostats import eda_io
 from tests.fixtures.excluded_hole import EXCLUDED_HOLE, usable, with_excluded_hole

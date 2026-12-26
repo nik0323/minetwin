@@ -387,7 +387,8 @@ def build_geomet(
         penalty_usd_t=arsenic_penalty(as_ppm, config.penalty),
     )[list(BLOCK_COLUMNS)]
     table = everything[has_gold].reset_index(drop=True)
-    classified = (classes["category"] != UNCLASSIFIED).to_numpy(dtype=np.bool_)
+    counted = (classes["category"] != UNCLASSIFIED) & ~classes["above_terrain"]
+    classified = counted.to_numpy(dtype=np.bool_)
     rows = np.flatnonzero(done)[classified]
     if not rows.size:
         return GeometResult(
