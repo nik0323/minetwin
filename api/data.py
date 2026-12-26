@@ -19,7 +19,9 @@ from api.schemas_data import (
     CompositePage,
     EconomicsRun,
     HoleDetail,
+    MlView,
     NpvDistribution,
+    PlantView,
     Resources,
     Scenario,
     SceneInfo,
@@ -29,12 +31,14 @@ from api.schemas_data import (
     VariogramRef,
     Variography,
 )
-from minetwin.config import ApiConfig, SourcesConfig, VariographyConfig
+from minetwin.config import ApiConfig, SourcesConfig
 from minetwin.ml.ml_io import DISCLAIMER
 from minetwin.serving import queries
 from minetwin.serving.assumptions import assumptions, last_price
 from minetwin.serving.cases import CaseRunner
 from minetwin.serving.database import reading
+from minetwin.serving.lab import ML_TABLES, PLANT_TABLES, build_ml_view, build_plant_view
+from minetwin.serving.pages import PagesConfig
 from minetwin.serving.scene import TABLES as SCENE_TABLES
 from minetwin.serving.scene import build_scene
 from minetwin.serving.variography import TABLES as VARIOGRAPHY_TABLES
@@ -76,8 +80,7 @@ def data_router(
     runner: CaseRunner,
     config: ApiConfig,
     sources: SourcesConfig,
-    cutoff_gpt: float,
-    variography_config: VariographyConfig,
+    pages: PagesConfig,
 ) -> APIRouter:
     """Rutas de sondajes, bloques, recursos y economía.
 
@@ -86,17 +89,22 @@ def data_router(
         runner: cola de casos económicos.
         config: `configs/api.yaml`.
         sources: `configs/sources.yaml`.
-        cutoff_gpt: ley de corte de los recursos (g/t Au).
-        variography_config: `configs/variography.yaml`.
+        pages: parámetros de las páginas de la web.
 
     Returns:
         Rutas para incluir en la aplicación.
     """
-    scenes = WebStore("la escena", SCENE_TABLES, lambda tables: build_scene(tables, cutoff_gpt))
+    scenes = WebStore(
+        "la escena", SCENE_TABLES, lambda tables: build_scene(tables, pages.cutoff_gpt)
+    )
     views = WebStore(
         "la variografía",
         VARIOGRAPHY_TABLES,
-        lambda tables: build_variography_views(tables, variography_config),
+        lambda tables: build_variography_views(tables, pages.variography),
+    )
+    lab = WebStore("machine learning", ML_TABLES, lambda tables: build_ml_view(tables, pages.ml))
+    plant = WebStore(
+        "la planta", PLANT_TABLES, lambda tables: build_plant_view(tables, pages.plant)
     )
     router = APIRouter(responses=_responses(422, 503))
 
@@ -242,6 +250,16 @@ def data_router(
     def variography() -> Variography:
         """Variografía de cada dominio, para explorarla: modelo, direcciones y mapas."""
         return Variography.model_validate({"disclaimer": DISCLAIMER, **ask(views.get)})
+
+    @router.get("/ml/results", tags=["web"], responses=_responses(404))
+    def ml_results() -> MlView:
+        """Machine learning sobre los sondajes: ley, tipo de roca y ensayos raros."""
+        return MlView.model_validate({"disclaimer": DISCLAIMER, **ask(lab.get)})
+
+    @router.get("/plant/results", tags=["web"], responses=_responses(404))
+    def plant_results() -> PlantView:
+        """Sensor virtual de sílice de una planta de hierro, con datos públicos."""
+        return PlantView.model_validate({"disclaimer": DISCLAIMER, **ask(plant.get)})
 
     @router.get("/scene", tags=["web"], responses=_responses(404))
     def scene() -> SceneInfo:

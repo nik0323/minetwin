@@ -177,6 +177,7 @@ services:
     image: minetwin-frontend:0.1
     environment:
       API_URL: http://api:8000
+      AUTHOR_EMAIL: ${AUTHOR_EMAIL:-}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3001}:3000"
     depends_on:

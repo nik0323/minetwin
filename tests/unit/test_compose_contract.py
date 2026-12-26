@@ -115,7 +115,10 @@ def test_the_web_gets_its_data_only_from_the_api(compose: dict[str, Any]) -> Non
 def test_the_frontend_gets_its_data_only_from_the_api(compose: dict[str, Any]) -> None:
     frontend = compose["services"]["frontend"]
     assert "volumes" not in frontend
-    assert frontend["environment"] == {"API_URL": "http://api:8000"}
+    assert frontend["environment"] == {
+        "API_URL": "http://api:8000",
+        "AUTHOR_EMAIL": "${AUTHOR_EMAIL:-}",
+    }
     assert frontend["depends_on"]["api"]["condition"] == "service_healthy"
 
 
