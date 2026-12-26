@@ -165,8 +165,8 @@ st.html(
     "inyectados.</p>"
 )
 st.warning(
-    f"**{ui.DISCLAIMER}.** Los sondajes son sintéticos: estos modelos muestran el método y no "
-    "sirven en otro depósito.",
+    f"**{ui.DISCLAIMER}.** Los sondajes son la base de un curso: estos modelos "
+    "muestran el método y no sirven en otro depósito.",
     icon=":material/info:",
 )
 if metrics.empty:

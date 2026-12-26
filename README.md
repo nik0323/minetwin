@@ -3,8 +3,8 @@
 Plataforma de ciencia de datos para un proyecto minero de oro: toma los sondajes crudos y llega hasta la distribución del valor
 económico, con geoestadística propia, optimización de rajo, machine learning, una API y una web con visor 3D.
 
-> **Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.** Los sondajes son sintéticos, y los costos,
-> densidades y recuperaciones son supuestos.
+> **Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.** Los sondajes son la base de un curso
+> universitario, Modelamiento y Evaluación de Recursos. Los costos, densidades y recuperaciones son supuestos.
 
 ![Entrada de la web: el terreno en curvas de nivel, los sondajes con oro y el rajo](docs/img/entrada.png)
 

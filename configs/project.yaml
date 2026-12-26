@@ -7,7 +7,7 @@ name: minetwin
 #  Las semillas de cada proceso se derivan con minetwin.utils.seeds.derive_seed.]
 seed: 20261213
 
-# [DATO del usuario (2026-12-16): los sondajes son sintéticos, no hay CRS real.] Las coordenadas se
+# [DATO del usuario (2026-12-16): la base es la de un curso universitario y no hay CRS conocido.] Las coordenadas se
 # tratan como grilla local cartesiana en metros (X Este, Y Norte, Z msnm).
 crs: null
 

@@ -52,7 +52,8 @@ with right:
         """
 - No es un reporte de recursos ni un estudio económico: todo el recurso es Inferido, y precio,
   costos, inversión, talud y terreno son supuestos.
-- Los sondajes son **sintéticos** y no tienen sistema de coordenadas real: las coordenadas son una
+- Los sondajes son la base de un curso universitario y no tienen un sistema de coordenadas
+  conocido: las coordenadas son una
   grilla local en metros.
 - Las leyes se comparan con modelos públicos del USGS: se parecen a un depósito tipo Carlin
   (oro diseminado en carbonatos), no a un skarn de alta ley.
