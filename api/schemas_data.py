@@ -516,3 +516,161 @@ class Variography(BaseModel):
         description="Tope del ajuste (m): un alcance igual al tope no es un resultado."
     )
     items: list[DomainVariographyView]
+
+
+class R2Score(BaseModel):
+    """R² de un modelo según lo que se deja fuera: media y rango entre repartos."""
+
+    model: str
+    scheme: str = Field(description="`random`, `hole`, `pad` (plataforma) o `block`.")
+    mean: float
+    low: float
+    high: float
+
+
+class FarScore(BaseModel):
+    """R² con una franja sin datos alrededor de lo que se predice."""
+
+    buffer_m: float
+    r2: float
+    control: float = Field(description="R² al quitar la misma cantidad de datos al azar.")
+
+
+class FeatureWeight(BaseModel):
+    """Factor medio por el que una variable sube o baja la ley (1 = nada)."""
+
+    feature: str
+    factor: float
+
+
+class PredictedHole(BaseModel):
+    """Sondaje predicho sin haberlo visto."""
+
+    hole_id: str
+    rows: list[tuple[float, float, float, float, float, float]] = Field(
+        description="Desde y hasta (m); Au ensayado, P10, P50 y P90 (g/t)."
+    )
+
+
+class DomainScore(BaseModel):
+    """Acierto del tipo de roca según lo que se deja fuera (fracciones)."""
+
+    scheme: str
+    accuracy: float
+    balanced_accuracy: float = Field(description="Promedio por tipo de roca.")
+
+
+class ConfusionCell(BaseModel):
+    """Compósitos registrados como una roca y predichos como otra."""
+
+    logged: str
+    predicted: str
+    n: int
+    share: float = Field(description="Fracción de los registrados como `logged`.")
+
+
+class ReviewInterval(BaseModel):
+    """Tramo donde la geoquímica contradice el registro."""
+
+    hole_id: str
+    depth_from: float
+    depth_to: float
+    length_m: float
+    logged: str
+    predicted: str
+    probability: float
+
+
+class ErrorDetection(BaseModel):
+    """Errores inyectados que se encuentran al revisar los ensayos más raros."""
+
+    error: str
+    recall: float
+    auc: float
+
+
+class RareAssay(BaseModel):
+    """Ensayo muy distinto de sus vecinos. Raro no es erróneo."""
+
+    hole_id: str
+    depth_from: float
+    domain: str
+    element: str
+    times_neighbors: float
+    au_gpt: float | None
+    as_ppm: float | None
+
+
+class MlView(BaseModel):
+    """Resultados de machine learning sobre los sondajes."""
+
+    disclaimer: str
+    models: dict[str, str]
+    block_m: float = Field(description="Lado del bloque que se deja fuera (m).")
+    r2: list[R2Score]
+    far: list[FarScore]
+    coverage: float = Field(description="Ensayos dentro del rango P10-P90 (fracción).")
+    spread: float = Field(description="Cuántas veces P10 es P90, en la mediana.")
+    importance: list[FeatureWeight]
+    holes: list[PredictedHole]
+    domain_accuracy: list[DomainScore]
+    confusion: list[ConfusionCell]
+    review: list[ReviewInterval]
+    review_share: float = Field(description="Parte de los ensayos que se revisa (fracción).")
+    detection: list[ErrorDetection]
+    rare: list[RareAssay]
+
+
+class PlantModel(BaseModel):
+    """Acierto de un modelo de sílice."""
+
+    model: str
+    name: str
+    r2: float
+    mae: float = Field(description="Error medio absoluto (% de sílice).")
+
+
+class PlantDelay(BaseModel):
+    """R² según lo que demora el laboratorio."""
+
+    delay_h: int
+    model: float
+    last: float = Field(description="Repetir el último ensayo.")
+
+
+class PlantMonth(BaseModel):
+    """Resultados de un mes de prueba."""
+
+    month: str
+    n: int
+    silica: float
+    rmse: float
+    rmse_last: float
+    coverage: float
+
+
+class PlantDrift(BaseModel):
+    """Sensores que difieren con fuerza del entrenamiento, por mes (mínimo y máximo)."""
+
+    sensors: int
+    test: tuple[int, int] | None
+    control: tuple[int, int] | None = Field(description="Un mes de entrenamiento contra los otros.")
+    new: list[str] = Field(description="Estables en el entrenamiento, y después no.")
+
+
+class PlantView(BaseModel):
+    """Sensor virtual de sílice, con datos públicos de una planta de hierro."""
+
+    disclaimer: str
+    source: str
+    delay_h: int = Field(description="Demora supuesta del laboratorio (h).")
+    hours: list[tuple[int, float | None, float | None, float | None, float | None, bool]] = Field(
+        description="Hora (ms), sílice, predicción, P10 y P90 (%), y si el ensayo es válido."
+    )
+    models: list[PlantModel]
+    leaks: list[PlantModel] = Field(description="Trampas: usan información que no se tendría.")
+    delays: list[PlantDelay]
+    coverage: float
+    tested: int
+    monthly: list[PlantMonth]
+    drift: PlantDrift

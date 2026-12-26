@@ -12,10 +12,11 @@ from api import plant
 from api.app import create_app
 from sqlalchemy import Engine, make_url
 
-from minetwin.config import load_api_config, load_sources_config, load_variography_config
+from minetwin.config import load_api_config, load_sources_config
 from minetwin.ml.serving import ChampionModel
 from minetwin.plant.plant_io import OK
 from minetwin.serving.database import connect_engine
+from minetwin.serving.pages import load_pages_config
 from minetwin.serving.queries import InvalidFilterError
 from minetwin.serving.replay import replay_rows
 from tests.unit.test_ml_io import ROOT
@@ -46,10 +47,8 @@ def _client(max_open: int = 2) -> httpx.AsyncClient:
     engine = connect_engine(make_url("postgresql+psycopg://u:secreta@127.0.0.1:1/nada"))
     champion = ChampionModel("http://127.0.0.1:9", ml_config().registry)
     sources = load_sources_config(ROOT / "configs" / "sources.yaml")
-    variography = load_variography_config(ROOT / "configs" / "variography.yaml")
-    app = create_app(
-        champion, engine, config.model_copy(update={"stream": limits}), sources, 0.5, variography
-    )
+    pages = load_pages_config(ROOT / "configs")
+    app = create_app(champion, engine, config.model_copy(update={"stream": limits}), sources, pages)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     return httpx.AsyncClient(transport=transport, base_url="http://test")
 

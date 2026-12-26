@@ -17,7 +17,7 @@ from orchestration.assets import serving_database
 from orchestration.resources import ProjectPaths
 from sqlalchemy import Engine, delete, func, insert, select, text
 
-from minetwin.config import load_api_config, load_sources_config, load_variography_config
+from minetwin.config import load_api_config, load_sources_config
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
 from minetwin.ml.serving import ChampionModel
 from minetwin.plant.plant_io import TABLES as PLANT_TABLES
@@ -26,6 +26,7 @@ from minetwin.serving import load, queries
 from minetwin.serving.cases import INTERRUPTED, CaseRunner, QueueFullError
 from minetwin.serving.database import connect_engine, current_load, reading
 from minetwin.serving.frames import case_config, serving_frames
+from minetwin.serving.pages import load_pages_config
 from minetwin.serving.schema import drillhole, economics_run, web_dataset, web_table
 from minetwin.viz.datasets import BUILDERS, build_datasets, from_parquet, to_parquet
 from tests.fixtures.pipeline import ROOT
@@ -65,8 +66,8 @@ def engine(project: Path) -> Iterator[Engine]:
 async def client(engine: Engine) -> AsyncIterator[httpx.AsyncClient]:
     champion = ChampionModel("http://127.0.0.1:9", ml_config().registry)
     sources = load_sources_config(ROOT / "configs" / "sources.yaml")
-    variography = load_variography_config(ROOT / "configs" / "variography.yaml")
-    app = create_app(champion, engine, CONFIG, sources, 0.5, variography)
+    pages = load_pages_config(ROOT / "configs")
+    app = create_app(champion, engine, CONFIG, sources, pages)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as opened:
         yield opened
