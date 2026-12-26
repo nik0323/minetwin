@@ -18,7 +18,7 @@
 | Tasa de descuento | <!-- cifra:supuesto.descuento -->5<!-- /cifra --> % | La de dos estudios públicos de oro |
 | Terreno | Interpolado desde los collares | Error medio de <!-- cifra:rajo.error_terreno -->34<!-- /cifra --> m al predecir una plataforma |
 
-Cada uno está en `configs/`, marcado `[SUPUESTO]`. En la página "Plan" de la web se pueden cambiar los económicos y ver el VAN nuevo.
+Cada uno está en `configs/`, marcado `[SUPUESTO]`. En la página "Economía" de la web se pueden cambiar los económicos y ver el VAN nuevo.
 
 ## Qué no se puede concluir
 

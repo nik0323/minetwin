@@ -23,7 +23,7 @@ Hay <!-- cifra:datos.cuarentena -->262<!-- /cifra --> filas en cuarentena; <!-- 
   compósitos toma la mitad del límite `[SUPUESTO]`. Borrarlos subiría la ley media.
 - **Sondajes sospechosos.** <!-- cifra:datos.sospechosos -->17<!-- /cifra --> sondajes tienen coordenadas con espaciamiento constante. Se muestran en el
   visor y quedan fuera de la estimación ([ADR-033](../adr/033-sondajes-sospechosos-fuera-de-la-estimacion.md)).
-- **Ejes cruzados.** La tabla de collares trae cambiados el este y el norte. Se comprobó comparando sondajes vecinos y se corrigió
+- **Ejes cruzados.** La tabla de collares trae cambiados el este y el norte. Se comprobó comparando las leyes de sondajes vecinos y se corrigió
   ([ADR-047](../adr/047-ejes-de-las-coordenadas.md)).
 - **Duplicados.** De cada grupo con el mismo intervalo se conserva una muestra al azar, con semilla fija.
 - **Dip positivo.** Se lee como hacia abajo ([ADR-024](../adr/024-decisiones-datos-usuario.md)).
