@@ -337,7 +337,7 @@ def _build_collar(bronze: pd.DataFrame, survey_holes: set[str], config: SilverCo
     _require_columns(bronze, ("HOLE_NUMBER", coords.x, coords.y, coords.z), "collar")
     work = _start(bronze, bronze["HOLE_NUMBER"].fillna("(sin HOLE_NUMBER)"))
     work["hole_id"] = work["HOLE_NUMBER"]
-    work = _numbers(work, {coords.x: "x", coords.y: "y", coords.z: "z"})  # Q13 [SUPUESTO]
+    work = _numbers(work, {coords.x: "x", coords.y: "y", coords.z: "z"})  # Q13, ADR-047
     data_columns = [c for c in bronze.columns if c not in _META_COLUMNS]
     steps: list[tuple[str, Check]] = [
         ("TYPE", _type_check(["HOLE_NUMBER"], {coords.x: True, coords.y: True, coords.z: True})),

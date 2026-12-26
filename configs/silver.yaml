@@ -2,12 +2,12 @@
 # Esquema: minetwin.config.SilverConfig.
 
 # Q13 — columnas de bronze que se usan como X (Este), Y (Norte), Z (msnm).
-# [SUPUESTO: se respetan las etiquetas del archivo (eastwest → X, northsouth → Y) y las coordenadas
-#  se tratan como grilla local en metros. DATO del usuario (2026-12-16): los sondajes son
-#  sintéticos y no tienen CRS real; no se georreferencian.]
+# Las etiquetas del archivo vienen cruzadas: `northsouth` trae el este y `eastwest`, el norte. Entre 16
+# orientaciones probadas, con esta calzan mejor los sondajes vecinos en roca, Au, As y Zn (ADR-047).
+# DATO del usuario (2026-12-16): los sondajes son sintéticos y no tienen CRS real; no se georreferencian.
 coordinates:
-  x: eastwest_decimal
-  y: northsouth_decimal
+  x: northsouth_decimal
+  y: eastwest_decimal
   z: elevation
 
 # Q4 — límite de detección de Au (ppb). Valores ≤ DL se marcan au_below_dl (dato censurado).

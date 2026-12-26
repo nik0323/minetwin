@@ -440,6 +440,9 @@ class SceneFacts(BaseModel):
     grade_gpt: dict[str, float] = Field(description="Au medio de cada dominio (g/t).")
     cutoff_gpt: float = Field(description="Ley de corte de las celdas y de `ounces` (g/t).")
     ounces: dict[str, float] = Field(description="Onzas clasificadas: `p10`, `p50` y `p90`.")
+    inferred_share: float = Field(
+        description="Parte de las onzas que es recurso Inferido (fracción)."
+    )
     plan: PlanFacts
 
 

@@ -83,14 +83,13 @@ def drillholes(collars: pd.DataFrame, traces: pd.DataFrame) -> Figure:
     """
     fig, (ax,) = _figure(2.95)
     x0, y0 = collars["x_m"].min(), collars["y_m"].min()
-    # El depósito es alargado en y: se dibuja acostado para aprovechar el ancho.
     for _, hole in traces.groupby("hole_id"):
-        ax.plot(hole["y"] - y0, hole["x"] - x0, color=NEUTRAL, linewidth=0.6, zorder=1)
+        ax.plot(hole["x"] - x0, hole["y"] - y0, color=NEUTRAL, linewidth=0.6, zorder=1)
     grade = collars["au_ppb_wavg"].clip(10, 3000) / 1000
     order = grade.fillna(0).argsort()
     dots = ax.scatter(
-        (collars["y_m"] - y0).iloc[order],
         (collars["x_m"] - x0).iloc[order],
+        (collars["y_m"] - y0).iloc[order],
         c=grade.iloc[order],
         cmap=GRADE_MAP,
         norm=LogNorm(0.01, 3),
@@ -100,8 +99,8 @@ def drillholes(collars: pd.DataFrame, traces: pd.DataFrame) -> Figure:
         zorder=2,
     )
     ax.set_aspect("equal")
-    ax.set_xlabel("y local (m)")
-    ax.set_ylabel("x local (m)")
+    ax.set_xlabel("Este local (m)")
+    ax.set_ylabel("Norte local (m)")
     bar = fig.colorbar(dots, ax=ax, orientation="horizontal", shrink=0.45, aspect=35, pad=0.03)
     bar.set_label("Au medio del sondaje (g/t)")
     bar.set_ticks([0.01, 0.1, 1, 3], labels=["0.01", "0.1", "1", "3"])

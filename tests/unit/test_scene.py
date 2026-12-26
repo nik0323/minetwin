@@ -54,12 +54,12 @@ def scene_tables() -> dict[tuple[str, str], pd.DataFrame]:
     )
     resources = pd.DataFrame(
         {
-            "domain": ["TOTAL", "TOTAL", "BX"],
-            "category": "Clasificado",
-            "cutoff_gpt": [0.5, 0.6, 0.5],
-            "ounces_p10": [1e6, 0.0, 0.0],
-            "ounces_p50": [2e6, 0.0, 0.0],
-            "ounces_p90": [3e6, 0.0, 0.0],
+            "domain": ["TOTAL", "TOTAL", "BX", "TOTAL"],
+            "category": ["Clasificado", "Clasificado", "Clasificado", "Inferido"],
+            "cutoff_gpt": [0.5, 0.6, 0.5, 0.5],
+            "ounces_p10": [1e6, 0.0, 0.0, 0.0],
+            "ounces_p50": [2e6, 0.0, 0.0, 1.8e6],
+            "ounces_p90": [3e6, 0.0, 0.0, 0.0],
         }
     )
     plan = pd.DataFrame(
@@ -169,6 +169,7 @@ def test_the_facts_come_from_the_tables() -> None:
     assert facts["grade_gpt"] == {"BX": 1.59}
     assert facts["ounces"] == {"p10": 1e6, "p50": 2e6, "p90": 3e6}
     assert facts["cutoff_gpt"] == 0.5
+    assert facts["inferred_share"] == pytest.approx(0.9)
     assert facts["plan"] == {
         "ore_t": 38e6,
         "au_gpt": 1.6,
