@@ -1,6 +1,8 @@
 // Contrato de la API (api/schemas_data.py). Dinero en USD, toneladas en t, tasas en fracción.
 export type Unit = "usd_oz" | "usd_t" | "musd" | "percent" | "change" | "mt_y" | "years" | "degrees" | "count";
 export type Kind = "ley" | "referencia" | "supuesto";
+/** Origen de cualquier valor de la web: además de los supuestos, datos medidos y resultados. */
+export type Origin = Kind | "dato" | "calculo";
 export type LeverName = "price_usd_oz" | "metal_factor" | "cost_factor" | "capex_factor" | "discount_rate" | "plant_mt_y";
 export type Params = Record<LeverName, number>;
 
@@ -18,7 +20,10 @@ export interface Assumptions {
   levers: Lever[];
   assumptions: Assumption[];
 }
-export interface Distribution { npv_usd: number; negative_share: number; npv_p10_usd: number; npv_p90_usd: number }
+export interface Distribution {
+  npv_usd: number; negative_share: number; npv_p10_usd: number; npv_p90_usd: number;
+  bins: { risk: string; low_usd: number; high_usd: number; share: number }[];
+}
 
 export interface Year {
   year: number; rock_t: number; ore_t: number; sales_usd: number; costs_usd: number; capex_usd: number;

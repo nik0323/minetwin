@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { baseParams, changes, crossing, fromQuery, presets, toQuery } from "../lib/cases.ts";
 import { findings } from "../lib/findings.ts";
 import { amount, month, num, range, signed, withUnit } from "../lib/format.ts";
+import { coordinates, gradeColor, groupBins } from "../lib/scene.ts";
 import type { Lever, Plan, Year } from "../lib/types.ts";
 
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
@@ -95,4 +96,21 @@ test("los hallazgos siguen al resultado", () => {
 test("lo grave va primero", () => {
   const levels = findings({ ...PLAN, npv_usd: -1, payback_years: null, largest_pit: true }, context).map((f) => f.level);
   assert.deepEqual(levels, [...levels].sort((a, b) => ["problema", "atencion", "bien"].indexOf(a) - ["problema", "atencion", "bien"].indexOf(b)));
+});
+
+test("las coordenadas del marco son redondas en el terreno", () => {
+  assert.deepEqual(coordinates([-1103.8, 1116.2], 6713500, 500), [-1000, -500, 0, 500, 1000]);
+  assert.deepEqual(coordinates([-10, 10], 2130, 500), []);
+});
+
+test("el color de la ley no se sale de la escala", () => {
+  assert.deepEqual(gradeColor(-1), gradeColor(0.1));
+  assert.deepEqual(gradeColor(500), gradeColor(10));
+  assert.ok(gradeColor(2)[0] > gradeColor(0.5)[0]);
+});
+
+test("al juntar tramos no se pierde ningún caso", () => {
+  const bins = [0, 1, 2, 3].map((i) => ({ risk: "total", low_usd: i, high_usd: i + 1, share: 0.25 }));
+  const found = groupBins([...bins, { risk: "price", low_usd: 0, high_usd: 9, share: 1 }], 3);
+  assert.deepEqual(found, [{ low: 0, high: 3, share: 0.75 }, { low: 3, high: 4, share: 0.25 }]);
 });
