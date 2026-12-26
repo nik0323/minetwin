@@ -168,11 +168,11 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
 
     stats = tables[("domains", "domain_grade_stats")].query("level == 'estimación'")
     resources = tables[("resources", "summary")]
-    totals = resources[
-        (resources["domain"] == "TOTAL")
-        & (resources["category"] == "Clasificado")
-        & ((resources["cutoff_gpt"] - cutoff_gpt).abs() < 1e-9)
-    ]
+    overall = resources[
+        (resources["domain"] == "TOTAL") & ((resources["cutoff_gpt"] - cutoff_gpt).abs() < 1e-9)
+    ].drop_duplicates("category")
+    totals = overall[overall["category"] == "Clasificado"]
+    inferred = float(overall.loc[overall["category"] == "Inferido", "ounces_p50"].sum())
     plans = tables[("plan", "summary")].query("scenario == @SCENARIO")
     if totals.empty or plans.empty:
         raise NotFoundError(f"no hay recursos sobre {cutoff_gpt:g} g/t o falta el plan {SCENARIO}")
@@ -188,6 +188,7 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
         },
         "cutoff_gpt": cutoff_gpt,
         "ounces": {p: float(total[f"ounces_{p}"]) for p in ("p10", "p50", "p90")},
+        "inferred_share": inferred / float(total["ounces_p50"]),
         "plan": {name: float(plan[name]) for name in _PLAN_FACTS},
     }
     return Scene(origin, bounds, grid, solids, layers, facts)

@@ -244,9 +244,9 @@ def _q_rows(
         ["Q12", "Coordenadas con espaciamiento constante", q12, q12_action],
         [
             "Q13",
-            "Coordenadas de grilla local (CRS no confirmado)",
+            "Coordenadas de grilla local, con el este y el norte cruzados",
             ranges,
-            "[SUPUESTO] grilla local en m",
+            "ejes corregidos (ADR-047); grilla local en m",
         ],
         ["Q14", "Codificación en formato ancho", q14, "`configs/domain_mapping.csv` + regla Q14"],
         ["Q15", "Columnas vacías sin nombre", q15, "se descartan en silver"],
