@@ -60,7 +60,7 @@ const ALL = {
     title: msg("cuánto oro hay y con qué rango"),
     steps: [
       msg("Las leyes se llevan a una escala normal (la campana de Gauss) y se simulan 100 yacimientos posibles, que respetan los datos y el variograma."),
-      msg("En cada uno se suman las onzas de los bloques sobre la ley de corte que tienen un sondaje a 50 metros o menos."),
+      msg("En cada uno se suman las onzas de los bloques sobre la ley de corte que están bajo el terreno y tienen un sondaje a 50 metros o menos."),
       msg("El valor central es la mediana de las 100 sumas. El rango va del percentil 10 al 90."),
     ],
     formula: (t) => <><mtext>{t("onzas")}</mtext><mo>=</mo>{sum(<mrow><mi>b</mi><mo>:</mo><msub><mi>z</mi><mi>b</mi></msub><mo>≥</mo><msub><mi>z</mi><mi>c</mi></msub></mrow>)}<mfrac><mrow><msub><mi>V</mi><mi>b</mi></msub><msub><mi>ρ</mi><mi>b</mi></msub><msub><mi>z</mi><mi>b</mi></msub></mrow><mn>31.1035</mn></mfrac></>,

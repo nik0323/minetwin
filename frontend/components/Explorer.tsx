@@ -51,8 +51,8 @@ export default function Explorer({ data }: { data: VariographyData }) {
         ))}
       </fieldset>
       <section className="reach" aria-live="polite">
-        <p>{round ? <>{t.rich("En {0}, el parecido entre muestras llega a {1} hacia los lados y a {2} en vertical.", rock, <b>{reach(t, r.major, data)} m</b>, <b>{reach(t, r.vertical, data)} m</b>)}</>
-          : <>{t.rich("En {0}, el parecido entre muestras llega a {1} a lo largo, a {2} a lo ancho y a {3} en vertical.", rock, <b>{reach(t, r.major, data)} m</b>, <b>{reach(t, r.minor, data)} m</b>, <b>{reach(t, r.vertical, data)} m</b>)}</>}</p>
+        <p>{round ? <>{t.rich("En {0}, el parecido entre muestras llega a {1} hacia los lados y a {2} en vertical.", rock, <b>{reach(t, r.major, data)}</b>, <b>{reach(t, r.vertical, data)}</b>)}</>
+          : <>{t.rich("En {0}, el parecido entre muestras llega a {1} a lo largo, a {2} a lo ancho y a {3} en vertical.", rock, <b>{reach(t, r.major, data)}</b>, <b>{reach(t, r.minor, data)}</b>, <b>{reach(t, r.vertical, data)}</b>)}</>}</p>
         <SourceTag kind="calculo" of={t("Alcances")} title={t("Modelo ajustado a los variogramas")}>{t("Modelo esférico de dos estructuras, ajustado a {0} muestras de 2 metros con sus leyes llevadas a una escala normal y el elipsoide siempre horizontal. El kriging usa estos mismos alcances, con las diferencias llevadas a la ley.{1}", num(v.n), limit && " " + t("El ajuste llegó a su tope de {0} metros: los datos, que cubren hasta {1}, no alcanzan a mostrar dónde termina el parecido.", data.range_limit_m, data.covered_m))}</SourceTag>
         {limit ? <span className="caution">{t("Los datos no muestran dónde termina")}</span> : r.major > data.covered_m && <span className="caution">{t("Más allá de {0} m es extrapolación", data.covered_m)}</span>}
         {lost(v, NEAR) > SUDDEN && <p className="but">{t("Pero no es parejo: a {0} metros ya se perdió el {1} % del parecido, incluso en la mejor dirección. Estimar esta roca es más incierto.", NEAR, num(lost(v, NEAR) * 100))}</p>}

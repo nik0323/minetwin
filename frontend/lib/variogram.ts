@@ -67,8 +67,8 @@ export const lost = (v: Vario, h: number): number => gamma(v.grade, h, 0, 0) / t
 /** El ajuste llegó a su tope: el alcance real podría ser mayor. */
 export const capped = (range: number, limits: Limits): boolean => range >= limits.range_limit_m * 0.999;
 
-/** Alcance en palabras. Uno en el tope no es un resultado: solo se sabe que supera lo que cubren los datos. */
-export const reach = (t: T, range: number, limits: Limits): string => (capped(range, limits) ? t("más de {0}", limits.covered_m) : `${Math.round(range)}`);
+/** Alcance en palabras, con su unidad. Uno en el tope no es un resultado: solo se sabe que supera lo que cubren los datos. */
+export const reach = (t: T, range: number, limits: Limits): string => (capped(range, limits) ? t("más de {0} m", limits.covered_m) : `${Math.round(range)} m`);
 
 /** Cuánto más se diferencian dos muestras típicas en un azimut que en el elegido (fracción). γ es un cuadrado. */
 export const penalty = (v: Vario, azimuth: number): number => Math.sqrt((v.scores[azimuth] ?? NaN) / (v.scores[v.azimuth_deg] ?? NaN)) - 1;
