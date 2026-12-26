@@ -26,6 +26,11 @@ debe responder mientras se mueve el control, y un caso tardaba de 2 a 5 s en el 
 - **Seguir con Streamlit y más CSS:** cada ajuste recorre el script completo y no resuelve el 3D.
 - **deck.gl o vtk.js** (previstos en el plan): se deciden en la 9.2; el prototipo funcionó con three.js.
 
+## Actualización (2026-12-26)
+El usuario da por reemplazada la web en Streamlit: esta es la web del proyecto. La anterior sigue en el stack hasta que las páginas de datos,
+bloques, validación, planta y ML tengan su versión nueva; después se retira. Cada resultado lleva un bloque "Cómo se calculó" (método, fórmula,
+comprobación, límites y código) y `/como-esta-hecho` muestra el camino de los datos y un caso resuelto en vivo.
+
 ## Consecuencias (positivas / negativas)
 - (+) Un caso responde en unos 0.3 s en el contenedor, incluidas las consultas; el plan es el mismo: sobre 315 planes de 15
   casos, diferencia relativa máxima de 1e-13 y dos empates exactos resueltos con otro desfase.

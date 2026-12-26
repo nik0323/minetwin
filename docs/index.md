@@ -6,7 +6,7 @@ geoestadística, simulación, optimización de pit y ML, con prácticas de ingen
 !!! warning "Aviso"
     Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.
 
-![Resumen del proyecto en la web](img/resumen.png)
+![Entrada de la web](img/entrada.png)
 
 ## Resultado
 

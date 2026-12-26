@@ -6,7 +6,7 @@ económico, con geoestadística propia, optimización de rajo, machine learning,
 > **Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.** Los sondajes son sintéticos, y los costos,
 > densidades y recuperaciones son supuestos.
 
-![Resumen del proyecto en la web: valor, recurso, producción y precio del oro](docs/img/resumen.png)
+![Entrada de la web: el terreno en curvas de nivel, los sondajes con oro y el rajo](docs/img/entrada.png)
 
 ## Qué se obtuvo
 
@@ -30,7 +30,7 @@ proyecto rinde menos que eso. R²: parte de la variación explicada, de 0 a 1. I
 ## Cómo está hecho
 
 ```
-CSV crudos → bronze → silver → gold ──→ PostGIS → API (FastAPI) → web (Streamlit)
+CSV crudos → bronze → silver → gold ──→ PostGIS → API (FastAPI) → web (Next.js, three.js)
              reglas de calidad   │
              y cuarentena        ├─ geoestadística: variografía, kriging, simulación
                                  ├─ economía: rajo por pseudoflujo, plan, impuestos, riesgo
@@ -69,8 +69,8 @@ make ml-track  # registra los casos de ML y el modelo de ley en MLflow (requiere
 make load-postgis  # copia los resultados a PostGIS, de donde los leen la API y la web (requiere make up)
 ```
 
-La web queda en http://127.0.0.1:8501 y la API en http://127.0.0.1:8080/docs. La web pide todo a la API: no
-abre archivos de `data/`. Para desarrollarla sin reconstruir su imagen, `docker compose stop web` y `make web`.
+La web queda en http://127.0.0.1:3001 y la API en http://127.0.0.1:8080/docs. La web pide todo a la API: no
+abre archivos de `data/`. Para desarrollarla, `npm ci` y `npm run dev` en `frontend/` (Node 24 o más), con la API arriba.
 
 El reporte queda en `reports/data_quality.md`, silver en `data/02_silver/` (Parquet y
 `silver.duckdb`) y las trazas desurveyadas en `data/03_gold/drillhole_traces.parquet`. Cada paso
@@ -103,8 +103,8 @@ make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 | Dagster | http://127.0.0.1:3000 |
 | MLflow | http://127.0.0.1:5000 |
 | API (contrato interactivo) | http://127.0.0.1:8080/docs |
-| Web | http://127.0.0.1:8501 |
-| Frontend nuevo (Fase 9, en construcción): recorrido 3D y simulador económico | http://127.0.0.1:3001 |
+| **Web** | http://127.0.0.1:3001 |
+| Web anterior (Streamlit), hasta que la nueva tenga todas sus páginas | http://127.0.0.1:8501 |
 | PostgreSQL + PostGIS | `127.0.0.1:5432` (credenciales en `.env`) |
 
 ## Documentación
