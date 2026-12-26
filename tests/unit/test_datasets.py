@@ -116,8 +116,8 @@ def test_the_block_model_keeps_what_is_drawn() -> None:
     assert "lagrange" not in out
     assert "slope" not in out
     assert out["au_ppb_ok"].dtype == np.float32
-    # 0.7 en precisión simple queda bajo el umbral de 70 % y el bloque desaparecería del visor.
-    assert (out["sgs_prob_above_cutoff"] >= 0.7).all()
+    # Múltiplos exactos de 1/n: en precisión simple dejarían de serlo.
+    assert out["sgs_prob_above_cutoff"].dtype == np.float64
     # Las coordenadas grandes no caben en precisión simple.
     assert out[["x", "y", "z"]].iloc[0].tolist() == [712_345.25, 4_123_456.75, 1_502.5]
 
@@ -144,6 +144,10 @@ def test_the_block_model_travels_compact() -> None:
         assert (out[column].dropna() == blocks[column].dropna()).all()
 
 
-def test_an_index_too_big_for_the_compact_type_keeps_its_value() -> None:
-    blocks = pd.DataFrame({"i": [40_000], "domain": ["BX"], "au_ppb_ok": [1.0]})
-    assert web_blocks(blocks)["i"].tolist() == [40_000]
+@pytest.mark.parametrize(("index", "dtype"), [(32_766, "int16"), (32_767, "int64")])
+def test_an_index_is_compact_only_if_the_next_one_fits(index: int, dtype: str) -> None:
+    """Las figuras recorren hasta el índice mayor más uno."""
+    blocks = pd.DataFrame({"i": [index], "domain": ["BX"], "au_ppb_ok": [1.0]})
+    out = web_blocks(blocks)["i"]
+    assert out.tolist() == [index]
+    assert out.dtype == dtype
