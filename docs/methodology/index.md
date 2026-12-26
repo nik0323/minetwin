@@ -9,7 +9,7 @@ mismo como memoria de cálculo, con todas las tablas.
 |---|---|---|
 | [Datos y calidad](datos.md) | ¿Con qué se trabaja y qué se descartó? | <!-- cifra:datos.sondajes -->264<!-- /cifra --> sondajes, <!-- cifra:datos.metros -->68 321<!-- /cifra --> m |
 | [Estimación](estimacion.md) | ¿Qué ley tiene cada bloque? | Kriging por dominio, débil lejos de los sondajes |
-| [Incertidumbre y recursos](recursos.md) | ¿Cuánto oro hay y con qué rango? | <!-- cifra:recursos.TOTAL.koz_p50 -->3 344<!-- /cifra --> koz, casi todo Inferido |
+| [Incertidumbre y recursos](recursos.md) | ¿Cuánto oro hay y con qué rango? | <!-- cifra:recursos.TOTAL.koz_p50 -->3 171<!-- /cifra --> koz, casi todo Inferido |
 | [Economía](economia.md) | ¿Vale la pena extraerlo? | VAN <!-- cifra:plan.sgs.van -->262<!-- /cifra --> MUSD; <!-- cifra:plan.sgs.negativo -->42<!-- /cifra --> % de probabilidad de que sea negativo |
 | [Aprendizaje automático](ml.md) | ¿Se puede predecir el oro desde otros elementos? | R² <!-- cifra:ml.ml.bloque -->0.60<!-- /cifra --> en zonas que no vio |
 | [Planta](planta.md) | ¿Se puede anticipar la sílice del concentrado? | R² <!-- cifra:planta.principal -->0.43<!-- /cifra -->; los sensores no ayudan |

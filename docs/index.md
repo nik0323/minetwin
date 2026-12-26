@@ -10,7 +10,7 @@ geoestadística, simulación, optimización de pit y ML, con prácticas de ingen
 
 ## Resultado
 
-Sobre 0.5 g/t hay <!-- cifra:recursos.TOTAL.koz_p50 -->3 344<!-- /cifra --> koz de oro, casi todo Inferido. Con el oro a <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz el plan
+Sobre 0.5 g/t hay <!-- cifra:recursos.TOTAL.koz_p50 -->3 171<!-- /cifra --> koz de oro, casi todo Inferido. Con el oro a <!-- cifra:supuesto.precio -->2 750<!-- /cifra --> USD/oz el plan
 vale <!-- cifra:plan.sgs.van -->262<!-- /cifra --> MUSD después de impuestos, y con precio y ley inciertos la probabilidad de que el VAN sea negativo es <!-- cifra:plan.sgs.negativo -->42<!-- /cifra --> %.
 [Cuánto confiar en esto](methodology/limites.md).
 
