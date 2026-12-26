@@ -10,12 +10,12 @@
 - **Tarea 9.1 (base del frontend y simulador económico):** en `master` por fast-forward (2026-12-25, PR #43; ADR-044).
 - **Tarea 9.2 (portada con el recorrido en 3D):** en la rama `feat/9.2-portada-3d`, que parte de la 9.1 (2026-12-25, PR #44; ADR-045).
 - **Tarea 9.3 (variografía):** en la rama `feat/9.3-variografia`, que parte de la 9.2 (2026-12-25, PR #45; ADR-046).
-- **Tarea 9.4 (ejes corregidos):** en la rama `feat/9.4-ejes-corregidos`, que parte de la 9.3 (2026-12-26, ADR-047). **El este y el norte venían
+- **Tarea 9.4 (ejes corregidos):** en la rama `feat/9.4-ejes-corregidos`, que parte de la 9.3 (2026-12-26, PR #46; ADR-047). **El este y el norte venían
   cruzados: todos los resultados cambiaron.** Las cifras vigentes son las de `docs/cifras.json`.
 - **Para quién es:** el usuario lo va a mostrar a alguien que pueda contratarle, en trabajos de minería y datos más que de software. Agregar una página "Cómo está hecho" (qué se construyó, con qué, y
   enlaces al código y al informe).
-- **Lo que sigue:** identidad nueva (paleta elegida por el usuario, logo, entrada 3D) y "Cómo está hecho"; después, las páginas de datos,
-  bloques, validación, planta y ML. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
+- **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en la rama `feat/9.5-identidad`, que parte de la 9.4 (2026-12-26).
+- **Lo que sigue:** páginas de datos, bloques, validación, planta y ML. La web en Streamlit queda reemplazada por esta (usuario, 2026-12-26).
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -986,3 +986,12 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - Textos de la metodología, README e informe corregidos donde la conclusión cambió.
   - **Pendientes:** en BX el kriging da 25 % más que el vecino más cercano, el 60 % por una zona cerca de la cota 2 010. Subir los datos nuevos al
     remoto de DVC y registrar de nuevo el modelo de ley en MLflow (`make ml-track`).
+- 2026-12-26: **tarea 9.5** (rama `feat/9.5-identidad`). Identidad nueva, entrada 3D y la parte técnica a la vista.
+  - Paleta elegida por el usuario (`#22223B`, `#4A4E69`, `#9A8C98`, `#C9ADA7`, `#F2E9E4`), logo (el cerro y su reflejo vuelto rajo) y letra más grande.
+    Ganancia, pérdida y rocas usan colores aparte, comprobados para daltonismo.
+  - Entrada (`/`): terreno en curvas de nivel, sondajes que bajan, oro que se enciende y rajo que se abre, con los datos del proyecto. Se puede
+    pausar, respeta "reducir movimiento" y no dibuja fuera de la vista. El recorrido pasa a `/recorrido`.
+  - "Cómo se calculó" junto a cada resultado (`frontend/lib/methods.tsx`): pasos, fórmula, comprobación, límite y código. `/como-esta-hecho`: las
+    siete piezas del sistema, un caso resuelto en vivo y el error de los ejes.
+  - Las coordenadas se muestran desde una esquina de la zona.
+  - **Pendientes:** el nombre y el contacto del autor, cuando los entregue. Los enlaces al código de la 9.2 en adelante funcionan al integrar en `master`.
