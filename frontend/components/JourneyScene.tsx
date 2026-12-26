@@ -1,8 +1,9 @@
 "use client";
-import { Component, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { preload } from "@/lib/layers";
 import { DOMAINS, type SceneInfo } from "@/lib/scene";
 import { Cells, Holes, Pit, Scene, SolidMesh, type Point } from "./Scene";
+import { SceneGuard } from "./SceneGuard";
 
 /** Dirección desde la que se mira en cada etapa (este, norte, alto). El lado largo va hacia el fondo. */
 // Con la luz desde el fondo, la pared que se ve queda en sombra: sin eso, un hoyo se lee como un cerro.
@@ -14,19 +15,6 @@ const VIEWS: { from: Point; light?: Point; label: string }[] = [
   { from: [9, -26, 29], light: BEHIND, label: "Terreno con la excavación del rajo" },
   { from: [24, -33, 23], light: BEHIND, label: "Terreno con la excavación del rajo, visto desde otro lado" },
 ];
-
-interface GuardProps { step: number; onRetry: () => void; children: React.ReactNode }
-class Guard extends Component<GuardProps, { failure: string | null }> {
-  state = { failure: null };
-  static getDerivedStateFromError = (error: unknown) => ({ failure: error instanceof Error ? error.message : "" });
-  // La capa de otra etapa puede estar bien.
-  componentDidUpdate(before: GuardProps) { if (this.state.failure !== null && before.step !== this.props.step) this.setState({ failure: null }); }
-  render() {
-    if (this.state.failure === null) return this.props.children;
-    const changed = String(this.state.failure).startsWith("Los datos cambiaron");
-    return <div className="scene-error" role="alert"><p>{changed ? this.state.failure : "No se pudo dibujar la vista 3D. El recorrido sigue funcionando sin ella."}</p><button type="button" onClick={changed ? () => window.location.reload() : this.props.onRetry}>{changed ? "Volver a cargar" : "Volver a intentar"}</button></div>;
-  }
-}
 
 function Layers({ step, info }: { step: number; info: SceneInfo }) {
   if (step === 0) return <Holes info={info} />;
@@ -43,7 +31,6 @@ function Layers({ step, info }: { step: number; info: SceneInfo }) {
 }
 
 export default function JourneyScene({ step, info }: { step: number; info: SceneInfo }) {
-  const [attempt, retry] = useState(0);
   useEffect(() => {
     // Mientras se lee la primera etapa se baja el resto.
     const solids = Object.keys(DOMAINS).flatMap((code) => [`solid_${code}`, `solid_${code}_faces`]);
@@ -51,5 +38,5 @@ export default function JourneyScene({ step, info }: { step: number; info: Scene
     return () => clearTimeout(timer);
   }, [info]);
   const view = VIEWS[step]!;
-  return <Guard key={attempt} step={step} onRetry={() => retry((n) => n + 1)}><Scene info={info} {...view}><Layers step={step} info={info} /></Scene></Guard>;
+  return <SceneGuard step={step}><Scene info={info} {...view}><Layers step={step} info={info} /></Scene></SceneGuard>;
 }

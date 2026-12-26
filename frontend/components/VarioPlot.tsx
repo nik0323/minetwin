@@ -1,0 +1,41 @@
+"use client";
+import { useState } from "react";
+import { num } from "@/lib/format";
+import { useWidth } from "@/lib/hooks";
+import { COVERED, gamma, totalSill, type Class, type Vario } from "@/lib/variogram";
+import { linear } from "./scale";
+
+const L = 38, R = 14, T = 26, FOOT = 40;
+interface Props { v: Vario; rows: Class[]; vertical?: boolean; title: string; height: number; children: React.ReactNode }
+
+/** Diferencia entre pares de muestras según su distancia: puntos calculados y modelo. */
+export default function VarioPlot({ v, rows, vertical = false, title, height: H, children }: Props) {
+  const [ref, width] = useWidth<HTMLElement>(), [hover, set] = useState<number | null>(null);
+  const W = Math.max(width, 260), sill = totalSill(v), bottom = H - FOOT;
+  // Misma escala en todas las direcciones: al girar se comparan de verdad.
+  const top = Math.max(sill, ...Object.values(v.directions).flat().map((r) => r[1]), ...v.vertical.map((r) => r[1])) * 1.06;
+  const x = linear(0, COVERED, L, W - R), y = linear(0, top, bottom, T);
+  const curve = Array.from({ length: 101 }, (_, i) => { const h = Math.max(0.01, (i * COVERED) / 100); return `${x(h)},${y(vertical ? gamma(v, 0, 0, h) : gamma(v, h, 0, 0))}`; }).join(" ");
+  const most = Math.max(1, ...rows.map((r) => r[2])), shown = hover === null ? null : rows[hover];
+  return (
+    <figure className="vplot" ref={ref}>
+      <figcaption><h3>{title}</h3><p>{children}</p></figcaption>
+      {width > 0 && (
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} onPointerLeave={() => set(null)}>
+          {[0, 0.5, 1].filter((g) => g < top).map((g) => <g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className="grid" /><text x={L - 7} y={y(g) + 4} textAnchor="end">{num(g, 1)}</text></g>)}
+          {[0, 50, 100, 150, 200].map((d) => <text key={d} x={x(d)} y={bottom + 18} textAnchor="middle">{d}</text>)}
+          <text x={(L + W - R) / 2} y={H - 4} textAnchor="middle">Distancia entre muestras (m)</text>
+          <line x1={L} x2={W - R} y1={y(sill)} y2={y(sill)} className="sill" /><text x={L} y={11}>Sobre la línea punteada ya no se parecen</text>
+          <polyline points={curve} className="line" />
+          {rows.map((r, i) => (
+            <g key={i} onPointerEnter={() => set(i)}>
+              <rect x={x(r[0]) - 9} y={T} width={18} height={bottom - T} fill="transparent" />
+              <circle cx={x(r[0])} cy={y(Math.min(r[1], top))} r={(hover === i ? 2 : 0) + 3.5 + 3 * Math.sqrt(r[2] / most)} className="pt" />
+            </g>
+          ))}
+        </svg>
+      )}
+      <p className="read" aria-live="polite">{shown ? <>A {num(shown[0])} m: diferencia {num(shown[1], 2)}, con {num(shown[2])} pares</> : rows.length === 0 ? "No hay pares suficientes en esta dirección." : "Puntos más grandes: más pares de muestras."}</p>
+    </figure>
+  );
+}
