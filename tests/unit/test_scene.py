@@ -50,6 +50,10 @@ def scene_tables() -> dict[tuple[str, str], pd.DataFrame]:
             "domain": ["BX", "MB", "BX", "BX"],
             "ok": [0.5, 0.49, 0.9, 0.9],
             "category": ["Inferido", "Inferido", "Sin clasificar", "Inferido"],
+            "sgs_p10": 0.1,
+            "sgs_p50": 0.4,
+            "sgs_p90": 0.8,
+            "sgs_prob": 0.3,
         }
     )
     resources = pd.DataFrame(
@@ -128,6 +132,15 @@ def test_below_detection_is_zero_and_a_missing_grade_is_negative() -> None:
 
 def test_cells_are_classified_below_the_terrain_and_reach_the_cutoff() -> None:
     np.testing.assert_allclose(floats(scene(), "cells"), [[0, 0, -100, 0.5]])
+
+
+def test_the_model_keeps_every_cell_with_its_code() -> None:
+    found = scene()
+    assert found.domains == ("BX", "MB")
+    rows = floats(found, "model")
+    assert len(rows) == 4
+    np.testing.assert_allclose(rows[1], [20, 0, -100, 1, 0.49, 0.1, 0.4, 0.8, 0.3, 1], rtol=1e-6)
+    assert rows[:, 9].tolist() == [1, 1, 0, 1]
 
 
 def test_the_surface_is_ordered_by_column_and_row() -> None:

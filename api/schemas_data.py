@@ -458,6 +458,9 @@ class SceneInfo(BaseModel):
     )
     grid: tuple[int, int] = Field(description="Nodos de `surface` en este y en norte.")
     solids: list[str] = Field(description="Dominios con sólido.")
+    domains: list[str] = Field(
+        description="Dominios del modelo; la posición es su código en la capa `model`."
+    )
     layers: dict[str, SceneLayer]
     facts: SceneFacts
 
@@ -674,3 +677,246 @@ class PlantView(BaseModel):
     tested: int
     monthly: list[PlantMonth]
     drift: PlantDrift
+
+
+class RockGrades(BaseModel):
+    """Leyes de un tipo de roca (g/t), ponderadas por largo."""
+
+    domain: str
+    n: int
+    metres: float
+    mean_gpt: float
+    cv: float
+    p10_gpt: float
+    p25_gpt: float
+    p50_gpt: float
+    p75_gpt: float
+    p90_gpt: float
+    max_gpt: float
+
+
+class ContactPoint(BaseModel):
+    """Ley media a una distancia del contacto."""
+
+    domain: str
+    distance_m: float = Field(description="Negativa a un lado, positiva al otro.")
+    au_gpt: float
+    metres: float
+
+
+class Contact(BaseModel):
+    """Contacto entre dos tipos de roca."""
+
+    pair: str
+    domain_a: str
+    domain_b: str
+    n_contacts: int
+    kind: str = Field(description="`duro` si la ley salta; `blando` si cambia de a poco.")
+    near_a_gpt: float
+    near_b_gpt: float
+    far_a_gpt: float
+    far_b_gpt: float
+    profile: list[ContactPoint]
+
+
+class RocksView(BaseModel):
+    """Leyes por tipo de roca y contactos."""
+
+    disclaimer: str
+    rocks: list[RockGrades]
+    contacts: list[Contact]
+
+
+class GlobalBias(BaseModel):
+    """Ley media del kriging frente al vecino más cercano (g/t) y su diferencia (fracción)."""
+
+    domain: str
+    ok_mean: float
+    nn_mean: float
+    difference: float
+    difference_low: float = Field(description="Percentil 5 por muestreo.")
+    difference_high: float = Field(description="Percentil 95 por muestreo.")
+
+
+class Skill(BaseModel):
+    """Error cuadrático que el kriging evita frente a usar la media (fracción)."""
+
+    domain: str
+    scheme: str = Field(description="Qué se esconde: `hole` o `pad` (plataforma).")
+    n: int
+    skill: float
+
+
+class SwathBand(BaseModel):
+    """Leyes medias de una franja (g/t)."""
+
+    domain: str
+    axis: str
+    band_center: float
+    blocks: int
+    ok_mean: float
+    nn_mean: float
+    composite_mean: float | None
+
+
+class SimulationCheck(BaseModel):
+    """Control de la simulación en escala normal: se espera media 0 y varianza 1."""
+
+    domain: str
+    realizations: int
+    ns_mean: float
+    ns_variance: float
+    variogram_error: float
+
+
+class ValidationView(BaseModel):
+    """Comprobaciones de la estimación."""
+
+    disclaimer: str
+    bias: list[GlobalBias]
+    skill: list[Skill]
+    swaths: list[SwathBand]
+    simulation: list[SimulationCheck]
+
+
+class CurvePoint(BaseModel):
+    """Material clasificado sobre una ley de corte. `ok`: kriging; `p10` a `p90`: simulación."""
+
+    domain: str
+    cutoff_gpt: float
+    tonnes_p10: float
+    tonnes_p50: float
+    tonnes_p90: float
+    tonnes_ok: float
+    grade_gpt_p10: float | None
+    grade_gpt_p50: float | None
+    grade_gpt_p90: float | None
+    grade_gpt_ok: float | None
+    ounces_p10: float
+    ounces_p50: float
+    ounces_p90: float
+    ounces_ok: float
+
+
+class CategoryPoint(BaseModel):
+    """Material de una categoría sobre una ley de corte (P50)."""
+
+    category: str
+    cutoff_gpt: float
+    tonnes_p50: float
+    ounces_p50: float
+
+
+class ArsenicBin(BaseModel):
+    """Onzas según el arsénico del material (ppm)."""
+
+    as_from_ppm: float
+    as_to_ppm: float | None
+    ounces: float
+    recovered_ounces: float
+
+
+class RecoveryPoint(BaseModel):
+    """Onzas recuperables sobre una ley de corte."""
+
+    cutoff_gpt: float
+    recovered_ounces_p50: float
+    recovery_p50: float | None
+
+
+class RecoverySlope(BaseModel):
+    """Onzas recuperables si la recuperación cayera a otro ritmo con el arsénico."""
+
+    slope_per_decade: float
+    current: bool
+    recovered_ounces_p50: float
+
+
+class ResourcesView(BaseModel):
+    """Recursos según la ley de corte."""
+
+    disclaimer: str
+    curve: list[CurvePoint]
+    categories: list[CategoryPoint]
+    arsenic: list[ArsenicBin]
+    recovery: list[RecoveryPoint]
+    slopes: list[RecoverySlope]
+
+
+class NestedPit(BaseModel):
+    """Rajo óptimo con un precio del oro multiplicado por un factor."""
+
+    revenue_factor: float
+    price_usd_oz: float
+    total_t: float
+    ore_t: float
+    strip_ratio: float
+    recovered_ounces: float
+    value_usd: float = Field(description="Sin descontar ni restar la inversión.")
+    npv_plan_usd: float | None = Field(description="VAN del mejor plan con ese rajo final.")
+    phase: int = Field(description="Fase del plan elegido que termina en este rajo; 0 si ninguna.")
+
+
+class MineYear(BaseModel):
+    """Movimiento de un año del plan."""
+
+    year: int
+    stage: str
+    rock_t: float
+    ore_t: float
+    au_gpt: float | None
+    recovered_ounces: float
+    recovered_ounces_p10: float
+    recovered_ounces_p90: float
+
+
+class MineScenario(BaseModel):
+    """Rajo óptimo sin descontar (`_pit`) y plan elegido (`_plan`) de un escenario."""
+
+    scenario: str
+    total_t: float
+    ore_t_pit: float
+    value_usd: float
+    max_depth_m: float
+    ore_t_plan: float
+    recovered_ounces: float
+    npv_usd: float
+    irr: float | None
+    negative_share: float
+
+
+class MineView(BaseModel):
+    """Rajo y plan minero."""
+
+    disclaimer: str
+    nested: list[NestedPit]
+    years: list[MineYear]
+    scenarios: list[MineScenario]
+
+
+class PriceCheck(BaseModel):
+    """Diferencia relativa entre las dos fuentes, en valor absoluto."""
+
+    months: int
+    median: float
+    worst: float
+
+
+class PriceSource(BaseModel):
+    """Fuente de precios."""
+
+    name: str
+    role: str
+    citation: str
+    url: str
+
+
+class PricesView(BaseModel):
+    """Precio del oro (USD/oz, nominal)."""
+
+    disclaimer: str
+    base_usd_oz: float
+    months: list[tuple[str, float]]
+    means: dict[str, float]
+    check: PriceCheck
+    sources: list[PriceSource]

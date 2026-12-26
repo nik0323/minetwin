@@ -60,8 +60,12 @@ class Scene:
         bounds: extensión en cada eje, desde `origin` (m).
         grid: nodos de la superficie en este y en norte.
         solids: dominios con sólido.
+        domains: dominios del modelo; su posición es el código que lleva la capa `model`.
         layers: `segments` (inicio, fin, Au en g/t; −1 sin ensayo), `cells` (centro, Au), `surface`
-            (este, norte, terreno, rajo), y `solid_<dominio>` con su `solid_<dominio>_faces`.
+            (este, norte, terreno, rajo), `model` (todas las celdas estimadas: centro, código del
+            dominio, Au del kriging, P10, P50 y P90 de la simulación en g/t, probabilidad de superar
+            la ley de corte y 1 si está clasificada), y `solid_<dominio>` con su
+            `solid_<dominio>_faces`.
         facts: cifras del recorrido.
     """
 
@@ -69,6 +73,7 @@ class Scene:
     bounds: tuple[Span, Span, Span]
     grid: tuple[int, int]
     solids: tuple[str, ...]
+    domains: tuple[str, ...]
     layers: Mapping[str, Layer]
     facts: Mapping[str, Any]
 
@@ -144,11 +149,25 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
     grade = np.where(below, 0.0, segments["au_gpt"].fillna(-1.0).to_numpy(np.float64))
 
     heights = surface[["x", "y", "terrain_m", "sgs_m"]].to_numpy(np.float64)
-    cells = _minable(tables[("estimation", "cells")], heights, grid).query("ok >= @cutoff_gpt")
+    model = tables[("estimation", "cells")]
+    cells = _minable(model, heights, grid).query("ok >= @cutoff_gpt")
+    domains = tuple(sorted(str(d) for d in model["domain"].unique()))
+    codes = model["domain"].astype(str).map({d: i for i, d in enumerate(domains)})
+    values = ["ok", "sgs_p10", "sgs_p50", "sgs_p90", "sgs_prob"]
     layers = {
         "segments": _layer(np.column_stack([ends - np.tile(origin, 2), grade])),
         "cells": _layer(
             np.column_stack([cells[["x", "y", "z"]].to_numpy(np.float64) - origin, cells["ok"]])
+        ),
+        "model": _layer(
+            np.column_stack(
+                [
+                    model[["x", "y", "z"]].to_numpy(np.float64) - origin,
+                    codes.to_numpy(np.float64),
+                    model[values].to_numpy(np.float64),
+                    model["category"] != "Sin clasificar",
+                ]
+            )
         ),
         "surface": _layer(heights - np.array([*origin, origin[2]])),
     }
@@ -191,4 +210,4 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
         "inferred_share": inferred / float(total["ounces_p50"]),
         "plan": {name: float(plan[name]) for name in _PLAN_FACTS},
     }
-    return Scene(origin, bounds, grid, solids, layers, facts)
+    return Scene(origin, bounds, grid, solids, domains, layers, facts)

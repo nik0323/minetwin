@@ -8,6 +8,7 @@ from minetwin.config import (
     PlantConfig,
     VariographyConfig,
     load_contrast_config,
+    load_economics_config,
     load_ml_config,
     load_plant_config,
     load_variography_config,
@@ -20,12 +21,14 @@ class PagesConfig:
 
     Attributes:
         cutoff_gpt: ley de corte de los recursos (g/t Au), de `contrast.yaml`.
+        price_usd_oz: precio del oro del caso base (USD/oz), de `economics.yaml`.
         variography: `variography.yaml`.
         ml: `ml.yaml`.
         plant: `plant.yaml`.
     """
 
     cutoff_gpt: float
+    price_usd_oz: float
     variography: VariographyConfig
     ml: MlConfig
     plant: PlantConfig
@@ -42,6 +45,7 @@ def load_pages_config(configs: Path) -> PagesConfig:
     """
     return PagesConfig(
         load_contrast_config(configs / "contrast.yaml").cutoff_gpt,
+        load_economics_config(configs / "economics.yaml").revenue.price_usd_oz,
         load_variography_config(configs / "variography.yaml"),
         load_ml_config(configs / "ml.yaml"),
         load_plant_config(configs / "plant.yaml"),
