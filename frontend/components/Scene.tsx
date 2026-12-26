@@ -9,7 +9,7 @@ import { coordinates, frameBox, gradeColor, NO_ASSAY, type SceneInfo } from "@/l
 
 export type Point = [number, number, number];
 type Bounds = { x: [number, number]; y: [number, number]; z: [number, number]; step: number };
-const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Caja con coordenadas: piso y paredes del fondo, que cambian según desde dónde se mira. */
 function Frame3D({ b, origin }: { b: Bounds; origin: [number, number, number] }) {
@@ -45,7 +45,8 @@ function Frame3D({ b, origin }: { b: Bounds; origin: [number, number, number] })
       <lineSegments geometry={lines}><lineBasicMaterial color="#3C5E69" transparent opacity={0.75} /></lineSegments>
       {xs.filter((_, i) => wide || i % 2 === 0).map((x) => <Tick key={`x${x}`} at={[x, nearY + side[1] * pad, b.z[0]]}>{num(x + origin[0])}</Tick>)}
       {ys.filter((_, i) => wide || i % 2 === 0).map((y) => <Tick key={`y${y}`} at={[nearX + side[0] * pad, y, b.z[0]]}>{num(y + origin[1])}</Tick>)}
-      {zs.filter((_, i) => wide || i % 2 === 0).map((z) => <Tick key={`z${z}`} at={[farX, nearY + side[1] * pad, z]}>{num(z + origin[2])}</Tick>)}
+      {/* La de más abajo caería sobre la primera del este. */}
+      {zs.filter((z) => z > b.z[0] + pad).filter((_, i) => wide || i % 2 === 0).map((z) => <Tick key={`z${z}`} at={[farX, nearY + side[1] * pad, z]}>{num(z + origin[2])}</Tick>)}
       <Tick name at={[cx, nearY + side[1] * pad * (wide ? 4 : 7), b.z[0]]}>Este (m)</Tick>
       <Tick name at={[nearX + side[0] * pad * (wide ? 5 : 9), cy, b.z[0]]}>Norte (m)</Tick>
       <Tick name at={[farX, nearY + side[1] * pad, b.z[1] + pad]}>Cota (msnm)</Tick>
@@ -57,7 +58,7 @@ function Tick({ at, name, children }: { at: [number, number, number]; name?: boo
 }
 
 /** Texto sobre la escena, siempre legible y del mismo tamaño. */
-function Label({ at, className, children }: { at: [number, number, number]; className: string; children: string }) {
+export function Label({ at, className, children }: { at: [number, number, number]; className: string; children: string }) {
   const anchor = useRef<THREE.Group>(null), el = useRef<HTMLSpanElement | null>(null);
   const { gl, invalidate } = useThree();
   const point = useMemo(() => new THREE.Vector3(), []);
@@ -152,10 +153,11 @@ function View({ from, bounds }: { from: Point; bounds: SceneInfo["bounds"] }) {
   return null;
 }
 
-/** `from`: dirección desde la que se mira; el encuadre sale del tamaño de la vista. `light`: de dónde viene la luz. */
-export function Scene({ info, from, light = [-15, -9, 26], children, label }: { info: SceneInfo; from: Point; light?: Point; children: React.ReactNode; label: string }) {
+/** `from`: dirección desde la que se mira; el encuadre sale del tamaño de la vista. `light`: de dónde viene la luz.
+ * `bounds`: caja que se muestra (m), si no es la del yacimiento; `step`: separación de sus coordenadas (m). */
+export function Scene({ info, from, light = [-15, -9, 26], bounds: box = info.bounds, step = 500, children, label }: { info: SceneInfo; from: Point; light?: Point; bounds?: SceneInfo["bounds"]; step?: number; children: React.ReactNode; label: string }) {
   const needle = useRef<SVGGElement>(null);
-  const bounds = useMemo<Bounds>(() => ({ x: info.bounds[0], y: info.bounds[1], z: info.bounds[2], step: 500 }), [info]);
+  const bounds = useMemo<Bounds>(() => ({ x: box[0], y: box[1], z: box[2], step }), [box, step]);
   return (
     <div className="scene" role="img" aria-label={label}>
       <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ up: [0, 0, 1], position: from.map((v) => v * 150) as Point, fov: FOV, near: 10, far: 40000 }}
@@ -166,7 +168,7 @@ export function Scene({ info, from, light = [-15, -9, 26], children, label }: { 
         <Frame3D b={bounds} origin={info.origin} />
         {children}
         <Controls />
-        <View from={from} bounds={info.bounds} />
+        <View from={from} bounds={box} />
         <Compass needle={needle} />
       </Canvas>
       <svg className="compass" viewBox="0 0 48 48" aria-hidden>

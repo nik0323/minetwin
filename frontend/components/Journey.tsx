@@ -53,6 +53,7 @@ function Panel({ step, data }: { step: number; data: JourneyData }) {
       </div>
       <Ramp label="Oro estimado por cubo (gramos por tonelada)" />
       <p className="aside"><SourceTag kind="calculo" of="Cubos de la vista" title="Kriging ordinario">Cada cubo de 20 metros promedia bloques más chicos, estimados con kriging. La cifra de arriba sale de la simulación, que además mide la duda; por eso no son exactamente los mismos bloques.</SourceTag> Los cubos muestran la estimación; la cifra, la simulación.</p>
+      <p className="aside"><Link href="/variografia">Cómo se decide cuánto pesa cada muestra</Link></p>
     </>
   );
   if (step === 3) return (
