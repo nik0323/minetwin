@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { baseParams, changes, crossing, fromQuery, presets, toQuery } from "../lib/cases.ts";
 import { findings } from "../lib/findings.ts";
-import { num, signed, withUnit } from "../lib/format.ts";
-import type { Lever, Plan } from "../lib/types.ts";
+import { amount, month, num, range, signed, withUnit } from "../lib/format.ts";
+import type { Lever, Plan, Year } from "../lib/types.ts";
 
 const lever = (name: Lever["name"], value: number, min: number, max: number, step: number): Lever => ({ name, value, min, max, step, label: name, unit: "count", help: "", assumption: "" });
 const LEVERS = [
@@ -36,6 +36,20 @@ test("cada unidad se escribe completa", () => {
   assert.equal(withUnit(842e6, "musd"), "842\u00a0millones USD");
 });
 
+test("los montos chicos no se escriben como cero", () => {
+  assert.equal(amount(-3e5), "menos de un millón de dólares");
+  assert.equal(amount(-1e6), "1 millón de dólares");
+  assert.equal(amount(2.87e8), "287 millones de dólares");
+  assert.equal(month("2026-11"), "noviembre de 2026");
+});
+
+test("un rango lleva la unidad una vez", () => {
+  assert.equal(range(2475, 3025, "usd_oz"), "2\u00a0475 a 3\u00a0025\u00a0USD/oz");
+  assert.equal(range(0.045, 0.055, "percent"), "4.5 a 5.5\u00a0%");
+  assert.equal(range(0.9, 1.1, "change"), "−10 a +10\u00a0%");
+  assert.equal(range(1000, 2000, "count"), "1\u00a0000 a 2\u00a0000");
+});
+
 test("un caso va y vuelve por la dirección", () => {
   const params = { ...baseParams(LEVERS), price_usd_oz: 3820, cost_factor: 1.2 };
   assert.deepEqual(fromQuery(toQuery(params, LEVERS), LEVERS), params);
@@ -55,7 +69,7 @@ test("los casos armados quedan dentro de los límites", () => {
       assert.ok(v >= l.min && v <= l.max, `${preset.label}: ${l.name}`);
     }
   }
-  assert.equal(presets(LEVERS, null).some((p) => p.label.includes("hoy")), false);
+  assert.equal(presets(LEVERS, null).some((p) => p.label.includes("Último")), false);
 });
 
 test("el precio de equilibrio está donde el resultado cruza cero", () => {
@@ -67,7 +81,10 @@ test("el precio de equilibrio está donde el resultado cruza cero", () => {
 test("los hallazgos siguen al resultado", () => {
   assert.deepEqual(titles(PLAN), ["La ganancia es estrecha", "Depende mucho del precio del oro"]);
   assert.ok(titles({ ...PLAN, irr: 0.3 }, { breakeven: 1800 }).includes("Aguanta una baja del oro"));
-  assert.equal(titles({ ...PLAN, npv_usd: -1e8 })[0], "El proyecto pierde");
+  const cash = (usd: number) => [{ cash_usd: usd } as Year];
+  assert.equal(titles({ ...PLAN, npv_usd: -1e8, years: cash(-1) })[0], "El proyecto pierde");
+  // Con TIR positiva lo vendido sí paga lo gastado: lo que falta es el rendimiento exigido.
+  assert.equal(titles({ ...PLAN, npv_usd: -1e8, years: cash(1) })[0], "Rinde menos de lo que se le pide");
   assert.ok(titles({ ...PLAN, payback_years: null }).includes("No recupera la inversión"));
   assert.ok(titles({ ...PLAN, largest_pit: true, operating_years: 4 }).includes("La mina dura poco"));
   assert.ok(titles(PLAN, { lastPrice: 2000 }).includes("El precio es optimista"));

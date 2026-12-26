@@ -17,7 +17,7 @@ export default function Cascade({ plan }: { plan: Plan }) {
     <figure className="card cascade">
       <figcaption>
         <h2>En qué se va el dinero de las ventas</h2>
-        <p>{share >= 1 ? `De cada 100 dólares vendidos quedan ${share}.` : share <= -1 ? `Por cada 100 dólares vendidos se gastan ${100 - share}.` : "Se gasta prácticamente todo lo que se vende."} Millones de dólares de hoy.</p>
+        <p>{share >= 1 ? `De cada 100 dólares vendidos quedan ${share}.` : share <= -1 ? `Por cada 100 dólares vendidos se gastan ${100 - share}.` : "Se gasta prácticamente todo lo que se vende."} En millones de dólares de hoy: lo que se paga o se cobra más tarde pesa menos, y por eso la inversión sale más baja que arriba.</p>
       </figcaption>
       <dl>
         <div><dt>Ventas de oro</dt><dd><i className="bar sales" style={{ left: at(0), right: `calc(100% - ${at(v.sales_usd)})` }} /></dd><dd className="amount">{millions(v.sales_usd)}</dd></div>

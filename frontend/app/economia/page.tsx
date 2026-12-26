@@ -6,9 +6,8 @@ import { economics } from "@/lib/server";
 
 export const metadata: Metadata = { title: "Economía" };
 
-export default async function Page({ searchParams }: PageProps<"/economia">) {
+export default async function Page() {
   await connection();
-  const given = Object.entries(await searchParams).filter((e): e is [string, string] => typeof e[1] === "string");
   const found = await economics();
   if (!found) {
     return (
@@ -22,7 +21,7 @@ export default async function Page({ searchParams }: PageProps<"/economia">) {
     <main className="page">
       <header className="lead"><h1>¿Conviene abrir esta mina?</h1>
         <p>Un yacimiento puede tener mucho oro y aun así no ser negocio. Cambia el precio, los costos o la inversión: el plan de la mina se vuelve a calcular entero y te dice cuánto queda.</p></header>
-      <Simulator info={found.info} risk={found.risk} query={new URLSearchParams(given).toString()} />
+      <Simulator info={found.info} risk={found.risk} />
       <Sources rows={found.info.assumptions} />
     </main>
   );

@@ -331,6 +331,26 @@ async def test_an_unknown_run(client: httpx.AsyncClient) -> None:
     await _get(client, "/economics/runs/00000000-0000-0000-0000-000000000000", 404)
 
 
+@pytest.mark.anyio
+async def test_a_case_saved_by_an_older_version_can_still_be_read(
+    client: httpx.AsyncClient, engine: Engine
+) -> None:
+    year = {"year": 1, "rock_t": 1.0, "ore_t": 1.0, "cash_usd": 1.0}
+    old = {"feasible": True, "npv_usd": 1.0, "years": [{**year, "cumulative_npv_usd": 1.0}]}
+    run_id = uuid.uuid4()
+    with engine.begin() as connection:
+        connection.execute(
+            insert(economics_run).values(
+                id=run_id, load_id="vieja", params={}, params_key="v", status="done", result=old
+            )
+        )
+    body = await _get(client, f"/economics/runs/{run_id}")
+    with engine.begin() as connection:
+        connection.execute(delete(economics_run).where(economics_run.c.id == run_id))
+    year = body["result"]["years"][0]
+    assert year["sales_usd"] is year["taxes_usd"] is None
+
+
 def _pending(engine: Engine, key: str, age_s: int) -> uuid.UUID:
     """Un caso en espera que no es de este proceso, pedido hace `age_s` segundos."""
     with engine.begin() as connection:

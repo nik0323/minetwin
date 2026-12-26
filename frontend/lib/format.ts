@@ -19,6 +19,25 @@ export const signed = (value: number, digits = 0): string => {
   return value > 0 && Number(value.toFixed(digits)) !== 0 ? `+${text}` : text;
 };
 
+/** Dos valores con la unidad una sola vez: "4.5 a 5.5 %". */
+export function range(from: number, to: number, unit: Unit): string {
+  const low = withUnit(from, unit), cut = low.lastIndexOf(NBSP);
+  return `${cut > 0 && !/\d$/.test(low) ? low.slice(0, cut) : low} a ${withUnit(to, unit)}`;
+}
+
+/** Monto en palabras, sin signo: "287 millones de dólares". */
+export const amount = (usd: number): string => {
+  const whole = Math.round(Math.abs(usd) / 1e6);
+  return whole === 0 ? "menos de un millón de dólares" : `${num(whole)} ${whole === 1 ? "millón" : "millones"} de dólares`;
+};
+
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+/** "2026-11" a "noviembre de 2026". */
+export const month = (text: string): string => {
+  const [year, number] = text.split("-");
+  return `${MONTHS[Number(number) - 1] ?? text} de ${year}`;
+};
+
 /** USD a millones de USD. */
 export const millions = (usd: number): string => num(usd / 1e6);
 

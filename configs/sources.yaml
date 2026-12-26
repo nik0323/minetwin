@@ -16,7 +16,7 @@ documents:
     name: "Rio2, Fenix Gold (Chile), estudio de prefactibilidad de 2019"
     url: https://www.rio2.com/post/rio2-limited-completes-updated-pre-feasibility-study-for-the-fenix-gold-project-in-chile
   fenix_informe:
-    name: "Rio2, Fenix Gold (Chile), informe técnico NI 43-101 de 2019"
+    name: "Rio2, Fenix Gold (Chile), anuncio del informe técnico NI 43-101 de 2019"
     url: https://www.rio2.com/post/rio2-limited-files-technical-report-for-the-fenix-gold-project-updated-pre-feasibility-study
   ley_21850:
     name: "Ley 21.850, artículo 6 transitorio"
@@ -26,7 +26,7 @@ documents:
     url: https://www.bcn.cl/leychile/navegar?idNorma=1194982
   sii_43:
     name: "Servicio de Impuestos Internos, resolución exenta 43 de 2002"
-    url: https://www.bcn.cl/leychile/Navegar?idNorma=206354
+    url: https://www.sii.cl/documentos/resoluciones/2002/reso43.htm
 
 # Lo que se puede mover en el simulador. El rango está en configs/api.yaml y puede ser más amplio que el
 # del control, [SUPUESTO: tramo en que el resultado se lee bien].
@@ -94,7 +94,7 @@ assumptions:
     unit: usd_oz
     kind: referencia
     document: fenix_informe
-    note: Mismo valor que ese proyecto (tabla 15-3).
+    note: Mismo valor que ese proyecto. Está en la tabla 15-3 del informe completo; el enlace abre su anuncio.
   - key: economics.revenue.concentrate_usd_t
     group: Ventas
     label: Tratamiento y flete del concentrado
@@ -113,7 +113,7 @@ assumptions:
     label: Oro que recupera la planta, como máximo
     unit: percent
     kind: supuesto
-    note: Baja cuando la roca trae más arsénico. Se confirma con pruebas de laboratorio.
+    note: La literatura informa valores cercanos a 90 % en minerales parecidos. Baja cuando la roca trae más arsénico y se confirma con pruebas de laboratorio.
   - key: economics.costs.mining_usd_t
     group: Costos
     label: Sacar una tonelada de roca
@@ -127,7 +127,7 @@ assumptions:
     unit: usd_t
     kind: referencia
     document: fenix_informe
-    note: 0.021 dólares por tonelada y banco de 10 metros (tabla 15-3).
+    note: 0.021 dólares por tonelada y banco de 10 metros. Está en la tabla 15-3 del informe completo; el enlace abre su anuncio.
   - key: economics.costs.processing_usd_t
     group: Costos
     label: Procesar una tonelada de mineral
@@ -189,13 +189,13 @@ assumptions:
     unit: years
     kind: referencia
     document: fenix_informe
-    note: Parecido a ese proyecto.
+    note: Mismo plazo que ese proyecto. El enlace abre el anuncio del informe, no el detalle.
   - key: mine_plan.schedule.plant_mt_y
     group: Plan
     label: Tamaño de la planta
     unit: mt_y
     kind: supuesto
-    note: Cercano a la regla de Taylor, que relaciona el tamaño del yacimiento con el de la planta.
+    note: La regla de Taylor da este tamaño para unos 100 millones de toneladas. El plan procesa bastante menos, así que conviene revisarlo.
   - key: mine_plan.schedule.mining_mt_y
     group: Plan
     label: Roca que se puede mover al año
