@@ -9,7 +9,8 @@ vienen de la API (supuestos y sus notas).
 - Seis idiomas: español, inglés, portugués, francés, chino simplificado y japonés.
 - Cada texto se escribe en español dentro de `t("…")`, con `{0}` para los valores; `messages/<idioma>.json` lleva la traducción con el
   español como clave. Lo que viene de la API se traduce igual, por su texto. Sin traducción se ve el español.
-- `msg("…")` marca los textos de las constantes. Su tipo no se puede mostrar sin pasar por `t`, así que olvidarlo no compila.
+- `msg("…")` marca los textos de las constantes. Su tipo no se puede mostrar sin pasar por `t`, así que
+  olvidarlo no compila. No cubre el texto suelto: de eso se ocupa una prueba que busca español fuera de `t`.
 - El idioma se guarda en una cookie. Sin elección previa se usa el que pide el navegador. Las direcciones no cambian.
 - Una prueba exige que todos los idiomas tengan todos los textos y los mismos valores.
 
