@@ -11,7 +11,7 @@ import yaml
 
 from minetwin.economics.plan_io import CASE_BENCHES_TABLE, CASE_BLOCKS_TABLE
 from minetwin.serving.frames import sources
-from minetwin.serving.schema import load_info, serving, web_dataset, web_table
+from minetwin.serving.schema import load_info, serving, web_table
 from tests.fixtures.pipeline import ROOT
 from tests.unit.test_pit_io import economics, geomet
 from tests.unit.test_plan_io import config as plan_config
@@ -161,7 +161,7 @@ def _tables() -> dict[str, pd.DataFrame]:
 
 def check_frames(frames: dict[str, pd.DataFrame]) -> None:
     """Las tablas cumplen el esquema: columnas, obligatorias con dato y clave sin repetir."""
-    others = (load_info, web_dataset, web_table)
+    others = (load_info, web_table)
     tables = {t.name: t for t in serving.sorted_tables if t not in others}
     assert set(frames) == set(tables)
     for name, table in tables.items():

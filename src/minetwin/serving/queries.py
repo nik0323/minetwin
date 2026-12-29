@@ -25,7 +25,6 @@ from minetwin.serving.schema import (
     station,
     variogram,
     variogram_point,
-    web_dataset,
     web_table,
 )
 
@@ -344,19 +343,6 @@ def npv_distribution(connection: Connection, scenario: str) -> Row:
     n = npv_bin.c
     query = select(n.risk, n.low_usd, n.high_usd, n.share).where(n.scenario == scenario)
     return {**found[0], "bins": _rows(connection, query.order_by(n.risk, n.low_usd))}
-
-
-def datasets(connection: Connection) -> list[Row]:
-    """Catálogo de los conjuntos de la web: qué tablas trae cada uno y su versión."""
-    t = web_table.c
-    tables: dict[str, list[Row]] = {}
-    for row in _rows(connection, select(t.dataset, t.name, t.version, t.rows, t.bytes)):
-        tables.setdefault(row.pop("dataset"), []).append(row)
-    found = _rows(connection, select(web_dataset).order_by(web_dataset.c.position))
-    return [
-        {"name": d["name"], "missing": d["missing"], "tables": tables.get(d["name"], [])}
-        for d in found
-    ]
 
 
 def web_versions(connection: Connection) -> dict[tuple[str, str], str]:

@@ -1,10 +1,11 @@
 """Figuras de impresión del informe y de las páginas de metodología (tarea 11.1).
 
-La web usa Plotly con fondo oscuro; aquí se dibuja en matplotlib sobre blanco, en PDF para LaTeX y
+La web dibuja en el navegador; aquí se dibuja en matplotlib sobre blanco, en PDF para LaTeX y
 en PNG para el sitio. Colores: paleta categórica de referencia en su versión clara.
 """
 
 import argparse
+import json
 import logging
 import sys
 from collections.abc import Callable, Sequence
@@ -23,9 +24,8 @@ from matplotlib.colors import LinearSegmentedColormap, LogNorm
 from matplotlib.figure import Figure
 
 from minetwin.config import find_project_root, load_project_config
-from minetwin.geostats.variography import unit_vector, variogram_value
+from minetwin.geostats.variography import VariogramModel, unit_vector, variogram_value
 from minetwin.plant.plant_io import metric, number
-from minetwin.viz.variography import model_of
 
 BLUE: Final = "#257de0"
 ORANGE: Final = "#f47230"
@@ -108,6 +108,18 @@ def drillholes(collars: pd.DataFrame, traces: pd.DataFrame) -> Figure:
     return fig
 
 
+def _model_of(models: pd.DataFrame, domain: str, variable: str) -> VariogramModel:
+    """Modelo ajustado de un dominio y una variable, desde la tabla `variogram_models`.
+
+    Raises:
+        KeyError: si no hay modelo.
+    """
+    row = models[(models["domain"] == domain) & (models["variable"] == variable)]
+    if row.empty:
+        raise KeyError(f"sin modelo para {domain} / {variable}")
+    return VariogramModel.from_dict(json.loads(str(row["model_json"].iloc[0])))
+
+
 def variograms(experimental: pd.DataFrame, models: pd.DataFrame, min_pairs: int = 30) -> Figure:
     """Variograma direccional de BX y MB en normal scores, con su modelo.
 
@@ -123,7 +135,7 @@ def variograms(experimental: pd.DataFrame, models: pd.DataFrame, min_pairs: int 
     fig, axes = _figure(2.7, 2, sharey=True)
     distance = np.linspace(0.0, 200.0, 200)
     for ax, domain in zip(axes, ("BX", "MB"), strict=True):
-        model = model_of(models, domain, variable)
+        model = _model_of(models, domain, variable)
         rows = experimental[
             (experimental["domain"] == domain)
             & (experimental["variable"] == variable)

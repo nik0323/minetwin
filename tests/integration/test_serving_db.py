@@ -1,6 +1,5 @@
 """Carga en PostGIS y contrato de la API de datos, contra una base temporal (tarea 8.1)."""
 
-import io
 import threading
 import time
 import uuid
@@ -11,7 +10,6 @@ from typing import Any
 
 import dagster as dg
 import httpx
-import pandas as pd
 import pytest
 import yaml
 from api.app import create_app
@@ -30,8 +28,8 @@ from minetwin.serving.database import connect_engine, current_load, reading
 from minetwin.serving.frames import case_config, serving_frames
 from minetwin.serving.lab import PLANT_TABLES as PLANT_VIEW_TABLES
 from minetwin.serving.pages import load_pages_config
-from minetwin.serving.schema import drillhole, economics_run, web_dataset, web_table
-from minetwin.serving.web_tables import BUILDERS, build_datasets, to_parquet
+from minetwin.serving.schema import drillhole, economics_run, web_table
+from minetwin.serving.web_tables import build_datasets, to_parquet
 from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_db import temporary_database
 from tests.fixtures.serving_gold import make_serving_project
@@ -149,33 +147,21 @@ def test_reading_cannot_write(engine: Engine) -> None:
 # --- conjuntos de la web
 
 
-@pytest.mark.anyio
-async def test_the_web_tables_travel_whole(client: httpx.AsyncClient, project: Path) -> None:
-    items = {d["name"]: d for d in (await _get(client, "/datasets"))["items"]}
-    assert list(items) == list(BUILDERS)
-    want = {d.name: d for d in build_datasets(project)}
-    assert "make variography" in items["variography"]["missing"]  # el fixture no trae los mapas
-    assert items["variography"]["tables"] == []
-    plant = items["plant"]
-    assert plant["missing"] is None
-    assert {("plant", t["name"]) for t in plant["tables"]} == set(PLANT_VIEW_TABLES)
-    for table in plant["tables"]:
-        known = next(t for t in want["plant"].tables if t.name == table["name"])
-        response = await client.get(
-            f"/datasets/plant/{table['name']}", headers={"Accept-Encoding": "gzip"}
-        )
-        assert response.status_code == 200
-        assert response.content == known.content
-        assert len(response.content) == table["bytes"]
-        assert "content-encoding" not in response.headers  # ya va comprimido
-        assert response.headers["etag"] == f'"{table["version"]}"' == f'"{known.version}"'
-        assert len(pd.read_parquet(io.BytesIO(response.content))) == table["rows"]
+def test_the_web_tables_are_stored_whole(engine: Engine, project: Path) -> None:
+    want = {(d.name, t.name): t for d in build_datasets(project) for t in d.tables}
+    assert set(PLANT_VIEW_TABLES) <= set(want)
+    with reading(engine, 5) as connection:
+        assert queries.web_versions(connection) == {k: t.version for k, t in want.items()}
+        for key, table in want.items():
+            assert queries.web_content(connection, *key).content == table.content
 
 
-@pytest.mark.anyio
-async def test_an_unknown_web_table_is_not_found(client: httpx.AsyncClient) -> None:
-    for path in ("/datasets/plan/nada", "/datasets/nada/blocks"):
-        assert "nada" in (await _get(client, path, 404))["detail"]
+def test_an_unknown_web_table_is_not_found(engine: Engine) -> None:
+    with (
+        reading(engine, 5) as connection,
+        pytest.raises(queries.NotFoundError, match="nada"),
+    ):
+        queries.web_content(connection, "plan", "nada")
 
 
 # --- sondajes y compósitos
@@ -368,9 +354,6 @@ async def test_the_scene_follows_the_loaded_tables(
         # Lo que hubiera de antes se repone al final.
         saved = connection.execute(select(web_table)).mappings().all()
         connection.execute(delete(web_table))
-        known = set(connection.execute(select(web_dataset.c.name)).scalars())
-        for dataset in {d for d, _ in tables} - known:
-            connection.execute(insert(web_dataset).values(name=dataset, position=99))
         for (dataset, name), frame in tables.items():
             content = to_parquet(frame)
             connection.execute(

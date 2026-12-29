@@ -275,7 +275,7 @@ stages:
     - data/03_gold/price_summary.parquet
     - reports/precios.md
   viewer:
-    desc: Tramos y collares del visor 3D.
+    desc: Tramos y collares para el 3D de la web.
     cmd: uv run python -m minetwin.viz.viewer_data
     deps:
     - data/03_gold/drillhole_traces.parquet
@@ -283,11 +283,8 @@ stages:
     - data/03_gold/intervals_merged.parquet
     - src/minetwin/config.py
     - src/minetwin/drillholes/desurvey.py
-    - src/minetwin/geology/domains.py
     - src/minetwin/io/dbt_runner.py
     - src/minetwin/io/parquet.py
-    - src/minetwin/viz/drillholes3d.py
-    - src/minetwin/viz/theme.py
     - src/minetwin/viz/viewer_data.py
     outs:
     - data/03_gold/viewer_collars.parquet

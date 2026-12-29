@@ -276,8 +276,6 @@ async def test_the_contract_is_published_with_the_disclaimer(client: httpx.Async
         "/plant/results",
         "/scene",
         "/scene/{layer}",
-        "/datasets",
-        "/datasets/{dataset}/{table}",
     }
     names = set(body["components"]["schemas"]["CaseRequest"]["properties"])
     assert names == set(load_api_config(ROOT / "configs" / "api.yaml").economics.ranges)

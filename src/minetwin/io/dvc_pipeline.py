@@ -281,7 +281,7 @@ def stages(root: Path) -> tuple[Stage, ...]:
         Stage(
             "viewer",
             "minetwin.viz.viewer_data",
-            "Tramos y collares del visor 3D.",
+            "Tramos y collares para el 3D de la web.",
             (*merge, *trace, gold_db),
             (*gold(viewer_data.SEGMENTS_TABLE), *collars),
         ),

@@ -14,7 +14,6 @@ from api.schemas_data import (
     BlockField,
     BlockModelSummary,
     CaseRequest,
-    Catalog,
     CollarPage,
     CompositePage,
     EconomicsRun,
@@ -52,7 +51,6 @@ from minetwin.serving.web_store import WebStore
 
 # Postgres no admite el carácter nulo en un texto.
 _TEXT: Final = r"^[^\x00]+$"
-PARQUET: Final = "application/vnd.apache.parquet"
 BINARY: Final = "application/octet-stream"
 Code = Annotated[str, Query(max_length=40, pattern=_TEXT)]
 Name = Annotated[str, Path(max_length=40, pattern=_TEXT)]
@@ -338,24 +336,5 @@ def data_router(
             raise queries.NotFoundError(f"no hay una capa {layer!r}")
         headers = {"ETag": f'"{found.version}"'}
         return Response(found.content, media_type=BINARY, headers=headers)
-
-    @router.get("/datasets", tags=["web"])
-    def catalog() -> Catalog:
-        """Conjuntos de tablas que usa la web de este proyecto.
-
-        Cambian con sus páginas: para integrar otro sistema, usa las demás rutas.
-        """
-        return Catalog.model_validate({"items": ask(queries.datasets)})
-
-    @router.get(
-        "/datasets/{dataset}/{table}",
-        tags=["web"],
-        response_class=Response,
-        responses={200: {"content": {PARQUET: {}}}, **_responses(404)},
-    )
-    def web_table(dataset: Name, table: Name) -> Response:
-        """Una tabla de la web en Parquet, con su versión como `ETag`."""
-        found = ask(queries.web_content, dataset, table)
-        return Response(found.content, media_type=PARQUET, headers={"ETag": f'"{found.version}"'})
 
     return router
