@@ -367,12 +367,9 @@ async def test_the_deployed_app_reads_its_configuration(monkeypatch: pytest.Monk
         assert "MLflow no responde" in body["detail"]
 
 
-@pytest.mark.parametrize(
-    ("absent", "module"), [("plotly", "api.app"), ("mlflow", "minetwin.viz.ml")]
-)
-def test_each_image_imports_only_what_it_installs(absent: str, module: str) -> None:
-    """La imagen de la API no trae Plotly y la de la web no trae MLflow."""
-    code = f"import sys; sys.modules[{absent!r}] = None; import {module}"
+def test_the_api_does_not_need_plotly() -> None:
+    """Su imagen no lo instala."""
+    code = "import sys; sys.modules['plotly'] = None; import api.app"
     done = subprocess.run(
         [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=False
     )

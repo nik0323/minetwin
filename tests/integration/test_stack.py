@@ -13,7 +13,7 @@ import pytest
 
 pytestmark = pytest.mark.docker
 
-SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon", "web", "api", "frontend")
+SERVICES = ("db", "mlflow", "dagster-webserver", "dagster-daemon", "api", "frontend")
 
 
 def compose(*args: str) -> str:
@@ -55,11 +55,6 @@ def test_mlflow_health() -> None:
     assert http_status(f"http://127.0.0.1:{port}/health") == 200
 
 
-def test_web_health() -> None:
-    port = os.environ.get("WEB_PORT", "8501")
-    assert http_status(f"http://127.0.0.1:{port}/_stcore/health") == 200
-
-
 def test_the_frontend_answers() -> None:
     # Con o sin datos cargados, la página abre y explica qué hacer.
     port = os.environ.get("FRONTEND_PORT", "3001")
@@ -76,14 +71,10 @@ def test_the_api_reads_the_mlflow_registry() -> None:
     assert {"versions", "serving"} <= set(body)
 
 
-def test_the_web_reaches_the_api_and_has_no_data_folder() -> None:
-    """Desde el contenedor de la web: ve la API por la red interna y no tiene archivos."""
-    script = (
-        "import os, pathlib, urllib.request as u;"
-        "print(u.urlopen(os.environ['MINETWIN_API_URL'] + '/health', timeout=10).status,"
-        " pathlib.Path('/opt/minetwin/data').exists())"
-    )
-    assert compose("exec", "-T", "web", "python", "-c", script).split() == ["200", "False"]
+def test_the_frontend_reaches_the_api() -> None:
+    """Desde el contenedor de la web: ve la API por la red interna."""
+    script = "fetch(process.env.API_URL + '/health').then((r) => console.log(r.status))"
+    assert compose("exec", "-T", "frontend", "node", "-e", script).strip() == "200"
 
 
 def test_dagster_webserver_responds() -> None:
