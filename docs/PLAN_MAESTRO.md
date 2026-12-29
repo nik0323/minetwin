@@ -72,7 +72,7 @@ de este plan apuntan a ese archivo.
    │ (paquete py) │ mantención)    │ (pit, ley corte)│
    └──────┬───────┴──────┬────────┴───────┬────────┘
           ▼              ▼                ▼
-        PostgreSQL + PostGIS (capa de servicio)  ◄── FastAPI (REST) ──► Frontend (Streamlit v1 / React v2)
+        PostgreSQL + PostGIS (capa de servicio)  ◄── FastAPI (REST) ──► Frontend (Next.js)
                                                                       └── Visor 3D (PyVista/vtk.js)
   Orquestación: Dagster (assets)   Versionado datos: DVC   Tracking: MLflow   CI: GitHub Actions
 ```
@@ -95,7 +95,7 @@ de este plan apuntan a ese archivo.
 | ML | scikit-learn, LightGBM, (PyTorch solo si el módulo lo justifica) | — | — |
 | Optimización de pit | Pseudoflow/max-flow (Lerchs-Grossmann equivalente) con `networkx`/OR-Tools; validar en casos chicos | competencia de investigación operativa | — |
 | API | **FastAPI** + Pydantic v2 + SQLAlchemy 2 | tipado, OpenAPI automático | Flask |
-| Frontend v1 | **Streamlit** multipágina + `stpyvista` (3D) + Plotly | rápido, el autor lo domina | — |
+| Frontend v1 (retirado, ADR-050) | **Streamlit** multipágina + Plotly | rápido, el autor lo domina | — |
 | Frontend v2 (Fase 9) | Next.js + TypeScript + deck.gl / vtk.js / three.js consumiendo la API | look profesional, separa front/back | Dash |
 | Contenedores | Docker + docker compose (servicios: db, api, web, dagster, mlflow) | `make up` reproducible | — |
 | CI/CD | GitHub Actions: ruff, mypy, pytest (+cobertura), dbt test, build de imágenes | — | — |
@@ -190,8 +190,7 @@ minetwin/
 ├── dbt/                          # proyecto dbt-duckdb (silver→gold tabular + tests)
 ├── orchestration/                # definiciones Dagster (assets, jobs, schedules, sensors)
 ├── api/                          # FastAPI (routers, deps, schemas)
-├── web/                          # Streamlit (v1) — páginas por módulo
-├── frontend/                     # Next.js (v2, Fase 9)
+├── frontend/                     # web en Next.js (Fase 9; la v1 en Streamlit se retiró, ADR-050)
 ├── notebooks/                    # SOLO exploración; numerados; nada de lógica de producción
 ├── tests/
 │   ├── unit/  integration/  property/  fixtures/

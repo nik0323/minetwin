@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-25
+> Última actualización: 2026-12-29
 
 ## Posición actual
 - **Fase 9 activa: rediseño del frontend** (Next.js en `frontend/`, ADR-044). Diseño y etapas en
@@ -17,7 +17,8 @@
 - **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en `master` (2026-12-26, PR #47).
 - **Tareas 9.6 y 9.7 (todas las páginas en la web nueva):** en `master` (2026-12-26, PR #48 y #49).
 - **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** en `master` (2026-12-26, PR #50).
-- **Lo que sigue (9.9):** retirar la web en Streamlit (`web/`, su imagen, su servicio y sus pruebas) y volver a publicar (8.3), cuando el usuario lo pida.
+- **Tarea 9.9 (retiro de la web en Streamlit, ADR-050):** en la rama `feat/9.9-retirar-streamlit`, sin integrar.
+- **Lo que sigue:** publicar (8.3), cuando el usuario lo pida.
 - **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -1030,3 +1031,12 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - Las traducciones no las ha revisado un hablante nativo. Los errores que arma la API con valores adentro siguen en español.
   - Revisión independiente, corregida: el informe PDF y el reporte del rajo ya usan los recursos nuevos (el rajo no cuenta el aire al compararse con ellos);
     categorías, rangos y errores fijos traducidos; y una prueba busca español fuera del traductor.
+- 2026-12-29: **tarea 9.9** (rama `feat/9.9-retirar-streamlit`, ADR-050). Queda una sola web.
+  - Eliminados `web/`, su imagen, su servicio, sus pruebas, `make web`, `WEB_PORT` y Streamlit. Plotly queda en el grupo `viz`.
+  - La carga guarda solo las tablas que usa alguna vista de la API (`minetwin.serving.web_tables`): 43.3 → 9.8 MB con los datos reales. La
+    escena y las nueve vistas tienen la misma huella antes y después.
+  - Se perdió, a sabiendas del usuario: el registro sondaje por sondaje, la plata y la sensibilidad completa del plan.
+  - Comprobado con el stack levantado: 14 rutas de la API responden lo mismo antes y después de `make load-postgis`, y la base pasa de 182 a 150 MB.
+    El README muestra el recorrido de la web nueva en vez del visor anterior.
+  - **Pendiente de decidir:** borrar lo que quedó sin uso (figuras Plotly de `minetwin.viz`, `minetwin.viz.datasets`, `minetwin.io.api_client` y las rutas
+    `/datasets` de la API).

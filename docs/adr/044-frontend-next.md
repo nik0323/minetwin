@@ -31,6 +31,9 @@ El usuario da por reemplazada la web en Streamlit: esta es la web del proyecto. 
 bloques, validación, planta y ML tengan su versión nueva; después se retira. Cada resultado lleva un bloque "Cómo se calculó" (método, fórmula,
 comprobación, límites y código) y `/como-esta-hecho` muestra el camino de los datos y un caso resuelto en vivo.
 
+## Actualización (2026-12-29)
+La web en Streamlit se eliminó (ADR-050).
+
 ## Consecuencias (positivas / negativas)
 - (+) Un caso responde en unos 0.3 s en el contenedor, incluidas las consultas; el plan es el mismo: sobre 315 planes de 15
   casos, diferencia relativa máxima de 1e-13 y dos empates exactos resueltos con otro desfase.

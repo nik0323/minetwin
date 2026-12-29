@@ -25,7 +25,7 @@ proyecto rinde menos que eso. R²: parte de la variación explicada, de 0 a 1. I
 
 ![Sección vertical con la ley del kriging, el terreno supuesto y el rajo óptimo de la simulación](docs/img/informe/seccion.png)
 
-![Visor 3D: sondajes por ley de oro y sólido de brecha](docs/img/visor-3d.png)
+![Recorrido 3D de la web: los sondajes, con los tramos con más oro en claro, bajo la superficie del cerro](docs/img/recorrido.png)
 
 ## Cómo está hecho
 
@@ -104,7 +104,6 @@ make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 | MLflow | http://127.0.0.1:5000 |
 | API (contrato interactivo) | http://127.0.0.1:8080/docs |
 | **Web** | http://127.0.0.1:3001 |
-| Web anterior (Streamlit), hasta que la nueva tenga todas sus páginas | http://127.0.0.1:8501 |
 | PostgreSQL + PostGIS | `127.0.0.1:5432` (credenciales en `.env`) |
 
 ## Documentación

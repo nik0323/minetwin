@@ -20,6 +20,10 @@ completas, y el modelo de bloques tiene 644 mil filas.
 - **`kpi_snapshot` (PLAN §5.3) no se crea.** El panel se arma con los mismos conjuntos que el resto; una tabla
   aparte repetiría cifras.
 
+## Actualización (2026-12-29)
+Las tablas siguen en la base, pero las abre la API y solo van las que usa alguna vista (`minetwin.serving.web_tables`, ADR-050). La
+web actual pide resultados armados, no tablas.
+
 ## Alternativas consideradas
 - **Una ruta JSON por tabla:** unas 40 rutas y esquemas que solo usaría esta web, y cientos de MB para los bloques.
 - **Que las figuras se dibujen en la API:** mezcla presentación con datos y cada filtro sería una petición.
