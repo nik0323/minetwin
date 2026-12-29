@@ -365,6 +365,26 @@ async def test_the_deployed_app_reads_its_configuration(monkeypatch: pytest.Monk
         assert "MLflow no responde" in body["detail"]
 
 
+@pytest.mark.anyio
+async def test_the_model_can_come_from_the_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MINETWIN_ROOT", str(ROOT))
+    monkeypatch.setenv("MINETWIN_MODEL_SOURCE", "otra")
+    with pytest.raises(ValueError, match="MINETWIN_MODEL_SOURCE"):
+        from_environment()
+    monkeypatch.setenv("MINETWIN_MODEL_SOURCE", "database")
+    monkeypatch.setenv("MINETWIN_DATABASE_URL", "postgresql://u:secreta@127.0.0.1:1/nada")
+    monkeypatch.setattr("minetwin.ml.serving.ChampionModel.get", _never)
+    transport = httpx.ASGITransport(app=from_environment())
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        body = _is_problem(await client.post(URL, json={"samples": [SAMPLE]}), 503)
+    assert "la base de datos no responde" in body["detail"]
+    structlog.reset_defaults()
+
+
+def _never(*_: object) -> None:
+    raise AssertionError("no debe consultar MLflow")
+
+
 def test_the_api_does_not_need_plotly() -> None:
     """Su imagen no lo instala."""
     code = "import sys; sys.modules['plotly'] = None; import api.app"

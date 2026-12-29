@@ -28,8 +28,10 @@ from minetwin.serving.database import connect_engine, current_load, reading
 from minetwin.serving.frames import case_config, serving_frames
 from minetwin.serving.lab import PLANT_TABLES as PLANT_VIEW_TABLES
 from minetwin.serving.pages import load_pages_config
+from minetwin.serving.published_model import PublishedModel, publish
 from minetwin.serving.schema import drillhole, economics_run, web_table
 from minetwin.serving.web_tables import build_datasets, to_parquet
+from tests.fixtures.ml_registry import empty_registry, register
 from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_db import temporary_database
 from tests.fixtures.serving_gold import make_serving_project
@@ -162,6 +164,21 @@ def test_an_unknown_web_table_is_not_found(engine: Engine) -> None:
         pytest.raises(queries.NotFoundError, match="nada"),
     ):
         queries.web_content(connection, "plan", "nada")
+
+
+def test_the_published_model_survives_a_new_load(
+    engine: Engine, project: Path, tmp_path: Path
+) -> None:
+    uri = empty_registry(tmp_path)
+    register(uri)
+    champion = ChampionModel(uri, ml_config().registry)
+    served, (info,) = champion.get(), champion.versions()
+    for _ in range(2):  # reemplaza, no acumula
+        publish(engine, served, info)
+    load.load_project(engine, project)
+    source = PublishedModel(engine, ml_config().registry, 5)
+    assert source.versions() == [info]
+    assert source.get().model.domains == served.model.domains
 
 
 # --- sondajes y compósitos

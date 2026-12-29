@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Final
+from typing import Final, Protocol
 
 import mlflow
 from mlflow import MlflowClient
@@ -51,6 +51,24 @@ class VersionInfo:
     run_id: str
     r2_block: float
     evaluation: str
+
+
+class ModelSource(Protocol):
+    """De dónde saca la API el modelo de ley.
+
+    Attributes:
+        registry: nombres del modelo y del alias, y cada cuánto revisarlo.
+    """
+
+    registry: RegistryConfig
+
+    def get(self) -> ServedModel:
+        """Modelo vigente; lanza `ModelUnavailableError` si no hay."""
+        ...
+
+    def versions(self) -> list[VersionInfo]:
+        """Versiones conocidas; lanza `ModelUnavailableError` si no se pueden consultar."""
+        ...
 
 
 class ChampionModel:

@@ -42,10 +42,11 @@ from minetwin.config import (
     load_sources_config,
 )
 from minetwin.ml.ml_io import DISCLAIMER
-from minetwin.ml.serving import ChampionModel, ModelUnavailableError, ServedModel
+from minetwin.ml.serving import ChampionModel, ModelSource, ModelUnavailableError, ServedModel
 from minetwin.serving.cases import CaseRunner, QueueFullError
 from minetwin.serving.database import DataUnavailableError, connect_engine, database_url
 from minetwin.serving.pages import PagesConfig, load_pages_config
+from minetwin.serving.published_model import PublishedModel
 from minetwin.serving.queries import InvalidFilterError, NotFoundError
 from minetwin.utils.logging import configure_logging, get_logger
 
@@ -140,7 +141,7 @@ def _serving(served: ServedModel) -> ServingModel:
 
 
 def create_app(
-    champion: ChampionModel,
+    champion: ModelSource,
     engine: Engine,
     config: ApiConfig,
     sources: SourcesConfig,
@@ -276,7 +277,11 @@ def create_app(
 def from_environment() -> FastAPI:
     """Aplicación según `configs/` y las variables de entorno (para `uvicorn --factory`).
 
-    Usa `MLFLOW_TRACKING_URI` y la base de `minetwin.serving.database.database_url`.
+    Usa la base de `minetwin.serving.database.database_url` y el modelo de `MLFLOW_TRACKING_URI`, o
+    el guardado en esa base si `MINETWIN_MODEL_SOURCE` es `database` (donde no hay MLflow).
+
+    Raises:
+        ValueError: si `MINETWIN_MODEL_SOURCE` no es `mlflow` ni `database`.
     """
     # Con el servidor caído, MLflow reintenta por minutos: la API debe contestar antes.
     os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "0")
@@ -284,7 +289,6 @@ def from_environment() -> FastAPI:
     given = os.environ.get("MINETWIN_ROOT")
     root = Path(given) if given else find_project_root(Path.cwd())
     registry = load_ml_config(root / "configs" / "ml.yaml").registry
-    uri = os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
     configure_logging()
     # Sin variables, la base del stack: la API arranca igual y sus rutas de datos responden 503.
     url = database_url() or database_url({"POSTGRES_HOST": "127.0.0.1"})
@@ -292,4 +296,14 @@ def from_environment() -> FastAPI:
     config = load_api_config(root / "configs" / "api.yaml")
     sources = load_sources_config(root / "configs" / "sources.yaml")
     pages = load_pages_config(root / "configs")
-    return create_app(ChampionModel(uri, registry), connect_engine(url), config, sources, pages)
+    engine = connect_engine(url)
+    source = os.environ.get("MINETWIN_MODEL_SOURCE", "mlflow")
+    if source not in ("mlflow", "database"):
+        raise ValueError(f"MINETWIN_MODEL_SOURCE debe ser mlflow o database, no {source!r}")
+    model: ModelSource
+    if source == "database":
+        model = PublishedModel(engine, registry, config.statement_timeout_s)
+    else:
+        uri = os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
+        model = ChampionModel(uri, registry)
+    return create_app(model, engine, config, sources, pages)

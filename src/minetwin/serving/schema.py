@@ -279,6 +279,18 @@ web_table = Table(
     PrimaryKeyConstraint("dataset", "name"),
 )
 
+published_model = Table(
+    "published_model",
+    app,
+    Column("version", Integer, primary_key=True, autoincrement=False, comment="la de MLflow"),
+    Column("created", DateTime(timezone=True), nullable=False),
+    Column("run_id", Text, nullable=False),
+    Column("r2_block", Double, nullable=False, comment="R² en bloques que el modelo no vio"),
+    Column("evaluation", Text, nullable=False, comment="huella de los datos y la validación"),
+    Column("content", LargeBinary, nullable=False, comment="zip de GradeModel.save"),
+    comment="Modelo de ley para servir sin MLflow, en una sola fila.",
+)
+
 economics_run = Table(
     "economics_run",
     app,
