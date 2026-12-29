@@ -1,0 +1,30 @@
+# Web de minetwin en Fly.io (tarea 8.3, ADR-051). Se publica con `make deploy-web`.
+app = "minetwin"
+primary_region = "iad" # junto a la API
+
+[env]
+  API_URL = "http://minetwin-api.flycast"
+  SITE_URL = "https://minetwin.fly.dev"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0 # 1 = siempre encendida
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/icon.svg"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

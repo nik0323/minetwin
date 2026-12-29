@@ -1,0 +1,31 @@
+# API de minetwin en Fly.io (tarea 8.3, ADR-051). Se publica con `make deploy-api`.
+# Privada: sin dirección pública, solo la web llega a ella por la red interna (Flycast).
+# Secreto: MINETWIN_DATABASE_URL (Neon), con `make deploy-secrets`.
+app = "minetwin-api"
+primary_region = "iad" # Virginia: la más barata y la misma zona que la base en Neon (us-east-1)
+
+[env]
+  MINETWIN_MODEL_SOURCE = "database"
+
+[http_service]
+  internal_port = 8000
+  force_https = false # Flycast es solo HTTP; la red interna va cifrada
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0 # 1 = siempre encendida
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 25
+    hard_limit = 60
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "60s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb" # usa unos 560 MB; sin swap, que impide suspender
