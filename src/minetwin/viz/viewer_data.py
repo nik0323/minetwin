@@ -1,26 +1,25 @@
-"""Tablas gold del visor 3D y su lectura (tareas 2.6 y 8.2).
+"""Tablas gold del 3D de la web (tarea 2.6).
 
-`write_viewer_data` arma `viewer_segments` (un tramo por fila con sus extremos en 3D,
-`minetwin.viz.drillholes3d.build_segments`) y `viewer_collars` (collares y resumen por sondaje de
-`drillhole_summary`, dbt) en `data/03_gold/`. `load_viewer_data` los lee para cargarlos en la base,
-de donde la API se los entrega a la web (`minetwin.viz.datasets`, ADR-037).
+`write_viewer_data` escribe en `data/03_gold/` las tablas `viewer_segments` (un tramo por fila, con
+sus dos extremos en 3D) y `viewer_collars` (collares y resumen por sondaje de `drillhole_summary`,
+dbt). La carga las copia a la base (`minetwin.serving.web_tables`).
+
+Unidades: profundidades y coordenadas X/Y en m; Z en msnm; Au en g/t (`au_gpt = au_ppb / 1000`).
 """
 
 import argparse
 import sys
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+import numpy as np
 import pandas as pd
 
 from minetwin.config import find_project_root, load_project_config
-from minetwin.geology.domains import load_domain_mapping
+from minetwin.drillholes.desurvey import locate
 from minetwin.io.dbt_runner import GOLD_DUCKDB_NAME
 from minetwin.io.parquet import write_parquet_atomic
-from minetwin.viz.drillholes3d import build_segments
-from minetwin.viz.theme import domain_colors
 
 SEGMENTS_TABLE: Final = "viewer_segments"
 COLLARS_TABLE: Final = "viewer_collars"
@@ -35,6 +34,61 @@ COLLAR_COLUMNS: Final = (
     "au_ppb_wavg",
     "main_domain",
 )
+
+
+SEGMENT_COLUMNS: Final = (
+    "hole_id",
+    "campaign",
+    "depth_from",
+    "depth_to",
+    "x0",
+    "y0",
+    "z0",
+    "x1",
+    "y1",
+    "z1",
+    "au_gpt",
+    "au_below_dl",
+    "domain",
+)
+
+
+def build_segments(
+    merged: pd.DataFrame, traces: pd.DataFrame, summary: pd.DataFrame
+) -> pd.DataFrame:
+    """Tramos de `intervals_merged` con sus extremos en 3D y la campaña del sondaje.
+
+    Args:
+        merged: gold `intervals_merged` (profundidades en m, Au en ppb).
+        traces: gold `drillhole_traces` (estaciones desurveyadas).
+        summary: `drillhole_summary` (dbt) con `hole_id` y `campaign` (año).
+
+    Returns:
+        `SEGMENT_COLUMNS`, ordenado por sondaje y profundidad; `au_gpt` NaN = tramo sin ensayo.
+    """
+    stations = {str(h): g.sort_values("depth") for h, g in traces.groupby("hole_id", sort=False)}
+    frame = merged.sort_values(["hole_id", "depth_from"]).reset_index(drop=True)
+    ends = np.full((len(frame), 6), np.nan)
+    for hole, rows in frame.groupby("hole_id", sort=False).indices.items():
+        hole_stations = stations[str(hole)]
+        top = locate(hole_stations, frame["depth_from"].to_numpy(dtype=float)[rows])
+        bottom = locate(hole_stations, frame["depth_to"].to_numpy(dtype=float)[rows])
+        ends[rows, :3] = top[["x", "y", "z"]].to_numpy(dtype=float)
+        ends[rows, 3:] = bottom[["x", "y", "z"]].to_numpy(dtype=float)
+    campaign = frame["hole_id"].map(dict(zip(summary["hole_id"], summary["campaign"], strict=True)))
+    out = pd.DataFrame(
+        {
+            "hole_id": frame["hole_id"].astype(str),
+            "campaign": campaign.astype("Int64"),
+            "depth_from": frame["depth_from"].astype(float),
+            "depth_to": frame["depth_to"].astype(float),
+            **{name: ends[:, i] for i, name in enumerate(("x0", "y0", "z0", "x1", "y1", "z1"))},
+            "au_gpt": frame["au_ppb"].astype(float) / 1000.0,
+            "au_below_dl": frame["au_below_dl"].astype("boolean"),
+            "domain": frame["domain"],
+        }
+    )
+    return out.loc[:, list(SEGMENT_COLUMNS)]
 
 
 def write_viewer_data(gold_dir: Path) -> pd.DataFrame:
@@ -64,49 +118,6 @@ def write_viewer_data(gold_dir: Path) -> pd.DataFrame:
     return segments
 
 
-@dataclass(frozen=True)
-class ViewerData:
-    """Datos que usa la web.
-
-    Attributes:
-        segments: `viewer_segments`.
-        traces: `drillhole_traces` (estaciones desurveyadas, contexto gris).
-        collars: `viewer_collars`.
-        colors: dominio → color, por código de dominio.
-        campaigns: campañas (años) presentes, en orden.
-    """
-
-    segments: pd.DataFrame
-    traces: pd.DataFrame
-    collars: pd.DataFrame
-    colors: dict[str, str]
-    campaigns: tuple[int, ...]
-
-
-def load_viewer_data(gold_dir: Path, mapping_csv: Path) -> ViewerData:
-    """Lee las tablas del visor.
-
-    Args:
-        gold_dir: `data/03_gold/`.
-        mapping_csv: `configs/domain_mapping.csv` (códigos de dominio para los colores).
-
-    Returns:
-        Datos del visor.
-
-    Raises:
-        FileNotFoundError: si faltan las tablas del visor.
-    """
-    paths = [gold_dir / f"{t}.parquet" for t in (SEGMENTS_TABLE, TRACES_TABLE, COLLARS_TABLE)]
-    missing = [p.name for p in paths if not p.is_file()]
-    if missing:
-        raise FileNotFoundError(f"faltan {missing} en {gold_dir}: corre `make viewer`")
-    segments, traces, collars = (pd.read_parquet(p) for p in paths)
-    mapping = load_domain_mapping(mapping_csv)
-    codes = dict(zip(mapping["domain"], mapping["domain_code"].astype(int), strict=True))
-    campaigns = tuple(sorted(int(c) for c in collars["campaign"].dropna().unique()))
-    return ViewerData(segments, traces, collars, domain_colors(codes), campaigns)
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     """Punto de entrada de la línea de comandos (`make viewer`).
 
@@ -117,7 +128,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         Código de salida: 0 si se escribió, 1 si falta una tabla gold.
     """
     parser = argparse.ArgumentParser(
-        prog="python -m minetwin.viz.viewer_data", description="Tablas gold del visor 3D."
+        prog="python -m minetwin.viz.viewer_data", description="Tablas gold del 3D de la web."
     )
     parser.add_argument("--root", type=Path, default=None, help="raíz del repositorio")
     args = parser.parse_args(argv)

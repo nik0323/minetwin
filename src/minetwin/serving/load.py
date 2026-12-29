@@ -33,7 +33,6 @@ from minetwin.serving.schema import (
     app,
     load_info,
     serving,
-    web_dataset,
     web_table,
 )
 from minetwin.serving.web_tables import Dataset, build_datasets
@@ -42,7 +41,7 @@ STAGING: Final = "serving_staging"
 _LOCK: Final = 8_100_036
 """Candado de la carga: dos a la vez se pisarían."""
 _CHUNK: Final = 1 << 20
-_WITHOUT_FRAME: Final = (load_info, web_dataset, web_table)
+_WITHOUT_FRAME: Final = (load_info, web_table)
 """Tablas de `serving` que no salen de `serving_frames`."""
 
 
@@ -77,12 +76,7 @@ def _copy(connection: Connection, table: Table, frame: pd.DataFrame) -> None:
 
 def _insert_datasets(connection: Connection, datasets: Sequence[Dataset]) -> None:
     """Guarda las tablas de la web."""
-    for position, dataset in enumerate(datasets):
-        connection.execute(
-            insert(web_dataset).values(
-                name=dataset.name, position=position, missing=dataset.missing
-            )
-        )
+    for dataset in datasets:
         for table in dataset.tables:
             connection.execute(
                 insert(web_table).values(

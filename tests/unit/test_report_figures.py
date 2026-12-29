@@ -134,3 +134,9 @@ def test_figures_table_lookup_and_repeated_names() -> None:
     assert book.figures["a.b"].text == "12.3"
     with pytest.raises(ValueError, match=r"a\.b"):
         book.add("a.b", 1, "otra")
+
+
+def test_variograms_need_the_model_of_each_domain() -> None:
+    models = pd.DataFrame({"domain": ["BX"], "variable": ["au_ppb_cap"], "model_json": ["{}"]})
+    with pytest.raises(KeyError, match="BX / au_ppb_cap_ns"):
+        figures.variograms(pd.DataFrame(), models)

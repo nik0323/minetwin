@@ -1055,10 +1055,6 @@ stages:
       hash: md5
       md5: ff21a4de8a47e7e448a1f189068a5a5f
       size: 9689
-    - path: src/minetwin/geology/domains.py
-      hash: md5
-      md5: b40b07d6e759d3db85904a91c3d2b145
-      size: 9956
     - path: src/minetwin/io/dbt_runner.py
       hash: md5
       md5: a751472f73fbf9acfb8f62ab5796b898
@@ -1067,18 +1063,10 @@ stages:
       hash: md5
       md5: d4edb49863e28700fff86adb20d8396a
       size: 797
-    - path: src/minetwin/viz/drillholes3d.py
-      hash: md5
-      md5: 34a54b1b6c6d41f86b67b3401e58030f
-      size: 21322
-    - path: src/minetwin/viz/theme.py
-      hash: md5
-      md5: 8998aa57b3e3f55cbe460d3c01ef33dd
-      size: 5189
     - path: src/minetwin/viz/viewer_data.py
       hash: md5
-      md5: bc193298355c11e1bf1cf7c3e440c356
-      size: 4909
+      md5: ed23e3d728b8ba2c4335ecee89044cf4
+      size: 5372
     outs:
     - path: data/03_gold/viewer_collars.parquet
       hash: md5

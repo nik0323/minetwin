@@ -267,15 +267,6 @@ plan_case_bench = Table(
     PrimaryKeyConstraint("shell", "bench"),
 )
 
-web_dataset = Table(
-    "web_dataset",
-    serving,
-    Column("name", Text, primary_key=True),
-    Column("position", SmallInteger, nullable=False, comment="orden en el catálogo"),
-    Column("missing", Text, comment="qué falta y cómo calcularlo; nulo si está completo"),
-    comment="Conjuntos de tablas de la web, por paso del pipeline (minetwin.serving.web_tables).",
-)
-
 web_table = Table(
     "web_table",
     serving,
