@@ -10,6 +10,9 @@ API y frontend en Render, Fly.io o Hugging Face Spaces (front), con PostgreSQL g
 Supabase). Un tag de release dispara el deploy (ADR-016). La elección concreta de proveedor se
 registrará en la Fase 8.
 
+## Actualización (2026-12-29)
+El proveedor y la forma de publicar quedaron en el ADR-051. Se usan los datos reales: hay permiso para publicarlos.
+
 ## Alternativas consideradas
 - **AWS completo (ECS/RDS):** más representativo de producción, pero con costo fijo mensual.
 

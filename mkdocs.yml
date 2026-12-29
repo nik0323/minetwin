@@ -126,4 +126,5 @@ nav:
       - "048 Los recursos no cuentan lo que queda sobre el terreno": adr/048-recursos-bajo-el-terreno.md
       - "049 La web se traduce con el texto en español como clave": adr/049-idiomas-de-la-web.md
       - "050 Se retira la web en Streamlit y la base guarda solo lo que lee la API": adr/050-retiro-de-streamlit.md
+      - "051 La demo se publica en Fly.io y Neon, y se duerme sin visitas": adr/051-publicacion-en-fly-y-neon.md
   - Referencia del código: referencia.md

@@ -156,6 +156,8 @@ está en `dbt/models/gold/schema.yml`.
 
 ::: minetwin.serving.queries
 
+::: minetwin.serving.published_model
+
 ::: minetwin.serving.cases
 
 ## Pipeline de DVC
