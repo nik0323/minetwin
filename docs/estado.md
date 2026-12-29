@@ -17,9 +17,10 @@
 - **Tarea 9.5 (identidad, entrada 3D y "Cómo está hecho"):** en `master` (2026-12-26, PR #47).
 - **Tareas 9.6 y 9.7 (todas las páginas en la web nueva):** en `master` (2026-12-26, PR #48 y #49).
 - **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** en `master` (2026-12-26, PR #50).
-- **Tarea 9.9 (retiro de la web en Streamlit, ADR-050):** en la rama `feat/9.9-retirar-streamlit`, sin integrar.
-- **Lo que sigue:** publicar (8.3), cuando el usuario lo pida.
-- **Publicar (8.3) está en pausa** hasta que el usuario lo pida. Igual que el video y el post de la Fase 11.
+- **Tarea 9.9 (retiro de la web en Streamlit, ADR-050):** en `master` (2026-12-29, PR #51).
+- **Tarea activa, 8.3 (publicar, ADR-051):** rama `feat/8.3-publicar`. El usuario aprobó Fly.io y Neon con apagado automático y ya tiene las cuentas.
+  Listo y ensayado en local; falta subirlo. **Avisar antes de dejarlo en internet.**
+- **El video y el post de la Fase 11 siguen en pausa** hasta que el usuario los pida.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
 - **Tarea 10.1 (módulo de planta, M10, Fase 10):** en `master` por fast-forward (2026-12-24, PR #40; ADR-041).
@@ -1041,3 +1042,9 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - Borrado también lo que quedó sin uso, con el visto bueno del usuario: las figuras Plotly de `minetwin.viz` (queda la de MLflow),
     `minetwin.io.api_client`, las rutas `/datasets`, la tabla `serving.web_dataset` y 18 capturas. Las capturas de `docs/img/` que nombran las tareas
     anteriores están en la historia de git (commit `475928f`).
+- 2026-12-29: **tarea 8.3, preparación** (rama `feat/8.3-publicar`, ADR-051). Todavía nada en internet.
+  - El modelo de ley se guarda en la base (`minetwin.serving.published_model`) y la API lo lee de ahí con `MINETWIN_MODEL_SOURCE=database`: no se publica MLflow.
+  - Web: portada inmediata con aviso de espera, límite por visitante (`frontend/lib/limit.ts`) e imagen para compartir el enlace (`SITE_URL`).
+  - `deploy/api.toml` y `deploy/web.toml`; `make publish-data`, `deploy-secrets`, `deploy-api` y `deploy-web`. La dirección de la base va en
+    `.env.publicar`, que no se versiona.
+  - Ensayo en local con una base aparte y la memoria de Fly: las 12 páginas con datos, predicción del modelo y el límite respondiendo 429.
