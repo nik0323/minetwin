@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography variography-views kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track plant load-postgis api pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke cifras informe
+	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography variography-views kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track plant load-postgis publish-data deploy-secrets deploy-api deploy-web api pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke cifras informe
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -164,6 +164,19 @@ plant:  ## Planta de flotación (datos públicos de Kaggle) → data/03_gold/pla
 
 load-postgis: env  ## Carga gold en PostgreSQL + PostGIS, de donde lee la API (requiere make up y las tablas gold)
 	POSTGRES_HOST=$(or $(POSTGRES_HOST),127.0.0.1) uv run --env-file .env python -m minetwin.serving.load
+
+publish-data:  ## Sube los datos y el modelo de ley a la base publicada (requiere .env.publicar y make up, por MLflow)
+	uv run --env-file .env.publicar python -m minetwin.serving.load
+	uv run --env-file .env.publicar python -m minetwin.serving.published_model --tracking-uri $(MLFLOW_TRACKING_URI)
+
+deploy-secrets:  ## Entrega a la API de Fly.io la dirección de la base (.env.publicar)
+	flyctl secrets import --app minetwin-api --stage < .env.publicar
+
+deploy-api:  ## Publica la API en Fly.io, solo en la red interna (requiere flyctl auth login)
+	flyctl deploy . --config deploy/api.toml --dockerfile docker/api/Dockerfile --flycast --no-public-ips --ha=false --remote-only
+
+deploy-web:  ## Publica la web en Fly.io (requiere flyctl auth login)
+	flyctl deploy frontend --config deploy/web.toml --dockerfile docker/frontend/Dockerfile --ha=false --remote-only
 
 api: env  ## Levanta la API sin Docker en http://127.0.0.1:8081/docs, para desarrollo (make up ya la deja en el 8080)
 	POSTGRES_HOST=$(or $(POSTGRES_HOST),127.0.0.1) MLFLOW_TRACKING_URI=$(MLFLOW_TRACKING_URI) uv run --env-file .env uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8081 --reload
