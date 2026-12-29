@@ -1,9 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { Component, useEffect, useRef, useState } from "react";
 import type { SceneInfo } from "@/lib/scene";
 import { useT } from "@/lib/lang";
+import HeroText from "./HeroText";
 
 const HeroScene = dynamic(() => import("./HeroScene"), { ssr: false });
 /** Sin 3D la entrada sigue completa: el fondo queda liso. */
@@ -31,11 +31,7 @@ export default function Hero({ info }: { info: SceneInfo }) {
   return (
     <section className="hero" ref={stage}>
       <div className="hero-scene" aria-hidden><Quiet onFail={() => fail(true)}><HeroScene info={info} seen={seen} moving={!paused && !still} still={still} /></Quiet></div>
-      <div className="hero-text">
-        <h1>{t("Del sondaje a la decisión de abrir una mina de oro")}</h1>
-        <p>{t("Geoestadística, optimización de rajo y economía sobre los datos de un curso universitario, con cada cifra explicada y su código a la vista.")}</p>
-        <div className="hero-go"><Link href="/recorrido" className="go">{t("Empezar el recorrido")}</Link><Link href="/como-esta-hecho" className="go go-quiet">{t("Cómo está hecho")}</Link></div>
-      </div>
+      <HeroText />
       {!still && !failed && <button type="button" className="hero-pause" onClick={() => pause((p) => !p)}>{paused ? t("Seguir la animación") : t("Pausar la animación")}</button>}
     </section>
   );

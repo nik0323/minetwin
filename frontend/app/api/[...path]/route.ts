@@ -1,11 +1,14 @@
 // El navegador solo habla con este servidor, que pasa a la API de datos lo que la página necesita.
-import { apiUrl } from "@/lib/server";
+import { Limiter } from "@/lib/limit";
+import { apiUrl, WAKING_MS } from "@/lib/server";
 
 const ALLOWED: Record<string, RegExp> = {
   GET: /^(economics\/runs\/[0-9a-f-]{36}|scene\/[A-Za-z_]{1,40})$/,
   POST: /^(economics\/run|ml\/predict\/au)$/,
 };
 const MAX_BODY = 2000;
+// [SUPUESTO: el simulador pide cerca de 10 casos por ajuste; 60 seguidos y 1 más por segundo no molestan a una persona.]
+const cases = new Limiter(60, 1);
 
 async function forward(request: Request, context: RouteContext<"/api/[...path]">): Promise<Response> {
   const path = (await context.params).path.join("/");
@@ -18,6 +21,9 @@ async function forward(request: Request, context: RouteContext<"/api/[...path]">
     if (!request.headers.get("content-type")?.startsWith("application/json")) return Response.json({ detail: "se espera JSON" }, { status: 415 });
     const size = Number(request.headers.get("content-length") ?? NaN);
     if (!(size <= MAX_BODY)) return Response.json({ detail: "solicitud muy larga o sin tamaño" }, { status: 413 });
+    // Fly escribe esta dirección y pisa la que mande el cliente. Sin Fly, todos comparten la cuenta.
+    const seconds = cases.take(request.headers.get("fly-client-ip") ?? "local");
+    if (seconds > 0) return Response.json({ detail: "demasiadas solicitudes: espera unos segundos" }, { status: 429, headers: { "retry-after": String(seconds) } });
     body = await request.text();
   }
   try {
@@ -26,7 +32,7 @@ async function forward(request: Request, context: RouteContext<"/api/[...path]">
       body,
       headers: { "content-type": "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(WAKING_MS),
     });
     const headers = new Headers({
       "content-type": answer.headers.get("content-type") ?? "application/json",

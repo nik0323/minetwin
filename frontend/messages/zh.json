@@ -541,7 +541,6 @@
  "Código": "代码",
  "No hay datos para mostrar": "没有可显示的数据",
  "La página está bien, pero la API de datos no responde o todavía no tiene {0}.": "页面正常，但数据 API 没有响应，或尚无{0}。",
- "Levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "用 {0} 启动项目，用 {1} 载入数据，然后重新打开此页面。",
  "Menos de {0}": "小于 {0}",
  "Más de {0}": "大于 {0}",
  "Entre {0} y {1}": "{0} 至 {1}",
@@ -1009,5 +1008,9 @@
  "{0} de alto": "高 {0}",
  "Un yacimiento de oro, del sondaje al negocio": "一座金矿床：从钻孔到经济评价",
  "solicitud muy larga o sin tamaño": "请求过长或缺少大小",
- "la capa cambió": "图层已更改"
+ "la capa cambió": "图层已更改",
+ "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "如果在您自己的电脑上运行，请用 {0} 启动项目，用 {1} 加载数据，然后重新打开此页面。",
+ "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "如果一段时间没有人访问，服务器需要几秒钟才能唤醒。",
+ "demasiadas solicitudes: espera unos segundos": "请求过多：请稍等几秒",
+ "Preparando los datos.": "正在准备数据。"
 }

@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import Hero from "@/components/Hero";
+import HeroText from "@/components/HeroText";
 import NoData from "@/components/NoData";
+import Waking from "@/components/Waking";
 import { num } from "@/lib/format";
 import { journey } from "@/lib/server";
 import { getT } from "@/lib/server-lang";
 
 const moz = (ounces: number) => num(ounces / 1e6, 1);
 
-export default async function Home() {
+async function Content() {
   const t = await getT();
   await connection();
   const data = await journey();
@@ -43,4 +46,8 @@ export default async function Home() {
       </section>
     </main>
   );
+}
+
+export default function Home() {
+  return <Suspense fallback={<main className="home"><section className="hero"><HeroText /><Waking /></section></main>}><Content /></Suspense>;
 }

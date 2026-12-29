@@ -8,8 +8,11 @@ import type { Limits, Vario, VariographyData } from "./variogram.ts";
 /** Dirección de la API de datos. Se lee en cada petición, no al compilar. */
 export const apiUrl = (): string => (process.env.API_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 
+/** Espera máxima de una respuesta (ms). Publicada, la API se duerme sin visitas y un arranque en frío toma unos 20 s. */
+export const WAKING_MS = 45_000;
+
 async function read<T>(path: string): Promise<T> {
-  const answer = await fetch(`${apiUrl()}${path}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const answer = await fetch(`${apiUrl()}${path}`, { cache: "no-store", signal: AbortSignal.timeout(WAKING_MS) });
   if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
   return (await answer.json()) as T;
 }

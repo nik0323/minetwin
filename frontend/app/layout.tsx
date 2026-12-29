@@ -9,6 +9,8 @@ import "./globals.css";
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font" });
 
 export const generateMetadata = async (): Promise<Metadata> => ({
+  // Dirección pública, para la vista previa al compartir (opengraph-image.png).
+  metadataBase: new URL(process.env.SITE_URL || "http://127.0.0.1:3001"),
   title: { default: "minetwin", template: "%s | minetwin" },
   description: (await getT())("Un yacimiento de oro, del sondaje al negocio"),
 });

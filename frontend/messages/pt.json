@@ -541,7 +541,6 @@
  "Código": "Código",
  "No hay datos para mostrar": "Não há dados para mostrar",
  "La página está bien, pero la API de datos no responde o todavía no tiene {0}.": "A página está bem, mas a API de dados não responde ou ainda não tem {0}.",
- "Levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "Suba o projeto com {0}, carregue os dados com {1} e abra esta página de novo.",
  "Menos de {0}": "Menos de {0}",
  "Más de {0}": "Mais de {0}",
  "Entre {0} y {1}": "Entre {0} e {1}",
@@ -1009,5 +1008,9 @@
  "{0} de alto": "{0} de altura",
  "Un yacimiento de oro, del sondaje al negocio": "Uma jazida de ouro, do furo de sondagem ao negócio",
  "solicitud muy larga o sin tamaño": "solicitação longa demais ou sem tamanho",
- "la capa cambió": "a camada mudou"
+ "la capa cambió": "a camada mudou",
+ "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "Se você o executa no seu computador, inicie o projeto com {0}, carregue os dados com {1} e abra esta página de novo.",
+ "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "Se ninguém entrou há algum tempo, o servidor leva alguns segundos para acordar.",
+ "demasiadas solicitudes: espera unos segundos": "solicitações demais: espere alguns segundos",
+ "Preparando los datos.": "Preparando os dados."
 }
