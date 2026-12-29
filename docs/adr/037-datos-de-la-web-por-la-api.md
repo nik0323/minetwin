@@ -22,7 +22,7 @@ completas, y el modelo de bloques tiene 644 mil filas.
 
 ## Actualización (2026-12-29)
 Las tablas siguen en la base, pero las abre la API y solo van las que usa alguna vista (`minetwin.serving.web_tables`, ADR-050). La
-web actual pide resultados armados, no tablas.
+web actual pide resultados armados, no tablas, y las rutas `/datasets` se eliminaron.
 
 ## Alternativas consideradas
 - **Una ruta JSON por tabla:** unas 40 rutas y esquemas que solo usaría esta web, y cientos de MB para los bloques.

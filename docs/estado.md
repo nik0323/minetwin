@@ -1038,5 +1038,6 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - Se perdió, a sabiendas del usuario: el registro sondaje por sondaje, la plata y la sensibilidad completa del plan.
   - Comprobado con el stack levantado: 14 rutas de la API responden lo mismo antes y después de `make load-postgis`, y la base pasa de 182 a 150 MB.
     El README muestra el recorrido de la web nueva en vez del visor anterior.
-  - **Pendiente de decidir:** borrar lo que quedó sin uso (figuras Plotly de `minetwin.viz`, `minetwin.viz.datasets`, `minetwin.io.api_client` y las rutas
-    `/datasets` de la API).
+  - Borrado también lo que quedó sin uso, con el visto bueno del usuario: las figuras Plotly de `minetwin.viz` (queda la de MLflow),
+    `minetwin.io.api_client`, las rutas `/datasets`, la tabla `serving.web_dataset` y 18 capturas. Las capturas de `docs/img/` que nombran las tareas
+    anteriores están en la historia de git (commit `475928f`).

@@ -12,6 +12,8 @@ ellas el modelo de 644 mil bloques, que solo abría la web anterior.
 - **La base guarda solo las tablas que usa alguna vista de la API** (`minetwin.serving.web_tables`). Una prueba compara las dos listas.
 - **Las celdas 3D salen siempre de la simulación.** Si falta, el conjunto queda sin calcular y dice qué comando correr. Antes se
   promediaban los percentiles de los bloques, que exagera el rango.
+- **Se elimina también lo que solo usaba esa web**: las figuras Plotly de `minetwin.viz`, el cliente `minetwin.io.api_client`, las rutas
+  `/datasets` con su catálogo (`serving.web_dataset`) y sus capturas en `docs/img/`.
 - **Plotly queda en su propio grupo de dependencias (`viz`)**: solo lo usa la figura de validación que se guarda en MLflow.
 - **Los imports dentro de funciones del ADR-043 se quedan.** Cambiarlos obligaría a rehacer con DVC casi todo el pipeline, sin
   ningún resultado distinto.
@@ -25,5 +27,6 @@ ellas el modelo de 644 mil bloques, que solo abría la web anterior.
 - (+) Una web, una imagen y una dependencia grande menos.
 - (+) Las tablas de la web pasan de 43.3 a 9.8 MB en la base, lo que deja más espacio en un plan gratuito (8.3).
 - (+) Lo que la API entrega a la web no cambia: con los datos reales, la escena y las nueve vistas tienen la misma huella antes y después.
+- (−) Quien usara `/datasets` debe pasar a las rutas tipadas; el ADR-037 ya avisaba que era un contrato interno.
 - (−) El registro sondaje por sondaje, la plata y la sensibilidad completa del plan ya no se ven en ninguna web.
 - (−) Hay que correr `make load-postgis` para que la base se achique; con la carga anterior todo sigue funcionando.
