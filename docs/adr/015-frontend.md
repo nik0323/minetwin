@@ -12,6 +12,9 @@ front de back (PLAN §7, Fase 9).
   consumiendo la API (ADR-014).
 - Toda página muestra: "Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235".
 
+## Actualización (2026-12-29)
+La v2 reemplazó a la v1, que se eliminó: ver ADR-044 y ADR-050.
+
 ## Alternativas consideradas
 - **Dash:** más control que Streamlit, pero más lento de iterar y sin la separación de v2.
 

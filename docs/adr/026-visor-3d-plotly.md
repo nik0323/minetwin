@@ -17,6 +17,9 @@ Para la Fase 2 solo hacen falta líneas 3D (trazas y tramos), no mallas ni volú
 - stpyvista queda como opción para sólidos y modelo de bloques (Fase 3 en adelante) si Plotly no
   alcanza. ADR-015 sigue vigente en lo demás.
 
+## Actualización (2026-12-29)
+Este visor se eliminó con la web en Streamlit (ADR-050); el 3D actual usa three.js (ADR-045).
+
 ## Alternativas consideradas
 - **stpyvista:** render fiel de mallas VTK, pero frágil sin pantalla y más pesado para una demo.
 - **pydeck / deck.gl:** muy bueno en planta y mapas, menos natural para escenas mineras en 3D con

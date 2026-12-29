@@ -19,6 +19,9 @@ de 1 GB. Medido en su contenedor:
   `ARROW_DEFAULT_MEMORY_POOL`.
 - **`web/serve.py` importa las figuras antes de abrir el puerto**, para que ese tiempo no lo espere la primera visita.
 
+## Actualización (2026-12-29)
+La web de este ADR se eliminó (ADR-050). Los imports dentro de funciones se quedan.
+
 ## Alternativas consideradas
 - **Separar los nombres y rótulos en módulos propios:** más limpio, pero son 19 módulos y sus etapas de DVC para el mismo efecto.
 - **Pedir cada corte a la API:** ahorra otros 60 MB, pero cada movimiento del control esperaría a la red.

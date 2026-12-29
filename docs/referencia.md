@@ -145,7 +145,9 @@ está en `dbt/models/gold/schema.yml`.
 - `GET /datasets` y `/datasets/{dataset}/{table}`: las tablas de cada página de la web, en Parquet (ADR-037).
   Cambian con la web; para otro uso, las rutas de arriba.
 
-::: minetwin.viz.datasets
+::: minetwin.serving.web_tables
+
+::: minetwin.block_model.cells
 
 ::: minetwin.serving.schema
     options:

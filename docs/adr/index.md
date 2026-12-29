@@ -54,3 +54,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 047 | [El este y el norte de los collares vienen cruzados](047-ejes-de-las-coordenadas.md) | aceptado |
 | 048 | [Los recursos no cuentan lo que queda sobre el terreno](048-recursos-bajo-el-terreno.md) | aceptado |
 | 049 | [La web se traduce con el texto en español como clave](049-idiomas-de-la-web.md) | aceptado |
+| 050 | [Se retira la web en Streamlit y la base guarda solo lo que lee la API](050-retiro-de-streamlit.md) | aceptado |
