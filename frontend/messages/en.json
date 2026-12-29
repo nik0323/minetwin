@@ -541,7 +541,6 @@
  "Código": "Code",
  "No hay datos para mostrar": "No data to show",
  "La página está bien, pero la API de datos no responde o todavía no tiene {0}.": "The page is fine, but the data API is not responding or does not yet have {0}.",
- "Levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "Start the project with {0}, load the data with {1} and open this page again.",
  "Menos de {0}": "Less than {0}",
  "Más de {0}": "More than {0}",
  "Entre {0} y {1}": "Between {0} and {1}",
@@ -1009,5 +1008,9 @@
  "{0} de alto": "{0} high",
  "Un yacimiento de oro, del sondaje al negocio": "A gold deposit, from drill hole to business case",
  "solicitud muy larga o sin tamaño": "request too long or without a size",
- "la capa cambió": "the layer changed"
+ "la capa cambió": "the layer changed",
+ "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "If you run it on your computer, start the project with {0}, load the data with {1} and open this page again.",
+ "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "If nobody has visited in a while, the server takes a few seconds to wake up.",
+ "demasiadas solicitudes: espera unos segundos": "too many requests: wait a few seconds",
+ "Preparando los datos.": "Preparing the data."
 }

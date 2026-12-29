@@ -541,7 +541,6 @@
  "Código": "コード",
  "No hay datos para mostrar": "表示するデータがありません",
  "La página está bien, pero la API de datos no responde o todavía no tiene {0}.": "ページに問題はありませんが、データAPIが応答しないか、まだ{0}がありません。",
- "Levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "{0} でプロジェクトを起動し、{1} でデータを読み込んでから、このページを開き直してください。",
  "Menos de {0}": "{0} 未満",
  "Más de {0}": "{0} 超",
  "Entre {0} y {1}": "{0} ~ {1}",
@@ -1009,5 +1008,9 @@
  "{0} de alto": "高さ {0}",
  "Un yacimiento de oro, del sondaje al negocio": "金鉱床をボーリングから事業評価まで",
  "solicitud muy larga o sin tamaño": "要求が長すぎるか、サイズがありません",
- "la capa cambió": "レイヤーが変わりました"
+ "la capa cambió": "レイヤーが変わりました",
+ "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "ご自身のパソコンで動かす場合は、{0} でプロジェクトを起動し、{1} でデータを読み込んでから、このページを開き直してください。",
+ "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "しばらくアクセスがないと、サーバーの起動に数秒かかります。",
+ "demasiadas solicitudes: espera unos segundos": "リクエストが多すぎます。数秒お待ちください",
+ "Preparando los datos.": "データを準備しています。"
 }
