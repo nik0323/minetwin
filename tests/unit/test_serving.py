@@ -119,7 +119,9 @@ def test_the_load_command_warns_about_pages_without_data(
     shown = capsys.readouterr().out
     assert "1 tablas, 4 filas" in shown
     assert "make ml" in shown
-    assert "estimation" not in shown
+    assert "conjunto resources" not in shown
+    # Las celdas salen de la simulación: con el kriging solo no basta.
+    assert "conjunto estimation: falta block_model_sgs.zarr: corre `make sgs`" in shown
 
 
 def test_load_command_explains_what_is_missing(

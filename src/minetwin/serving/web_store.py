@@ -10,7 +10,7 @@ from sqlalchemy import Connection
 from minetwin.serving.queries import NotFoundError, web_content, web_versions
 
 type TableKey = tuple[str, str]
-"""Conjunto y tabla, como en `minetwin.viz.datasets`."""
+"""Conjunto y tabla, como en `minetwin.serving.web_tables`."""
 
 
 class WebStore[T]:

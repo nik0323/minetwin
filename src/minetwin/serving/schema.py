@@ -273,7 +273,7 @@ web_dataset = Table(
     Column("name", Text, primary_key=True),
     Column("position", SmallInteger, nullable=False, comment="orden en el catálogo"),
     Column("missing", Text, comment="qué falta y cómo calcularlo; nulo si está completo"),
-    comment="Conjuntos de tablas de la web, uno por página (minetwin.viz.datasets).",
+    comment="Conjuntos de tablas de la web, por paso del pipeline (minetwin.serving.web_tables).",
 )
 
 web_table = Table(
