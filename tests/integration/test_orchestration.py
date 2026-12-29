@@ -24,7 +24,7 @@ from minetwin.config import (
 )
 from minetwin.drillholes.desurvey import build_traces
 from minetwin.serving.frames import serving_frames
-from minetwin.viz.datasets import build_datasets
+from minetwin.serving.web_tables import build_datasets
 from tests.fixtures.ml_registry import empty_registry
 from tests.fixtures.ml_registry import inputs as ml_inputs
 from tests.fixtures.pipeline import CSV_BY_TABLE, make_project
@@ -32,6 +32,7 @@ from tests.fixtures.public_sources import GOLD_LINK, FakeWeb
 from tests.fixtures.serving_gold import check_frames
 from tests.unit.test_intervals_merged import COLLAR, SURVEY, silver_assay, silver_lithology
 from tests.unit.test_ml_io import result as ml_run
+from tests.unit.test_web_tables import USED
 
 pytestmark = pytest.mark.integration
 
@@ -329,6 +330,8 @@ def test_materialize_phase1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         patched.setattr(pd, "read_parquet", spy)
         datasets = build_datasets(root)
     assert not [d.name for d in datasets if d.missing]
+    # Ni falta una tabla que pida alguna vista ni sobra una que nadie lee.
+    assert {(d.name, t.name) for d in datasets for t in d.tables} == USED
     assert opened <= {k.to_user_string() for k in graph_parents("serving_database")}
 
     checks = {

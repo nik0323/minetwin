@@ -36,7 +36,7 @@ from minetwin.serving.schema import (
     web_dataset,
     web_table,
 )
-from minetwin.viz.datasets import Dataset, build_datasets
+from minetwin.serving.web_tables import Dataset, build_datasets
 
 STAGING: Final = "serving_staging"
 _LOCK: Final = 8_100_036
@@ -110,7 +110,7 @@ def load_frames(
         frames: tabla → filas (`minetwin.serving.frames.serving_frames`).
         load_id: huella de los datos.
         config: configuración económica con que se calcularon.
-        datasets: tablas de la web (`minetwin.viz.datasets.build_datasets`).
+        datasets: tablas de la web (`minetwin.serving.web_tables.build_datasets`).
 
     Returns:
         Filas cargadas por tabla, sin contar las de la web.

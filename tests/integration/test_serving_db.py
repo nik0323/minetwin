@@ -1,5 +1,6 @@
 """Carga en PostGIS y contrato de la API de datos, contra una base temporal (tarea 8.1)."""
 
+import io
 import threading
 import time
 import uuid
@@ -10,6 +11,7 @@ from typing import Any
 
 import dagster as dg
 import httpx
+import pandas as pd
 import pytest
 import yaml
 from api.app import create_app
@@ -26,9 +28,10 @@ from minetwin.serving import load, queries
 from minetwin.serving.cases import INTERRUPTED, CaseRunner, QueueFullError
 from minetwin.serving.database import connect_engine, current_load, reading
 from minetwin.serving.frames import case_config, serving_frames
+from minetwin.serving.lab import PLANT_TABLES as PLANT_VIEW_TABLES
 from minetwin.serving.pages import load_pages_config
 from minetwin.serving.schema import drillhole, economics_run, web_dataset, web_table
-from minetwin.viz.datasets import BUILDERS, build_datasets, from_parquet, to_parquet
+from minetwin.serving.web_tables import BUILDERS, build_datasets, to_parquet
 from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_db import temporary_database
 from tests.fixtures.serving_gold import make_serving_project
@@ -153,20 +156,20 @@ async def test_the_web_tables_travel_whole(client: httpx.AsyncClient, project: P
     want = {d.name: d for d in build_datasets(project)}
     assert "make variography" in items["variography"]["missing"]  # el fixture no trae los mapas
     assert items["variography"]["tables"] == []
-    estimation = items["estimation"]
-    assert estimation["missing"] is None
-    assert {t["name"] for t in estimation["tables"]} == {"blocks", "cells", "summary", "composites"}
-    for table in estimation["tables"]:
-        known = next(t for t in want["estimation"].tables if t.name == table["name"])
+    plant = items["plant"]
+    assert plant["missing"] is None
+    assert {("plant", t["name"]) for t in plant["tables"]} == set(PLANT_VIEW_TABLES)
+    for table in plant["tables"]:
+        known = next(t for t in want["plant"].tables if t.name == table["name"])
         response = await client.get(
-            f"/datasets/estimation/{table['name']}", headers={"Accept-Encoding": "gzip"}
+            f"/datasets/plant/{table['name']}", headers={"Accept-Encoding": "gzip"}
         )
         assert response.status_code == 200
         assert response.content == known.content
         assert len(response.content) == table["bytes"]
         assert "content-encoding" not in response.headers  # ya va comprimido
         assert response.headers["etag"] == f'"{table["version"]}"' == f'"{known.version}"'
-        assert len(from_parquet(response.content)) == table["rows"]
+        assert len(pd.read_parquet(io.BytesIO(response.content))) == table["rows"]
 
 
 @pytest.mark.anyio
