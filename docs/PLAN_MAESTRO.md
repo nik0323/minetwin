@@ -183,7 +183,7 @@ minetwin/
 │   ├── maintenance/              # RUL / anomalías (sintético o C-MAPSS)
 │   ├── geotech/                  # serie de desplazamientos de talud, inversa de velocidad
 │   ├── exploration/              # índices espectrales Sentinel-2, prospectividad
-│   ├── viz/                      # funciones de gráficos reutilizables (plotly, pyvista)
+│   ├── viz/                      # tablas del 3D de la web y figura para MLflow
 │   └── utils/                    # logging estructurado, timers, semillas
 ├── dbt/                          # proyecto dbt-duckdb (silver→gold tabular + tests)
 ├── orchestration/                # definiciones Dagster (assets, jobs, schedules, sensors)

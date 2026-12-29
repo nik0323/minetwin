@@ -125,8 +125,6 @@ está en `dbt/models/gold/schema.yml`.
 
 ::: minetwin.ml.serving
 
-::: minetwin.io.api_client
-
 ## Datos y economía por la API
 
 `make load-postgis` copia gold a PostgreSQL + PostGIS; la API lee de ahí. El contrato completo está en
@@ -141,9 +139,6 @@ está en `dbt/models/gold/schema.yml`.
 - `GET /economics/npv-distribution?scenario`: plan y distribución del VAN.
 - `POST /economics/run`: plan con otros supuestos (precio, costos, tasa, capacidades). Responde 202 y el
   resultado queda en `GET /economics/runs/{id}`. Los rangos están en `configs/api.yaml`.
-
-- `GET /datasets` y `/datasets/{dataset}/{table}`: las tablas de cada página de la web, en Parquet (ADR-037).
-  Cambian con la web; para otro uso, las rutas de arriba.
 
 ::: minetwin.serving.web_tables
 
