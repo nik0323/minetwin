@@ -69,9 +69,8 @@ orchestration = [
     "dbt-core>=1.12,<1.13",
     "dbt-duckdb>=1.12,<1.13",
 ]
-web = [
+viz = [
     "plotly>=7.2",
-    "streamlit>=1.68",
 ]
 serving = [
     "psycopg[binary]>=3.2",
@@ -80,8 +79,8 @@ serving = [
 
 [tool.uv]
 # `uv sync` instala también docs (MkDocs), orchestration (Dagster, misma versión que la imagen),
-# web (Streamlit + Plotly: `minetwin.viz` y `web/`) y api (FastAPI y el cliente de MLflow).
-default-groups = ["dev", "docs", "orchestration", "web", "api"]
+# viz (Plotly: `minetwin.viz`) y api (FastAPI y el cliente de MLflow).
+default-groups = ["dev", "docs", "orchestration", "viz", "api"]
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14"]
@@ -120,7 +119,7 @@ convention = "google"
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests", "orchestration", "web", "api"]
+files = ["src", "tests", "orchestration", "api"]
 warn_unreachable = true
 # scikit-image no anota sus funciones: llamarlas desde código tipado no es un error.
 untyped_calls_exclude = ["skimage"]

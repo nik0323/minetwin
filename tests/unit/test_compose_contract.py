@@ -19,7 +19,6 @@ EXPECTED_SERVICES = {
     "mlflow",
     "dagster-webserver",
     "dagster-daemon",
-    "web",
     "api",
     "frontend",
 }
@@ -43,7 +42,7 @@ def env_example_keys() -> set[str]:
 
 
 def test_declares_expected_services(compose: dict[str, Any]) -> None:
-    assert set(compose["services"]) >= EXPECTED_SERVICES
+    assert set(compose["services"]) == EXPECTED_SERVICES
 
 
 def test_every_interpolated_variable_is_documented() -> None:
@@ -102,16 +101,6 @@ def test_dagster_mounts_project_and_data(compose: dict[str, Any], service: str) 
     } <= volumes
 
 
-def test_the_web_gets_its_data_only_from_the_api(compose: dict[str, Any]) -> None:
-    web = compose["services"]["web"]
-    assert "volumes" not in web
-    assert web["environment"] == {
-        "MINETWIN_ROOT": "/opt/minetwin",
-        "MINETWIN_API_URL": "http://api:8000",
-    }
-    assert web["depends_on"]["api"]["condition"] == "service_healthy"
-
-
 def test_the_frontend_gets_its_data_only_from_the_api(compose: dict[str, Any]) -> None:
     frontend = compose["services"]["frontend"]
     assert "volumes" not in frontend
@@ -123,11 +112,11 @@ def test_the_frontend_gets_its_data_only_from_the_api(compose: dict[str, Any]) -
 
 
 def test_dagster_image_installs_groups_its_assets_import() -> None:
-    # Los assets importan minetwin.viz (Plotly, grupo `web`): sin ese grupo la code location no
+    # Los assets importan minetwin.viz (Plotly, grupo `viz`): sin ese grupo la code location no
     # carga dentro del contenedor (la CI lo detectó en la tarea 2.6).
     dockerfile = (ROOT / "docker" / "dagster" / "Dockerfile").read_text(encoding="utf-8")
     assert "--group orchestration" in dockerfile
-    assert "--group web" in dockerfile
+    assert "--group viz" in dockerfile
     assert "--group mlops" in dockerfile
 
 

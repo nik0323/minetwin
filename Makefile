@@ -2,7 +2,7 @@
 # El target anonymize se agrega en la tarea que lo implementa.
 
 .PHONY: help install lint format typecheck test check clean env up down smoke docs docs-build \
-	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography variography-views kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track plant load-postgis api web pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke cifras informe
+	raw manifest verify-raw bronze silver quality dbt eda external prices contrast viewer domains solids composites variography variography-views kriging validation ik sgs sgs-validation resources geomet pit plan ml ml-track plant load-postgis api pipeline silver-duckdb intervals repro dvc dvc-yaml dvc-smoke cifras informe
 
 help:  ## Lista los comandos disponibles
 	@uv run python -X utf8 -c "import re; [print(f'{m[0]:<12} {m[1]}') for m in re.findall(r'^([a-z-]+):.*?## (.*)$$', open('Makefile', encoding='utf-8').read(), re.M)]"
@@ -33,7 +33,7 @@ clean:  ## Borra cachés de herramientas
 env:  ## Crea .env desde .env.example si no existe
 	uv run python -c "import pathlib, shutil; p = pathlib.Path('.env'); p.exists() or shutil.copyfile('.env.example', p)"
 
-up: env  ## Levanta el stack docker (PostGIS, MLflow, Dagster) y espera a que esté sano
+up: env  ## Levanta el stack docker (PostGIS, MLflow, Dagster, API y web) y espera a que esté sano
 	docker compose up -d --build --wait
 
 down:  ## Baja el stack docker (conserva los volúmenes)
@@ -103,7 +103,7 @@ prices:  ## Actualiza los precios de metales → data/03_gold/{gold_price_monthl
 contrast:  ## Contraste con datos públicos (USGS) → data/03_gold + reports/contraste_publico.md (requiere make external y make eda)
 	uv run python -m minetwin.geology.contrast_io
 
-viewer:  ## Tablas del visor 3D → data/03_gold/{viewer_segments,viewer_collars}.parquet (requiere gold y dbt)
+viewer:  ## Tramos y collares para el 3D → data/03_gold/{viewer_segments,viewer_collars}.parquet (requiere gold y dbt)
 	uv run python -m minetwin.viz.viewer_data
 
 domains:  ## Validación de dominios y contactos duros/blandos → data/03_gold + reports/dominios.md
@@ -154,7 +154,6 @@ ml:  ## Casos de machine learning con validación espacial → data/03_gold/ml_*
 # `.env` puede cambiar los puertos (`make up` lo crea).
 -include .env
 MLFLOW_TRACKING_URI ?= http://127.0.0.1:$(or $(MLFLOW_PORT),5000)
-MINETWIN_API_URL ?= http://127.0.0.1:$(or $(API_PORT),8080)
 
 ml-track:  ## Como make ml, y registra la corrida y el modelo de ley en MLflow (requiere make up)
 	uv run python -m minetwin.ml.tracking --tracking-uri $(MLFLOW_TRACKING_URI)
@@ -168,9 +167,6 @@ load-postgis: env  ## Carga gold en PostgreSQL + PostGIS, de donde lee la API (r
 
 api: env  ## Levanta la API sin Docker en http://127.0.0.1:8081/docs, para desarrollo (make up ya la deja en el 8080)
 	POSTGRES_HOST=$(or $(POSTGRES_HOST),127.0.0.1) MLFLOW_TRACKING_URI=$(MLFLOW_TRACKING_URI) uv run --env-file .env uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8081 --reload
-
-web:  ## Levanta la web (Streamlit) sin Docker en http://127.0.0.1:8501, para desarrollo (requiere make up y make load-postgis)
-	cd web && MINETWIN_API_URL=$(MINETWIN_API_URL) uv run streamlit run app.py --server.address 127.0.0.1 --server.port 8501
 
 pipeline:  ## Materializa todos los assets Dagster en local (raw → bronze → silver → DuckDB → reporte → gold → dbt)
 	uv run dagster job execute -m orchestration.definitions -j pipeline
