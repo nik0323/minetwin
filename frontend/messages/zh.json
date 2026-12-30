@@ -1012,5 +1012,22 @@
  "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "如果在您自己的电脑上运行，请用 {0} 启动项目，用 {1} 加载数据，然后重新打开此页面。",
  "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "如果一段时间没有人访问，服务器需要几秒钟才能唤醒。",
  "demasiadas solicitudes: espera unos segundos": "请求过多：请稍等几秒",
- "Preparando los datos.": "正在准备数据。"
+ "Preparando los datos.": "正在准备数据。",
+ "Se construye la planta y se saca la roca de encima. Todavía no hay oro.": "建设选矿厂并剥离上覆岩石，尚未产出黄金。",
+ "La mina está en operación: entra mineral a la planta y sale oro.": "矿山正在运营：矿石进入选矿厂，产出黄金。",
+ "El rajo de la mina en 3D, año a año": "露天矿坑逐年三维演变",
+ "Hoy": "今天",
+ "Ver de nuevo": "再看一次",
+ "Año de la mina": "矿山年份",
+ "Año {0}": "第 {0} 年",
+ "Roca movida": "已移动岩石",
+ "Oro vendido": "已售黄金",
+ "miles de oz": "千盎司",
+ "Dinero acumulado": "累计资金",
+ "Dinero acumulado año a año": "逐年累计资金",
+ "Descontados los impuestos y lo que cuesta esperar. Cada banco a medio sacar se dibuja bajando parejo.": "已扣除税费和等待成本。部分开采的台阶按均匀下降绘制。",
+ "La vida de la mina, en 3D": "矿山的一生（三维）",
+ "El plan decide qué se saca cada año. Aquí se ve completo: primero se gasta en roca sin valor y recién después aparece el oro.": "计划决定每年开采什么。这里展示全过程：先花钱移走无价值的岩石，之后才出现黄金。",
+ "Así está el cerro hoy. Los cubos dorados que irán apareciendo son bloques con oro.": "这是山体今天的样子。随后出现的金色方块是含金矿块。",
+ "Terminó el plan y queda pagar el cierre. El oro que se ve abajo no paga lo que cuesta sacarlo.": "计划结束，还需支付闭矿费用。下方仍可见的黄金不足以抵偿开采成本。"
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
 import Method from "@/components/Method";
+import MineYears from "@/components/MineYears";
 import NoData from "@/components/NoData";
 import PitSizes from "@/components/PitSizes";
 import { num } from "@/lib/format";
@@ -22,6 +23,7 @@ export default async function Page() {
   return (
     <main className="page lab">
       <header className="lead"><h1>{t("¿Hasta dónde conviene cavar?")}</h1><p>{t.rich("Un rajo más grande saca más oro, pero mueve más roca sin valor y demora más. {0}.", <Link href="/recorrido?paso=4">{t("Míralo en 3D")}</Link>)}</p></header>
+      <section className="panel-wide"><h2>{t("La vida de la mina, en 3D")}</h2><p className="intro">{t("El plan decide qué se saca cada año. Aquí se ve completo: primero se gasta en roca sin valor y recién después aparece el oro.")}</p><MineYears info={data.scene} years={data.years} /></section>
       <section className="panel-wide"><h2>{t("El tamaño del rajo")}</h2><p className="intro">{t("Se diseña un rajo óptimo para cada precio del oro, de menor a mayor, y se evalúan todos igual. El más grande no es el que más gana.")}</p><PitSizes nested={data.nested} /><Method of="rajo" /></section>
       <section className="panel-wide"><h2>{t("Año a año")}</h2><p className="intro">{t("Durante los primeros {0} años solo se gasta: hay que construir la planta y sacar la roca de encima. El oro llega después.", start ? start - 1 : 4)}</p>
         <div className="scroll"><table className="years-table"><thead><tr><th scope="col">{t("Año")}</th><th scope="col">{t("Etapa")}</th><th scope="col">{t("Roca movida (millones de t)")}</th><th scope="col">{t("Mineral")}</th><th scope="col">{t("Ley (g/t)")}</th><th scope="col">{t("Oro (miles de onzas)")}</th><th scope="col">{t("Rango")}</th></tr></thead>

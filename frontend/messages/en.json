@@ -1012,5 +1012,22 @@
  "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "If you run it on your computer, start the project with {0}, load the data with {1} and open this page again.",
  "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "If nobody has visited in a while, the server takes a few seconds to wake up.",
  "demasiadas solicitudes: espera unos segundos": "too many requests: wait a few seconds",
- "Preparando los datos.": "Preparing the data."
+ "Preparando los datos.": "Preparing the data.",
+ "Se construye la planta y se saca la roca de encima. Todavía no hay oro.": "The plant is built and the overlying rock is removed. No gold yet.",
+ "La mina está en operación: entra mineral a la planta y sale oro.": "The mine is operating: ore goes into the plant and gold comes out.",
+ "El rajo de la mina en 3D, año a año": "The open pit in 3D, year by year",
+ "Hoy": "Today",
+ "Ver de nuevo": "Watch again",
+ "Año de la mina": "Mine year",
+ "Año {0}": "Year {0}",
+ "Roca movida": "Rock moved",
+ "Oro vendido": "Gold sold",
+ "miles de oz": "thousand oz",
+ "Dinero acumulado": "Cumulative money",
+ "Dinero acumulado año a año": "Cumulative money, year by year",
+ "Descontados los impuestos y lo que cuesta esperar. Cada banco a medio sacar se dibuja bajando parejo.": "After taxes and the cost of waiting. A partly mined bench is drawn as going down evenly.",
+ "La vida de la mina, en 3D": "The life of the mine, in 3D",
+ "El plan decide qué se saca cada año. Aquí se ve completo: primero se gasta en roca sin valor y recién después aparece el oro.": "The plan decides what is mined each year. Here is the whole of it: first money goes into worthless rock, and only later does the gold appear.",
+ "Así está el cerro hoy. Los cubos dorados que irán apareciendo son bloques con oro.": "This is the hill today. The golden cubes that will appear are blocks with gold.",
+ "Terminó el plan y queda pagar el cierre. El oro que se ve abajo no paga lo que cuesta sacarlo.": "The plan is over and closure still has to be paid for. The gold still visible below does not pay for the cost of digging it out."
 }

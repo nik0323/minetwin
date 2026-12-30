@@ -1012,5 +1012,22 @@
  "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "ご自身のパソコンで動かす場合は、{0} でプロジェクトを起動し、{1} でデータを読み込んでから、このページを開き直してください。",
  "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "しばらくアクセスがないと、サーバーの起動に数秒かかります。",
  "demasiadas solicitudes: espera unos segundos": "リクエストが多すぎます。数秒お待ちください",
- "Preparando los datos.": "データを準備しています。"
+ "Preparando los datos.": "データを準備しています。",
+ "Se construye la planta y se saca la roca de encima. Todavía no hay oro.": "プラントを建設し、上を覆う岩石を取り除きます。金はまだ出ません。",
+ "La mina está en operación: entra mineral a la planta y sale oro.": "鉱山は操業中です。鉱石がプラントに入り、金が出てきます。",
+ "El rajo de la mina en 3D, año a año": "露天掘りピットの3D表示（年ごと）",
+ "Hoy": "現在",
+ "Ver de nuevo": "もう一度見る",
+ "Año de la mina": "鉱山の年",
+ "Año {0}": "{0}年目",
+ "Roca movida": "動かした岩石",
+ "Oro vendido": "販売した金",
+ "miles de oz": "千オンス",
+ "Dinero acumulado": "累計の収支",
+ "Dinero acumulado año a año": "年ごとの累計収支",
+ "Descontados los impuestos y lo que cuesta esperar. Cada banco a medio sacar se dibuja bajando parejo.": "税金と待つことのコストを差し引いた値です。途中まで掘ったベンチは一様に下がるものとして描いています。",
+ "La vida de la mina, en 3D": "3Dで見る鉱山の一生",
+ "El plan decide qué se saca cada año. Aquí se ve completo: primero se gasta en roca sin valor y recién después aparece el oro.": "計画が毎年何を掘るかを決めます。ここではその全体が見られます。まず価値のない岩石に費用がかかり、金が現れるのはその後です。",
+ "Así está el cerro hoy. Los cubos dorados que irán apareciendo son bloques con oro.": "これが現在の山の姿です。これから現れる金色の立方体は金を含むブロックです。",
+ "Terminó el plan y queda pagar el cierre. El oro que se ve abajo no paga lo que cuesta sacarlo.": "計画は終わり、残るは閉山費用の支払いです。下に見えている金は、掘り出す費用に見合いません。"
 }

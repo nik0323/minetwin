@@ -1012,5 +1012,22 @@
  "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "Si vous l’exécutez sur votre ordinateur, démarrez le projet avec {0}, chargez les données avec {1} et rouvrez cette page.",
  "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "Si personne n’est venu depuis un moment, le serveur met quelques secondes à se réveiller.",
  "demasiadas solicitudes: espera unos segundos": "trop de demandes : attendez quelques secondes",
- "Preparando los datos.": "Préparation des données."
+ "Preparando los datos.": "Préparation des données.",
+ "Se construye la planta y se saca la roca de encima. Todavía no hay oro.": "On construit l’usine et on retire la roche du dessus. Pas encore d’or.",
+ "La mina está en operación: entra mineral a la planta y sale oro.": "La mine est en activité : le minerai entre à l’usine et l’or en sort.",
+ "El rajo de la mina en 3D, año a año": "La fosse de la mine en 3D, année par année",
+ "Hoy": "Aujourd’hui",
+ "Ver de nuevo": "Revoir",
+ "Año de la mina": "Année de la mine",
+ "Año {0}": "Année {0}",
+ "Roca movida": "Roche déplacée",
+ "Oro vendido": "Or vendu",
+ "miles de oz": "milliers d’oz",
+ "Dinero acumulado": "Argent cumulé",
+ "Dinero acumulado año a año": "Argent cumulé, année par année",
+ "Descontados los impuestos y lo que cuesta esperar. Cada banco a medio sacar se dibuja bajando parejo.": "Après impôts et coût de l’attente. Un gradin partiellement extrait est dessiné comme s’abaissant uniformément.",
+ "La vida de la mina, en 3D": "La vie de la mine, en 3D",
+ "El plan decide qué se saca cada año. Aquí se ve completo: primero se gasta en roca sin valor y recién después aparece el oro.": "Le plan décide de ce qu’on extrait chaque année. Le voici en entier : on dépense d’abord pour de la roche sans valeur, et l’or n’apparaît qu’ensuite.",
+ "Así está el cerro hoy. Los cubos dorados que irán apareciendo son bloques con oro.": "Voici la colline aujourd’hui. Les cubes dorés qui apparaîtront sont des blocs contenant de l’or.",
+ "Terminó el plan y queda pagar el cierre. El oro que se ve abajo no paga lo que cuesta sacarlo.": "Le plan est terminé et il reste à payer la fermeture. L’or encore visible en dessous ne couvre pas le coût de son extraction."
 }
