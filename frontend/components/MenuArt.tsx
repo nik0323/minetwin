@@ -5,6 +5,7 @@ const CELLS = [0, 1, 1, 2, 1, 0, 1, 2, 3, 3, 2, 1, 1, 3, 4, 4, 3, 2, 0, 2, 3, 4,
 const DOTS = [[18, 48], [28, 38], [36, 52], [46, 44], [30, 56], [58, 54], [70, 24], [80, 34], [88, 18], [96, 30], [74, 14], [104, 20]] as const;
 
 const ART: Record<string, React.ReactNode> = {
+  "/en-un-minuto": <><circle className="soft" cx="60" cy="36" r="25" /><path className="d" d="M60 11 A25 25 0 1 1 38.3 23.5" /><path className="hot" d="M60 36 V19 M60 36 L70 42" /><path className="soft" d="M54 5 H66" /></>,
   "/recorrido": <><path className="d" d="M0 30 C18 26 26 12 44 14 S70 30 86 22 S110 14 120 18" /><path className="soft" d="M30 19 L22 58 M44 14 L46 62 M52 16 L66 56 M88 21 L92 52" /><path className="hot" d="M25 44 L22 58 M45.3 40 L46 56 M60 38 L64 50" /></>,
   "/rocas": <><path d={`${wave(20, 9)} V68 H0Z`} fill="#3D8FE8" /><path d={`${wave(34, -8)} V68 H0Z`} fill="#1FA884" /><path d={`${wave(47, 8)} V68 H0Z`} fill="#D070B8" /><path d="M46 68 C44 44 52 30 60 20 C70 32 76 46 74 68Z" fill="#E0553F" /></>,
   "/variografia": <g transform="rotate(-20 60 34)"><ellipse className="d" cx="60" cy="34" rx="46" ry="20" /><ellipse className="soft" cx="60" cy="34" rx="30" ry="13" /><ellipse className="soft" cx="60" cy="34" rx="14" ry="6" /><path className="hot" d="M14 34 H106" /></g>,
