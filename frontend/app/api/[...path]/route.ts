@@ -1,6 +1,6 @@
 // El navegador solo habla con este servidor, que pasa a la API de datos lo que la página necesita.
 import { Limiter } from "@/lib/limit";
-import { apiUrl, WAKING_MS } from "@/lib/server";
+import { apiUrl, FRESH, WAKING_MS } from "@/lib/server";
 
 const ALLOWED: Record<string, RegExp> = {
   GET: /^(economics\/runs\/[0-9a-f-]{36}|scene\/[A-Za-z_]{1,40})$/,
@@ -30,7 +30,7 @@ async function forward(request: Request, context: RouteContext<"/api/[...path]">
     const answer = await fetch(`${apiUrl()}/${path}`, {
       method: request.method,
       body,
-      headers: { "content-type": "application/json" },
+      headers: { ...FRESH, "content-type": "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(WAKING_MS),
     });
