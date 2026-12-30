@@ -14,6 +14,8 @@ export interface SceneInfo {
     holes: number; holes_used: number; holes_shown: number; metres: number; cutoff_gpt: number;
     grade_gpt: Record<string, number>; ounces: { p10: number; p50: number; p90: number }; inferred_share: number;
     plan: { ore_t: number; au_gpt: number; strip_ratio: number; operating_years: number };
+    /** Años en que se mueve roca: las columnas de la capa `pit_years`. */
+    pit_years: number[];
   };
 }
 export interface JourneyData { scene: SceneInfo; risk: Distribution; slope: Assumption | null; rate: Assumption | null }

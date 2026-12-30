@@ -56,7 +56,11 @@ export const machineLearning = (): Promise<{ data: MlData; served: Served | null
 
 export const rocks = (): Promise<RocksData | null> => attempt("rocas", () => read<RocksData>("/pages/rocks"));
 export const resources = (): Promise<ResourcesData | null> => attempt("recursos", () => read<ResourcesData>("/pages/resources"));
-export const mine = (): Promise<MineData | null> => attempt("mina", () => read<MineData>("/pages/mine"));
+export const mine = (): Promise<(MineData & { scene: SceneInfo }) | null> =>
+  attempt("mina", async () => {
+    const [found, scene] = await Promise.all([read<MineData>("/pages/mine"), read<SceneInfo>("/scene")]);
+    return { ...found, scene: localScene(scene) };
+  });
 export const prices = (): Promise<PricesData | null> => attempt("precios", () => read<PricesData>("/pages/prices"));
 
 export const estimate = (): Promise<EstimateData | null> =>

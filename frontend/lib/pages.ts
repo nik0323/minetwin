@@ -27,7 +27,7 @@ export interface ResourcesData {
   slopes: { slope_per_decade: number; current: boolean; recovered_ounces_ok: number }[];
 }
 export interface Nested { revenue_factor: number; price_usd_oz: number; total_t: number; ore_t: number; strip_ratio: number; recovered_ounces: number; value_usd: number; npv_plan_usd: number | null; phase: number }
-export interface MineYear { year: number; stage: string; rock_t: number; ore_t: number; au_gpt: number | null; recovered_ounces: number; recovered_ounces_p10: number; recovered_ounces_p90: number }
+export interface MineYear { year: number; stage: string; rock_t: number; ore_t: number; au_gpt: number | null; recovered_ounces: number; recovered_ounces_p10: number; recovered_ounces_p90: number; cash_usd: number; cumulative_npv_usd: number }
 export interface MineData {
   nested: Nested[]; years: MineYear[];
   scenarios: { scenario: string; total_t: number; ore_t_pit: number; value_usd: number; max_depth_m: number; ore_t_plan: number; recovered_ounces: number; npv_usd: number; irr: number | null; negative_share: number; npv_grade_p50_usd: number }[];

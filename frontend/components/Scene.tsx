@@ -7,6 +7,7 @@ import { num } from "@/lib/format";
 import { useFloats, useInts } from "@/lib/layers";
 import type { T } from "@/lib/i18n";
 import { useT } from "@/lib/lang";
+import { floorAt } from "@/lib/mine";
 import { coordinates, frameBox, gradeColor, NO_ASSAY, type SceneInfo } from "@/lib/scene";
 
 export type Point = [number, number, number];
@@ -244,15 +245,18 @@ export function Cells({ info }: { info: SceneInfo }) {
   return <instancedMesh ref={mesh} args={[undefined, undefined, count]}><boxGeometry /><meshLambertMaterial /></instancedMesh>;
 }
 
-/** Malla del terreno; `dug`: cuánto se excava en cada nodo (m). */
-function groundGeometry(data: Float32Array, nx: number, ny: number): THREE.BufferGeometry {
+/** Malla del terreno; `dug`: cuánto se excava en cada nodo (m). `box`: deja solo lo que cae adentro. */
+function groundGeometry(data: Float32Array, nx: number, ny: number, box?: SceneInfo["bounds"]): THREE.BufferGeometry {
   const n = nx * ny, p = new Float32Array(n * 3), dug = new Float32Array(n), idx: number[] = [];
   for (let i = 0; i < n; i++) { p.set(data.subarray(i * 4, i * 4 + 3), i * 3); dug[i] = data[i * 4 + 2]! - data[i * 4 + 3]!; }
-  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) { const a = i * ny + j, b = a + ny; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  for (let i = 0; i < nx - 1; i++) for (let j = 0; j < ny - 1; j++) { const a = i * ny + j, b = a + ny; if (!box || (within(box, data, a) && within(box, data, b + 1))) idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(p, 3)); geo.setAttribute("dug", new THREE.BufferAttribute(dug, 1));
   geo.setIndex(idx); geo.computeVertexNormals(); return geo;
 }
+
+/** Si el nodo `i` cae dentro de la caja, vista desde arriba. */
+const within = (box: SceneInfo["bounds"], data: Float32Array, i: number): boolean => data[i * 4]! >= box[0][0] && data[i * 4]! <= box[0][1] && data[i * 4 + 1]! >= box[1][0] && data[i * 4 + 1]! <= box[1][1];
 
 /** Curvas claras cada 25 m y más marcadas cada 100, sobre un velo que deja ver lo de abajo. */
 function veil(shader: { vertexShader: string; fragmentShader: string }) {
@@ -314,4 +318,75 @@ export function Pit({ info, ground = true }: { info: SceneInfo; ground?: boolean
   });
   if (!g) return null;
   return <mesh geometry={g}><meshLambertMaterial color="#ffffff" side={THREE.DoubleSide} transparent depthWrite={ground} onBeforeCompile={compile} /></mesh>;
+}
+
+/** Del bloque pobre al rico. Aquí el oro va en dorado: en la escala de los sondajes se perdería contra las paredes del rajo. */
+const POOR = new THREE.Color("#B9762A"), RICH = new THREE.Color("#FFD45E"), ZENITH = new THREE.Vector3(0, 0, 1);
+/** Caja que contiene todo lo que se excava, con `pad` metros alrededor. */
+export function usePitBox(info: SceneInfo, pad: number): SceneInfo["bounds"] | null {
+  const data = useFloats(info, "surface");
+  return useMemo(() => {
+    if (!data) return null;
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity], grow = (k: number, v: number) => { low[k] = Math.min(low[k]!, v); high[k] = Math.max(high[k]!, v); };
+    for (let i = 0; i < data.length; i += 4) if (data[i + 2]! - data[i + 3]! > 1) for (const k of [0, 1]) grow(k, data[i + k]!);
+    if (low[0] === Infinity) return info.bounds;
+    const sides = [0, 1].map((k) => [Math.max(info.bounds[k]![0], low[k]! - pad), Math.min(info.bounds[k]![1], high[k]! + pad)] as [number, number]);
+    for (let i = 0; i < data.length; i += 4) if ([0, 1].every((k) => data[i + k]! >= sides[k]![0] && data[i + k]! <= sides[k]![1])) { grow(2, data[i + 2]!); grow(2, data[i + 3]!); }
+    return [sides[0]!, sides[1]!, [low[2]! - 20, high[2]!]];
+  }, [data, info, pad]);
+}
+/** El rajo del plan en un momento de su vida, con las celdas con oro que quedan por sacar.
+ * `clock`: años desde el comienzo; corre solo mientras `playing`, a `pace` años por segundo, hasta `end`. */
+export function PitYears({ info, box, clock, playing, pace, end, stamp, ground, onTick }: { info: SceneInfo; box: SceneInfo["bounds"]; clock: React.RefObject<number>; playing: boolean; pace: number; end: number; stamp: number; ground: boolean; onTick: (at: number) => void }) {
+  const whole = useRef({ value: 1 }), compile = useMemo(() => contours(whole.current), []);
+  const data = useFloats(info, "surface"), floors = useFloats(info, "pit_years"), cells = useFloats(info, "cells"), invalidate = useThree((s) => s.invalidate), controls = useThree((s) => s.controls) as OrbitControls | null;
+  const [nx, ny] = info.grid, years = info.facts.pit_years, drawn = useRef(-1), mesh = useRef<THREE.InstancedMesh>(null), count = cells ? cells.length / 4 : 0;
+  const g = useMemo(() => (data ? groundGeometry(data, nx, ny, box) : null), [data, nx, ny, box]);
+  /** Nodo de la superficie sobre cada celda: dice cuándo se la llevan. */
+  const above = useMemo(() => {
+    if (!data || !cells) return null;
+    const x0 = data[0]!, y0 = data[1]!, dx = nx > 1 ? data[ny * 4]! - x0 : 1, dy = ny > 1 ? data[5]! - y0 : 1, clamp = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.round(v)));
+    return Uint32Array.from({ length: cells.length / 4 }, (_, i) => clamp((cells[i * 4]! - x0) / dx, nx) * ny + clamp((cells[i * 4 + 1]! - y0) / dy, ny));
+  }, [data, cells, nx, ny]);
+  useEffect(() => { whole.current.value = ground ? 1 : 0; invalidate(); }, [ground, invalidate]);
+  useEffect(() => { drawn.current = -1; invalidate(); return () => g?.dispose(); }, [g, floors, above, invalidate]);
+  useEffect(() => { invalidate(); }, [stamp, playing, invalidate]);
+  useEffect(() => {
+    const m = mesh.current; if (!m || !cells) return;
+    const c = new THREE.Color();
+    for (let i = 0; i < count; i++) m.setColorAt(i, c.lerpColors(POOR, RICH, Math.min(1, Math.max(0, Math.log(cells[i * 4 + 3]! / 0.5) / Math.log(12)))));
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    drawn.current = -1; invalidate();
+  }, [cells, count, g, invalidate]);
+  useFrame(({ camera }, dt) => {
+    if (!g || !data || !floors) return;
+    // Tras una pausa, el primer cuadro trae todo el tiempo que pasó: se corta para no saltar años.
+    if (playing && clock.current < end) { clock.current = Math.min(end, clock.current + Math.min(dt, 0.1) * pace); onTick(clock.current); invalidate();
+      // La cámara gira despacio alrededor del rajo: así se nota la profundidad.
+      if (controls) { camera.position.sub(controls.target).applyAxisAngle(ZENITH, Math.min(dt, 0.1) * 0.035).add(controls.target); controls.update(); }
+    }
+    const at = clock.current;
+    if (at === drawn.current) return;
+    drawn.current = at;
+    const { from, to, part } = floorAt(years, at), n = years.length, pos = g.attributes.position as THREE.BufferAttribute, dug = g.attributes.dug as THREE.BufferAttribute;
+    const level = (i: number, k: number) => (k < 0 ? data[i * 4 + 2]! : floors[i * n + k]!);
+    for (let i = 0; i < pos.count; i++) { const z = level(i, from) + (level(i, to) - level(i, from)) * part; pos.setZ(i, z); dug.setX(i, data[i * 4 + 2]! - z); }
+    pos.needsUpdate = dug.needsUpdate = true; g.computeVertexNormals();
+    const m = mesh.current;
+    if (m && cells && above) {
+      const M = new THREE.Matrix4();
+      for (let i = 0; i < count; i++) {
+        const z = cells[i * 4 + 2]!, side = z < pos.getZ(above[i]!) && within(box, data, above[i]!) ? 18 : 0;
+        m.setMatrixAt(i, M.makeScale(side, side, side).setPosition(cells[i * 4]!, cells[i * 4 + 1]!, z));
+      }
+      m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere();
+    }
+  });
+  if (!g) return null;
+  return (
+    <>
+      <mesh geometry={g}><meshLambertMaterial color="#ffffff" side={THREE.DoubleSide} transparent depthWrite={ground} onBeforeCompile={compile} /></mesh>
+      {count > 0 && <instancedMesh ref={mesh} args={[undefined, undefined, count]}><boxGeometry /><meshLambertMaterial /></instancedMesh>}
+    </>
+  );
 }

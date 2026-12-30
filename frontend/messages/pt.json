@@ -1012,5 +1012,22 @@
  "Si lo corres en tu equipo, levanta el proyecto con {0}, carga los datos con {1} y vuelve a abrir esta página.": "Se você o executa no seu computador, inicie o projeto com {0}, carregue os dados com {1} e abra esta página de novo.",
  "Si nadie ha entrado en un rato, el servidor tarda unos segundos en despertar.": "Se ninguém entrou há algum tempo, o servidor leva alguns segundos para acordar.",
  "demasiadas solicitudes: espera unos segundos": "solicitações demais: espere alguns segundos",
- "Preparando los datos.": "Preparando os dados."
+ "Preparando los datos.": "Preparando os dados.",
+ "Se construye la planta y se saca la roca de encima. Todavía no hay oro.": "A planta é construída e a rocha de cima é retirada. Ainda não há ouro.",
+ "La mina está en operación: entra mineral a la planta y sale oro.": "A mina está em operação: entra minério na planta e sai ouro.",
+ "El rajo de la mina en 3D, año a año": "A cava da mina em 3D, ano a ano",
+ "Hoy": "Hoje",
+ "Ver de nuevo": "Ver de novo",
+ "Año de la mina": "Ano da mina",
+ "Año {0}": "Ano {0}",
+ "Roca movida": "Rocha movida",
+ "Oro vendido": "Ouro vendido",
+ "miles de oz": "mil oz",
+ "Dinero acumulado": "Dinheiro acumulado",
+ "Dinero acumulado año a año": "Dinheiro acumulado ano a ano",
+ "Descontados los impuestos y lo que cuesta esperar. Cada banco a medio sacar se dibuja bajando parejo.": "Já descontados os impostos e o custo de esperar. Uma bancada extraída pela metade é desenhada descendo por igual.",
+ "La vida de la mina, en 3D": "A vida da mina, em 3D",
+ "El plan decide qué se saca cada año. Aquí se ve completo: primero se gasta en roca sin valor y recién después aparece el oro.": "O plano decide o que se extrai a cada ano. Aqui ele aparece completo: primeiro se gasta com rocha sem valor e só depois aparece o ouro.",
+ "Así está el cerro hoy. Los cubos dorados que irán apareciendo son bloques con oro.": "Assim está o morro hoje. Os cubos dourados que vão aparecer são blocos com ouro.",
+ "Terminó el plan y queda pagar el cierre. El oro que se ve abajo no paga lo que cuesta sacarlo.": "O plano terminou e falta pagar o fechamento. O ouro que ainda se vê embaixo não paga o custo de extraí-lo."
 }
