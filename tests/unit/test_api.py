@@ -385,9 +385,12 @@ def _never(*_: object) -> None:
     raise AssertionError("no debe consultar MLflow")
 
 
-def test_the_api_does_not_need_plotly() -> None:
-    """Su imagen no lo instala."""
-    code = "import sys; sys.modules['plotly'] = None; import api.app"
+def test_the_api_loads_only_what_it_uses() -> None:
+    """Su imagen no trae Plotly, y publicada no usa MLflow, que demora el arranque en frío."""
+    code = (
+        "import sys; sys.modules['plotly'] = None; import api.app; "
+        "assert 'mlflow' not in sys.modules"
+    )
     done = subprocess.run(
         [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=False
     )

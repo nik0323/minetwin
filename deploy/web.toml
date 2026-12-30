@@ -21,8 +21,8 @@ primary_region = "iad" # junto a la API
   [[http_service.checks]]
     method = "GET"
     path = "/icon.svg"
-    interval = "30s"
-    timeout = "5s"
+    interval = "5s"
+    timeout = "4s"
     grace_period = "15s"
 
 [[vm]]

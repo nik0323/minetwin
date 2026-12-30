@@ -1,4 +1,8 @@
-"""Modelo de ley vigente, leído del registro de MLflow para servirlo por la API (tarea 7.2)."""
+"""Modelo de ley vigente, leído del registro de MLflow para servirlo por la API (tarea 7.2).
+
+MLflow se importa al usarlo: donde el modelo sale de la base (ADR-051) no se carga, y la API arranca
+un par de segundos antes.
+"""
 
 import threading
 import time
@@ -6,10 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Final, Protocol
-
-import mlflow
-from mlflow import MlflowClient
-from mlflow.exceptions import MlflowException
 
 from minetwin.config import RegistryConfig
 from minetwin.ml.grade_model import EVALUATION_TAG, R2_TAG, GradeModel
@@ -97,6 +97,9 @@ class ChampionModel:
         self._next_check = -float("inf")
 
     def _aliases(self) -> dict[str, str]:
+        from mlflow import MlflowClient
+        from mlflow.exceptions import MlflowException
+
         try:
             found = MlflowClient(self._uri).get_registered_model(self.registry.model)
         except MlflowException as exc:
@@ -106,12 +109,16 @@ class ChampionModel:
         return dict(found.aliases)
 
     def _load(self, version: int) -> ServedModel:
+        import mlflow
+
         mlflow.set_tracking_uri(self._uri)
         loaded = mlflow.pyfunc.load_model(f"models:/{self.registry.model}/{version}")
         return ServedModel(version, loaded.get_raw_model())
 
     def _refresh(self) -> None:
         """Busca el alias y carga su versión; ante un fallo conserva el modelo que había."""
+        from mlflow.exceptions import MlflowException
+
         try:
             alias = self._aliases().get(self.registry.alias)
         except (MlflowException, OSError) as exc:
@@ -162,6 +169,9 @@ class ChampionModel:
         Raises:
             ModelUnavailableError: si MLflow no responde.
         """
+        from mlflow import MlflowClient
+        from mlflow.exceptions import MlflowException
+
         try:
             found = MlflowClient(self._uri).search_model_versions(f"name='{self.registry.model}'")
         except (MlflowException, OSError) as exc:

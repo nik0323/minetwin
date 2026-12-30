@@ -22,8 +22,8 @@ primary_region = "iad" # Virginia: la más barata y la misma zona que la base en
   [[http_service.checks]]
     method = "GET"
     path = "/health"
-    interval = "30s"
-    timeout = "5s"
+    interval = "5s" # tras un arranque en frío, no recibe visitas hasta pasar una revisión
+    timeout = "4s"
     grace_period = "60s"
 
 [[vm]]
