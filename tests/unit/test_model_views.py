@@ -154,6 +154,7 @@ def test_the_mine_joins_the_pit_and_the_plan_of_each_scenario() -> None:
     )
     year = {"stage": "operacion", "rock_t": 1.0, "ore_t": 1.0, "au_gpt": None}
     gold = dict.fromkeys(("recovered_ounces", "recovered_ounces_p10", "recovered_ounces_p90"), 1.0)
+    gold |= {"cash_usd": -5.0, "cumulative_npv_usd": -4.0}
     years = pd.DataFrame([{"scenario": "sgs", "year": y, **year, **gold} for y in (2, 1)])
     found = build_mine(
         {

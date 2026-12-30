@@ -9,8 +9,8 @@ mismos cuatro escenarios. Para cada uno:
 3. evalúa ese plan, sin cambiarlo, con cada realización de la SGS y cada trayectoria de precio.
 
 Salidas: gold `nested_pits`, `mine_plan`, `plan_summary`, `npv_distribution`, `plan_sensitivity`,
-`plan_surface`, `plan_case_blocks` y `plan_case_benches` (para rehacer el plan con otros supuestos,
-`minetwin.economics.plan`) y `reports/plan_minero.md`.
+`plan_surface`, `plan_surface_years`, `plan_case_blocks` y `plan_case_benches` (para rehacer el plan
+con otros supuestos, `minetwin.economics.plan`) y `reports/plan_minero.md`.
 """
 
 import argparse
@@ -86,6 +86,7 @@ SUMMARY_TABLE: Final = "plan_summary"
 DISTRIBUTION_TABLE: Final = "npv_distribution"
 SENSITIVITY_TABLE: Final = "plan_sensitivity"
 SURFACE_TABLE: Final = "plan_surface"
+YEARLY_SURFACE_TABLE: Final = "plan_surface_years"
 CASE_BLOCKS_TABLE: Final = "plan_case_blocks"
 CASE_BENCHES_TABLE: Final = "plan_case_benches"
 TABLES: Final = (
@@ -95,6 +96,7 @@ TABLES: Final = (
     DISTRIBUTION_TABLE,
     SENSITIVITY_TABLE,
     SURFACE_TABLE,
+    YEARLY_SURFACE_TABLE,
     CASE_BLOCKS_TABLE,
     CASE_BENCHES_TABLE,
 )
@@ -126,6 +128,8 @@ class PlanResult:
         distribution: tabla `npv_distribution`.
         sensitivity: tabla `plan_sensitivity`.
         surface: tabla `plan_surface`.
+        yearly_surface: tabla `plan_surface_years`: fondo del rajo de `SENSITIVITY_SCENARIO` al
+            final de cada año.
         case_blocks: tabla `plan_case_blocks` (`minetwin.economics.plan.CaseInputs`).
         case_benches: tabla `plan_case_benches`.
         volatility: volatilidad anual del precio (fracción).
@@ -137,6 +141,7 @@ class PlanResult:
     distribution: pd.DataFrame
     sensitivity: pd.DataFrame
     surface: pd.DataFrame
+    yearly_surface: pd.DataFrame
     case_blocks: pd.DataFrame
     case_benches: pd.DataFrame
     volatility: float
@@ -580,6 +585,51 @@ def _sensitivity(
     return pd.DataFrame(rows)
 
 
+def yearly_surface(
+    plan: MinePlan, grid: PitGrid, shell: IntArray, surface: pd.DataFrame, name: str
+) -> pd.DataFrame:
+    """Fondo del rajo de un plan al final de cada año en que se mueve roca.
+
+    El plan dice qué fracción de cada banco sale cada año, no qué parte. Aquí el banco baja parejo
+    en esa proporción: el volumen que falta sacar es el del plan, sin suponer un orden adentro.
+
+    Args:
+        plan: plan elegido.
+        grid: grilla de rajo.
+        shell: salida de `nested_shells`.
+        surface: salida de `pit_surface`, con el fondo final en `<name>_m`.
+        name: escenario del plan.
+
+    Returns:
+        `ix`, `iy` (los de `surface`), `year` (1 = primer gasto) y `floor_m` (msnm), solo de las
+        columnas que se excavan.
+    """
+    benches = plan.shares.shape[2]
+    dug = surface[surface[f"{name}_m"] < surface["terrain_m"]]
+    i, j = (
+        np.rint((dug[axis].to_numpy() - grid.corner[k]) / grid.cell_m[k] - 0.5).astype(np.int64)
+        for k, axis in enumerate(("x", "y"))
+    )
+    phase = np.searchsorted(plan.bounds, shell[i, j])  # igual a `phases` fuera del rajo final
+    unit = phase * benches + np.arange(benches)[::-1]
+    # Lo que falta de cada banco al final de cada año; la última posición es lo que no se saca.
+    left = np.clip(1.0 - np.cumsum(plan.shares, axis=0), 0.0, 1.0).reshape(len(plan.shares), -1)
+    left = np.pad(left, ((0, 0), (0, benches)))
+    final, terrain = dug[f"{name}_m"].to_numpy(), dug["terrain_m"].to_numpy()
+    years = [
+        pd.DataFrame(
+            {
+                "ix": dug["ix"].to_numpy(),
+                "iy": dug["iy"].to_numpy(),
+                "year": plan.wait + t + 1,
+                "floor_m": np.minimum(terrain, final + share[unit].sum(axis=1) * grid.cell_m[2]),
+            }
+        )
+        for t, share in enumerate(left)
+    ]
+    return pd.concat(years, ignore_index=True)
+
+
 def build_plans(
     inputs: PitInputs,
     grid: PitGrid,
@@ -618,6 +668,7 @@ def build_plans(
     distribution: list[pd.DataFrame] = []
     mined: dict[str, BoolArray] = {}
     labels: dict[str, IntArray] = {}
+    drawn: tuple[MinePlan, IntArray] | None = None
     sensitivity = pd.DataFrame()
     cases_from = CaseInputs(
         pd.DataFrame(columns=list(CASE_BLOCK_COLUMNS), dtype=np.float64),
@@ -672,6 +723,7 @@ def build_plans(
         mined[name] = shell <= best.bounds[-1]
         labels[name] = np.where(mined[name], np.searchsorted(best.bounds, shell) + 1, 0)
         if name == SENSITIVITY_SCENARIO:
+            drawn = best, shell
             cases_from = case_inputs(
                 inputs, grid, shell, len(factors), inputs.grades[source], saleable
             )
@@ -685,17 +737,25 @@ def build_plans(
             empty,
             empty,
             empty,
+            empty,
             cases_from.blocks,
             cases_from.benches,
             volatility,
         )
+    surface = pit_surface(mined, grid, labels)
+    by_year = (
+        pd.DataFrame(columns=["ix", "iy", "year", "floor_m"], dtype=np.float64)
+        if drawn is None
+        else yearly_surface(drawn[0], grid, drawn[1], surface, SENSITIVITY_SCENARIO)
+    )
     return PlanResult(
         pd.DataFrame(nested),
         pd.DataFrame(rows),
         pd.DataFrame(summary),
         pd.concat(distribution, ignore_index=True),
         sensitivity,
-        pit_surface(mined, grid, labels),
+        surface,
+        by_year,
         cases_from.blocks,
         cases_from.benches,
         volatility,
@@ -711,6 +771,7 @@ def result_frames(result: PlanResult) -> tuple[pd.DataFrame, ...]:
         result.distribution,
         result.sensitivity,
         result.surface,
+        result.yearly_surface,
         result.case_blocks,
         result.case_benches,
     )

@@ -2956,8 +2956,8 @@ stages:
       size: 17015
     - path: src/minetwin/economics/plan_io.py
       hash: md5
-      md5: 02f94281d2f1a5e08e560856156773fa
-      size: 39477
+      md5: edb54c083e97f7ea021dd2571f6e331b
+      size: 42025
     - path: src/minetwin/economics/prices.py
       hash: md5
       md5: 6f4d6b0278845c3ce31bdfa08f40824d
@@ -3279,6 +3279,10 @@ stages:
       hash: md5
       md5: d714f0931872b5ae2558965c27628353
       size: 688247
+    - path: data/03_gold/plan_surface_years.parquet
+      hash: md5
+      md5: 88d9ae6156ad90c3db416fcdb80a659e
+      size: 48460
     - path: reports/plan_minero.md
       hash: md5
       md5: 648b9f2b95fdaf9bbe12e382058fa8b9

@@ -432,6 +432,26 @@ def test_surface_has_the_phase_at_the_bottom() -> None:
     assert (intact["sgs_m"] == intact["terrain_m"]).all()
 
 
+def test_the_pit_deepens_each_year_until_the_final_one() -> None:
+    surface = result().surface.set_index(["ix", "iy"])
+    floors = result().yearly_surface.pivot(index=["ix", "iy"], columns="year", values="floor_m")
+    plan = result().plan[result().plan["scenario"] == SENSITIVITY_SCENARIO].set_index("year")
+    moving = plan.index[plan["rock_t"] > 0]
+    assert floors.columns.tolist() == moving.tolist()
+    dug = surface[surface["sgs_m"] < surface["terrain_m"]]
+    assert set(floors.index) == set(dug.index)
+    steps = np.column_stack([dug["terrain_m"].reindex(floors.index), floors.to_numpy()])
+    assert (np.diff(steps, axis=1) <= 1e-9).all()
+    np.testing.assert_allclose(floors.iloc[:, -1], dug["sgs_m"].reindex(floors.index))
+    # Lo que se ve salir es la roca del plan: el volumen de cada año sigue a sus toneladas.
+    volume = -np.diff(steps, axis=1).sum(axis=0)
+    np.testing.assert_allclose(
+        np.cumsum(volume) / volume.sum(),
+        plan["rock_t"].cumsum()[moving] / plan["rock_t"].sum(),
+        atol=0.03,
+    )
+
+
 def test_report() -> None:
     text = build_plan_report(result(), economics(), config())
     assert "no es un reporte conforme a JORC" in text

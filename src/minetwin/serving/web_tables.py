@@ -222,6 +222,7 @@ BUILDERS: Final[Mapping[str, Callable[[Path], Tables]]] = {
             "years": plan_io.PLAN_TABLE,
             "summary": plan_io.SUMMARY_TABLE,
             "surface": plan_io.SURFACE_TABLE,
+            "surface_years": plan_io.YEARLY_SURFACE_TABLE,
         },
     ),
     "prices": _from_gold(

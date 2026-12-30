@@ -190,6 +190,7 @@ def build_mine(tables: Mapping[TableKey, pd.DataFrame]) -> dict[str, Any]:
             [
                 *("year", "stage", "rock_t", "ore_t", "au_gpt", "recovered_ounces"),
                 *("recovered_ounces_p10", "recovered_ounces_p90"),
+                *("cash_usd", "cumulative_npv_usd"),
             ],
         ),
         "scenarios": _records(joined, list(joined.columns)),

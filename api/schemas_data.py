@@ -421,6 +421,9 @@ class SceneFacts(BaseModel):
         description="Parte de las onzas que es recurso Inferido (fracción)."
     )
     plan: PlanFacts
+    pit_years: list[int] = Field(
+        description="Años en que se mueve roca; cada uno, una columna de la capa `pit_years`."
+    )
 
 
 class SceneInfo(BaseModel):
@@ -846,6 +849,8 @@ class MineYear(BaseModel):
     recovered_ounces: float
     recovered_ounces_p10: float
     recovered_ounces_p90: float
+    cash_usd: float = Field(description="Flujo del año después de impuestos.")
+    cumulative_npv_usd: float = Field(description="Flujos acumulados, descontados.")
 
 
 class MineScenario(BaseModel):

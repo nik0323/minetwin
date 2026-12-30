@@ -28,6 +28,7 @@ TABLES: Final[tuple[TableKey, ...]] = (
     ("estimation", "cells"),
     ("estimation", "composites"),
     ("plan", "surface"),
+    ("plan", "surface_years"),
     ("plan", "summary"),
     ("domains", "domain_grade_stats"),
     ("resources", "summary"),
@@ -62,9 +63,10 @@ class Scene:
         solids: dominios con sólido.
         domains: dominios del modelo; su posición es el código que lleva la capa `model`.
         layers: `segments` (inicio, fin, Au en g/t; −1 sin ensayo), `cells` (centro, Au), `surface`
-            (este, norte, terreno, rajo), `model` (todas las celdas estimadas: centro, código del
-            dominio, Au del kriging, P10, P50 y P90 de la simulación en g/t, probabilidad de superar
-            la ley de corte y 1 si está clasificada), y `solid_<dominio>` con su
+            (este, norte, terreno, rajo), `pit_years` (cota de cada nodo de `surface` al final de
+            cada año de `facts["pit_years"]`), `model` (todas las celdas estimadas: centro, código
+            del dominio, Au del kriging, P10, P50 y P90 de la simulación en g/t, probabilidad de
+            superar la ley de corte y 1 si está clasificada), y `solid_<dominio>` con su
             `solid_<dominio>_faces`.
         facts: cifras del recorrido.
     """
@@ -171,6 +173,14 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
         ),
         "surface": _layer(heights - np.array([*origin, origin[2]])),
     }
+    floors = tables[("plan", "surface_years")].pivot(
+        index=["ix", "iy"], columns="year", values="floor_m"
+    )
+    nodes = pd.MultiIndex.from_frame(surface[["ix", "iy"]])
+    by_year = floors.reindex(nodes).to_numpy(np.float64)
+    # Lo que no se excava queda en el terreno.
+    by_year = np.where(np.isnan(by_year), heights[:, [2]], by_year)
+    layers["pit_years"] = _layer(by_year - origin[2])
     vertices, faces = tables[("solids", "vertices")], tables[("solids", "faces")]
     solids = tuple(str(d) for d in faces["domain"].unique())
     drawn = [heights[:, [0, 1, 2]], heights[:, [0, 1, 3]], ends[:, :3], ends[:, 3:]]
@@ -209,5 +219,6 @@ def build_scene(tables: Mapping[TableKey, pd.DataFrame], cutoff_gpt: float) -> S
         "ounces": {p: float(total[f"ounces_{p}"]) for p in ("p10", "p50", "p90")},
         "inferred_share": inferred / float(total["ounces_p50"]),
         "plan": {name: float(plan[name]) for name in _PLAN_FACTS},
+        "pit_years": [int(year) for year in floors.columns],
     }
     return Scene(origin, bounds, grid, solids, domains, layers, facts)

@@ -829,6 +829,7 @@ stages:
     - data/03_gold/plan_sensitivity.parquet
     - data/03_gold/plan_summary.parquet
     - data/03_gold/plan_surface.parquet
+    - data/03_gold/plan_surface_years.parquet
     - reports/plan_minero.md
   ml:
     desc: Casos de machine learning con validación espacial.
