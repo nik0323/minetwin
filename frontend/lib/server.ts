@@ -10,9 +10,11 @@ export const apiUrl = (): string => (process.env.API_URL ?? "http://127.0.0.1:80
 
 /** Espera máxima de una respuesta (ms). Publicada, la API se duerme sin visitas y un arranque en frío toma unos 20 s. */
 export const WAKING_MS = 45_000;
+/** Una conexión nueva por solicitud: si las dos máquinas se durmieron, una guardada ya no lleva a nadie y la página esperaría en vano. */
+export const FRESH = { connection: "close" };
 
 async function read<T>(path: string): Promise<T> {
-  const answer = await fetch(`${apiUrl()}${path}`, { cache: "no-store", signal: AbortSignal.timeout(WAKING_MS) });
+  const answer = await fetch(`${apiUrl()}${path}`, { cache: "no-store", headers: FRESH, signal: AbortSignal.timeout(WAKING_MS) });
   if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
   return (await answer.json()) as T;
 }

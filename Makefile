@@ -176,7 +176,7 @@ deploy-api:  ## Publica la API en Fly.io, solo en la red interna (requiere flyct
 	flyctl deploy . --config deploy/api.toml --dockerfile docker/api/Dockerfile --flycast --no-public-ips --ha=false --remote-only
 
 deploy-web:  ## Publica la web en Fly.io (requiere flyctl auth login)
-	flyctl deploy frontend --config deploy/web.toml --dockerfile docker/frontend/Dockerfile --ha=false --remote-only
+	cd frontend && flyctl deploy . --config ../deploy/web.toml --dockerfile ../docker/frontend/Dockerfile --ha=false --remote-only
 
 api: env  ## Levanta la API sin Docker en http://127.0.0.1:8081/docs, para desarrollo (make up ya la deja en el 8080)
 	POSTGRES_HOST=$(or $(POSTGRES_HOST),127.0.0.1) MLFLOW_TRACKING_URI=$(MLFLOW_TRACKING_URI) uv run --env-file .env uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8081 --reload

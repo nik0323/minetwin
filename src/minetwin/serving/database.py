@@ -53,7 +53,13 @@ def connect_engine(url: URL) -> Engine:
         pool_size=5,
         max_overflow=5,
         pool_timeout=5,
-        connect_args={"connect_timeout": 5, "prepare_threshold": None},
+        connect_args={
+            "connect_timeout": 5,
+            "prepare_threshold": None,
+            # Al despertar de una suspensión (ADR-051), la base puede haber cerrado la conexión sin
+            # que aquí se sepa: se abandona a los 5 s y no a los minutos. Solo actúa en Linux.
+            "tcp_user_timeout": 5000,
+        },
     )
 
 
