@@ -56,4 +56,19 @@ pykrige y gstools.
 - **Diferencia:** si el rango incluye el 0, los datos no alcanzan para decir que haya sesgo. Lo incluyen todos menos BX.
 - **Ganancia:** parte del error cuadrático que se evita frente a usar la media. Negativa significa que la media predice mejor.
 
-> **Cómo leerlo.** La media de MB, SK y QDP es defendible. La de BX, donde está la mayor parte del oro, queda en duda: el kriging da <!-- cifra:kriging.BX.diferencia -->25<!-- /cifra --> % más que el vecino más cercano, y más de la mitad de la diferencia sale de una zona rica cerca de la cota 2 010. Sin la plataforma más cercana, el kriging le gana a la media en BX y MB, y no en SK ni QDP. La ley de un bloque lejos de los sondajes no debe leerse sola.
+> **Cómo leerlo.** La media de MB, SK y QDP es defendible. La de BX, donde está la mayor parte del oro, queda en duda: el kriging da <!-- cifra:kriging.BX.diferencia -->25<!-- /cifra --> % más que el vecino más cercano (la causa está más abajo). Sin la plataforma más cercana, el kriging le gana a la media en BX y MB, y no en SK ni QDP. La ley de un bloque lejos de los sondajes no debe leerse sola.
+
+### Por qué el kriging da más en la brecha
+
+Medido el 2026-12-30 con los datos vigentes:
+
+- **Cerca de los datos no hay problema.** En los bloques a 20 m o menos de un compósito, la diferencia es de 3 %. A 40 m sube a 10 %.
+- **Un solo sondaje explica buena parte.** El 1.3 % de los bloques de la brecha, entre las cotas 1 985 y 2 035, aporta el 41 % de la diferencia. Ahí manda el 07QD-400: 14
+  compósitos con 10.4 g/t en promedio, 12 de ellos en el tope de ley. Sin esa zona, la diferencia baja de 25 a 15 %.
+- **Pasa porque el elipsoide de búsqueda es plano.** Los sondajes pobres más próximos quedan unos 30 m más abajo y pesan poco o nada. El vecino más cercano
+  mide en línea recta y toma justo esos. Ninguno de los dos tiene la razón: faltan sondajes en medio.
+- **Pesa poco en los resultados.** Los recursos y el plan usan la simulación, que en esa zona promedia 1.2 g/t y no los 5.6 del kriging. En el inventario del
+  kriging, la zona es el 3.7 % de las onzas sobre 0.5 g/t.
+
+Lo que haría falta es perforar entre esos sondajes. Sin eso, se puede acortar el alcance de las leyes más altas; no se hizo, porque ese límite sería otro
+supuesto sin datos que lo respalden.
