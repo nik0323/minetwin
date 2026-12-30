@@ -116,3 +116,8 @@ make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 
 Las cifras de este archivo, de la metodología y del informe salen de los resultados: tras un recálculo, `make cifras` las actualiza y
 `make informe` recompila el PDF.
+
+## Licencia
+
+El código es libre bajo la [licencia MIT](LICENSE). Los datos no están en el repositorio: los sondajes son la base de un curso universitario, y cada fuente
+pública conserva sus propias condiciones.

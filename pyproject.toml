@@ -5,6 +5,8 @@ description = "Plataforma de data science minera para un proyecto aurífero Au-A
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 authors = [{ name = "Nicolás Santana" }]
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "duckdb>=2.0.1",
     "lightgbm>=4.7.0",
