@@ -21,7 +21,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /tmp/build
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
 # Dependencias exactas del lock (sin dev/docs) + el propio paquete; luego el webserver y el
 # almacenamiento en Postgres, que no son dependencias del proyecto.
