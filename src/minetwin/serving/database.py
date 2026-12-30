@@ -50,6 +50,9 @@ def connect_engine(url: URL) -> Engine:
     return create_engine(
         url,
         pool_pre_ping=True,
+        # Las máquinas se suspenden tras un par de minutos sin visitas (ADR-051): al despertar, toda
+        # conexión guardada pasó el minuto y se abre otra, sin esperar por una que ya no existe.
+        pool_recycle=60,
         pool_size=5,
         max_overflow=5,
         pool_timeout=5,
