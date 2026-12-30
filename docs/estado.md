@@ -19,7 +19,8 @@
 - **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** en `master` (2026-12-26, PR #50).
 - **Tarea 9.9 (retiro de la web en Streamlit, ADR-050):** en `master` (2026-12-29, PR #51).
 - **Tarea 9.10 (la mina año a año en 3D, ADR-052):** en `master` (2026-12-29, PR #54) y publicada. Licencia MIT para el código.
-- **Lo que sigue, aprobado por el usuario (2026-12-29):** resumen de un minuto y video corto al final. Él: que alguien de minería lo revise y que una persona revise el inglés. **Sin sección de presentación personal** y sin más módulos.
+- **Tarea 9.11 (resumen de un minuto, `/en-un-minuto`):** rama `feat/9.11-resumen`, sin integrar ni publicar.
+- **Lo que sigue, aprobado por el usuario (2026-12-29):** video corto al final. Él: que alguien de minería lo revise y que una persona revise el inglés. **Sin sección de presentación personal** y sin más módulos.
 - **Tarea 8.3 (publicar, ADR-051):** en `master` (PR #52 y #53). Fly.io y Neon con apagado automático.
   **En línea desde el 2026-12-29: https://minetwin.fly.dev** (API privada `minetwin-api`). Para actualizar: `make publish-data` si cambian datos o
   modelo, `make deploy-api` y `make deploy-web` si cambia el código.
@@ -1062,3 +1063,5 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
     cambió la estimación.
 - 2026-12-29: **arranque en frío de la web publicada** (rama `fix/arranque-en-frio`). La primera visita tras publicar esperó 45 s y no vio datos: Fly revisaba la API cada 30 s.
   Con las dos máquinas apagadas del todo, ahora toma unos 26 s, con datos y el título a los 5 s. Dormidas, que es lo normal, despiertan en unos 2 s.
+- 2026-12-29: **tarea 9.11** (rama `feat/9.11-resumen`). `/en-un-minuto`: qué se hizo, tres resultados, lo que más enseñó (los ejes cruzados) y lo que no es. Es la
+  primera opción del menú y el segundo botón de la portada. Las cifras salen de la API, en los seis idiomas.
