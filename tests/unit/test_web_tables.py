@@ -8,7 +8,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from minetwin.economics.plan_io import NESTED_TABLE, PLAN_TABLE, SUMMARY_TABLE, SURFACE_TABLE
+from minetwin.economics.plan_io import (
+    NESTED_TABLE,
+    PLAN_TABLE,
+    SUMMARY_TABLE,
+    SURFACE_TABLE,
+    YEARLY_SURFACE_TABLE,
+)
 from minetwin.io.vtk import TriangleMesh, write_vtk_polydata
 from minetwin.serving import lab, model_views, scene, variography
 from minetwin.serving.web_tables import BUILDERS, build_datasets, to_parquet
@@ -86,7 +92,7 @@ def test_an_uncomputed_dataset_says_what_to_run(project: Path) -> None:
 
 def test_one_missing_table_leaves_out_the_whole_dataset(project: Path) -> None:
     gold = project / "data" / "03_gold"
-    for name in (NESTED_TABLE, PLAN_TABLE, SUMMARY_TABLE):
+    for name in (NESTED_TABLE, PLAN_TABLE, SUMMARY_TABLE, YEARLY_SURFACE_TABLE):
         pd.DataFrame({"a": [1]}).to_parquet(gold / f"{name}.parquet")
     plan = next(d for d in build_datasets(project) if d.name == "plan")
     assert plan.tables == ()

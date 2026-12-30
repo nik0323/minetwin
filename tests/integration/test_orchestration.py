@@ -158,6 +158,7 @@ PLAN_KEYS = {
         "npv_distribution",
         "plan_sensitivity",
         "plan_surface",
+        "plan_surface_years",
         "plan_case_blocks",
         "plan_case_benches",
         "plan_report",

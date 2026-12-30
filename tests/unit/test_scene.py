@@ -80,6 +80,14 @@ def scene_tables() -> dict[tuple[str, str], pd.DataFrame]:
         ("viewer", "collars"): collars,
         ("plan", "surface"): surface.sample(frac=1, random_state=1),
         ("plan", "summary"): plan,
+        ("plan", "surface_years"): pd.DataFrame(
+            {
+                "ix": [1, 1, 2, 2],
+                "iy": [0, 0, 1, 1],
+                "year": [2, 3, 2, 3],
+                "floor_m": [1990.0, 1900.0, 2010.0, 1950.0],
+            }
+        ),
         ("estimation", "cells"): cells,
         ("estimation", "composites"): pd.DataFrame({"hole_id": ["A", "A", "B", "FUERA"]}),
         ("solids", "vertices"): pd.DataFrame(
@@ -116,6 +124,18 @@ def test_coordinates_are_metres_from_the_origin() -> None:
     assert found.bounds == ((-40.0, 40.0), (-20.0, 20.0), (-200.0, 10.0))
     row = floats(found, "segments")[0]
     np.testing.assert_allclose(row, [0, 0, -50, 0, 0, -100, 2.5])
+
+
+def test_the_pit_of_each_year_follows_the_nodes_of_the_surface() -> None:
+    found = scene()
+    assert found.facts["pit_years"] == [2, 3]
+    years = floats(found, "pit_years")
+    assert len(years) == found.layers["surface"].rows
+    terrain = floats(found, "surface")[:, 2]
+    # Nodos por columna y fila: (1, 0) es el tercero y (2, 1), el último. Los demás no se excavan.
+    np.testing.assert_allclose(years[2], [-10, -100])
+    np.testing.assert_allclose(years[5], [10, -50])
+    np.testing.assert_allclose(years[[0, 1, 3, 4]], np.repeat(terrain[[0, 1, 3, 4], None], 2, 1))
 
 
 def test_only_the_holes_of_the_estimate_are_drawn_but_all_are_counted() -> None:
