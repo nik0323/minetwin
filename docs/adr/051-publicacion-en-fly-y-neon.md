@@ -16,6 +16,8 @@ gente que quizás lo mire un minuto (ADR-044), y el costo debe ser cercano a cer
   publican. `MINETWIN_MODEL_SOURCE=database` hace que la API lo lea de ahí.
 - **Ninguna conexión guardada sobrevive a una suspensión.** La web abre una por solicitud a la API, y la API abandona a los 5 s una conexión muerta
   con la base. Sin eso, al despertar las dos máquinas la primera visita esperó 46 s; con eso, 2 s (tres de tres).
+- **Tras un arranque en frío, Fly revisa la API cada 5 s**, y no cada 30: hasta que pasa una revisión no le manda visitas. La API ya no carga MLflow si
+  el modelo sale de la base, la página sin datos reintenta sola, y publicar termina con una visita que deja todo despierto.
 - **Límite por visitante** en las solicitudes que calculan: 60 seguidas y una más por segundo.
 - **Se publica a mano** con `make publish-data`, `deploy-secrets`, `deploy-api` y `deploy-web`, y no con un tag como preveía el ADR-018: los datos
   salen del equipo del autor, y la CI no los tiene.

@@ -169,14 +169,19 @@ publish-data:  ## Sube los datos y el modelo de ley a la base publicada (requier
 	uv run --env-file .env.publicar python -m minetwin.serving.load
 	uv run --env-file .env.publicar python -m minetwin.serving.published_model --tracking-uri $(MLFLOW_TRACKING_URI)
 
+# Publicar deja las máquinas apagadas: esta visita hace el arranque en frío para que no le toque a nadie.
+WAKE := curl --silent --show-error --output /dev/null --max-time 90 --write-out "despierta: %{http_code} en %{time_total} s\n" https://minetwin.fly.dev/recorrido
+
 deploy-secrets:  ## Entrega a la API de Fly.io la dirección de la base (.env.publicar)
 	flyctl secrets import --app minetwin-api --stage < .env.publicar
 
 deploy-api:  ## Publica la API en Fly.io, solo en la red interna (requiere flyctl auth login)
 	flyctl deploy . --config deploy/api.toml --dockerfile docker/api/Dockerfile --flycast --no-public-ips --ha=false --remote-only
+	$(WAKE)
 
 deploy-web:  ## Publica la web en Fly.io (requiere flyctl auth login)
 	cd frontend && flyctl deploy . --config ../deploy/web.toml --dockerfile ../docker/frontend/Dockerfile --ha=false --remote-only
+	$(WAKE)
 
 api: env  ## Levanta la API sin Docker en http://127.0.0.1:8081/docs, para desarrollo (make up ya la deja en el 8080)
 	POSTGRES_HOST=$(or $(POSTGRES_HOST),127.0.0.1) MLFLOW_TRACKING_URI=$(MLFLOW_TRACKING_URI) uv run --env-file .env uvicorn --factory api.app:from_environment --host 127.0.0.1 --port 8081 --reload
