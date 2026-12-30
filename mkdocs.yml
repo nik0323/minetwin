@@ -127,4 +127,5 @@ nav:
       - "049 La web se traduce con el texto en español como clave": adr/049-idiomas-de-la-web.md
       - "050 Se retira la web en Streamlit y la base guarda solo lo que lee la API": adr/050-retiro-de-streamlit.md
       - "051 La demo se publica en Fly.io y Neon, y se duerme sin visitas": adr/051-publicacion-en-fly-y-neon.md
+      - "052 El rajo de cada año se guarda en el plan y la web lo anima": adr/052-rajo-de-cada-anio.md
   - Referencia del código: referencia.md

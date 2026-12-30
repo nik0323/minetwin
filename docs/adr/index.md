@@ -56,3 +56,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 049 | [La web se traduce con el texto en español como clave](049-idiomas-de-la-web.md) | aceptado |
 | 050 | [Se retira la web en Streamlit y la base guarda solo lo que lee la API](050-retiro-de-streamlit.md) | aceptado |
 | 051 | [La demo se publica en Fly.io y Neon, y se duerme sin visitas](051-publicacion-en-fly-y-neon.md) | aceptado |
+| 052 | [El rajo de cada año se guarda en el plan y la web lo anima](052-rajo-de-cada-anio.md) | aceptado |

@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 > Leer al inicio de cada sesión. Actualizar al cerrar cada tarea.
-> Última actualización: 2026-12-29
+> Última actualización: 2026-12-30
 
 ## Posición actual
 - **Fase 9 activa: rediseño del frontend** (Next.js en `frontend/`, ADR-044). Diseño y etapas en
@@ -18,7 +18,9 @@
 - **Tareas 9.6 y 9.7 (todas las páginas en la web nueva):** en `master` (2026-12-26, PR #48 y #49).
 - **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** en `master` (2026-12-26, PR #50).
 - **Tarea 9.9 (retiro de la web en Streamlit, ADR-050):** en `master` (2026-12-29, PR #51).
-- **Tarea activa, 8.3 (publicar, ADR-051):** rama `feat/8.3-publicar`. El usuario aprobó Fly.io y Neon con apagado automático y ya tiene las cuentas.
+- **Tarea 9.10 (la mina año a año en 3D, ADR-052):** rama `feat/9.10-mina-en-3d`, sin integrar ni publicar.
+- **Lo que sigue, aprobado por el usuario (2026-12-29):** resumen de un minuto y video corto al final. Él: que alguien de minería lo revise y que una persona revise el inglés. **Sin sección de presentación personal** y sin más módulos.
+- **Tarea 8.3 (publicar, ADR-051):** en `master` (PR #52 y #53). Fly.io y Neon con apagado automático.
   **En línea desde el 2026-12-29: https://minetwin.fly.dev** (API privada `minetwin-api`). Para actualizar: `make publish-data` si cambian datos o
   modelo, `make deploy-api` y `make deploy-web` si cambia el código.
 - **El video y el post de la Fase 11 siguen en pausa** hasta que el usuario los pida.
@@ -1052,3 +1054,9 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
 - 2026-12-29: **tarea 8.3, publicada** en https://minetwin.fly.dev (Fly.io, Virginia) con la base en Neon (Postgres 18).
   - Comprobado en línea: 12 páginas con datos, simulador, predicción del modelo, límite por visitante (también con direcciones falsas) y API sin dirección pública.
   - Corregido al publicar: tras suspenderse las dos máquinas, la primera visita esperaba 46 s por una conexión muerta; ahora unos 2 s.
+- 2026-12-30: **tarea 9.10** (rama `feat/9.10-mina-en-3d`, ADR-052). En `/rajo`, la vida de la mina en 3D: el rajo de cada año, el oro que aparece y el dinero acumulado.
+  - Tabla nueva `plan_surface_years` y capa `pit_years`. `mine_plan` y `plan_surface` quedaron idénticas tras el recálculo.
+  - Parte sola al verla (salvo con "reducir movimiento"), se pausa, y se recorre con un control.
+  - **Para publicarla:** `make publish-data`, después `make deploy-api` y `make deploy-web`, en ese orden.
+  - Explicada la diferencia de BX (pendiente de la 9.4) en `docs/methodology/estimacion.md`: un sondaje rico, el 07QD-400, manda en una zona sin otros datos a su cota. No se
+    cambió la estimación.
