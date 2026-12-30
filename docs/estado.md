@@ -19,7 +19,8 @@
 - **Tarea 9.8 (recursos bajo el terreno, ADR-048; idiomas, ADR-049):** en `master` (2026-12-26, PR #50).
 - **Tarea 9.9 (retiro de la web en Streamlit, ADR-050):** en `master` (2026-12-29, PR #51).
 - **Tarea activa, 8.3 (publicar, ADR-051):** rama `feat/8.3-publicar`. El usuario aprobó Fly.io y Neon con apagado automático y ya tiene las cuentas.
-  Listo y ensayado en local; falta subirlo. **Avisar antes de dejarlo en internet.**
+  **En línea desde el 2026-12-29: https://minetwin.fly.dev** (API privada `minetwin-api`). Para actualizar: `make publish-data` si cambian datos o
+  modelo, `make deploy-api` y `make deploy-web` si cambia el código.
 - **El video y el post de la Fase 11 siguen en pausa** hasta que el usuario los pida.
 - **Tarea 11.2 (revisión final de la web):** en `master` por fast-forward (2026-12-25, PR #42; ADR-043).
 - **Tarea 11.1 (metodología, README e informe, Fase 11):** en `master` por fast-forward (2026-12-25, PR #41; ADR-042).
@@ -1048,3 +1049,6 @@ Respuestas a las dudas de la 2.4 y a los pendientes con el profesor (reglas de s
   - `deploy/api.toml` y `deploy/web.toml`; `make publish-data`, `deploy-secrets`, `deploy-api` y `deploy-web`. La dirección de la base va en
     `.env.publicar`, que no se versiona.
   - Ensayo en local con una base aparte y la memoria de Fly: las 12 páginas con datos, predicción del modelo y el límite respondiendo 429.
+- 2026-12-29: **tarea 8.3, publicada** en https://minetwin.fly.dev (Fly.io, Virginia) con la base en Neon (Postgres 18).
+  - Comprobado en línea: 12 páginas con datos, simulador, predicción del modelo, límite por visitante (también con direcciones falsas) y API sin dirección pública.
+  - Corregido al publicar: tras suspenderse las dos máquinas, la primera visita esperaba 46 s por una conexión muerta; ahora unos 2 s.

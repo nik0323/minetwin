@@ -6,6 +6,8 @@ geoestadística, simulación, optimización de pit y ML, con prácticas de ingen
 !!! warning "Aviso"
     Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.
 
+**[Ver la web en línea](https://minetwin.fly.dev)**
+
 ![Entrada de la web](img/entrada.png)
 
 ## Resultado
