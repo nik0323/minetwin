@@ -6,14 +6,19 @@ from pathlib import Path
 import pandas as pd
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, make_url
 
 from minetwin.config import SourcesConfig, load_api_config, load_sources_config
 from minetwin.economics.plan import base_case
 from minetwin.serving import load
 from minetwin.serving.assumptions import assumptions, lookup
 from minetwin.serving.cases import CaseModel, case_result
-from minetwin.serving.database import DataUnavailableError, database_url, reading
+from minetwin.serving.database import (
+    DataUnavailableError,
+    connect_engine,
+    database_url,
+    reading,
+)
 from minetwin.serving.frames import case_config, load_identity, serving_frames, sources
 from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_gold import check_frames, make_serving_project
@@ -258,3 +263,8 @@ def test_a_key_that_is_not_a_number_is_rejected() -> None:
 def test_sources_must_be_consistent(change: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         SourcesConfig.model_validate({**SOURCES.model_dump(), **change})
+
+
+def test_a_connection_is_not_reused_after_a_suspension() -> None:
+    """Las máquinas publicadas se suspenden tras más de un minuto sin visitas (ADR-051)."""
+    assert vars(connect_engine(make_url(DEAD)).pool)["_recycle"] <= 60
