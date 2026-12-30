@@ -6,6 +6,8 @@ económico, con geoestadística propia, optimización de rajo, machine learning,
 > **Ejercicio académico, no es un reporte conforme a JORC / NI 43-101 / CH 20.235.** Los sondajes son la base de un curso
 > universitario, Modelamiento y Evaluación de Recursos. Los costos, densidades y recuperaciones son supuestos.
 
+**[Ver la web en línea](https://minetwin.fly.dev)**
+
 ![Entrada de la web: el terreno en curvas de nivel, los sondajes con oro y el rajo](docs/img/entrada.png)
 
 ## Qué se obtuvo

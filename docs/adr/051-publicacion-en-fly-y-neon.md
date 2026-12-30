@@ -14,6 +14,8 @@ gente que quizás lo mire un minuto (ADR-044), y el costo debe ser cercano a cer
 - **La API es privada**: no tiene dirección pública y solo la web llega a ella, por la red interna de Fly.
 - **El modelo de ley viaja en la base** (`app.published_model`), copiado desde MLflow por `make publish-data`. MLflow y Dagster no se
   publican. `MINETWIN_MODEL_SOURCE=database` hace que la API lo lea de ahí.
+- **Ninguna conexión guardada sobrevive a una suspensión.** La web abre una por solicitud a la API, y la API abandona a los 5 s una conexión muerta
+  con la base. Sin eso, al despertar las dos máquinas la primera visita esperó 46 s; con eso, 2 s (tres de tres).
 - **Límite por visitante** en las solicitudes que calculan: 60 seguidas y una más por segundo.
 - **Se publica a mano** con `make publish-data`, `deploy-secrets`, `deploy-api` y `deploy-web`, y no con un tag como preveía el ADR-018: los datos
   salen del equipo del autor, y la CI no los tiene.
@@ -28,6 +30,7 @@ gente que quizás lo mire un minuto (ADR-044), y el costo debe ser cercano a cer
 - (+) Debería caber en los 5 USD de uso que Fly incluye al mes; siempre encendida cuesta unos 10.40 USD. Con una máquina por servicio, ese es
   también el tope de cómputo aunque haya abuso.
 - (+) `make up` sigue igual: en local el modelo sale de MLflow.
+- (−) La base publicada quedó en Postgres 18 y la local es 16: la carga y todas las rutas se probaron en ambas.
 - (−) Neon también duerme tras 5 min y permite 5 GB de tráfico al mes; cada arranque en frío de la API lee unas decenas de MB.
 - (−) La API entra a la base con el usuario dueño, porque guarda los casos del simulador.
 - (−) Si cambian los datos o el modelo hay que publicarlos de nuevo; nada lo hace solo.
