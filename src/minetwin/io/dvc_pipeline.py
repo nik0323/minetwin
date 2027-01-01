@@ -44,6 +44,7 @@ from minetwin.geostats import (
     variography_io,
     variography_views,
 )
+from minetwin.grinding import grinding_io
 from minetwin.io.dbt_runner import DBT_PROJECT_DIR_NAME, GOLD_DUCKDB_NAME
 from minetwin.ml import ml_io
 from minetwin.plant import plant_io
@@ -464,6 +465,15 @@ def stages(root: Path) -> tuple[Stage, ...]:
             (external,),
             (*gold(*plant_io.TABLES), report_file(plant_io.REPORT_NAME)),
             {"project": ("seed",), "plant": _ALL},
+            args="build",
+        ),
+        Stage(
+            "grinding",
+            "minetwin.grinding.grinding_io",
+            "Molienda y recuperación con el registro de una planta de oro, ya descargado.",
+            (external,),
+            (*gold(*grinding_io.TABLES), report_file(grinding_io.REPORT_NAME)),
+            {"project": ("seed",), "grinding": _ALL},
             args="build",
         ),
     )

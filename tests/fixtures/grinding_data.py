@@ -1,9 +1,14 @@
 """Planta de oro sintética con una respuesta conocida (tarea 10.2)."""
 
+from datetime import date
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
+from minetwin.config import load_grinding_config
 from minetwin.grinding.circuit import RAW_COLUMNS
+from minetwin.io.external import download_sources
 
 TRUE_SLOPE = -5.0
 """Puntos de recuperación por unidad de ln(tamaño): moler más fino recupera más."""
@@ -47,3 +52,12 @@ def raw_csv(hours: pd.DataFrame) -> bytes:
     names = {new: old for old, new in RAW_COLUMNS.items()}
     table = hours.rename(columns=names).assign(**{"final.output.recovery": 70.0})
     return table.rename_axis("date").to_csv().encode()
+
+
+def register_fake_grinding(root: Path) -> None:
+    """Registra en `data/external/` una planta sintética corta (sin red)."""
+    source = load_grinding_config(root / "configs" / "grinding.yaml").source
+    external = root / "data" / "external"
+    external.mkdir(parents=True, exist_ok=True)
+    content = raw_csv(circuit_hours(4))
+    download_sources([source], external, lambda url: content, date(2026, 12, 17))

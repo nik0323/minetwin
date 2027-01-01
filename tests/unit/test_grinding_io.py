@@ -14,6 +14,7 @@ from minetwin.grinding.grinding_io import (
     GrindingResult,
     build_grinding,
     build_grinding_report,
+    change_size,
     effect_note,
     main,
     tradeoff_note,
@@ -33,11 +34,36 @@ def _effects(raw: tuple[float, float, float], main_row: tuple[float, float, floa
 
 
 def test_bins_show_the_misleading_trend() -> None:
-    bins = result().bins
+    bins = result().bins.query("reading == 'raw'")
     assert list(bins["group"]) == list(range(1, GROUPS + 1))
     assert bins["size"].is_monotonic_increasing
     assert bins["recovery"].iloc[-1] > bins["recovery"].iloc[0]
     assert bins["n"].sum() == len(circuit_hours())
+
+
+def test_bins_of_the_same_week_turn_the_trend_around() -> None:
+    bins = result().bins.query("reading == 'main'")
+    assert list(bins["group"]) == list(range(1, GROUPS + 1))
+    assert bins["size"].is_monotonic_increasing
+    assert bins["recovery"].is_monotonic_decreasing
+    assert bins["throughput"].isna().all()  # se mantiene igual: no hay nada que mostrar
+
+
+def test_coarser_saves_energy_and_shares_the_breakeven_grade() -> None:
+    bond = config().bond
+    finer = change_size(50, 45, 85, 0.2, bond)
+    coarser = change_size(50, 55, 85, -0.2, bond)
+    assert coarser["extra_kwh_t"] < 0 < coarser["throughput_change"]
+    assert coarser["gold_spare"] == pytest.approx(-0.2 / 85)
+    # La ley que compensa: energía ahorrada = oro perdido.
+    lost = coarser["breakeven_au"] / 31.1034768 * 0.002 * bond.gold_usd_oz
+    assert lost == pytest.approx(-coarser["extra_kwh_t"] * bond.energy_usd_kwh)
+    assert finer["gold_full"] == pytest.approx(
+        (1 + finer["throughput_change"]) * (1 + finer["gold_spare"]) - 1
+    )
+    same = change_size(50, 50, 85, 0.0, bond)
+    assert same["gold_full"] == same["extra_kwh_t"] == 0
+    assert same["breakeven_au"] == float("inf")
 
 
 def test_tradeoff_adds_recovery_and_lost_throughput() -> None:
@@ -76,6 +102,7 @@ def test_report_states_origin_and_limits() -> None:
     assert "no es un reporte conforme a JORC" in text
     assert "No es la del proyecto" in text
     assert "no un experimento" in text
+    assert "Las mismas horas, comparadas dentro de su semana" in text
     assert text == build_grinding_report(result(), config())
 
 

@@ -16,7 +16,7 @@ from minetwin.economics.plan_io import (
     YEARLY_SURFACE_TABLE,
 )
 from minetwin.io.vtk import TriangleMesh, write_vtk_polydata
-from minetwin.serving import lab, model_views, scene, variography
+from minetwin.serving import grinding, lab, model_views, scene, variography
 from minetwin.serving.web_tables import BUILDERS, build_datasets, to_parquet
 from minetwin.viz.viewer_data import write_viewer_data
 from tests.fixtures.pipeline import ROOT
@@ -27,6 +27,7 @@ USED = {
     *variography.TABLES,
     *lab.ML_TABLES,
     *lab.PLANT_TABLES,
+    *grinding.GRINDING_TABLES,
     *model_views.ROCK_TABLES,
     *model_views.VALIDATION_TABLES,
     *model_views.RESOURCE_TABLES,

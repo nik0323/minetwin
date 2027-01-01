@@ -1,7 +1,7 @@
 """Punto de entrada de la code location `minetwin` para Dagster.
 
 Jobs: `fase1_ingesta` (raw → bronze → silver → DuckDB + reporte) y `pipeline` (todo, incluido
-gold de Python y los modelos dbt, salvo la descarga de precios) y `precios` (descarga, tablas de
+gold de Python y los modelos dbt, salvo las descargas) y `precios` (descarga, tablas de
 precios y carga de la base, programado cada mes; ADR-031 y 037). `make pipeline` corre
 `pipeline` en local; en el stack docker: http://127.0.0.1:3000.
 """
@@ -26,7 +26,8 @@ phase1_job = dg.define_asset_job(
 )
 pipeline_job = dg.define_asset_job(
     "pipeline",
-    selection=dg.AssetSelection.all() - dg.AssetSelection.assets("price_files", "plant_files"),
+    selection=dg.AssetSelection.all()
+    - dg.AssetSelection.assets("price_files", "plant_files", "grinding_files"),
     description="Todos los assets que no usan la red: Fase 1 + gold y reportes.",
     # Kriging, IK y SGS usan todos los hilos (numba) y hasta ~2.5 GB cada uno: más pasos a la vez
     # no aceleran y dejan sin memoria un equipo de 16 GB.

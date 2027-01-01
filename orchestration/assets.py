@@ -16,8 +16,9 @@ hash, rutas). Dagster registra además la duración de cada paso.
 - `public_contrast`, `public_contrast_report`: contraste con datos públicos (2.5). Leen
   `data/external/`, que se descarga aparte con `make external` (ADR-025): sin esas fuentes, o si no
   calzan con su SHA-256, el asset falla con un mensaje que lo dice.
-- `price_files`: descarga las planillas de precios. Usa la red, como `plant_files`: queda fuera
-  del job `pipeline` y lo corre el job `precios`, programado cada mes (6.4, ADR-031).
+- `price_files`: descarga las planillas de precios. Usa la red, como `plant_files` y
+  `grinding_files`: queda fuera del job `pipeline` y lo corre el job `precios`, programado cada
+  mes (6.4, ADR-031).
 - `gold_price_monthly`, `price_summary`, `price_crosscheck`, `price_sources`, `price_report`:
   precios desde las planillas registradas, con tres checks que avisan sin bloquear (6.4).
 - `viewer_segments`, `viewer_collars`: tablas del visor 3D de la web (2.6).
@@ -40,6 +41,7 @@ hash, rutas). Dagster registra además la duración de cada paso.
   `resources_report`: clasificación y curvas tonelaje-ley con bandas (5.3).
 - `ml_*`, `ml_report`: ley de Au, dominio y ensayos anómalos con validación espacial (7.1).
 - `plant_files`, `plant_*`, `plant_report`: descarga y sensor virtual de sílice (10.1).
+- `grinding_files`, `grinding_*`, `grinding_report`: molienda de una planta de oro (10.3).
 - `ml_grade_model`: modelo de ley en el registro de MLflow, si hay servidor (7.2).
 - `serving_database`: gold en PostgreSQL + PostGIS para la API y la web, si hay base (8.1 y 8.2).
 - `domain_solids`, `domain_cells`, `solids_report`: sólidos de dominio por modelamiento
@@ -119,6 +121,10 @@ from minetwin.geostats.variography_io import tables as variography_tables
 from minetwin.geostats.variography_io import write_variography
 from minetwin.geostats.variography_views import TABLES as VARIOGRAPHY_VIEW_TABLES
 from minetwin.geostats.variography_views import write_views
+from minetwin.grinding.grinding_io import REPORT_NAME as GRINDING_REPORT_NAME
+from minetwin.grinding.grinding_io import TABLES as GRINDING_TABLES
+from minetwin.grinding.grinding_io import result_frames as grinding_frames
+from minetwin.grinding.grinding_io import write_grinding
 from minetwin.io.bronze import ingest_bronze
 from minetwin.io.external import download_sources
 from minetwin.io.manifest import read_manifest, verify_raw
@@ -1392,6 +1398,55 @@ def flotation_plant(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
     )
 
 
+@dg.asset(group_name="external")
+def grinding_files(paths: ProjectPaths, http: HttpClient) -> dg.MaterializeResult:
+    """Registro público de la planta de oro en `data/external/` (usa la red; 10.2, ADR-053)."""
+    source = paths.grinding().source
+    entry = download_sources([source], paths.layer("external"), http.get)[source.name]
+    return dg.MaterializeResult(metadata={"sha256": entry["sha256"], "bajado": entry["downloaded"]})
+
+
+@dg.multi_asset(
+    specs=[
+        *(
+            dg.AssetSpec(
+                name,
+                deps=["grinding_files"],
+                group_name="gold",
+                description="Molienda y recuperación, planta pública de oro (10.2).",
+            )
+            for name in GRINDING_TABLES
+        ),
+        dg.AssetSpec(
+            "grinding_report",
+            deps=["grinding_files"],
+            group_name="reports",
+            description="Reporte de la molienda (reports/molienda.md).",
+        ),
+    ]
+)
+def gold_plant_grinding(paths: ProjectPaths) -> Iterator[dg.MaterializeResult]:
+    """Efecto del tamaño en la recuperación y costo de moler más fino (sin red; tarea 10.3)."""
+    gold, reports = paths.layer("gold"), paths.layer("reports")
+    result = write_grinding(paths.root_path())
+    for name, frame in zip(GRINDING_TABLES, grinding_frames(result), strict=True):
+        yield dg.MaterializeResult(
+            asset_key=name,
+            metadata={
+                "filas": len(frame),
+                "ruta": dg.MetadataValue.path(str(gold / f"{name}.parquet")),
+            },
+        )
+    out = reports / GRINDING_REPORT_NAME
+    yield dg.MaterializeResult(
+        asset_key="grinding_report",
+        metadata={
+            "ruta": dg.MetadataValue.path(str(out)),
+            "reporte": dg.MetadataValue.md(out.read_text(encoding="utf-8")),
+        },
+    )
+
+
 # Lo que copia la carga: las tablas de la API y las de cada página de la web.
 SERVED_TABLES: tuple[str, ...] = tuple(
     sorted(
@@ -1400,7 +1455,7 @@ SERVED_TABLES: tuple[str, ...] = tuple(
         | {*DOMAIN_TABLES, *VARIOGRAM_TABLES, *VARIOGRAPHY_VIEW_TABLES}
         | {*VALIDATION_TABLES, *IK_TABLES, *SGS_TABLES}
         | {*SGS_VALIDATION_TABLES, *RESOURCES_TABLES, *GEOMET_TABLES, *PIT_TABLES}
-        | {*PLAN_TABLES, *PRICE_TABLES, *ML_TABLES, *PLANT_TABLES}
+        | {*PLAN_TABLES, *PRICE_TABLES, *ML_TABLES, *PLANT_TABLES, *GRINDING_TABLES}
     )
 )
 
@@ -1461,5 +1516,7 @@ phase1_assets: list[dg.AssetsDefinition] = [
     machine_learning,
     plant_files,
     flotation_plant,
+    grinding_files,
+    gold_plant_grinding,
     serving_database,
 ]

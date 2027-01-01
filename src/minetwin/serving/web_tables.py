@@ -35,6 +35,7 @@ from minetwin.geostats import (
     variography_views,
 )
 from minetwin.io.vtk import read_vtk_polydata
+from minetwin.serving.grinding import GRINDING_TABLES
 from minetwin.serving.lab import ML_TABLES, PLANT_TABLES
 from minetwin.serving.model_views import ROCK_TABLES
 from minetwin.viz import viewer_data
@@ -236,6 +237,7 @@ BUILDERS: Final[Mapping[str, Callable[[Path], Tables]]] = {
     ),
     "ml": _from_gold("make ml", _same_names(ML_TABLES)),
     "plant": _from_gold("make plant", _same_names(PLANT_TABLES)),
+    "grinding": _from_gold("make grinding", _same_names(GRINDING_TABLES)),
 }
 """Conjunto → función que lo arma desde la raíz del repositorio."""
 

@@ -17,6 +17,7 @@ from api.schemas_data import (
     CollarPage,
     CompositePage,
     EconomicsRun,
+    GrindingView,
     HoleDetail,
     MineView,
     MlView,
@@ -41,6 +42,7 @@ from minetwin.serving import model_views, queries
 from minetwin.serving.assumptions import assumptions, last_price
 from minetwin.serving.cases import CaseRunner
 from minetwin.serving.database import reading
+from minetwin.serving.grinding import GRINDING_TABLES, build_grinding_view
 from minetwin.serving.lab import ML_TABLES, PLANT_TABLES, build_ml_view, build_plant_view
 from minetwin.serving.pages import PagesConfig
 from minetwin.serving.scene import TABLES as SCENE_TABLES
@@ -108,6 +110,11 @@ def data_router(
     lab = WebStore("machine learning", ML_TABLES, lambda tables: build_ml_view(tables, pages.ml))
     plant = WebStore(
         "la planta", PLANT_TABLES, lambda tables: build_plant_view(tables, pages.plant)
+    )
+    grinding = WebStore(
+        "la molienda",
+        GRINDING_TABLES,
+        lambda tables: build_grinding_view(tables, pages.grinding),
     )
     rock_page = WebStore("las rocas", model_views.ROCK_TABLES, model_views.build_rocks)
     validation_page = WebStore(
@@ -303,6 +310,11 @@ def data_router(
     def plant_results() -> PlantView:
         """Sensor virtual de sílice de una planta de hierro, con datos públicos."""
         return PlantView.model_validate({"disclaimer": DISCLAIMER, **ask(plant.get)})
+
+    @router.get("/grinding/results", tags=["web"], responses=_responses(404))
+    def grinding_results() -> GrindingView:
+        """Si conviene moler más fino, con el registro público de una planta de oro."""
+        return GrindingView.model_validate({"disclaimer": DISCLAIMER, **ask(grinding.get)})
 
     @router.get("/scene", tags=["web"], responses=_responses(404))
     def scene() -> SceneInfo:
