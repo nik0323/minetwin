@@ -49,6 +49,6 @@ rangos de ley en vez de solo roca, da el mismo peso a cada par de sondajes y dej
 | TIR | 9.0 % | 11.3 % |
 | Probabilidad de VAN negativo | 48 % | 42 % |
 
-- (−) Los resultados de todas las tareas anteriores a esta fecha quedan reemplazados; las cifras de `docs/estado.md` son las de su momento.
+- (−) Los resultados de todas las tareas anteriores a esta fecha quedan reemplazados.
 - (−) En BX el kriging da 25 % más que el vecino más cercano (P5 a P95: 11 a 44 %), y el 60 % de esa diferencia sale de una zona rica
   cerca de la cota 2 010, que tiene el 8 % de los bloques. Queda pendiente revisarla.

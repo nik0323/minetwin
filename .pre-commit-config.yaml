@@ -29,6 +29,6 @@ repos:
         pass_filenames: false
       - id: no-data-files
         name: prohibido commitear data/
-        entry: "Nunca commitear nada de data/"
+        entry: "Nunca commitear nada de data/ (PLAN §3.4)"
         language: fail
         files: ^data/

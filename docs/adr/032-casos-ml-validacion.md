@@ -21,7 +21,7 @@ métricas y comparar el ML con el kriging.
 - La lista de ensayos raros junta los primeros de Isolation Forest y de la regla de mayor diferencia:
   el primero encuentra pocos errores de unidad de Au y la segunda, casi todos.
 - El modelo de recuperación sobre datos sintéticos (PLAN §6 M7) no entra en la 7.1: sin ensayos
-  metalúrgicos solo aprendería la curva supuesta en la 6.1. Queda pendiente en `docs/estado.md`.
+  metalúrgicos solo aprendería la curva supuesta en la 6.1. Queda pendiente.
 - LightGBM corre en modo determinista, con semilla derivada de `configs/project.yaml`.
 
 ## Alternativas consideradas

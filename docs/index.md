@@ -22,7 +22,7 @@ vale <!-- cifra:plan.sgs.van -->262<!-- /cifra --> MUSD después de impuestos, y
 - [Informe técnico](informe.pdf) (PDF): la memoria de cálculo completa.
 - [Decisiones de arquitectura](adr/index.md): un ADR por decisión técnica.
 - [Referencia del código](referencia.md): generada desde los docstrings.
-- [Estado del proyecto](estado.md) y [plan maestro](PLAN_MAESTRO.md).
+- [Plan maestro](PLAN_MAESTRO.md).
 
 ## Convenciones
 

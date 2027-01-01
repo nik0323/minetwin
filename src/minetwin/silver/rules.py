@@ -206,7 +206,7 @@ def check_overlaps(
 
     Con `keep_seed`, de cada grupo de filas con **exactamente el mismo intervalo** (y sin
     traslapes parciales) se conserva una elegida al azar con esa semilla; las demás se rechazan.
-    No se sabe cuál es la original y cuál el duplicado (decisión del usuario, 2026-12-16).
+    No se sabe cuál es la original y cuál el duplicado (decisión del autor, 2026-12-16).
 
     Args:
         df: tabla con `hole_id`, `depth_from` y `depth_to` (m).

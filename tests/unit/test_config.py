@@ -209,7 +209,7 @@ def test_repository_silver_yaml_is_valid() -> None:
     root = find_project_root(Path(__file__).parent)
     cfg = load_silver_config(root / "configs" / "silver.yaml")
     assert cfg.au_detection_limit_ppb > 0
-    assert cfg.suspect_collars.exclude_from_estimation  # decisión del usuario (ADR-033)
+    assert cfg.suspect_collars.exclude_from_estimation  # decisión del autor (ADR-033)
 
 
 def test_repository_project_yaml_is_valid() -> None:

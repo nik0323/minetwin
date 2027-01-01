@@ -8,12 +8,10 @@
 
 ## 0. Cómo usar este documento
 
-1. `docs/estado.md` es la fuente de verdad de **dónde estamos**: fase activa, tarea activa y pendientes.
-2. Copia el zip del dataset en `data/00_raw/` (no se versiona en git; ver §3.4).
-3. Trabaja **una fase a la vez** (§10).
-4. Al cerrar una tarea se actualiza `docs/estado.md` (tarea siguiente, hechos, pendientes).
-5. Cada decisión de arquitectura nueva se registra como ADR en `docs/adr/` (§11).
-6. Cada fase termina con: tests verdes, CI verde, README de la fase actualizado y un tag git `v0.N`.
+1. Copia el zip del dataset en `data/00_raw/` (no se versiona en git; ver §3.4).
+2. Se trabaja **una fase a la vez** (§10), con los tests primero. Una tarea se cierra cuando pasa `make check`.
+3. Cada decisión de arquitectura nueva se registra como ADR en `docs/adr/` (§11).
+4. Cada fase termina con: tests verdes, CI verde, README actualizado y un tag git `v0.N`.
 
 ---
 
@@ -45,7 +43,7 @@ recursos). Módulos complementarios con datos públicos (teledetección, planta,
 
 Movida a **`data/auditoria_dataset.md`** (no versionado en git). Contiene: 2.1 inventario, 2.2 hallazgo
 principal (depósito Au-Ag-As, no Cu), 2.3 reglas de calidad Q1–Q15, 2.4 pendientes con el profesor
-(seguimiento en `docs/estado.md`) y 2.5 contraste con datos públicos. Las referencias "§2.x" y "Q1–Q15"
+y 2.5 contraste con datos públicos. Las referencias "§2.x" y "Q1–Q15"
 de este plan apuntan a ese archivo.
 
 ---
@@ -194,7 +192,7 @@ minetwin/
 │   ├── unit/  integration/  property/  fixtures/
 ├── reports/                      # salidas generadas (md/html/png), no editadas a mano
 └── docs/
-    ├── PLAN_MAESTRO.md  estado.md  adr/  methodology/  latex/
+    ├── PLAN_MAESTRO.md  adr/  methodology/  latex/
 ```
 Regla: **la lógica vive en `src/minetwin/`**. Notebooks, Dagster, API y web solo importan y orquestan.
 

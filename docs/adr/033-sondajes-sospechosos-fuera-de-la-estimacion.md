@@ -5,7 +5,7 @@ Fecha: 2026-12-23   Estado: aceptado
 La regla Q12 marca 17 sondajes cuyos collares están a pasos perfectamente iguales: no parecen medidos en
 terreno. La auditoría propuso excluirlos de la estimación por defecto. Quedaron marcados en silver
 (ADR-020), pero ninguna tarea posterior usó la marca: entraban a los sólidos, compósitos, kriging,
-simulación, recursos, rajo y plan. Se encontró en la 7.1 y el usuario decidió excluirlos.
+simulación, recursos, rajo y plan. Se encontró en la 7.1 y el autor decidió excluirlos.
 
 ## Decisión
 - Gold `intervals_merged` conserva todos los tramos y agrega `for_estimation`. Se calcula en un solo

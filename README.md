@@ -113,7 +113,7 @@ make dvc ARGS="push"       # sube los datos al remoto (pull los baja)
 
 - [Informe técnico (PDF)](docs/informe.pdf): memoria de cálculo.
 - [Metodología](docs/methodology/index.md): un tema por página, con sus límites. `make docs` la sirve como sitio, con buscador.
-- [Decisiones de arquitectura](docs/adr/), [plan completo](docs/PLAN_MAESTRO.md) y [estado actual](docs/estado.md).
+- [Decisiones de arquitectura](docs/adr/) y [plan completo](docs/PLAN_MAESTRO.md).
 
 Las cifras de este archivo, de la metodología y del informe salen de los resultados: tras un recálculo, `make cifras` las actualiza y
 `make informe` recompila el PDF.
