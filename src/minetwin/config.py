@@ -1735,6 +1735,86 @@ class PlantConfig(_FrozenModel):
         return self
 
 
+class GrindingLimitsConfig(_FrozenModel):
+    """Horas utilizables de la planta de oro (tarea 10.2).
+
+    Attributes:
+        min_throughput: tonelaje mínimo con la planta en marcha (t/h).
+        size_um: rango creíble del tamaño de partícula (µm).
+        recovery_pct: rango creíble de la recuperación rougher (%).
+        min_feed_au: ley mínima de alimentación (unidad de la fuente).
+        min_tail_au: ley mínima de cola (unidad de la fuente).
+    """
+
+    min_throughput: float = Field(gt=0)
+    size_um: tuple[float, float]
+    recovery_pct: tuple[float, float]
+    min_feed_au: float = Field(gt=0)
+    min_tail_au: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        for name in ("size_um", "recovery_pct"):
+            low, high = getattr(self, name)
+            if not 0 < low < high:
+                raise ValueError(f"{name}: el mínimo debe ser positivo y menor que el máximo")
+        return self
+
+
+class GrindingEffectConfig(_FrozenModel):
+    """Efecto del tamaño de partícula en la recuperación (tarea 10.2).
+
+    Attributes:
+        finer: reducción del tamaño que se informa (fracción).
+        draws: sorteos de semanas para el intervalo.
+        coverage: cobertura del intervalo (fracción).
+        lags_h: desfases entre la molienda y la recuperación (h).
+    """
+
+    finer: float = Field(gt=0, lt=1)
+    draws: int = Field(ge=2)
+    coverage: float = Field(gt=0, lt=1)
+    lags_h: tuple[Annotated[int, Field(ge=0)], ...] = Field(min_length=1)
+
+
+class BondConfig(_FrozenModel):
+    """Energía de molienda según Bond (tarea 10.2).
+
+    Attributes:
+        work_index: índice de trabajo (kWh/t).
+        feed_um: F80 de la alimentación a molienda (µm).
+        energy_usd_kwh: precio de la energía (USD/kWh).
+        gold_usd_oz: precio del oro (USD/oz).
+    """
+
+    work_index: float = Field(gt=0)
+    feed_um: float = Field(gt=0)
+    energy_usd_kwh: float = Field(gt=0)
+    gold_usd_oz: float = Field(gt=0)
+
+
+class GrindingConfig(_FrozenModel):
+    """Módulo de molienda (`configs/grinding.yaml`, tarea 10.2).
+
+    Attributes:
+        source: registro público de la planta de oro.
+        limits: horas utilizables.
+        effect: efecto del tamaño en la recuperación.
+        bond: energía de molienda.
+    """
+
+    source: ExternalSource
+    limits: GrindingLimitsConfig
+    effect: GrindingEffectConfig
+    bond: BondConfig
+
+    @model_validator(mode="after")
+    def _feed_is_coarser(self) -> Self:
+        if self.bond.feed_um <= self.limits.size_um[1]:
+            raise ValueError("bond.feed_um debe superar el tamaño máximo del producto")
+        return self
+
+
 class GradeModelConfig(_FrozenModel):
     """Caso 1: ley de Au desde la geoquímica (tarea 7.1).
 
@@ -2090,6 +2170,18 @@ def load_plant_config(path: Path) -> PlantConfig:
         Configuración validada.
     """
     return PlantConfig.model_validate(_read_yaml_mapping(path))
+
+
+def load_grinding_config(path: Path) -> GrindingConfig:
+    """Lee `configs/grinding.yaml`.
+
+    Args:
+        path: ruta del archivo YAML.
+
+    Returns:
+        Configuración validada.
+    """
+    return GrindingConfig.model_validate(_read_yaml_mapping(path))
 
 
 def load_ml_config(path: Path) -> MlConfig:

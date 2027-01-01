@@ -1,0 +1,42 @@
+# Molienda: tamaño de partícula, tonelaje y recuperación en una planta de oro (tarea 10.2, ADR-053).
+# Esquema: minetwin.config.GrindingConfig (claves desconocidas = error).
+
+source:
+  name: zyfra_gold_recovery
+  # Copia fijada a un commit: la dirección original del curso no es estable.
+  url: "https://raw.githubusercontent.com/5hraddha/zyfra-gold-recovery-prediction/629470d8d6a1b151295f14b784964b442f79fd42/datasets/gold_recovery_full.csv"
+  filename: zyfra_gold_recovery.csv
+  citation: "Zyfra, registro de una planta de recuperación de oro (2016-2018), difundido como dataset de un curso de ciencia de datos; sin licencia declarada"
+
+# Horas que se usan: planta en marcha y mediciones posibles.
+limits:
+  # [SUPUESTO: bajo 100 t/h la planta está parada o partiendo; la mediana es 489.]
+  min_throughput: 100.0
+  # [SUPUESTO: fuera de 20-150 µm la medición no es creíble; el P1 es 28 y el P99, 128.]
+  size_um: [20.0, 150.0]
+  # [SUPUESTO: una recuperación rougher bajo 40 % o de 100 % es una falla de medición.]
+  recovery_pct: [40.0, 99.9]
+  # [SUPUESTO: ley de alimentación mínima para que el balance sea estable, en la unidad de la fuente.]
+  min_feed_au: 1.0
+  # [SUPUESTO: una cola casi sin oro es una falla de medición.]
+  min_tail_au: 0.05
+
+effect:
+  # Cambio de tamaño que se informa (fracción): moler 10 % más fino.
+  finer: 0.10
+  # Sorteos de semanas para el intervalo. [SUPUESTO: 2 000 dejan estables los extremos.]
+  draws: 2000
+  # Cobertura del intervalo (fracción).
+  coverage: 0.95
+  # Horas de desfase entre la molienda y la recuperación. [SUPUESTO: la fuente no informa el tiempo de residencia.]
+  lags_h: [0, 1, 2, 3]
+
+bond:
+  # Índice de trabajo (kWh/t). [SUPUESTO: dureza media; rango habitual en menas de oro, 10 a 20.]
+  work_index: 14.0
+  # F80 de la alimentación a molienda (µm). [SUPUESTO: 2 mm, descarga típica de un SAG.]
+  feed_um: 2000.0
+  # Energía (USD/kWh). [SUPUESTO: orden de magnitud de un contrato minero en Chile.]
+  energy_usd_kwh: 0.10
+  # Precio del oro (USD/oz): el del caso base de la economía.
+  gold_usd_oz: 2750.0

@@ -57,3 +57,4 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 050 | [Se retira la web en Streamlit y la base guarda solo lo que lee la API](050-retiro-de-streamlit.md) | aceptado |
 | 051 | [La demo se publica en Fly.io y Neon, y se duerme sin visitas](051-publicacion-en-fly-y-neon.md) | aceptado |
 | 052 | [El rajo de cada año se guarda en el plan y la web lo anima](052-rajo-de-cada-anio.md) | aceptado |
+| 053 | [La molienda se estudia con efectos fijos por semana sobre una planta de oro real](053-molienda-efectos-fijos.md) | aceptado |
