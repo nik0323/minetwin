@@ -19,6 +19,7 @@ from minetwin.grinding.effect import (
     SPECS,
     WEEK,
     lagged,
+    same_conditions,
     size_by_throughput,
     size_effects,
     with_logs,
@@ -132,6 +133,18 @@ def test_slope_matches_least_squares_and_needs_two_weeks() -> None:
     assert slope == pytest.approx(np.polyfit(table["log_size"], table["recovery"], 1)[0])
     with pytest.raises(ValueError, match="dos semanas"):
         within_slope(table.iloc[:168], "recovery", ("log_size",), WEEK, 10, 0.9, 1)
+
+
+def test_same_conditions_keep_only_the_effect_of_the_size() -> None:
+    hours = circuit_hours()
+    table = same_conditions(hours)
+    slope, _ = np.polyfit(np.log(table["size"]), table["recovery"], 1)
+    want, *_ = within_slope(
+        with_logs(hours), "recovery", ("log_size", *SPECS[MAIN][1]), WEEK, 2, 0.9, 1
+    )
+    assert slope == pytest.approx(want)
+    assert table["size"].median() == pytest.approx(hours["size"].median(), rel=0.02)
+    assert table["recovery"].median() == pytest.approx(hours["recovery"].median(), abs=0.2)
 
 
 def test_config_rejects_impossible_ranges() -> None:

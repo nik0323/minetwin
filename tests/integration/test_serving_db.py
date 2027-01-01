@@ -19,6 +19,8 @@ from sqlalchemy import Engine, delete, func, insert, select, text
 
 from minetwin.config import load_api_config, load_sources_config
 from minetwin.economics.plan_io import SENSITIVITY_SCENARIO
+from minetwin.grinding.grinding_io import TABLES as GRINDING_TABLES
+from minetwin.grinding.grinding_io import result_frames as grinding_frames
 from minetwin.ml.serving import ChampionModel
 from minetwin.plant.plant_io import TABLES as PLANT_TABLES
 from minetwin.plant.plant_io import result_frames as plant_frames
@@ -35,6 +37,7 @@ from tests.fixtures.ml_registry import empty_registry, register
 from tests.fixtures.pipeline import ROOT
 from tests.fixtures.serving_db import temporary_database
 from tests.fixtures.serving_gold import make_serving_project
+from tests.unit.test_grinding_io import result as grinding_run
 from tests.unit.test_ml_io import config as ml_config
 from tests.unit.test_plant_io import result as plant_run
 from tests.unit.test_scene import scene_tables
@@ -52,6 +55,8 @@ def anyio_backend() -> str:
 def project(tmp_path_factory: pytest.TempPathFactory) -> Path:
     root = make_serving_project(tmp_path_factory.mktemp("servicio"))
     for name, frame in zip(PLANT_TABLES, plant_frames(plant_run()), strict=True):
+        frame.to_parquet(root / "data" / "03_gold" / f"{name}.parquet")
+    for name, frame in zip(GRINDING_TABLES, grinding_frames(grinding_run()), strict=True):
         frame.to_parquet(root / "data" / "03_gold" / f"{name}.parquet")
     return root
 
@@ -527,6 +532,17 @@ def test_the_dagster_asset_loads_the_project(
         with reading(opened, 5) as connection:
             assert queries.drillholes(connection, 1, 0).total == 3
         opened.dispose()
+
+
+@pytest.mark.anyio
+async def test_the_grinding_page_reads_the_loaded_tables(client: httpx.AsyncClient) -> None:
+    response = await client.get("/grinding/results")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    want = grinding_run().tradeoff.iloc[0]
+    fine = next(t for t in body["targets"] if t["step"] == -10)
+    assert fine["gold_full"] == pytest.approx(want["gold_change"])
+    assert "no es un reporte conforme a JORC" in body["disclaimer"]
 
 
 @pytest.mark.anyio

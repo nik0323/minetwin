@@ -343,6 +343,25 @@ def _plant(book: _Book, gold: Path) -> None:
     book.add("planta.cobertura_alta", by_level.iloc[-1], "ídem, quinto más alto (%)", 0, 100)
 
 
+def _grinding(book: _Book, gold: Path) -> None:
+    effects = pd.read_parquet(gold / "grinding_effects.parquet")
+    row = pd.read_parquet(gold / "grinding_tradeoff.parquet").iloc[0]
+    now = _by(effects[effects["lag_h"] == 0], "spec")
+    later = _by(effects[(effects["spec"] == "main") & (effects["lag_h"] > 0)], "lag_h")
+    for name, found in (("bruto", now["raw"]), ("principal", now["main"]), ("una_hora", later[1])):
+        for key, column in (("", "effect"), ("_bajo", "low"), ("_alto", "high")):
+            what = "cambio de la recuperación al moler más fino (puntos)"
+            book.add(f"molienda.{name}{key}", found[column], what, 2)
+    book.add("molienda.horas", now["main"]["n"], "horas con la planta en marcha")
+    book.add("molienda.semanas", now["main"]["weeks"], "semanas")
+    book.add("molienda.tamano", row["size"], "tamaño mediano (µm)")
+    book.add("molienda.tamano_fino", row["new_size"], "ídem, molido más fino (µm)")
+    book.add("molienda.energia", row["extra_kwh_t"], "energía adicional (kWh/t)", 1)
+    book.add("molienda.tonelaje", -row["throughput_change"], "tonelaje que se pierde (%)", 1, 100)
+    book.add("molienda.oro", -row["gold_change"], "oro por hora que se pierde (%)", 1, 100)
+    book.add("molienda.ley", row["breakeven_au"], "ley que paga la energía (g/t)", 1)
+
+
 def _assumptions(book: _Book, root: Path) -> None:
     economics = load_economics_config(root / "configs" / "economics.yaml")
     plan = load_mine_plan_config(root / "configs" / "mine_plan.yaml")
@@ -376,6 +395,7 @@ def key_figures(root: Path) -> dict[str, KeyFigure]:
     _plan(book, gold)
     _ml(book, gold)
     _plant(book, gold)
+    _grinding(book, gold)
     _assumptions(book, root)
     return book.figures
 

@@ -50,6 +50,7 @@ ASSET_OF = {
     "plan": "mine_plan",
     "ml": "ml_grade_metrics",
     "plant": "plant_hours",
+    "grinding": "grinding_effects",
 }
 
 

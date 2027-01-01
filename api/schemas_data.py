@@ -659,6 +659,81 @@ class PlantView(BaseModel):
     drift: PlantDrift
 
 
+class SizeEffect(BaseModel):
+    """Cambio de la recuperación al moler más fino (puntos de %), con su intervalo."""
+
+    effect: float
+    low: float
+    high: float
+
+
+class SizeReading(SizeEffect):
+    """El mismo cambio según qué horas se comparan."""
+
+    reading: Literal["raw", "month", "week", "main", "day"] = Field(
+        description="`raw`, todas juntas; `main`, misma semana con igual ley, tonelaje y sólidos."
+    )
+
+
+class SizeLag(SizeEffect):
+    """Comparación principal con la recuperación de horas después."""
+
+    lag_h: int
+
+
+class SizeBin(BaseModel):
+    """Medianas de un grupo de horas."""
+
+    size_um: float
+    recovery: float = Field(description="Recuperación (%).")
+
+
+class SizeBins(BaseModel):
+    """Cinco grupos de igual cantidad de horas, del más fino al más grueso."""
+
+    raw: list[SizeBin]
+    main: list[SizeBin]
+
+
+class GrindingTarget(BaseModel):
+    """Qué pasa al llevar la molienda a otro tamaño."""
+
+    step: int = Field(description="Cambio del tamaño (%); negativo es más fino.")
+    size_um: float
+    extra_kwh_t: float = Field(description="Energía adicional según Bond (kWh/t).")
+    throughput_change: float = Field(description="Tonelaje a plena potencia (fracción).")
+    recovery_gain: float = Field(description="Recuperación (puntos de %).")
+    recovery_low: float
+    recovery_high: float
+    gold_full: float = Field(description="Oro por hora a plena potencia (fracción).")
+    gold_spare: float = Field(description="Oro por hora si sobra potencia (fracción).")
+    breakeven_gpt: float | None = Field(
+        description="Ley (g/t) en que el oro y la energía se compensan: más fino conviene sobre "
+        "ella, y más grueso, bajo ella."
+    )
+
+
+class GrindingView(BaseModel):
+    """Molienda y recuperación, con el registro público de una planta de oro."""
+
+    disclaimer: str
+    source: str
+    hours: int
+    weeks: int
+    finer: float = Field(description="Reducción del tamaño de `effects` y `lags` (fracción).")
+    coverage: float
+    size_um: float = Field(description="Tamaño mediano (µm).")
+    recovery: float = Field(description="Recuperación mediana (%).")
+    effects: list[SizeReading]
+    lags: list[SizeLag]
+    bins: SizeBins
+    work_index: float = Field(description="Índice de trabajo supuesto (kWh/t).")
+    feed_um: float = Field(description="F80 supuesto (µm).")
+    energy_usd_kwh: float
+    gold_usd_oz: float
+    targets: list[GrindingTarget]
+
+
 class RockGrades(BaseModel):
     """Leyes de un tipo de roca (g/t), ponderadas por largo."""
 

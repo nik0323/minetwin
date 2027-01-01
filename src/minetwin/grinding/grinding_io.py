@@ -25,7 +25,7 @@ from minetwin.config import (
 from minetwin.economics.pit_io import markdown_table
 from minetwin.grinding.bond import breakeven_grade, specific_energy, throughput_ratio
 from minetwin.grinding.circuit import read_circuit, valid_hours
-from minetwin.grinding.effect import MAIN, size_by_throughput, size_effects
+from minetwin.grinding.effect import MAIN, same_conditions, size_by_throughput, size_effects
 from minetwin.io.external import download_sources, http_get, require_external
 from minetwin.io.parquet import write_parquet_atomic
 from minetwin.plant.plant_io import DISCLAIMER, number
@@ -55,7 +55,7 @@ class GrindingResult:
 
     Attributes:
         effects: `minetwin.grinding.effect.EFFECT_COLUMNS`.
-        bins: recuperación y tonelaje medianos por grupo de tamaño, todas las horas juntas.
+        bins: medianas por grupo de tamaño, en bruto y dentro de la misma semana.
         tradeoff: una fila con lo que pasa al moler más fino.
     """
 
@@ -64,19 +64,64 @@ class GrindingResult:
     tradeoff: pd.DataFrame
 
 
+def result_frames(result: GrindingResult) -> tuple[pd.DataFrame, ...]:
+    """Tablas gold, en el orden de `TABLES`."""
+    return result.effects, result.bins, result.tradeoff
+
+
 def size_bins(hours: pd.DataFrame) -> pd.DataFrame:
-    """Medianas por grupo de tamaño, sin corregir la época: es la lectura que engaña.
+    """Medianas por grupo de tamaño, en bruto y comparando dentro de la misma semana.
 
     Args:
         hours: salida de `valid_hours`.
 
     Returns:
-        `group` (1 = más fino), `size` (µm), `recovery` (%), `throughput` (t/h) y `n`.
+        `reading` ("raw" es la que engaña; `MAIN`, la que iguala semana, ley, tonelaje y sólidos),
+        `group` (1 = más fino), `size` (µm), `recovery` (%), `throughput` (t/h; nulo en `MAIN`,
+        donde se mantiene igual) y `n`.
     """
-    group = pd.qcut(hours["size"].rank(method="first"), GROUPS, labels=False) + 1
-    grouped = hours.groupby(group.rename("group"))
-    table = grouped[["size", "recovery", "throughput"]].median()
-    return table.assign(n=grouped.size()).reset_index()
+    parts = []
+    for reading, table in (("raw", hours), (MAIN, same_conditions(hours))):
+        group = pd.qcut(table["size"].rank(method="first"), GROUPS, labels=False) + 1
+        grouped = table.groupby(group.rename("group"))
+        medians = grouped[["size", "recovery"]].median()
+        flow = hours["throughput"].groupby(group).median() if reading == "raw" else np.nan
+        found = medians.assign(throughput=flow, n=grouped.size()).reset_index()
+        found.insert(0, "reading", reading)
+        parts.append(found)
+    return pd.concat(parts, ignore_index=True)
+
+
+def change_size(
+    size: float, new_size: float, recovery: float, gain: float, bond: BondConfig
+) -> dict[str, float]:
+    """Energía, tonelaje y oro al pasar de un tamaño a otro.
+
+    Args:
+        size: tamaño actual (µm).
+        new_size: tamaño nuevo (µm), más fino o más grueso.
+        recovery: recuperación actual (%).
+        gain: cambio de la recuperación (puntos de %).
+        bond: parámetros de Bond.
+
+    Returns:
+        `extra_kwh_t` (kWh/t); `throughput_change` y `gold_full`, cambio del tonelaje y del oro por
+        hora a plena potencia (fracción); `gold_spare`, el del oro si sobra potencia (fracción); y
+        `breakeven_au` (g/t), la ley en que el oro y la energía se compensan: moler más fino
+        conviene sobre ella y más grueso, bajo ella. Infinito si no existe.
+    """
+    extra = specific_energy(new_size, bond.feed_um, bond.work_index) - specific_energy(
+        size, bond.feed_um, bond.work_index
+    )
+    ratio = throughput_ratio(size, new_size, bond.feed_um)
+    paid = gain if extra >= 0 else -gain
+    return {
+        "extra_kwh_t": extra,
+        "throughput_change": ratio - 1,
+        "gold_full": ratio * (recovery + gain) / recovery - 1,
+        "gold_spare": gain / recovery,
+        "breakeven_au": breakeven_grade(abs(extra), paid, bond.energy_usd_kwh, bond.gold_usd_oz),
+    }
 
 
 def tradeoff_table(
@@ -103,19 +148,16 @@ def tradeoff_table(
     new_size = size * (1 - finer)
     main = effects[(effects["spec"] == MAIN) & (effects["lag_h"] == 0)].iloc[0]
     gain = float(main["effect"])
-    extra = specific_energy(new_size, bond.feed_um, bond.work_index) - specific_energy(
-        size, bond.feed_um, bond.work_index
-    )
-    ratio = throughput_ratio(size, new_size, bond.feed_um)
+    change = change_size(size, new_size, recovery, gain, bond)
     row = {
         "size": size,
         "new_size": new_size,
         "recovery": recovery,
         "recovery_gain": gain,
-        "extra_kwh_t": extra,
-        "throughput_change": ratio - 1,
-        "gold_change": ratio * (recovery + gain) / recovery - 1,
-        "breakeven_au": breakeven_grade(extra, gain, bond.energy_usd_kwh, bond.gold_usd_oz),
+        "extra_kwh_t": change["extra_kwh_t"],
+        "throughput_change": change["throughput_change"],
+        "gold_change": change["gold_full"],
+        "breakeven_au": change["breakeven_au"],
         "elasticity": elasticity[0],
         "elasticity_low": elasticity[1],
         "elasticity_high": elasticity[2],
@@ -226,6 +268,7 @@ def build_grinding_report(result: GrindingResult, config: GrindingConfig) -> str
     now = result.effects[result.effects["lag_h"] == 0]
     main = result.effects[result.effects["spec"] == MAIN]
     row = result.tradeoff.iloc[0]
+    raw, same = (result.bins[result.bins["reading"] == name] for name in ("raw", MAIN))
     coverage = number(100 * config.effect.coverage)
     header = ["Horas", "Cambio (puntos de %)", f"Intervalo {coverage} %"]
     bond = config.bond
@@ -254,7 +297,15 @@ def build_grinding_report(result: GrindingResult, config: GrindingConfig) -> str
                     number(r["recovery"], 1),
                     number(r["throughput"]),
                 ]
-                for r in result.bins.to_dict("records")
+                for r in raw.to_dict("records")
+            ],
+        ),
+        "Las mismas horas, comparadas dentro de su semana y con igual ley, tonelaje y sólidos:",
+        markdown_table(
+            ["Grupo", "Tamaño (µm)", "Recuperación (%)"],
+            [
+                [str(r["group"]), number(r["size"], 1), number(r["recovery"], 1)]
+                for r in same.to_dict("records")
             ],
         ),
         "## Lo que cuesta",
@@ -303,8 +354,7 @@ def write_grinding(root: Path) -> GrindingResult:
     source = require_external(project.paths.resolve("external", root), [name])[name]
     result = build_grinding(read_circuit(source), config, project.seed)
     gold, reports = (project.paths.resolve(layer, root) for layer in ("gold", "reports"))
-    frames = (result.effects, result.bins, result.tradeoff)
-    for table, frame in zip(TABLES, frames, strict=True):
+    for table, frame in zip(TABLES, result_frames(result), strict=True):
         write_parquet_atomic(frame, gold / f"{table}.parquet")
     reports.mkdir(parents=True, exist_ok=True)
     (reports / REPORT_NAME).write_text(

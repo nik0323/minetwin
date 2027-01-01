@@ -5,6 +5,7 @@ from pathlib import Path
 
 from minetwin.config import load_contrast_config, load_ingest_config
 from minetwin.io.manifest import build_manifest, write_manifest
+from tests.fixtures.grinding_data import register_fake_grinding
 from tests.fixtures.plant_data import register_fake_plant
 from tests.fixtures.public_sources import register_fake_sources
 
@@ -48,4 +49,5 @@ def make_project(root: Path) -> Path:
     contrast = load_contrast_config(root / "configs" / "contrast.yaml")
     register_fake_sources(root / "data" / "external", contrast.sources)
     register_fake_plant(root)
+    register_fake_grinding(root)
     return root

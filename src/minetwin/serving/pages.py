@@ -4,11 +4,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from minetwin.config import (
+    GrindingConfig,
     MlConfig,
     PlantConfig,
     VariographyConfig,
     load_contrast_config,
     load_economics_config,
+    load_grinding_config,
     load_ml_config,
     load_plant_config,
     load_variography_config,
@@ -25,6 +27,7 @@ class PagesConfig:
         variography: `variography.yaml`.
         ml: `ml.yaml`.
         plant: `plant.yaml`.
+        grinding: `grinding.yaml`.
     """
 
     cutoff_gpt: float
@@ -32,6 +35,7 @@ class PagesConfig:
     variography: VariographyConfig
     ml: MlConfig
     plant: PlantConfig
+    grinding: GrindingConfig
 
 
 def load_pages_config(configs: Path) -> PagesConfig:
@@ -49,4 +53,5 @@ def load_pages_config(configs: Path) -> PagesConfig:
         load_variography_config(configs / "variography.yaml"),
         load_ml_config(configs / "ml.yaml"),
         load_plant_config(configs / "plant.yaml"),
+        load_grinding_config(configs / "grinding.yaml"),
     )

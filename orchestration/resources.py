@@ -11,6 +11,7 @@ from minetwin.config import (
     DataLayer,
     EconomicsConfig,
     EdaConfig,
+    GrindingConfig,
     IngestConfig,
     PlantConfig,
     PricesConfig,
@@ -20,6 +21,7 @@ from minetwin.config import (
     find_project_root,
     load_economics_config,
     load_eda_config,
+    load_grinding_config,
     load_ingest_config,
     load_plant_config,
     load_prices_config,
@@ -71,6 +73,10 @@ class ProjectPaths(dg.ConfigurableResource):
     def plant(self) -> PlantConfig:
         """`configs/plant.yaml`."""
         return load_plant_config(self.root_path() / "configs" / "plant.yaml")
+
+    def grinding(self) -> GrindingConfig:
+        """`configs/grinding.yaml`."""
+        return load_grinding_config(self.root_path() / "configs" / "grinding.yaml")
 
     def economics(self) -> EconomicsConfig:
         """`configs/economics.yaml`."""

@@ -44,6 +44,12 @@ def with_logs(hours: pd.DataFrame) -> pd.DataFrame:
     return hours.assign(**logs)
 
 
+def _centered(table: pd.DataFrame, columns: list[str], period: str) -> pd.DataFrame:
+    """Diferencia de cada hora con la media de su período."""
+    index = pd.DatetimeIndex(table.index)
+    return table[columns] - table[columns].groupby(_periods(index, period)).transform("mean")
+
+
 def within_slope(
     table: pd.DataFrame,
     target: str,
@@ -74,8 +80,7 @@ def within_slope(
         ValueError: si hay menos de dos semanas.
     """
     index = pd.DatetimeIndex(table.index)
-    columns = [target, *variables]
-    centered = table[columns] - table[columns].groupby(_periods(index, period)).transform("mean")
+    centered = _centered(table, [target, *variables], period)
     y = centered[target].to_numpy(dtype=np.float64)
     x = centered[list(variables)].to_numpy(dtype=np.float64)
     labels, week = np.unique(_periods(index, WEEK), return_inverse=True)
@@ -95,6 +100,28 @@ def within_slope(
     tail = (1 - coverage) / 2
     low, high = np.quantile(drawn, [tail, 1 - tail])
     return slope, float(low), float(high)
+
+
+def same_conditions(hours: pd.DataFrame) -> pd.DataFrame:
+    """Tamaño y recuperación de cada hora, como si todas las semanas fueran iguales.
+
+    A cada hora se le quita la media de su semana y lo que explican la ley, el tonelaje y los
+    sólidos, y se le suma la mediana general. La pendiente entre ambas es la de la lectura `MAIN`.
+
+    Args:
+        hours: salida de `valid_hours`.
+
+    Returns:
+        `size` (µm) y `recovery` (%), con el índice de `hours`.
+    """
+    table = with_logs(hours)
+    period, controls = SPECS[MAIN]
+    both = ["log_size", "recovery"]
+    centered = _centered(table, [*both, *controls], period)
+    x = centered[list(controls)].to_numpy(dtype=np.float64)
+    y = centered[both].to_numpy(dtype=np.float64)
+    rest = y - x @ np.linalg.lstsq(x, y, rcond=None)[0] + table[both].median().to_numpy()
+    return pd.DataFrame({"size": np.exp(rest[:, 0]), "recovery": rest[:, 1]}, index=hours.index)
 
 
 def lagged(table: pd.DataFrame, lag_h: int) -> pd.DataFrame:

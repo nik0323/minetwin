@@ -205,6 +205,16 @@ PLANT_KEYS = {
         "plant_report",
     )
 }
+GRINDING_KEYS = {
+    dg.AssetKey(name)
+    for name in (
+        "grinding_files",
+        "grinding_effects",
+        "grinding_bins",
+        "grinding_tradeoff",
+        "grinding_report",
+    )
+}
 COMPOSITE_KEYS = {
     dg.AssetKey(name)
     for name in (
@@ -241,6 +251,7 @@ ALL_KEYS = (
     | PLAN_KEYS
     | ML_KEYS
     | PLANT_KEYS
+    | GRINDING_KEYS
 )
 
 
@@ -386,7 +397,8 @@ PRICE_SELECTION = dg.AssetSelection.assets(*PRICE_KEYS)
 
 def test_the_pipeline_job_does_not_use_the_network() -> None:
     pipeline = defs.resolve_job_def("pipeline").asset_layer.selected_asset_keys
-    assert pipeline == ALL_KEYS - {dg.AssetKey("price_files"), dg.AssetKey("plant_files")}
+    downloads = {dg.AssetKey(n) for n in ("price_files", "plant_files", "grinding_files")}
+    assert pipeline == ALL_KEYS - downloads
     assert defs.resolve_job_def("precios").asset_layer.selected_asset_keys == (
         PRICE_KEYS | SERVING_KEYS  # la web lee los precios de la base
     )
