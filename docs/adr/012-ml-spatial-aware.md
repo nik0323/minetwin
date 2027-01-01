@@ -3,7 +3,7 @@ Fecha: 2026-12-13   Estado: aceptado
 
 ## Contexto
 Los datos espaciales están autocorrelacionados: la validación cruzada aleatoria sobreestima el
-desempeño (PLAN §6 M9, CLAUDE.md).
+desempeño (PLAN §6 M9).
 
 ## Decisión
 scikit-learn y LightGBM como base; PyTorch solo si un módulo lo justifica. Validación con

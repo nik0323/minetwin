@@ -1,6 +1,5 @@
 # Rajos anidados, plan minero, impuestos y VAN (tareas 6.3 y 6.5, PLAN §6 M8).
 # Esquema: minetwin.config.MinePlanConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-22-rajos-anidados-van-design.md
 # Precio, costos y talud vienen de configs/economics.yaml. TODO ES [SUPUESTO], salvo
 # las tasas de `tax`, que son las de la ley. Referencias:
 #  - Spanish Mountain: PEA 2025, comunicado del 2025-07-03 (Business Wire). 26 ktpd (9.5 Mt/año), 229 Mt
@@ -52,7 +51,7 @@ fixed_costs:
   ga_share: 1.0
 
 # [SUPUESTO: el proyecto tributa como una empresa chilena sin otros negocios. El depósito no tiene
-#  ubicación conocida.] Diseño: docs/superpowers/specs/2026-12-24-impuestos-costos-fijos-design.md
+#  ubicación conocida.]
 tax:
   # Ley 21.850, art. 6 transitorio: 27 % en 2026, 25.5 % en 2027, 24 % en 2028 y 23 % desde 2029. Esta
   # mina no tendría utilidades antes.

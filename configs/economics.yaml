@@ -1,6 +1,5 @@
 # Valor de bloque y rajo óptimo (tarea 6.2, PLAN §6 M8).
 # Esquema: minetwin.config.EconomicsConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-22-valor-bloque-pseudoflow-design.md
 # TODO ES [SUPUESTO]. Referencias:
 #  - Fenix: Fenix Gold (Chile), PFS NI 43-101 de 2019, tabla 15-3 "Pit Optimization Parameters";
 #    rajo con lixiviación en pilas, 20 ktpd.

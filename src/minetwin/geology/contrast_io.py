@@ -1,6 +1,6 @@
 """Contraste del proyecto con datos públicos: cálculo, tablas gold y `reports/contraste_publico.md`.
 
-Tarea 2.5 (diseño: `docs/superpowers/specs/2026-12-17-contraste-publico-design.md`). Entradas:
+Tarea 2.5 (ADR-025). Entradas:
 gold `intervals_merged` (2.2) y `grade_caps` (2.4); fuentes de `data/external/`
 verificadas contra su SHA-256 (`minetwin.io.external`, ADR-025) y la tabla Au-skarn transcrita
 en `configs/external/`. Salidas: `data/03_gold/public_contrast.parquet` y el reporte. Los precios

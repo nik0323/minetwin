@@ -1,7 +1,7 @@
 """Carga de configuración: `configs/*.yaml` → modelos Pydantic inmutables y validados.
 
 Todo parámetro que no se deriva de datos reales vive en `configs/*.yaml` y se marca
-`[SUPUESTO: justificación]` en un comentario del propio YAML (CLAUDE.md).
+`[SUPUESTO: justificación]` en un comentario del propio YAML.
 """
 
 import re

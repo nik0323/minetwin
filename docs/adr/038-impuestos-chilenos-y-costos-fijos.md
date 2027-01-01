@@ -3,7 +3,7 @@ Fecha: 2026-12-24   Estado: aceptado
 
 ## Contexto
 El plan de la 6.3 no pagaba impuestos y todos sus costos bajaban junto con el mineral. Ambas cosas inflan
-el VAN. El depósito no tiene ubicación conocida, así que el país es un supuesto; se acordó con el usuario usar Chile.
+el VAN. El depósito no tiene ubicación conocida, así que el país es un supuesto; se usa Chile.
 
 ## Decisión
 - **Costos fijos:** los costos por tonelada valen con la planta llena. Si falta mineral se paga igual una

@@ -1,6 +1,6 @@
 """Assets Dagster: raw → bronze → silver → DuckDB + reporte → gold (PLAN §9.1).
 
-Solo orquesta (CLAUDE.md): cada asset llama a `minetwin.*` y publica metadata (filas, `load_id`,
+Solo orquesta: cada asset llama a `minetwin.*` y publica metadata (filas, `load_id`,
 hash, rutas). Dagster registra además la duración de cada paso.
 
 - `raw_files`: resume `data/00_raw/`; su check bloqueante `coincide_con_manifiesto` impide que

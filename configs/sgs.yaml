@@ -1,6 +1,6 @@
 # Simulación gaussiana secuencial por dominio (tarea 5.1, PLAN §6 M5).
 # Esquema: minetwin.config.SgsConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-21-sgs-design.md. Almacenamiento: ADR-028.
+# Almacenamiento: ADR-028.
 # Variograma: `au_ppb_cap_ns` de variogram_models (4.1). Radio de búsqueda: configs/kriging.yaml.
 
 # [SUPUESTO: el PLAN pide ≥ 50 y 100 si el cómputo lo permite: ~5 min en total con 16 hilos.]

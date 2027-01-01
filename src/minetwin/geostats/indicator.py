@@ -1,6 +1,6 @@
 """Kriging de indicadores: cortes, indicadores, relaciones de orden y E-type (tarea 4.4).
 
-PLAN §6 M5. Diseño en `docs/superpowers/specs/2026-12-21-ik-design.md`. Convención: el indicador
+PLAN §6 M5. Convención: el indicador
 del corte `z_k` vale 1 si la ley es ≤ `z_k`; la distribución acumulada local `F_k` del bloque es la
 estimación OK de ese indicador.
 """

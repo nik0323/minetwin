@@ -1,6 +1,5 @@
 # Geometalurgia: recuperación de Au y penalidad por As (tarea 6.1, PLAN §6 M7).
 # Esquema: minetwin.config.GeometConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-22-geometalurgia-design.md
 # TODO ES [SUPUESTO]: el dataset no trae ensayos metalúrgicos.
 
 # Columna de As de los compósitos (con tope, como el Au).

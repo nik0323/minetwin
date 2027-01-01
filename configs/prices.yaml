@@ -1,6 +1,6 @@
 # Precios de metales (tarea 6.4, PLAN §6 M8).
 # Esquema: minetwin.config.PricesConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-23-precios-design.md y ADR-031.
+# Diseño: ADR-031.
 # `link_pattern` busca en la página de la fuente la dirección vigente de la planilla: cambia con el tiempo.
 
 # Serie que usa el proyecto: precio mensual nominal del oro y la plata. Oro: fijación de Londres de la

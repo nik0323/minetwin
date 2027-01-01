@@ -3,7 +3,7 @@ Fecha: 2026-12-17   Estado: aceptado
 
 ## Contexto
 ADR-015 fijó Streamlit + `stpyvista` para el visor 3D de la v1. La tarea 2.6 es la primera demo
-pública y el usuario pidió que se vea profesional. stpyvista renderiza con VTK en el servidor
+pública y tiene que verse profesional. stpyvista renderiza con VTK en el servidor
 (PyVista + trame/panel): en un host sin pantalla (Hugging Face Spaces, Render) necesita OSMesa o
 Xvfb, carga más lento y no comparte tema ni tooltips con los gráficos Plotly del resto de la web.
 Para la Fase 2 solo hacen falta líneas 3D (trazas y tramos), no mallas ni volúmenes.

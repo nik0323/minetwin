@@ -180,8 +180,7 @@ def _q_rows(
         else "cuarentena (todas las filas involucradas)"
     )
     q11_action = (
-        "dip positivo = hacia abajo (dato del usuario): se guarda −|dip|; "
-        "`upward` marca el original"
+        "dip positivo = hacia abajo (dato del autor): se guarda −|dip|; `upward` marca el original"
         if config.positive_dip_is_down
         else "marca `upward`; convención a confirmar"
     )

@@ -1,6 +1,6 @@
 """Variografía propia: experimental direccional, a lo largo del sondaje, mapas y ajuste (4.1).
 
-PLAN §6 M4 y ADR-011. Diseño en `docs/superpowers/specs/2026-12-20-variografia-design.md`.
+PLAN §6 M4 y ADR-011.
 
 Convenciones: azimut en grados horario desde el norte (+y); inclinación (dip) en grados, negativa
 hacia abajo; coordenadas x = este, y = norte, z = cota (m). El semivariograma es el de Matheron,

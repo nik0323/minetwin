@@ -1,6 +1,6 @@
 """Simulación gaussiana secuencial (SGS) por dominio, con núcleo numba (tarea 5.1).
 
-PLAN §6 M5 y ADR-011. Diseño en `docs/superpowers/specs/2026-12-21-sgs-design.md`.
+PLAN §6 M5 y ADR-011.
 
 Esquema (como `sgsim` de GSLIB, con reubicación de datos en nodos):
 

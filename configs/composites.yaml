@@ -1,6 +1,5 @@
 # Compósitos por dominio de estimación (tarea 3.3, PLAN §5.2 y §6 M3).
 # Esquema: minetwin.config.CompositesConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-20-compositos-design.md
 # Dominios: los de estimación de configs/domains.yaml. Elementos, censurados y topes: EDA
 # (configs/eda.yaml y la tabla gold grade_caps).
 

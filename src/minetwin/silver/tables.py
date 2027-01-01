@@ -205,7 +205,7 @@ def _build_survey(bronze: pd.DataFrame, config: SilverConfig) -> _Stage:
     stage = _apply(work, steps, "survey")
     kept = stage.kept.assign(upward=lambda df: df["dip"] > 0)  # Q11: se marca
     if config.positive_dip_is_down:
-        # Q11: dip positivo = hacia abajo (confirmado por el usuario, 2026-12-16).
+        # Q11: dip positivo = hacia abajo (confirmado por el autor, 2026-12-16).
         kept = kept.assign(dip=lambda df: -df["dip"].abs())
     return _Stage(kept=kept, quarantine=stage.quarantine)
 

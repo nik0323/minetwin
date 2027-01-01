@@ -1,6 +1,5 @@
 # Variografía por dominio de estimación (tarea 4.1, PLAN §6 M4).
 # Esquema: minetwin.config.VariographyConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-20-variografia-design.md
 # Datos: compósitos estimables del largo principal (configs/composites.yaml).
 
 # Variable de ley (columna de composites_<L>m). El modelo se ajusta en normal scores

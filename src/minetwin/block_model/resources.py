@@ -1,6 +1,6 @@
 """Clasificación de recursos y curvas tonelaje-ley con incertidumbre (tarea 5.3).
 
-PLAN §6 M6. Diseño en `docs/superpowers/specs/2026-12-21-recursos-design.md`. Unidades: toneladas
+PLAN §6 M6. Unidades: toneladas
 métricas, ley en g/t Au y metal en onzas troy.
 
 La clasificación exige los tres criterios del PLAN a la vez: distancia a los sondajes, sondajes

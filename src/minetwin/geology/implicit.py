@@ -1,6 +1,6 @@
 """Modelamiento implícito de sólidos de dominio (tarea 3.2, PLAN §6 M2).
 
-Método (diseño en `docs/superpowers/specs/2026-12-20-solidos-dominio-design.md`):
+Método:
 
 1. **Distancia con signo a lo largo del sondaje** (`signed_distances`): por muestra y dominio,
    negativa adentro y positiva afuera, truncada en ±`cap_m`.

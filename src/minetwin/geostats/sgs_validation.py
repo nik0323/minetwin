@@ -1,6 +1,6 @@
 """Validación de las realizaciones SGS: histograma y variograma (tarea 5.2).
 
-PLAN §6 M5, punto 5. Diseño en `docs/superpowers/specs/2026-12-21-validacion-sgs-design.md`. Se
+PLAN §6 M5, punto 5. Se
 valida a soporte de nodo y en normal scores: el promedio a bloque reduce la varianza y no sirve
 para ver la reproducción. Los variogramas usan las funciones de la 4.1.
 """

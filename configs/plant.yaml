@@ -1,6 +1,5 @@
 # Módulo de planta: sensor virtual de sílice en flotación de hierro (tarea 10.1, PLAN §6 M10, ADR-041).
 # Esquema: minetwin.config.PlantConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-24-planta-design.md
 
 source:
   name: kaggle_flotation

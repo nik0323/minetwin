@@ -1,6 +1,6 @@
 """Kriging ordinario (OK) y simple (SK) de bloques con núcleo numba (tarea 4.2).
 
-PLAN §6 M5 y ADR-011. Diseño en `docs/superpowers/specs/2026-12-21-kriging-design.md`.
+PLAN §6 M5 y ADR-011.
 
 Covarianza `C(h) = meseta − γ(h)` del modelo de la 4.1 (`variogram_value`, misma rotación GSLIB).
 Para cada bloque:

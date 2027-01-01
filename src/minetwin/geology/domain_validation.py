@@ -1,6 +1,6 @@
 """Validación de dominios de estimación: leyes por dominio, contactos y reporte (tarea 3.1).
 
-PLAN §6 M2. Diseño en `docs/superpowers/specs/2026-12-17-validacion-dominios-design.md`. Los
+PLAN §6 M2. Los
 contactos se analizan en dos niveles:
 
 - **litológico** (8 dominios): un contacto duro entre litologías que se estiman juntas pide revisar
@@ -285,7 +285,7 @@ def build_domain_report(result: DomainValidation, config: DomainsConfig) -> str:
         "# Validación de dominios (tarea 3.1)",
         f"> {DISCLAIMER}.",
         "## 1. Dominios de estimación\n\n"
-        "`[SUPUESTO: agrupación inicial del PLAN M2; N.R va solo por decisión del usuario]` "
+        "`[SUPUESTO: agrupación inicial del PLAN M2; N.R va solo por decisión del autor]` "
         "(`configs/domains.yaml`).\n\n" + groups,
         "## 2. Leyes de Au por dominio\n\nPonderadas por largo; Au censurado = factor · DL "
         "(`configs/eda.yaml`), sin desagrupar ni topar.\n\n### Dominios de estimación\n\n"

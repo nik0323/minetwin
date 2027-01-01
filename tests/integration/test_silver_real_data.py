@@ -2,7 +2,7 @@
 
 `data/` no se versiona: en CI (sin datos) la prueba se omite. Escribe en directorios temporales.
 Los conteos reproducen la auditoría (`data/auditoria_dataset.md` §2.3) con dos diferencias
-documentadas en `docs/estado.md`: Q12 encuentra 17 collars (no 11) y los gaps son 178 (no 179).
+encontradas al construir silver: Q12 encuentra 17 collars (no 11) y los gaps son 178 (no 179).
 """
 
 from pathlib import Path
@@ -65,7 +65,7 @@ def test_quarantine_by_rule(silver: SilverTables) -> None:
         ("survey", "TYPE"): 1,  # 07QD-459 a 0 m con azimut y dip "NULL"
         ("assay", "Q5"): 1,  # 07QD-455, 50.6 → 25.3 m
         # 479 repiten el intervalo de otro: de cada grupo se conserva una al azar (decisión del
-        # usuario, 2026-12-16); 241 a cuarentena + 16 con traslape parcial − 2 en ambos grupos.
+        # autor, 2026-12-16); 241 a cuarentena + 16 con traslape parcial − 2 en ambos grupos.
         ("assay", "Q6"): 255,
         ("lithology", "Q6"): 2,
         # Q14: 08QD-565 54.44 m queda como brecha de mármol (description_overrides).

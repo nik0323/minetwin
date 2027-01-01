@@ -28,7 +28,7 @@ decisiones técnicas del [plan maestro](../PLAN_MAESTRO.md) (§3.2); la 001 naci
 | 021 | [Mapeo litología → dominio por descripción, escrito a mano y verificado](021-mapeo-dominios-por-descripcion.md) | aceptado |
 | 022 | [Orquestación de la Fase 1 con multi-assets, checks bloqueantes e imagen desde uv.lock](022-orquestacion-fase1-dagster.md) | aceptado |
 | 023 | [Modelos gold tabulares en dbt, con frontera explícita respecto de Python](023-dbt-gold-frontera-python.md) | aceptado |
-| 024 | [Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario](024-decisiones-datos-usuario.md) | aceptado |
+| 024 | [Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del autor](024-decisiones-datos-usuario.md) | aceptado |
 | 025 | [Fuentes públicas externas en data/external, descargadas fuera del pipeline y con registro SHA-256](025-datos-externos.md) | aceptado |
 | 026 | [Visor 3D v1 con Plotly en vez de stpyvista](026-visor-3d-plotly.md) | aceptado |
 | 027 | [Sólidos de dominio con RBF de distancia con signo, scipy + scikit-image y VTK propio](027-solidos-implicitos-vtk-propio.md) | aceptado |

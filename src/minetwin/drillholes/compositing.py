@@ -1,7 +1,5 @@
 """Compósitos por dominio de estimación, método de mejor ajuste (tarea 3.3, PLAN §6 M3).
 
-Diseño en `docs/superpowers/specs/2026-12-20-compositos-design.md`:
-
 1. **Tramos de dominio** (`domain_runs`): intervalos contiguos del mismo dominio; se cortan en un
    cambio de dominio, en un intervalo sin dominio o en un hueco mayor que la tolerancia.
 2. **Mejor ajuste** (`build_composites`): un tramo de largo `T` se divide en

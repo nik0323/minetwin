@@ -1,6 +1,6 @@
 # Clasificación de recursos y curvas tonelaje-ley (tarea 5.3, PLAN §6 M6).
 # Esquema: minetwin.config.ResourcesConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-21-recursos-design.md. Densidades: configs/densities.yaml.
+# Densidades: configs/densities.yaml.
 # Ley de corte del proyecto: configs/contrast.yaml (cutoff_gpt).
 
 classification:

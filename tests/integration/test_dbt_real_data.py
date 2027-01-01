@@ -16,7 +16,7 @@ SILVER = PATHS.resolve("silver", ROOT)
 GOLD_PY = PATHS.resolve("gold", ROOT)
 
 # Au ponderado por largo y por dominio (ppb, redondeado al entero). Coincidía con la auditoría §2.2
-# hasta las decisiones del usuario del 2026-12-16: al conservar un duplicado de cada par Q6 y pasar
+# hasta las decisiones del autor del 2026-12-16: al conservar un duplicado de cada par Q6 y pasar
 # 08QD-565 54.44–82.29 m a Breccia: Breccia 1498 → 1492, Skarn 474 → 473, Carbonates 168 → 166.
 AUDIT_AU_PPB = {
     "Breccia": 1492,

@@ -1,6 +1,5 @@
 # Casos de machine learning con validación espacial (tarea 7.1, PLAN §6 M9, ADR-012 y ADR-032).
 # Esquema: minetwin.config.MlConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-23-casos-ml-design.md
 # Entradas: compósitos del largo principal, `intervals_merged` y `variogram_models`.
 
 # Piso antes del logaritmo (ppm o ppb). [SUPUESTO: bajo cualquier límite de detección; solo cambia

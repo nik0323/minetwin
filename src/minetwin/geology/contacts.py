@@ -1,6 +1,6 @@
 """Análisis de contactos entre dominios: perfiles de ley y contacto duro o blando (tarea 3.1).
 
-PLAN §6 M2. Diseño en `docs/superpowers/specs/2026-12-17-validacion-dominios-design.md`.
+PLAN §6 M2.
 
 - **Contacto:** cambio de dominio entre dos cuerpos litológicos contiguos de un sondaje (cuerpo =
   tramos seguidos del mismo dominio, sin huecos mayores que la tolerancia).

@@ -1,6 +1,5 @@
 # Validación del modelo de bloques (tarea 4.3, PLAN §6 M5: puntos 1–4 y 6).
 # Esquema: minetwin.config.ValidationConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-21-validacion-modelo-design.md
 # Entrada: gold `block_model` (4.2), compósitos del largo principal y `variogram_models`.
 
 # [SUPUESTO: diferencia relativa OK / vecino más cercano sobre la que se avisa (±5 %, umbral

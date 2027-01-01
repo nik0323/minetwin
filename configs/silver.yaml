@@ -4,7 +4,7 @@
 # Q13 — columnas de bronze que se usan como X (Este), Y (Norte), Z (msnm).
 # Las etiquetas del archivo vienen cruzadas: `northsouth` trae el este y `eastwest`, el norte. Entre 16
 # orientaciones probadas, con esta calzan mejor los sondajes vecinos en roca, Au, As y Zn (ADR-047).
-# DATO del usuario (2026-12-26): es la base de un curso universitario, sin CRS conocido; no se georreferencia.
+# DATO del autor (2026-12-26): es la base de un curso universitario, sin CRS conocido; no se georreferencia.
 coordinates:
   x: northsouth_decimal
   y: eastwest_decimal
@@ -31,7 +31,7 @@ suspect_collars:
   #  listó 11. 08QD-570 es el punto de partida y podría ser real, pero se marca igual.]
   min_points: 5
   tolerance_m: 0.01
-  # [DECISIÓN del usuario (2026-12-23): no entran a la estimación, como proponía la auditoría. Siguen
+  # [DECISIÓN del autor (2026-12-23): no entran a la estimación, como proponía la auditoría. Siguen
   #  en silver, el visor y las estadísticas por sondaje (ADR-033).]
   exclude_from_estimation: true
 
@@ -39,19 +39,19 @@ suspect_collars:
 # (formato ancho). Un test de integración verifica que coincide con el original (ADR-021).
 domain_mapping_csv: configs/domain_mapping.csv
 
-# Q11 — convención del dip. [DATO: el usuario confirmó (2026-12-16) que en los sondajes con dip
+# Q11 — convención del dip. [DATO: el autor confirmó (2026-12-16) que en los sondajes con dip
 #  positivo el signo significa "hacia abajo". Se guarda dip = −|dip|; la columna `upward` registra
 #  qué estaciones venían positivas. Los crudos no se tocan.]
 positive_dip_is_down: true
 
 # Q6 — pares/grupos de ensayos con exactamente el mismo intervalo (duplicados de campo).
-# [DECISIÓN del usuario (2026-12-16): no se sabe cuál es la original; se conserva una de cada grupo
+# [DECISIÓN del autor (2026-12-16): no se sabe cuál es la original; se conserva una de cada grupo
 #  elegida al azar con esta semilla y las demás van a cuarentena con el detalle "elegida al azar".
 #  Los traslapes parciales siguen yendo todos a cuarentena.]
 duplicate_samples_seed: 20261216
 
 # Q14 — intervalos donde la descripción manda sobre rock_type.
-# [DECISIÓN del usuario (2026-12-16): 08QD-565 54.44–82.29 m es brecha de mármol ("Marble Breccia"
+# [DECISIÓN del autor (2026-12-16): 08QD-565 54.44–82.29 m es brecha de mármol ("Marble Breccia"
 #  → Breccia), aunque rock_type diga MRBA (Marble Banded).]
 description_overrides:
   - {hole_id: 08QD-565, depth_from: 54.44}

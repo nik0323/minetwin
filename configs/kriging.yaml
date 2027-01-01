@@ -1,6 +1,5 @@
 # Modelo de bloques y kriging ordinario / simple por dominio (tarea 4.2, PLAN §6 M5).
 # Esquema: minetwin.config.KrigingConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-21-kriging-design.md
 # Datos: compósitos estimables del largo principal y modelos de `variogram_models` (4.1).
 
 # Variable estimada: columna de los compósitos con un modelo en `variogram_models`.

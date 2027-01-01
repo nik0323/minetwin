@@ -1,7 +1,6 @@
 """Validación del modelo de bloques: vecino más cercano, swaths, validación cruzada y QKNA (4.3).
 
-PLAN §6 M5 (puntos 1–4 y 6). Diseño en
-`docs/superpowers/specs/2026-12-21-validacion-modelo-design.md`. Todo el kriging pasa por
+PLAN §6 M5 (puntos 1–4 y 6). Todo el kriging pasa por
 `minetwin.geostats.kriging.krige` (el mismo núcleo validado contra pykrige y gstools).
 """
 

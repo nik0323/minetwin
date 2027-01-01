@@ -1,9 +1,8 @@
 # Dominios de estimación y análisis de contactos (tarea 3.1, PLAN §6 M2).
 # Esquema: minetwin.config.DomainsConfig (claves desconocidas = error).
-# Diseño: docs/superpowers/specs/2026-12-17-validacion-dominios-design.md
 
 # [SUPUESTO: agrupación inicial del PLAN M2, a validar con reports/dominios.md (leyes y contactos).
-#  N.R no está en el plan; el usuario lo definió como un dominio más (2026-12-16): va solo.]
+#  N.R no está en el plan; el autor lo definió como un dominio más (2026-12-16): va solo.]
 estimation_domains:
   BX: [Breccia]
   SK: [Skarn]

@@ -16,9 +16,6 @@ reports/*
 # Configuración local de Obsidian
 .obsidian/
 
-# Instrucciones locales de Claude Code
-CLAUDE.local.md
-
 # Cachés de Python y herramientas
 __pycache__/
 *.py[cod]

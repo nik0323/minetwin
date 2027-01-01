@@ -1,9 +1,9 @@
-# ADR-024: Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del usuario
+# ADR-024: Convención de dip, duplicados Q6 al azar y excepción Q14 por decisión del autor
 Fecha: 2026-12-16   Estado: aceptado
 
 ## Contexto
-La auditoría y las tareas 1.3–2.4 dejaron preguntas abiertas sobre los datos (`docs/estado.md`). El
-usuario las respondió el 2026-12-16: el dip positivo significa hacia abajo, no se sabe cuál muestra
+La auditoría y las tareas 1.3–2.4 dejaron preguntas abiertas sobre los datos. El
+autor las respondió el 2026-12-16: el dip positivo significa hacia abajo, no se sabe cuál muestra
 de cada duplicado de campo es la original, y 08QD-565 54.44–82.29 m es brecha de mármol. ADR-020
 mandaba a cuarentena las dos filas de cada par Q6 y dejaba el dip "a confirmar".
 
@@ -20,9 +20,9 @@ mandaba a cuarentena las dos filas de cada par Q6 y dejaba el dip "a confirmar".
 
 ## Alternativas consideradas
 - **Promediar los duplicados:** mezcla original y duplicado de QA/QC; no hay base para hacerlo.
-- **Quedarse con el número de muestra menor:** sesgo sistemático sin justificación; el usuario pidió
+- **Quedarse con el número de muestra menor:** sesgo sistemático sin justificación; el autor pidió
   elegir al azar y dejarlo notificado.
-- **Corregir el dip en `00_raw`:** prohibido (CLAUDE.md, PLAN §3.4).
+- **Corregir el dip en `00_raw`:** prohibido (PLAN §3.4).
 
 ## Consecuencias (positivas / negativas)
 - (+) 0 sondajes suben sobre el collar (antes 36); 238 ensayos más en silver (33 966 → 34 204).

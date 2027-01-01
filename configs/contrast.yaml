@@ -1,5 +1,4 @@
-# Contraste con datos públicos (tarea 2.5; diseño en
-# docs/superpowers/specs/2026-12-17-contraste-publico-design.md).
+# Contraste con datos públicos (tarea 2.5, ADR-025).
 # Esquema: minetwin.config.ContrastConfig (claves desconocidas = error).
 # Las fuentes se descargan con `make external` a data/external/ (fuera de git), con SHA-256 (ADR-025).
 
@@ -13,7 +12,7 @@ sources:
     filename: usgs_b1930.pdf
     citation: "Theodore, T.G., Orris, G.J., Hammarstrom, J.M., y Bliss, J.D., 1991, Gold-bearing skarns: USGS Bulletin 1930"
 
-# [SUPUESTO: corte típico de rajo para oro diseminado; decisión del usuario (2026-12-17) de usar
+# [SUPUESTO: corte típico de rajo para oro diseminado; decisión del autor (2026-12-17) de usar
 #  una ley "tipo depósito" sobre corte como ley principal del contraste.]
 cutoff_gpt: 0.5
 # [SUPUESTO: sensibilidad alrededor del corte principal.]
