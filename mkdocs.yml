@@ -128,4 +128,5 @@ nav:
       - "050 Se retira la web en Streamlit y la base guarda solo lo que lee la API": adr/050-retiro-de-streamlit.md
       - "051 La demo se publica en Fly.io y Neon, y se duerme sin visitas": adr/051-publicacion-en-fly-y-neon.md
       - "052 El rajo de cada año se guarda en el plan y la web lo anima": adr/052-rajo-de-cada-anio.md
+      - "053 La molienda se estudia con efectos fijos por semana sobre una planta de oro real": adr/053-molienda-efectos-fijos.md
   - Referencia del código: referencia.md
