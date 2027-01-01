@@ -16,7 +16,7 @@ const MENU: readonly (Item | { name: Msg; pages: readonly Item[] })[] = [
   ["/recorrido", msg("Recorrido"), msg("Del sondaje al negocio en cinco pasos")],
   { name: msg("Yacimiento"), pages: [["/rocas", msg("Rocas"), msg("¿Por qué estimar cada una por separado?")], ["/variografia", msg("Variografía"), msg("¿Hasta dónde se parecen dos muestras?")], ["/estimacion", msg("Estimación"), msg("¿Qué ley tiene lo que nadie perforó?")], ["/recursos", msg("Recursos"), msg("¿Cuánto oro hay?")]] },
   { name: msg("Mina y negocio"), pages: [["/rajo", msg("Rajo y plan"), msg("¿Hasta dónde conviene cavar?")], ["/economia", msg("Economía"), msg("¿Se gana dinero? Prueba otros supuestos")], ["/precio-del-oro", msg("Precio del oro"), msg("¿Con qué precio evaluar?")]] },
-  { name: msg("Machine learning"), pages: [["/machine-learning", msg("Sondajes"), msg("¿Se puede predecir el oro de una muestra?")], ["/planta", msg("Planta"), msg("¿Se puede adelantar al laboratorio?")]] },
+  { name: msg("ML y planta"), pages: [["/machine-learning", msg("Sondajes"), msg("¿Se puede predecir el oro de una muestra?")], ["/planta", msg("Planta"), msg("¿Se puede adelantar al laboratorio?")], ["/molienda", msg("Molienda"), msg("¿Conviene moler más fino?")]] },
   ["/como-esta-hecho", msg("Cómo está hecho"), msg("Del archivo crudo a la pantalla")],
 ];
 

@@ -1,4 +1,5 @@
 import "server-only";
+import type { GrindingData } from "./grinding.ts";
 import type { MlData, PlantData, Served } from "./lab.ts";
 import type { JourneyData, SceneInfo } from "./scene.ts";
 import type { EstimateData, MineData, PricesData, ResourcesData, RocksData, ValidationData } from "./pages.ts";
@@ -70,6 +71,7 @@ export const estimate = (): Promise<EstimateData | null> =>
   });
 
 export const plant = (): Promise<PlantData | null> => attempt("planta", () => read<PlantData>("/plant/results"));
+export const grinding = (): Promise<GrindingData | null> => attempt("molienda", () => read<GrindingData>("/grinding/results"));
 
 export const variography = (): Promise<VariographyData | null> =>
   attempt("variografía", async () => {
