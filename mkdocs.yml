@@ -70,6 +70,7 @@ nav:
       - Economía: methodology/economia.md
       - Aprendizaje automático: methodology/ml.md
       - Planta: methodology/planta.md
+      - Molienda: methodology/molienda.md
       - Supuestos y límites: methodology/limites.md
   - Estado del proyecto: estado.md
   - Plan maestro: PLAN_MAESTRO.md

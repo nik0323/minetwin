@@ -1611,6 +1611,74 @@
   "text": "70",
   "what": "ídem, quinto más alto (%)"
  },
+ "molienda.bruto": {
+  "text": "−0.61",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.bruto_bajo": {
+  "text": "−0.89",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.bruto_alto": {
+  "text": "−0.32",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.principal": {
+  "text": "0.19",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.principal_bajo": {
+  "text": "0.01",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.principal_alto": {
+  "text": "0.37",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.una_hora": {
+  "text": "0.15",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.una_hora_bajo": {
+  "text": "−0.03",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.una_hora_alto": {
+  "text": "0.35",
+  "what": "cambio de la recuperación al moler más fino (puntos)"
+ },
+ "molienda.horas": {
+  "text": "18 626",
+  "what": "horas con la planta en marcha"
+ },
+ "molienda.semanas": {
+  "text": "136",
+  "what": "semanas"
+ },
+ "molienda.tamano": {
+  "text": "55",
+  "what": "tamaño mediano (µm)"
+ },
+ "molienda.tamano_fino": {
+  "text": "49",
+  "what": "ídem, molido más fino (µm)"
+ },
+ "molienda.energia": {
+  "text": "1.0",
+  "what": "energía adicional (kWh/t)"
+ },
+ "molienda.tonelaje": {
+  "text": "6.1",
+  "what": "tonelaje que se pierde (%)"
+ },
+ "molienda.oro": {
+  "text": "5.9",
+  "what": "oro por hora que se pierde (%)"
+ },
+ "molienda.ley": {
+  "text": "0.6",
+  "what": "ley que paga la energía (g/t)"
+ },
  "supuesto.precio": {
   "text": "2 750",
   "what": "precio del oro (USD/oz)"

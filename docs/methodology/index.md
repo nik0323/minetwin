@@ -13,6 +13,7 @@ mismo como memoria de cálculo, con todas las tablas.
 | [Economía](economia.md) | ¿Vale la pena extraerlo? | VAN <!-- cifra:plan.sgs.van -->262<!-- /cifra --> MUSD; <!-- cifra:plan.sgs.negativo -->42<!-- /cifra --> % de probabilidad de que sea negativo |
 | [Aprendizaje automático](ml.md) | ¿Se puede predecir el oro desde otros elementos? | R² <!-- cifra:ml.ml.bloque -->0.60<!-- /cifra --> en zonas que no vio |
 | [Planta](planta.md) | ¿Se puede anticipar la sílice del concentrado? | R² <!-- cifra:planta.principal -->0.43<!-- /cifra -->; los sensores no ayudan |
+| [Molienda](molienda.md) | ¿Conviene moler más fino? | Con el molino a tope, no: <!-- cifra:molienda.oro -->5.9<!-- /cifra --> % menos oro por hora |
 | [Supuestos y límites](limites.md) | ¿Qué no se puede concluir? | Lo que falta medir |
 
 Las cifras de estas páginas salen de las tablas del proyecto con `make cifras`
