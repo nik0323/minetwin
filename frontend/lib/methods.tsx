@@ -181,6 +181,21 @@ const ALL = {
     limit: msg("La fuente no dice cuánto demora el laboratorio: se supone una hora. El rango falla más cuando la sílice es alta, que es cuando más importa."),
     code: [["src/minetwin/plant/soft_sensor.py", msg("Sensor virtual")], ["docs/adr/041-sensor-virtual-de-planta.md", msg("Decisión")]],
   },
+  molienda: {
+    title: msg("el efecto de la molienda"),
+    steps: [
+      msg("Se usan las horas con la planta en marcha y mediciones posibles."),
+      msg("A cada hora se le resta el promedio de su semana. Así no se mezclan épocas en que la planta trabajaba distinto."),
+      msg("Se ajusta la recuperación según el tamaño, manteniendo iguales la ley, el tonelaje y los sólidos."),
+      msg("El intervalo repite el ajuste 2 000 veces sorteando semanas completas, porque las horas vecinas se parecen."),
+      msg("La energía sale de la ley de Bond. A potencia fija, si cada tonelada pide más energía, pasan menos toneladas."),
+    ],
+    formula: () => <><mi>E</mi><mo>=</mo><mn>10</mn><msub><mi>W</mi><mi>i</mi></msub><mrow><mo>(</mo><mfrac><mn>1</mn><msqrt><mi>P</mi></msqrt></mfrac><mo>−</mo><mfrac><mn>1</mn><msqrt><mi>F</mi></msqrt></mfrac><mo>)</mo></mrow></>,
+    where: msg("E: energía (kWh/t). Wi: índice de trabajo del mineral. F y P: tamaño a la entrada y a la salida del molino (µm)."),
+    check: msg("En una planta inventada, con una respuesta conocida y una mejora en el tiempo que engaña, el método encuentra la respuesta y la lectura directa falla."),
+    limit: msg("Es una sola planta y la fuente no dice las unidades: se supone µm. Bajo unos 70 µm, Bond se queda corto, así que moler fino cuesta algo más que lo indicado."),
+    code: [["src/minetwin/grinding/effect.py", msg("Comparación por semana")], ["src/minetwin/grinding/bond.py", msg("Energía de molienda")], ["docs/adr/053-molienda-efectos-fijos.md", msg("Decisión")]],
+  },
   contactos: {
     title: msg("los contactos entre rocas"),
     steps: [

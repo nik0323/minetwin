@@ -16,6 +16,7 @@ const ART: Record<string, React.ReactNode> = {
   "/precio-del-oro": <><path className="soft" d="M6 36 H114" strokeDasharray="4 4" /><path className="d" d="M6 56 L18 52 L28 54 L38 46 L48 48 L58 44 L68 46 L78 36 L88 30 L96 12 L104 20 L114 16" /><circle cx="114" cy="16" r="3.4" fill="#FFF0E2" /></>,
   "/machine-learning": <><path className="d" d="M10 14 C40 18 52 34 60 62" />{DOTS.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3.6" fill={i < 6 ? "#7C7FA6" : "#DBA088"} />)}</>,
   "/planta": <><path className="soft" d="M22 18 V56 H98 V18 M60 8 V46 M50 46 H70" /><path className="d" d="M22 26 C32 22 40 30 50 26 S70 22 80 26 S92 28 98 26" />{[[36, 46], [44, 36], [76, 48], [84, 38], [30, 36], [90, 48]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.6" className="hot" />)}</>,
+  "/molienda": <><circle className="d" cx="60" cy="34" r="27" /><path className="soft" d="M33 34 H14 M87 34 H106 M37 48 C48 40 64 50 82 30" />{[[46, 50], [55, 53], [64, 52], [72, 46], [59, 45], [78, 38]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3.4" className="hot" />)}</>,
   "/como-esta-hecho": <><path className="d" d="M20 34 H46 M46 34 C58 34 56 16 70 16 H98 M46 34 C58 34 56 52 70 52 H98" />{[[20, 34], [46, 34], [98, 16], [98, 52]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="6.5" fill={i < 2 ? "#7C7FA6" : "#DBA088"} />)}</>,
 };
 export default function MenuArt({ of }: { of: string }) { return <svg className="art" viewBox="0 0 120 68" preserveAspectRatio="xMidYMid slice" aria-hidden>{ART[of]}</svg>; }
