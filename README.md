@@ -19,6 +19,7 @@ económico, con geoestadística propia, optimización de rajo, machine learning,
 | ¿De qué depende? | Del precio, y de poder vender el concentrado con arsénico | Si el de As alto no se vende, el VAN baja a <!-- cifra:plan.sgs_as.van -->−381<!-- /cifra --> MUSD |
 | ¿Se puede predecir el oro desde otros elementos? | R² de **<!-- cifra:ml.ml.bloque -->0.60<!-- /cifra -->** en zonas que el modelo no vio | Al azar daría <!-- cifra:ml.ml.azar -->0.66<!-- /cifra -->; con 200 m sin datos alrededor, y menos datos para entrenar, baja a <!-- cifra:ml.lejos.r2 -->0.33<!-- /cifra --> |
 | ¿Se puede anticipar la sílice de una planta? | R² de **<!-- cifra:planta.principal -->0.43<!-- /cifra -->** solo con ensayos anteriores | Los sensores no ayudan, y un valor más alto exige datos que llegan junto con la respuesta |
+| ¿Conviene moler más fino? (otra planta de oro, datos públicos) | Con el molino a tope, no: **<!-- cifra:molienda.oro -->5.9<!-- /cifra --> %** menos oro por hora | En bruto los datos engañan; comparando dentro de la misma semana se ganan <!-- cifra:molienda.principal -->0.19<!-- /cifra --> puntos de recuperación, al límite de lo distinguible |
 
 El detalle está en el **[informe técnico (PDF)](docs/informe.pdf)** y en las [páginas de metodología](docs/methodology/index.md).
 
@@ -82,7 +83,7 @@ actualiza el precio del oro y la plata el día 5 de cada mes; a mano, `make pric
 
 ### Reproducir los resultados (DVC)
 
-`dvc.yaml` describe las 27 etapas de raw a gold y `dvc.lock` guarda sus huellas:
+`dvc.yaml` describe las 28 etapas de raw a gold y `dvc.lock` guarda sus huellas:
 
 ```bash
 make repro                 # rehace solo lo que cambió; desde cero tarda más de 20 min
